@@ -64,6 +64,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 
 ## Goal line
 - A link to the goal: arrow-right 12px + goal name (12, ink2, truncates) + count right-aligned (12/600 ink, "19/48", "5/12 wks").
+- A habit row shows one goal line: the active goal it was linked to first. Its other goals are on the habit's editor and each goal's page. Achieved, dropped and deleted goals never show; with no active goal left the row shows the unlinked chip.
 - 3px bar under it: track + fill. Fill is ink, or **signal on the row that was just ticked** until the toast closes.
 
 ## Unlinked chip
@@ -72,15 +73,24 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 ## Tick toast
 - Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav): fixed to the viewport, 16px from its bottom, left edge aligned with the list column, at most 480px wide. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
 - Content: title (14/700) + effect line (13, tabular) + XP chip (1px inverse border; hidden when the game is off) + **Undo** (underlined, 44px target).
-- Effect line by case:
+- **Title**, first match (`P1-TickGoalStates`): a linked goal reaches its target → "Target reached"; the habit's weekly target is hit by this tick → "Weekly target hit"; else "<Habit> done". In past-day mode "<Habit> done" becomes "<Habit> done for Thursday"; the other two stay.
+- **Effect line**, for the first-linked goal that counts the tick's day, plus " · and N more" when more goals moved:
   | Case | Title | Effect line |
   |---|---|---|
   | Total goal | Workout done | +1 → Get fit by March · 20/48 |
-  | Consistency, target now hit | Weekly target hit | Code for an hour → Ship GritHouse · 6/12 wks |
+  | Total goal, weekly target also hit | Weekly target hit | +1 → Get fit by March · 20/48 |
+  | Total goal reaches its target | Target reached | +1 → Get fit by March · 48/48 |
+  | Consistency, week counted now | Weekly target hit | Code for an hour → Ship GritHouse · 6/12 wks |
+  | Consistency, week already counted by another habit | Weekly target hit | Ship GritHouse · this week already counts · 6/12 wks |
   | Consistency, not hit yet | Read 20 pages done | 4 of 5 this week → Read 5 nights a week |
+  | Consistency reaches its target | Target reached | Code for an hour → Ship GritHouse · 12/12 wks |
+  | Two or more goals moved | Weekly target hit | +1 → Get fit by March · 20/48 · and 1 more |
+  | Linked, but no goal counts that day (before the link, outside its dates) | Read 20 pages done | 4 of 5 this week |
   | Unlinked | Stretch, 10 min done | Not counting towards a goal yet |
   | Before goals exist (M2–M3) | Stretch, 10 min done | 5 of 7 this week |
   | Before goals, target now hit | Weekly target hit | Workout · 3 of 3 this week |
+
+  Every goal that moved turns its bar signal; only the row's shown goal line is visible. Reaching a target never changes the goal's status: the goal page offers Mark achieved.
 
   Before goals ship there's no goal line, no unlinked chip and no "Unlinked" line: the toast still says what moved, which is the week's count. Other toasts use the same frame without the XP chip: archive ("<Habit> archived" / "Find it in All habits" + Undo), unarchive ("<Habit> is back on Today" / its week count), delete ("<Habit> deleted" / "Restore it from Recently deleted within 30 days" + Undo).
 - XP chip: +15 (linked) or +10 (unlinked), plus 50 when the weekly target is hit in that tick (e.g. "+65 XP").
@@ -168,6 +178,8 @@ Phone only. 60px row, 2px ink rule above, paper fill, equal columns: 20px icon o
 
 ## Bottom sheet
 Scrim (`--gh-scrim`) over the screen; sheet slides up with a 2px ink top edge, a 40×4 grab bar, title (22/700) + 44px close, then content with 16px gaps. `role="dialog" aria-modal="true"`. Esc and scrim tap close it.
+
+On laptop every bottom sheet becomes the **right panel**: 400px wide, full height, 2px ink left edge, title row over a 2px ink rule with a 44px close, same content and order. A task sheet (Link to goal, Link habits) keeps the scrim and `aria-modal="true"`; Help is the one non-modal panel. Esc closes and returns focus to the control that opened it (`L1-LinkGoal`, `L1-Help`).
 
 ## Task row (M7)
 ≥60px: a 44px target holding a 24px circle (2px ink; done = ink fill + tick), title (15/600, muted when done), subline (project or "Inbox" · due), and a "High" tag (1px ink outline) when high priority. Circle (not square) distinguishes tasks from habits.

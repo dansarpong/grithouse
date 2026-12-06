@@ -282,6 +282,7 @@ const linkGoal = {
     <div role="group" aria-label="Goals" style="display: flex; flex-direction: column;">
       ${[['Get fit by March', 'Total · each tick adds 1 · 19/48', true], ['Sleep before 11', 'Consistency · 2/8 wks', false], ['Ship GritHouse Phase 1', 'Consistency · 5/12 wks', false]].map(([n, s, on], i) => `<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; ${i < 2 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><input type="checkbox" ${on ? 'checked' : ''} style="width: 24px; height: 24px; margin: 0; accent-color: ${c('ink')};"><span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span class="num" style="font-size: 12px; color: ${c('muted')};">${s}</span></span></label>`).join('')}
     </div>
+    ${small('Counts from today. Ticks from earlier days don’t count towards a newly linked goal.')}
     ${L.btnPrimary('Link 1 goal', { ic: 'link' })}
     <div style="display: flex; justify-content: space-between;">${L.btnText('+ New goal', { href: 'P1-GoalEditor.dc.html' })}${L.btnText('Not now', { href: 'P1-Today.dc.html' })}</div>
   `, { behind: `${topBar('GritHouse')}<div style="padding-top: 16px;">${h1('Today', 48)}</div><div style="padding-top: 16px;">${L.habitRow(rowOf(HABITS[4], { last: true }))}</div>` }),
@@ -302,16 +303,16 @@ const goals = {
     <div style="display: flex; justify-content: space-between; align-items: flex-end;">${h1('Goals', 48)}<a href="P1-GoalEditor.dc.html" aria-label="New goal" style="width: 44px; height: 44px; background: ${c('ink')}; color: ${c('inv')}; display: flex; align-items: center; justify-content: center;">${icon('plus', 22, 2.5)}</a></div>
     ${L.segmented(['Active · 4', 'Achieved · 1', 'Dropped · 1'], 0, { compact: true })}
     <div style="display: flex; flex-direction: column;">
-      ${goalCard('Get fit by March', { meta: 'Total · ends 28 Feb 2027 · Health', fed: 'Workout', pct: 40, big: '19', sm: '/ 48 workouts' })}
-      ${goalCard('Ship GritHouse Phase 1', { meta: 'Consistency · 4 a week for 12 weeks · Craft', fed: 'Code for an hour', pct: 42, big: '5', sm: '/ 12 weeks hit' })}
-      ${goalCard('Read 5 nights a week', { meta: 'Consistency · 8 weeks · Mind', fed: 'Read 20 pages', pct: 38, big: '3', sm: '/ 8 weeks hit' })}
-      ${goalCard('Learn basic Twi', { status: 'Not started', meta: 'Total · starts 4 Jan 2027 · Mind', fed: null, pct: 0, big: '0', sm: '/ 30 sessions' })}
+      ${goalCard('Get fit by March', { meta: 'Total · ends 28 Feb 2027', fed: 'Workout', pct: 40, big: '19', sm: '/ 48 workouts' })}
+      ${goalCard('Ship GritHouse Phase 1', { meta: 'Consistency · ends 28 Feb 2027', fed: 'Code for an hour', pct: 42, big: '5', sm: '/ 12 weeks' })}
+      ${goalCard('Read 5 nights a week', { meta: 'Consistency · ends 31 Jan 2027', fed: 'Read 20 pages', pct: 38, big: '3', sm: '/ 8 weeks' })}
+      ${goalCard('Learn basic Twi', { status: 'Not started', meta: 'Total · starts 4 Jan 2027', fed: null, pct: 0, big: '0', sm: '/ 30 sessions' })}
     </div>
   `, { nav: 'Goals' }),
 };
 
 const weeksChart = (vals, target) => `<div style="display: flex; flex-direction: column; gap: 6px;">
-  <div role="img" aria-label="Workouts per week, last 8 weeks: ${vals.join(', ')}. Target ${target}." style="position: relative; height: 96px; display: grid; grid-template-columns: repeat(${vals.length}, minmax(0, 1fr)); gap: 6px; align-items: end; border-bottom: 2px solid ${c('ink')};">
+  <div role="img" aria-label="Workouts per week, last 8 weeks: ${vals.join(', ')}. Pace needed ${target} a week." style="position: relative; height: 96px; display: grid; grid-template-columns: repeat(${vals.length}, minmax(0, 1fr)); gap: 6px; align-items: end; border-bottom: 2px solid ${c('ink')};">
     <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: ${target / 4 * 96}px; border-top: 1px dashed ${c('muted')};"></div>
     ${vals.map((v, i) => `<div style="height: ${v / 4 * 96}px; background: ${i === vals.length - 1 ? c('signal') : c('ink')};"></div>`).join('')}
   </div>
@@ -323,16 +324,16 @@ const goalDetail = {
   body: phone(`
     ${topBar('Goals', { back: 'P1-Goals.dc.html' })}
     <div style="display: flex; flex-direction: column; gap: 10px;">
-      <div style="display: flex; gap: 8px; align-items: center;">${L.statusTag('In progress')}<span class="num" style="font-size: 12px; color: ${c('muted')};">Health · Total</span></div>
+      <div style="display: flex; gap: 8px; align-items: center;">${L.statusTag('In progress')}<span class="num" style="font-size: 12px; color: ${c('muted')};">Total</span></div>
       ${h1('Get fit by March', 40)}
       ${small('Each workout adds 1. Ends Sunday 28 February 2027.')}
     </div>
     <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-top: 2px solid ${c('ink')}; border-bottom: 1px solid ${c('rule')};">
-      <div style="display: flex; align-items: baseline; gap: 8px;"><span class="num" style="font-size: 72px; font-weight: 800; letter-spacing: -0.04em; line-height: 0.9;">19</span><span class="num" style="font-size: 20px; font-weight: 600; color: ${c('muted')};">/ 48</span></div>
+      <div style="display: flex; align-items: baseline; gap: 8px;"><span class="num" style="font-size: 72px; font-weight: 800; letter-spacing: -0.04em; line-height: 0.9;">19</span><span class="num" style="font-size: 20px; font-weight: 600; color: ${c('muted')};">/ 48 workouts</span></div>
       ${bar(40, { h: 8 })}
       <div class="num" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 13px;"><div style="display: flex; flex-direction: column; gap: 2px;"><span style="color: ${c('muted')};">To go</span><b>29</b></div><div style="display: flex; flex-direction: column; gap: 2px;"><span style="color: ${c('muted')};">Weeks left</span><b>12</b></div><div style="display: flex; flex-direction: column; gap: 2px;"><span style="color: ${c('muted')};">Pace needed</span><b>2.4 a week</b></div></div>
     </div>
-    <div style="display: flex; flex-direction: column; gap: 10px;">${sectionHead('Per week', 'target 3')}${weeksChart([2, 3, 1, 3, 2, 3, 3, 2], 3)}</div>
+    <div style="display: flex; flex-direction: column; gap: 10px;">${sectionHead('Per week', 'pace 2.4 a week')}${weeksChart([2, 3, 1, 3, 2, 3, 3, 2], 2.4)}</div>
     <div style="display: flex; flex-direction: column;">${sectionHead('Fed by')}${L.listRow('Workout', { sub: '3 times a week · after work, 6 pm', right: '2 of 3', href: 'P1-HabitEditor.dc.html', last: true })}</div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('What moved it', 'latest first')}
@@ -356,9 +357,8 @@ const goalEditor = {
       </div>
       ${small('Amount, streak and mixed goals arrive in Phase 2.')}
     </div>
-    ${L.field('Target', '48', { id: 'ge-target', mono: true, hint: 'Workouts in total' })}
-    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">${L.field('Starts', '1 Dec 2026', { id: 'ge-start' })}${L.field('Ends', '28 Feb 2027', { id: 'ge-end' })}</div>
-    ${L.segmented(['Health', 'Craft', 'Mind', 'People'], 0, { lbl: 'Area', compact: true })}
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">${L.field('Target', '48', { id: 'ge-target', mono: true, hint: 'Ticks in total, from the habits that feed it.' })}${L.field('Unit', 'workouts', { id: 'ge-unit', hint: 'Optional. Empty: “ticks”.' })}</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">${L.field('Starts', '', { id: 'ge-start', type: 'date', hint: 'Optional. Empty: it counts from now.' })}${L.field('Ends', '2027-02-28', { id: 'ge-end', type: 'date', hint: 'Optional. Empty: no end date.' })}</div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Habits that feed it')}
       ${[['Workout', true], ['Stretch, 10 min', false]].map(([n, on], i) => `<label style="display: flex; align-items: center; gap: 12px; min-height: 52px; ${i < 1 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><input type="checkbox" ${on ? 'checked' : ''} style="width: 24px; height: 24px; margin: 0; accent-color: ${c('ink')};"><span style="font-size: 15px; font-weight: 600;">${n}</span></label>`).join('')}
@@ -493,11 +493,12 @@ const lapGoals = {
       ${[['Get fit by March', '19 / 48', 40, true], ['Ship GritHouse Phase 1', '5 / 12 wks', 42, false], ['Read 5 nights a week', '3 / 8 wks', 38, false], ['Learn basic Twi', 'Not started', 0, false]].map(([n, v, pct, on]) => `<a href="#" ${on ? 'aria-current="true"' : ''} style="display: flex; flex-direction: column; gap: 8px; padding: 14px 14px; text-decoration: none; color: ${on ? c('inv') : c('ink')}; background: ${on ? c('ink') : 'transparent'}; border-bottom: 1px solid ${c('rule')};"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-size: 16px; font-weight: 700;">${n}</span><span class="num" style="font-size: 13px; font-weight: 600;">${v}</span></div>${bar(pct, { h: 3, color: on ? c('inv') : c('ink'), track: on ? c('muted') : c('track') })}</a>`).join('')}
     </div>
     <div style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;"><div style="display: flex; flex-direction: column; gap: 8px;"><div style="display: flex; gap: 8px; align-items: center;">${L.statusTag('In progress')}<span class="num" style="font-size: 12px; color: ${c('muted')};">Health · Total · ends 28 Feb 2027</span></div>${h1('Get fit by March', 44)}</div><div style="display: flex; gap: 8px;">${L.btnSecondary('Edit', { full: false, ic: 'pen' })}${L.btnSecondary('Mark achieved', { full: false, ic: 'check' })}</div></div>
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;"><div style="display: flex; flex-direction: column; gap: 8px; min-width: 0;"><div style="display: flex; gap: 8px; align-items: center;">${L.statusTag('In progress')}<span class="num" style="font-size: 12px; color: ${c('muted')};">Total · ends 28 Feb 2027</span></div>${h1('Get fit by March', 44)}</div>${L.helpBtnSimple()}</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">${L.btnSecondary('Edit goal', { full: false, ic: 'pen' })}${L.btnSecondary('Mark achieved', { full: false, ic: 'check' })}${L.btnText('Drop this goal', { extra: 'padding: 0 8px;' })}</div>
       <div style="display: flex; align-items: baseline; gap: 10px;"><span class="num" style="font-size: 96px; font-weight: 800; letter-spacing: -0.05em; line-height: 0.85;">19</span><span class="num" style="font-size: 24px; font-weight: 600; color: ${c('muted')};">/ 48 workouts</span></div>
       ${bar(40, { h: 8 })}
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 32px;">
-        <div style="display: flex; flex-direction: column; gap: 10px;">${sectionHead('Per week', 'target 3')}${weeksChart([2, 3, 1, 3, 2, 3, 3, 2], 3)}</div>
+        <div style="display: flex; flex-direction: column; gap: 10px;">${sectionHead('Per week', 'pace 2.4 a week')}${weeksChart([2, 3, 1, 3, 2, 3, 3, 2], 2.4)}</div>
         <div style="display: flex; flex-direction: column;">${sectionHead('What moved it')}${[['Sun 6 Dec', 'Workout', '19'], ['Thu 3 Dec', 'Workout · logged Fri', '18'], ['Tue 1 Dec', 'Workout', '17'], ['Sat 28 Nov', 'Workout', '16']].map(([d, w, n], i) => `<div class="num" style="display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 8px; padding: 10px 0; ${i < 3 ? `border-bottom: 1px solid ${c('rule')};` : ''} font-size: 14px;"><span style="color: ${c('muted')};">${d}</span><span>${w}</span><span style="font-weight: 700;">+1 → ${n}</span></div>`).join('')}</div>
       </div>
     </div>
@@ -505,4 +506,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'));
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'), require('./phase1-m4.js'));

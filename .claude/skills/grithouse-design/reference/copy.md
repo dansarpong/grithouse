@@ -31,6 +31,7 @@ Every screen sets `document.title` to "<Screen> · GritHouse" (WCAG 2.4.2), and 
 | Goals | Goals · GritHouse |
 | Goal detail | <Goal name> · GritHouse |
 | New goal / editing | New goal · GritHouse / Edit goal · GritHouse |
+| Goal not found | Goal not found · GritHouse |
 | New habit / editing | New habit · GritHouse / Edit habit · GritHouse |
 | Results (any week) | Results · GritHouse |
 | Settings | Settings · GritHouse |
@@ -45,7 +46,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Past-day banner: "Logging for Thursday 3 Dec" · action "Back to today"
 - Unlinked chip: "Not counting towards anything" · "Link to goal"
 - Goal without habits: "No habits feed this yet · Link a habit"
-- Toast titles: "<Habit> done" / "Weekly target hit"; unlinked effect: "Not counting towards a goal yet"
+- Toast titles: "<Habit> done" ("<Habit> done for Thursday" in past-day mode) / "Weekly target hit" / "Target reached"; unlinked effect: "Not counting towards a goal yet"; already counted: "<Goal> · this week already counts · n/N wks"; more goals: " · and N more"
 - Welcome back: "Welcome back." / "Nothing was reset. Your goals, XP and level are where you left them. This week starts fresh."
 - Offline pill: "Offline · N waiting"; saved: "Saved on this phone"
 - **"phone" or "device":** every string that says "this phone" (pill, sync sheet, errors) says "this device" on anything that isn't a phone: tablets and computers. "Saved on this device", "This device and your account match.", "Your data is safe on this device."
@@ -93,7 +94,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Offline, nothing waiting: "This device is offline. Anything you log is saved here and syncs the next time it’s online." (never synced: "Your account will copy here the next time this device is online.")
   - Signed out with changes waiting (Sign in banner): "You were signed out. N changes are saved on this device and will sync after you sign in as <address>."
 - Recently deleted (`P1-DeletedStates`):
-  - Footnote (phone and laptop): "Restoring brings back its check-ins and schedule too." Once goal links ship: "Restoring brings back its check-ins, schedule and goal links too."
+  - Footnote (phone and laptop): "Restoring brings back its check-ins and schedule too." Once goals ship, whatever the list holds: "Restoring brings it back exactly as it was, with its history and links."
   - Empty: "Nothing deleted." / "Deleted items stay here for 30 days, on every device, then they’re gone for good."
   - Days: "N days left" · "1 day left" · "Last day". Counted down to the purge (30 days after the delete reached the account, or 30 from now while it hasn’t synced), never from the deletion; "Last day" holds until the row leaves, never 0 or negative. The meta date ("deleted Thu 3 Dec") is the day it was deleted.
   - Restored toast: "<Habit> restored" / "Back on Today" or "Back in All habits, archived" (no Undo)
@@ -127,6 +128,23 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - All habits footnote: "Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring it back."
   - All habits, every habit archived (under the Active head, no count): "No active habits." / "Add one with +, or open an archived habit to bring it back."
   - Empty days: "Nothing due today." / "Your habits are set for other days." · "Nothing was scheduled on <Thursday>." / "Habits count only on their set days, and only from the day they were added."
+- Goals (`P1-GoalEditorStates`, `P1-GoalDetailStates`, `P1-GoalActions`, `P1-GoalsListStates`, `P1-LinkStates`, `P1-GoalDeleteStates`):
+  - Editor: "New goal" / "Create goal" · editing "Edit goal" / "Save changes" · locked type "Locked once something has counted. To count another way, start a new goal."
+  - Hints: Target (Total) "Ticks in total, from the habits that feed it." · Target (Consistency) "Weeks in which a habit that feeds it hits its weekly target." · Unit "What one tick is, like “workouts”. Empty: “ticks”." · Starts "Optional. Empty: it counts from now." · Ends "Optional. Empty: no end date."
+  - Errors: "Give the goal a name, like “Get fit by March”." · "Keep the name to 200 characters." · "Enter a whole number from 1 to 1,000,000." · "The end can’t be before the start."
+  - Save failed: "This goal wasn’t saved: this device is out of storage. Free up some space, then tap Save again." · "This goal couldn’t be saved on this device. Tap Save to try again."
+  - No habits to link in the editor: "No habits yet." / "Add one from Today, then link it here or from its editor."
+  - Rule sentence: "Each tick adds 1." / "Each <unit> adds 1." · "A week counts when <Habit> hits its weekly target." ("<Habit> or <Habit>"; "any habit that feeds it") · then "Starts …", "Ends …", "Ended …" or "No end date." · closed: "Achieved <Sunday 6 December 2026>, at 48 of 48." / "Dropped <date>, at 3 of 8 weeks."
+  - Facts: To go · Weeks left · Pace needed ("2.4 a week", "This week", "4 this week") · Consistency: To go · Weeks left · Spare weeks ("None") · no end date: To go · Running · Average / Counted ("5 of 9 weeks") · not started: Starts in · Lasts · Pace needed
+  - Detail lines: "Nothing counts before <Mon 4 Jan>." / "Ticks of its habits start counting that day." · "Nothing has moved it yet." / "Each tick of <Habit> adds 1." · "No habits feed this yet." / "Link one and its ticks start counting from today." + "Link a habit" · "You’ve reached 48 of 48." + "Mark achieved" · "The end date has passed. Mark it achieved or drop it, or move the end date in Edit goal." · "Show 10 more"
+  - Actions: "Mark achieved" · "Drop this goal" · "Reopen goal" · "Delete goal" · toasts "<Goal> achieved" / "Find it under Achieved" + Undo · "<Goal> dropped" / "Find it under Dropped" + Undo · "<Goal> reopened" / "Back under Active"
+  - Action failed: "This goal couldn’t be marked achieved on this device. Tap Mark achieved to try again." (dropped / reopened / deleted alike; storage full: "This goal wasn’t <dropped>: this device is out of storage. Free up some space, then try again.") · Undo failed: "<Goal> is still achieved" / "That change wasn’t saved on this device. Tap Reopen goal to try again."
+  - Not found: "This goal isn’t here." / "It may have been deleted, or it belongs to another account. Deleted goals stay in Recently deleted for 30 days." · "Go to Goals" · "Recently deleted"
+  - Empty filters: "Nothing achieved yet." / "Goals you mark achieved stay here." · "Nothing dropped." / "Goals you drop stay here, and you can reopen them." · "No active goals." / "Start one with +, or reopen one from Achieved or Dropped."
+  - Meta: "Total · ends 28 Feb 2027" · "starts …" · "ended …" · "no end date" · "achieved 6 Dec 2026" · "dropped 3 Dec 2026"
+  - Linking: captions — sheet "Counts from today. Ticks from earlier days don’t count towards a newly linked goal." · habit editor "A goal counts this habit’s ticks from the day you link it. Untick a goal and it stops counting from today; what it already counted stays." · goal editor "A habit counts from the day you link it. Untick one and it stops counting from today; what it already counted stays."
+  - Link sheet: Primary "Link goals" / "Link 1 goal" / "Link N goals" (habits: "Link habits to “<Goal>”", "Link 1 habit") · none picked "Pick a goal to link, or tap Not now." · no goals "No goals yet." / "Make one and this habit will count towards it from today." + "New goal" · failed "This link couldn’t be saved on this device. Tap Link 1 goal to try again." (storage full: "This link wasn’t saved: this device is out of storage. Free up some space, then try again."; "These links …" for more) · closed goal "Also linked to <Goal>, which is dropped. It counts again if you reopen the goal."
+  - Delete: "<Goal> deleted" / "Restore it from Recently deleted within 30 days" + Undo · restored "<Goal> restored" / "Back in Goals, dropped" (or "Back in Goals") · row meta "Goal · deleted Thu 3 Dec · N days left" · Recently deleted footnote once goals ship: "Restoring brings it back exactly as it was, with its history and links."
 - Mood words: Rough, Low, Okay, Good, Great. Energy: Drained, Low, Steady, Good, High.
 - Level names (default, editable in M14): Starter (1–2), Regular (3–4), Steady (5–6), Consistent (7–9), Seasoned (10+).
 - Reminder pattern: "<Habit>: <cue>." e.g. "Workout: after work, 6 pm." Sunday: "Your week is ready to review."

@@ -20,7 +20,6 @@ import {
   type ScheduleInput,
 } from '../core';
 import type { GritDb } from './schema';
-import { mayBePurgedOnServer } from './sync';
 import { appendRecord, writeRecord } from './write';
 
 export interface HabitInput {
@@ -217,7 +216,6 @@ export async function restoreHabit(
   db: GritDb,
   ctx: RecordContext,
   habitId: string,
-  now: () => number = Date.now,
 ): Promise<Habit | null> {
   return db.transaction('rw', [...HABIT_TABLES(db), db.checkin], async () => {
     const current = await db.habit.get(habitId);
@@ -226,9 +224,10 @@ export async function restoreHabit(
       record: setDeleted(ctx, current, null),
       fields: ['deleted_at'],
     }));
-    // The server may have purged the children with the habit (about 30 days on): send them again.
-    // Where it still has them, its restore trigger makes them pullable, so nothing is queued.
-    if (!(await mayBePurgedOnServer(db, habitId, now))) return restored;
+    // Always send the children again. What matters is when this push reaches the server, not when the
+    // restore was made: if the server's purge ran meanwhile, the habit arrives as an INSERT (no restore
+    // trigger) and its children are gone. Where it still has them, the insert is ignored, and its
+    // restore trigger makes them pullable instead.
     const children = [
       ...(await db.habit_schedule.where('habit_id').equals(habitId).toArray()),
       ...(await db.checkin

@@ -288,13 +288,14 @@ export async function applyPulled(
         }
       }
       for (const { table, row: raw, ts } of rows) {
+        // A child of a habit purged here whose habit isn't stored: stored all the same (a restored
+        // habit may be on a later page, and its children are not sent again), but not counted, so it
+        // doesn't make every tab reload. The sweep after a complete pull removes those still parentless.
+        let orphan = false;
         if (table === 'habit_schedule' || table === 'checkin') {
           const parent = raw.habit_id as string;
           if (purged.has(parent)) continue;
-          // A child re-sent by the overlap, of a habit purged here and not coming back in this page:
-          // not stored. A restore touches the habit and its children together, so a child that
-          // page-splits ahead of its habit is fetched again once the habit is stored.
-          if (parent in gone && !(await db.habit.get(parent))) continue;
+          orphan = parent in gone && !(await db.habit.get(parent));
         }
         const remote = { ...raw } as unknown as Row;
         const serverTs = ts ? canonicalTs(ts) : null;
@@ -337,7 +338,7 @@ export async function applyPulled(
         }
         if (!local) {
           await store.put(remote);
-          result.applied++;
+          if (!orphan) result.applied++;
         } else if (TABLE_KINDS[table] === 'mutable') {
           const merged = mergeRecord(
             local as unknown as MutableEnvelope,
@@ -387,23 +388,6 @@ export function purgeCutoff(serverNow: Date): string {
 /** When the server last saw each tombstone, keyed `table:id`. */
 export async function readTombstoneSeen(db: GritDb): Promise<Record<string, string>> {
   return readSeen(db);
-}
-
-/**
- * Whether the server may already have purged a deleted habit and its children: this device purged
- * or skipped it, or it last saw the tombstone about 29 days ago by server time. A tombstone the
- * server hasn't seen is never purged there.
- */
-export async function mayBePurgedOnServer(
-  db: GritDb,
-  habitId: string,
-  now: () => number = Date.now,
-): Promise<boolean> {
-  if (habitId in (await readPurgedHabits(db))) return true;
-  const seenAt = (await readSeen(db))[`habit:${habitId}`];
-  if (!seenAt) return false;
-  const serverNow = now() + ((await readServerOffset(db)) ?? 0);
-  return serverNow - Date.parse(seenAt) >= (PURGE_AFTER_DAYS - 1) * 86_400_000;
 }
 
 export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<number> {

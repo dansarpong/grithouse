@@ -42,6 +42,7 @@ const ICONS = {
   help: '<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"></path><path d="M12 17.5v.5"></path>',
   link: '<path d="M10 14l4-4"></path><path d="M8.5 11.5l-2 2a3 3 0 0 0 4 4l2-2"></path><path d="M15.5 12.5l2-2a3 3 0 0 0-4-4l-2 2"></path>',
   device: '<path d="M7 3h10v18H7z"></path><path d="M11 18h2"></path>',
+  laptop: '<path d="M5 5h14v10H5z"></path><path d="M2 19h20"></path>',
   cloud: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"></path>',
   cloudOff: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"></path><path d="M4 4l16 16"></path>',
   sync: '<path d="M20 11a8 8 0 0 0-14-4L4 9"></path><path d="M4 4v5h5"></path><path d="M4 13a8 8 0 0 0 14 4l2-2"></path><path d="M20 20v-5h-5"></path>',
@@ -94,7 +95,7 @@ const label = (t, extra = '') => `<span style="${LABEL} ${extra}">${t}</span>`;
 function syncPill(state = 'saved') {
   const map = {
     saved: ['device', 'Saved on this phone'],
-    savedDevice: ['device', 'Saved on this device'],
+    savedDevice: ['laptop', 'Saved on this device'],
     synced: ['cloud', 'Synced'],
     syncing: ['sync', 'Syncing'],
     offline: ['cloudOff', 'Offline · 3 waiting'],

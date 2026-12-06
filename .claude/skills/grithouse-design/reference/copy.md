@@ -56,10 +56,19 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Offline: "You’re offline. Sign-in needs a connection: connect, then send again."
   - Rate limit: "Too many links asked for. You can send another in a minute." · button "Send again in 0:45"
   - Other failure: "We couldn’t send the link. Try again in a moment." · action "Try again"
-  - Link opened in a browser that didn't ask for it (banner on Sign in): "This link only works where you asked for it. Go back there and type the 6-digit code from the email."
+  - Link opened in a browser that didn't ask for it (banner on Sign in): "That link only works in the browser where you asked for it, and it’s now used up. Send a new link from here to sign in on this device."
+- Check your email, link-only (M1, `P1-CheckEmailStates`):
+  - Lead: "We sent a sign-in link to <address>. Open the email on this device and tap the link."
+  - Note: "The link only works in this browser, where you asked for it. Opened anywhere else, it’s used up and you’ll need a new one."
+  - Footer: "The link lasts 15 minutes and works once."
+  - Sent again (status): "New link sent. Only the newest link works." · waiting "Send again in 0:45"
+  - Expired: "That sign-in link has expired. Links last 15 minutes." · action "Send new"
+  - Used: "That link has already been used. Send a new one to sign in." · action "Send new"
+  - Offline: "You’re offline. Sending a new link needs a connection: connect, then try again."
+  - Other failure: "We couldn’t send the link. Try again in a moment." · action "Try again"
   - Used: "That link has already been used. Send a new one to sign in." · action "Send new"
   - Expired: "That sign-in link has expired. Links last 15 minutes." · action "Send new"
-- Sign-in code (`P1-CodeStates`):
+- Sign-in code (`P1-CodeStates`) · **later, not M1:** use none of these strings until the email carries a code:
   - Check your email: "We sent a sign-in link and a 6-digit code to <address>. Tap the link on this device, or type the code here." · footer "The link and the code last 15 minutes and work once."
   - Field label "6-digit code" · hint "From the same email. Use it if the link opened somewhere else."
   - Busy button: "Signing in…"
@@ -69,7 +78,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Used: "That code has already been used. Send a new one to sign in." · action "Send new"
   - Too many tries: "Too many wrong codes. You can try again in a few minutes." · button "Try again in 4:52"
   - Offline: "You’re offline. Signing in needs a connection: connect, then try again."
-- Sign-in email (`P1-SignInEmail`), from "GritHouse":
+- Sign-in email (`P1-SignInEmail`) · **later, not M1** (M1 sends the auth provider's built-in email), from "GritHouse":
   - Subject: "GritHouse sign-in code: <code>" (digits ungrouped, so phones can offer it as autofill)
   - HTML: "Sign in to GritHouse" · "Tap the button on the device where you asked to sign in." · button "Sign in" · "Or type this code" · <code> · "Type it on the Check your email screen. Use it when this email opened on a different device or browser." · "The link and the code last 15 minutes and work once. If you didn’t ask to sign in, ignore this email: nothing happens." · "GritHouse · No ads, no trackers. Your data is never sold."
   - Plain text: the same lines in the same order, with the link written out on its own line after "Tap this link on the device where you asked to sign in:".

@@ -29,14 +29,11 @@ const checkEmail = {
     <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 32px;">
       ${icon('mail', 40, 2)}
       ${h1('Check your email', 40)}
-      ${p('We sent a sign-in link and a 6-digit code to <b>you@example.com</b>. Tap the link on this device, or type the code here.')}
+      ${p('We sent a sign-in link to <b>you@example.com</b>. Open the email on this device and tap the link.')}
     </div>
-    <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 12px;">
-      ${L.codeField('', { id: 'ce-code' })}
-      ${L.btnPrimary('Sign in', { href: 'P1-TodayEmpty.dc.html' })}
-    </div>
+    <div style="display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid ${c('rule')}; border-bottom: 1px solid ${c('rule')}; padding: 14px 0;">${icon('alert', 18, 2, 'flex-shrink: 0; margin-top: 1px;')}${p('The link only works in this browser, where you asked for it. Opened anywhere else, it’s used up and you’ll need a new one.', 'font-size: 14px;')}</div>
     <div style="display: flex; justify-content: space-between; padding-top: 4px;">${L.btnText('Send it again')}${L.btnText('Use a different email', { href: 'P1-SignIn.dc.html' })}</div>
-    <div style="margin-top: auto;">${small('The link and the code last 15 minutes and work once.')}</div>
+    <div style="margin-top: auto;">${small('The link lasts 15 minutes and works once.')}</div>
   `, { pad: '0 20px 28px' }),
 };
 

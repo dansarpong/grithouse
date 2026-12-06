@@ -10,10 +10,10 @@ All drawn at real size on the **Components** board (`#artboard-Components`). Tok
 - Capture (Phase 2): 44×44 ink square with a white +, `aria-label="Capture to inbox"`. Opens `P2-Capture`.
 
 ## Sync pill
-Icon (14px) + 12px muted text. Never animated beyond the sync icon rotating while syncing (none under reduced motion). On anything that isn't a phone, "phone" reads "device": "Saved on this device". Use the same device-type check as the sync sheet's "This device" fact (`navigator.userAgentData.mobile`, else a mobile user-agent match); tablets and computers are "device".
+Icon (14px) + 12px muted text. Never animated beyond the sync icon rotating while syncing (none under reduced motion). On anything that isn't a phone, "phone" reads "device" and the phone icon becomes the laptop icon (a screen over a base line): "Saved on this device". Use the same device-type check as the sync sheet's "This device" fact (`navigator.userAgentData.mobile`, else a mobile user-agent match); tablets and computers are "device".
 | State | Icon | Text |
 |---|---|---|
-| Saved locally, not yet synced | phone | Saved on this phone |
+| Saved locally, not yet synced | phone (laptop on non-phones) | Saved on this phone / device |
 | Syncing | sync | Syncing |
 | Up to date | cloud | Synced |
 | Offline with pending changes | cloud-off | Offline · N waiting |
@@ -108,7 +108,7 @@ Label (13/600) above; input 48px, 2px ink border, surface fill, 16px text (preve
 **Error:** the border thickens to 3px ink, `aria-invalid="true"`, and the hint is replaced by a 16px alert icon + 13/600 message linked with `aria-describedby`. Validate when the user submits, never while typing; move focus to the first invalid field; clear the error as soon as the field is edited. Never red.
 
 ## Code field
-The 6-digit sign-in code (`P1-CodeStates`). One input, never six boxes. Label "6-digit code"; 56px tall, 2px ink border (3px in error), surface fill, 28px/700 tabular digits with 0.3em letter spacing. `type="text" inputmode="numeric" autocomplete="one-time-code"`. Accept paste and autofill; strip spaces and dashes as they arrive and keep 6 digits. Hint: "From the same email. Use it if the link opened somewhere else." Errors as for Field. Submit on the Sign in button or Enter, never automatically when the sixth digit lands.
+**Not in M1** (link-only, request #17): build it only when the sign-in email can carry a code. The 6-digit sign-in code (`P1-CodeStates`). One input, never six boxes. Label "6-digit code"; 56px tall, 2px ink border (3px in error), surface fill, 28px/700 tabular digits with 0.3em letter spacing. `type="text" inputmode="numeric" autocomplete="one-time-code"`. Accept paste and autofill; strip spaces and dashes as they arrive and keep 6 digits. Hint: "From the same email. Use it if the link opened somewhere else." Errors as for Field. Submit on the Sign in button or Enter, never automatically when the sixth digit lands.
 
 ## Switch
 52×32, 2px ink border, square 24px knob. On = ink fill, knob right in inverse. `role="switch"` + `aria-checked`. Sits at the right of a row with a 15/600 label and a 13 muted description.
@@ -128,7 +128,7 @@ Equal columns sharing 2px ink borders, 44px (40 compact). Selected = ink fill. U
 ## Banner
 ≥52px row, 2px ink border, 18px icon + 14px text + optional bold action link (44px target). Signal-filled variant only for the Sunday review ("It's Sunday. Your week is ready to review." → Review). Used for past-day mode, iPhone reminder note, sync notices, errors.
 
-Error banners have `role="alert"`, sit directly above the button they relate to, and replace each other (never stack). They clear when the user edits the form or taps the button again. Each says what happened and what to do, with at most one action link ("Try again", "Send new").
+Error banners have `role="alert"`, sit directly above the control that fixes the problem (the button on Sign in, the "Send it again" row on Check your email), never above a field, and replace each other (never stack). They clear when the user edits the form or taps the button again. Each says what happened and what to do, with at most one action link ("Try again", "Send new").
 
 ## Pending note
 The stand-in for a main action whose feature hasn't shipped: a 1px **dashed** muted box, 12px/14px padding, 18px calendar icon + 14px text, icon and text both muted (5.8:1 on paper light, 7:1 dark), "<Thing> arrives in a later update." Not focusable and not a button. Drawn on `P1-NotBuiltYet`.

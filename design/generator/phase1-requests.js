@@ -21,17 +21,15 @@ const btnDisabled = (t) => `<button aria-disabled="true" style="min-height: 52px
 const signInStates = {
   file: 'P1-SignInStates.dc.html', title: 'Sign-in: waiting and errors', w: 1200, h: 1320, row: 5,
   body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
-  ${wideHead('Sign-in states', 'Request #2. Banners sit directly above the button they relate to and replace each other. Field errors sit under their field. Both clear as soon as the user edits the field or taps again.')}
+  ${wideHead('Sign-in states', 'Requests #2, #17. Banners sit directly above the control they relate to and replace each other. Link expired and link used are on P1-CheckEmailStates. Field errors sit under their field. Both clear as soon as the user edits the field or taps again.')}
   ${grid3([
     slice('01', 'Sending', `${emailFilled()}<button aria-busy="true" style="min-height: 52px; width: 100%; box-sizing: border-box; background: ${c('ink')}; color: ${c('inv')}; border: 2px solid ${c('ink')}; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 15px; font-weight: 700;"><span>Sending link…</span>${icon('sync', 18, 2.5)}</button>`, 'The button label changes and further taps are ignored until the request returns. The field stays editable. On success, go to Check your email.'),
     slice('02', 'Email isn’t valid', `${L.fieldError('Email', 'you@example', 'Enter a full email address, like name@example.com.', { id: 'ss-inv', type: 'email' })}${sendBtn}`, 'Checked when Send is tapped, never while typing. Focus moves to the field. 3px ink border plus the message; no red.'),
     slice('03', 'Offline', `${emailFilled()}${alertBanner('cloudOff', 'You’re offline. Sign-in needs a connection: connect, then send again.', '')}${sendBtn}`, 'Shown when Send is tapped with no connection. The button stays active so a retry works the moment the phone is back online.'),
     slice('04', 'Too many requests', `${emailFilled()}${alertBanner('mail', 'Too many links asked for. You can send another in a minute.', '')}${btnDisabled('Send again in 0:45')}`, 'Server rate limit. The button counts down from the wait the server returns, then becomes “Email me a sign-in link” again. Dashed muted = waiting.'),
     slice('05', 'Couldn’t send', `${emailFilled()}${alertBanner('alert', 'We couldn’t send the link. Try again in a moment.', 'Try again')}${sendBtn}`, 'Any other server or network error. “Try again” repeats the same request.'),
-    slice('06', 'Link opened in another browser', `${alertBanner('alert', 'This link only works where you asked for it. Go back there and type the 6-digit code from the email.', '')}${L.field('Email', '', { id: 'ss-other', type: 'email', placeholder: 'you@example.com' })}${sendBtn}`, 'On Sign in, when a link arrives in a browser that didn’t ask for it: another device, or Safari instead of the Home Screen app. The form below lets the user sign in here instead.'),
-    slice('07', 'Link already used', `${alertBanner('mail', 'That link has already been used. Send a new one to sign in.', 'Send new')}${L.btnPrimary('Sign in', { ic: 'arrowR' })}`, 'Each link works once. “Send new” sends to the same address and shows Sending.'),
-    slice('08', 'Link expired', `${alertBanner('mail', 'That sign-in link has expired. Links last 15 minutes.', 'Send new')}${L.btnPrimary('Sign in', { ic: 'arrowR' })}`, 'Also shown when an expired link is opened from the email: the app opens on Check your email with this banner.'),
-    slice('09', 'For screen readers', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>Banners: <code>role="alert"</code>, announced once.</span><span>Field errors: <code>aria-invalid="true"</code> and <code>aria-describedby</code> pointing at the message.</span><span>Sending: <code>aria-busy="true"</code> on the button.</span><span>Countdown: announce only the start and the end, not every second.</span></div>`, ''),
+    slice('06', 'Link opened in another browser', `${alertBanner('alert', 'That link only works in the browser where you asked for it, and it’s now used up. Send a new link from here to sign in on this device.', '')}${L.field('Email', '', { id: 'ss-other', type: 'email', placeholder: 'you@example.com' })}${sendBtn}`, 'On Sign in, when a link arrives in a browser that didn’t ask for it: another device, or Safari instead of the Home Screen app. The form below lets the user sign in here instead.'),
+    slice('07', 'For screen readers', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>Banners: <code>role="alert"</code>, announced once.</span><span>Field errors: <code>aria-invalid="true"</code> and <code>aria-describedby</code> pointing at the message.</span><span>Sending: <code>aria-busy="true"</code> on the button.</span><span>Countdown: announce only the start and the end, not every second.</span></div>`, ''),
   ])}
 </div>`,
 };
@@ -184,6 +182,27 @@ const notBuilt = {
 </div>`,
 };
 
+// ---------- #17 link-only check email ----------
+const linkNote = `<div style="display: flex; gap: 10px; align-items: flex-start;">${icon('alert', 18, 2, 'margin-top: 1px;')}${p('The link only works in this browser, where you asked for it. Opened anywhere else, it’s used up and you’ll need a new one.', 'font-size: 14px;')}</div>`;
+const linksRow = ({ again = L.btnText('Send it again'), diff = 'P1-SignIn.dc.html' } = {}) => `<div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;">${again}${L.btnText('Use a different email', { href: diff })}</div>`;
+const waitText = (t) => `<button aria-disabled="true" class="num" style="min-height: 44px; border: 0; background: transparent; padding: 0; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; color: ${c('muted')};">${t}</button>`;
+const sentLine = `<p role="status" style="margin: 0; display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600;">${icon('mail', 18, 2)}New link sent. Only the newest link works.</p>`;
+const ceIntro = p('We sent a sign-in link to <b>you@example.com</b>. Open the email on this device and tap the link.', 'font-size: 14px;');
+const checkEmailStates = {
+  file: 'P1-CheckEmailStates.dc.html', title: 'Check your email: link-only states', w: 1200, h: 940, row: 7,
+  body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
+  ${wideHead('Check your email', 'Request #17. M1 is link-only: the built-in email can’t carry a code. A banner sits above the links row, the control that fixes it, as on Sign in it sits above the button.')}
+  ${grid3([
+    slice('01', 'Sent again', `${ceIntro}${sentLine}${linksRow({ again: waitText('Send again in 0:45') })}`, 'After any send, “Send it again” waits out the server’s limit (one email a minute) with a countdown, then returns. The status line is announced once.'),
+    slice('02', 'Link expired', `${ceIntro}${alertBanner('mail', 'That sign-in link has expired. Links last 15 minutes.', 'Send new')}${linksRow()}`, 'When an expired link is opened in this browser, the app opens here with this banner.'),
+    slice('03', 'Link already used', `${ceIntro}${alertBanner('mail', 'That link has already been used. Send a new one to sign in.', 'Send new')}${linksRow()}`, 'Each link works once. “Send new” sends to the same address, then shows Sent again.'),
+    slice('04', 'Offline', `${ceIntro}${alertBanner('cloudOff', 'You’re offline. Sending a new link needs a connection: connect, then try again.', '')}${linksRow()}`, 'Shown when Send it again is tapped offline. The link stays tappable.'),
+    slice('05', 'Couldn’t send', `${ceIntro}${alertBanner('alert', 'We couldn’t send the link. Try again in a moment.', 'Try again')}${linksRow()}`, 'Any other server or network error.'),
+    slice('', 'Rules', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>Reloading or relaunching reopens this screen with the stored address while the link is under 15 minutes old; after that the app opens on Sign in with the address filled in.</span><span>Sending again replaces the previous link.</span><span>No code field and no “code” wording anywhere until the email can carry one (P1-CodeStates).</span></div>`, ''),
+  ])}
+</div>`,
+};
+
 // ---------- #11 laptop sign-in ----------
 const lapHeader = `<header style="display: flex; justify-content: space-between; align-items: center; min-height: 64px; padding: 0 40px; border-bottom: 2px solid ${c('ink')};"><span style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em;">GritHouse</span>${L.helpBtnSimple()}</header>`;
 const lapSignedOut = (left, right, foot) => `<div style="display: flex; flex-direction: column; flex-grow: 1;">
@@ -204,9 +223,9 @@ const lapSignIn = {
 const lapCheckEmail = {
   file: 'L1-CheckEmail.dc.html', title: 'Check your email · laptop', w: 1280, h: 800, row: 7, expand: true,
   body: lapSignedOut(
-    `<a href="L1-SignIn.dc.html" style="min-height: 44px; width: fit-content; margin-left: -6px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: inherit; text-decoration: none;">${icon('chevL', 20, 2)}Sign in</a>${icon('mail', 48, 2)}${h1('Check your email', 64, 'letter-spacing: -0.045em;')}${p('We sent a sign-in link and a 6-digit code to <b>you@example.com</b>. Tap the link on this device, or type the code here.', 'font-size: 17px; max-width: 560px;')}`,
-    `${L.codeField('', { id: 'lce-code' })}${L.btnPrimary('Sign in', { href: 'L1-TodayEmpty.dc.html' })}<div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;">${L.btnText('Send it again')}${L.btnText('Use a different email', { href: 'L1-SignIn.dc.html' })}</div>`,
-    `${small('The link and the code last 15 minutes and work once.')}`),
+    `<a href="L1-SignIn.dc.html" style="min-height: 44px; width: fit-content; margin-left: -6px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: inherit; text-decoration: none;">${icon('chevL', 20, 2)}Sign in</a>${icon('mail', 48, 2)}${h1('Check your email', 64, 'letter-spacing: -0.045em;')}${p('We sent a sign-in link to <b>you@example.com</b>. Open the email on this device and tap the link.', 'font-size: 17px; max-width: 560px;')}`,
+    `${linkNote}${linksRow({ diff: 'L1-SignIn.dc.html' })}`,
+    `${small('The link lasts 15 minutes and works once.')}`),
 };
 
 // ---------- #16 sign-in code ----------
@@ -215,9 +234,9 @@ const signBtn = L.btnPrimary('Sign in', { ic: 'arrowR' });
 let codeN = 0;
 const code = (v, err) => L.codeField(v, { id: 'cs-' + (++codeN), err });
 const codeStates = {
-  file: 'P1-CodeStates.dc.html', title: 'Sign-in code: entry and errors', w: 1200, h: 1420, row: 8,
+  file: 'P1-CodeStates.dc.html', title: 'Sign-in code (later): entry and errors', w: 1200, h: 1420, row: 8,
   body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
-  ${wideHead('Sign-in code', 'Request #16. The email carries a link and a 6-digit code. The code is typed on Check your email (phone and laptop), on the device that asked. Field errors sit under the field; banners above the button, one at a time.')}
+  ${wideHead('Sign-in code', 'Not in M1 (request #17): ships unchanged once the sign-in email can carry a code (custom email sending). Request #16. The email carries a link and a 6-digit code. The code is typed on Check your email (phone and laptop), on the device that asked. Field errors sit under the field; banners above the button, one at a time.')}
   ${grid3([
     slice('01', 'Code entered', `${code('482913')}${signBtn}`, 'Paste and one-time-code autofill both fill the field. Strip spaces and dashes as they arrive (“482 913” → 482913). Sign in only on tap or Enter, never automatically.'),
     slice('02', 'Not all 6 digits', `${code('4829', 'Enter all 6 digits from the email.')}${signBtn}`, 'Checked when Sign in is tapped. Focus moves to the field.'),
@@ -233,7 +252,7 @@ const codeStates = {
 };
 
 const signInEmail = {
-  file: 'P1-SignInEmail.dc.html', title: 'Sign-in email', w: 640, h: 760, row: 8,
+  file: 'P1-SignInEmail.dc.html', title: 'Sign-in email (later, with code)', w: 640, h: 760, row: 8,
   body: `<div style="padding: 32px 40px; display: flex; flex-direction: column; gap: 16px; flex-grow: 1;">
   <div class="num" style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; border-bottom: 1px solid ${c('rule')}; padding-bottom: 12px;"><span><span style="color: ${c('muted')};">From</span> GritHouse</span><span><span style="color: ${c('muted')};">Subject</span> <b>GritHouse sign-in code: 482913</b></span></div>
   <div style="background: ${c('surface')}; border: 1px solid ${c('rule')}; padding: 32px; display: flex; flex-direction: column; gap: 20px;">
@@ -251,4 +270,4 @@ const signInEmail = {
 </div>`,
 };
 
-module.exports = [signInStates, help, lapHelp, syncStates, goalsEmpty, resultsEmpty, lapTodayEmpty, notBuilt, lapSignIn, lapCheckEmail, codeStates, signInEmail];
+module.exports = [signInStates, help, lapHelp, syncStates, goalsEmpty, resultsEmpty, lapTodayEmpty, notBuilt, lapSignIn, lapCheckEmail, checkEmailStates, codeStates, signInEmail];

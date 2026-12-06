@@ -57,6 +57,7 @@ for (const pg of PAGES) {
     maxW = Math.max(maxW, x - 80);
     const nid = `${pg.id}-r${rk}`;
     if (rt && !canvas.notes[nid]) canvas.notes[nid] = { x: 0, y: rowStartY - 300, text: rt, kind: 'title1', maxW: Math.max(x - 80, 1200), page: pg.id };
+    else if (rt) canvas.notes[nid].text = rt;
     y += rowH + 120;
   });
 }

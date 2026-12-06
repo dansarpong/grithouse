@@ -16,10 +16,11 @@ export interface HlcParts {
 }
 
 /**
- * How far ahead of this device's wall clock a received stamp may be. The database
- * refuses stamps more than 3 days ahead of the server, so this stays well inside that.
+ * How far ahead of this device's wall clock a stamp may be. The database refuses stamps
+ * more than 1 day ahead of the server; this is 3 days, never less, so a stamp the server
+ * accepted is never rejected here for ordinary clock skew between devices.
  */
-export const MAX_DRIFT_MS = 24 * 60 * 60 * 1000;
+export const MAX_DRIFT_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** A received stamp is further ahead of the wall clock than MAX_DRIFT_MS. Sync surfaces it. */
 export class HlcDriftError extends Error {
@@ -52,6 +53,11 @@ export function parseHlc(stamp: string): HlcParts {
   return { physical: parseInt(m[1]!, 16), counter: parseInt(m[2]!, 16), node: m[3]! };
 }
 
+/** The lowest stamp for a node: what default values carry so any real edit beats them. */
+export function minHlc(node: string): string {
+  return formatHlc({ physical: 0, counter: 0, node });
+}
+
 export function isHlc(value: string): boolean {
   return STAMP_RE.test(value);
 }
@@ -79,8 +85,9 @@ export class HybridLogicalClock {
     state?: HlcState,
     private readonly maxDriftMs: number = MAX_DRIFT_MS,
   ) {
-    this.physical = state?.physical ?? 0;
-    this.counter = state?.counter ?? 0;
+    const start = this.clamp(state ?? { physical: 0, counter: 0 });
+    this.physical = start.physical;
+    this.counter = start.counter;
   }
 
   /** State to persist so a restart can't issue a stamp lower than an earlier one. */
@@ -102,9 +109,11 @@ export class HybridLogicalClock {
 
   /**
    * Take on stored state if it is ahead of memory. Another tab may have advanced the
-   * persisted clock; call this inside the write transaction before stamping.
+   * persisted clock; call this inside the write transaction before stamping. State beyond
+   * wall + MAX_DRIFT_MS is clamped, since the server would refuse stamps that far ahead.
    */
-  adopt(state: HlcState): void {
+  adopt(stored: HlcState): void {
+    const state = this.clamp(stored);
     if (
       state.physical > this.physical ||
       (state.physical === this.physical && state.counter > this.counter)
@@ -139,6 +148,12 @@ export class HybridLogicalClock {
       this.counter = 0;
     }
     return this.current();
+  }
+
+  /** Stored state beyond wall + drift (a bad clock once, or damaged storage) is pulled back to the limit. */
+  private clamp(state: HlcState): HlcState {
+    const limit = this.wallClock() + this.maxDriftMs;
+    return state.physical > limit ? { physical: limit, counter: 0 } : state;
   }
 
   private tick(): void {

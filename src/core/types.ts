@@ -210,14 +210,22 @@ export interface ListItem extends MutableEnvelope {
   sort_order: SortOrder;
 }
 
-export type ActivityKind = 'task_completed' | 'journal_entry' | 'results_viewed' | 'goal_achieved';
+export type ActivityKind =
+  | 'task_completed'
+  | 'journal_entry'
+  | 'results_viewed'
+  | 'goal_achieved'
+  | 'quest_completed'
+  | 'achievement_unlocked';
 
 /**
  * Append-only record of an XP source that isn't a check-in. XP is derived from these
  * and never shrinks: reopening a task adds no event and removes none. `ref_id` names
- * what earned it (task id, goal id, the entry's local date, the week start), and
+ * what earned it (task id, goal id, the journal entry's id, the week start), and
  * (kind, ref_id) is unique, so two devices recording the same thing count once:
- * push with ignore-duplicates and dedupe on (kind, ref_id) when reading.
+ * push with `insert ... on conflict do nothing` and no conflict target (a duplicate
+ * (kind, ref_id) with a different id is a unique violation, which only a target-less
+ * clause absorbs), and dedupe on (kind, ref_id) when reading.
  */
 export interface ActivityEvent extends Envelope {
   kind: ActivityKind;

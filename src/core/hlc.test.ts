@@ -210,4 +210,20 @@ describe('HLC clock skew between devices', () => {
     expect(a.hlc.state).toEqual({ physical: 5_000, counter: 7 });
     expect(parseHlc(a.hlc.now())).toMatchObject({ physical: 5_000, counter: 8 });
   });
+
+  it('clamps stored state beyond wall plus the drift limit, on load and on adopt', () => {
+    const wall = 1_000;
+    const limit = wall + MAX_DRIFT_MS;
+    const loaded = new HybridLogicalClock(A, () => wall, { physical: limit + 5_000, counter: 9 });
+    expect(loaded.state).toEqual({ physical: limit, counter: 0 });
+    const a = clock(A, wall);
+    a.hlc.adopt({ physical: limit + 1, counter: 3 });
+    expect(a.hlc.state).toEqual({ physical: limit, counter: 0 });
+    a.hlc.adopt({ physical: limit - 1, counter: 3 });
+    expect(a.hlc.state.physical).toBe(limit);
+  });
+
+  it('tolerates at least the 1 day the server allows', () => {
+    expect(MAX_DRIFT_MS).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+  });
 });

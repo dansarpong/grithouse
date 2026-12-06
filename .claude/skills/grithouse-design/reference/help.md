@@ -16,9 +16,9 @@ The Help button opens one component with per-screen text: the **Help sheet** on 
 - **Why is there no password?** GritHouse emails you a sign-in link instead. Open the email on this device and tap the link. _Needs: sign-in_
 - **I opened the link on another device.** The link only works in the browser where you asked for it, and opening it elsewhere uses it up. Send a new link from the device you want to use. _Needs: sign-in_
 - **The email hasn't arrived.** Check your spam folder, then use “Send it again”. Each link lasts 15 minutes and works once. _Needs: sign-in_
+- **What do you store about me?** Only your email address. No name. _Needs: sign-in_
 
 Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers become: “GritHouse emails you a sign-in link and a 6-digit code instead. Tap the link, or type the code on the Check your email screen.” and “The link only works where you asked for it. Come back here and type the 6-digit code from the same email.”
-- **What do you store about me?** Only your email address. No name. _Needs: sign-in_
 
 ## Today · P1-Today, P1-TodayEmpty, L1-Today, L1-TodayEmpty
 

@@ -244,6 +244,7 @@ function toast(main, { xp = '+15 XP', undo = true } = {}) {
 
 // ---------- nav ----------
 const NAV_P1 = [['Today', 'home', 'P1-Today.dc.html'], ['Goals', 'flag', 'P1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']];
+const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'L1-Settings.dc.html']];
 const NAV_P2 = [['Today', 'home', 'P2-Today.dc.html'], ['Goals', 'flag', 'P1-Goals.dc.html'], ['Tasks', 'list', 'P2-Tasks.dc.html'], ['Journal', 'pen', 'P2-Journal.dc.html'], ['More', 'more', 'P2-More.dc.html']];
 function navPhone(active, items = NAV_P1) {
   const links = items.map(([t, ic, href]) => {
@@ -370,6 +371,10 @@ function sidebar(active, items, { sync = 'synced' } = {}) {
   </nav>`;
 }
 
+// ---------- laptop page head ----------
+const lapHead = (lbl, title, right = '') => `<div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px; gap: 16px; flex-wrap: wrap;"><div style="display: flex; flex-direction: column; gap: 4px;">${lbl}${h1(title, 56)}</div><div style="display: flex; align-items: center; gap: 16px;">${right}${helpBtnSimple()}</div></div>`;
+const backLink = (t, href) => `<a href="${href}" style="min-height: 44px; width: fit-content; margin-left: -6px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: inherit; text-decoration: none;">${icon('chevL', 20, 2)}${t}</a>`;
+
 // ---------- board wrapper ----------
 function wrap(b) {
   const page = !!b.expand;
@@ -422,6 +427,9 @@ function phone(inner, { nav = null, navItems = NAV_P1, gap = 16, pad = '0 20px 2
 }
 
 module.exports = {
+  SIDE_P1,
+  lapHead,
+  backLink,
   syncPanel,
   toastError,
   habitActions,

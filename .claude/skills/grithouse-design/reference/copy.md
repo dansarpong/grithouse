@@ -95,7 +95,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Recently deleted (`P1-DeletedStates`):
   - Empty: "Nothing deleted." / "Deleted items stay here for 30 days, on every device, then they’re gone for good."
   - Days: "N days left" · "1 day left" · "Last day"
-  - Restored toast: "<Habit> restored" / "Back on Today" or "Back in All habits, archived"
+  - Restored toast: "<Habit> restored" / "Back on Today" or "Back in All habits, archived" (no Undo)
   - Settings row: "Kept for 30 days" · right count or "None"
   - Delete failed: "This habit couldn’t be deleted on this device. Tap Delete habit to try again." · storage full: "This habit wasn’t deleted: this device is out of storage. Free up some space, then try again."
   - Undo on delete not saved: "<Habit> is still deleted" · "This device is out of storage. Free up some space, then restore it." or "That change wasn’t saved on this device." · action "Recently deleted"
@@ -123,6 +123,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Tick not saved (error toast): title "<Habit> wasn’t marked done" (untick: "<Habit> is still marked done"); past-day mode adds the day: "<Habit> wasn’t marked done for Thursday". Line, storage full: "This device is out of storage. Free up some space, then tap the box again." · other: "That change wasn’t saved on this device. Tap the box to try again."
   - Undo on the archive toast not saved: title "<Habit> is still archived" · line, storage full: "This device is out of storage. Free up some space, then unarchive it." · other: "That change wasn’t saved on this device." · action "All habits"
   - All habits footnote: "Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring it back."
+  - All habits, every habit archived (under the Active head, no count): "No active habits." / "Add one with +, or open an archived habit to bring it back."
   - Empty days: "Nothing due today." / "Your habits are set for other days." · "Nothing was scheduled on <Thursday>." / "Habits count only on their set days, and only from the day they were added."
 - Mood words: Rough, Low, Okay, Good, Great. Energy: Drained, Low, Steady, Good, High.
 - Level names (default, editable in M14): Starter (1–2), Regular (3–4), Steady (5–6), Consistent (7–9), Seasoned (10+).

@@ -54,7 +54,7 @@ const help = {
 const lapHelp = {
   file: 'L1-Help.dc.html', title: 'Help panel · laptop', w: 1280, h: 800, row: 5, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch; position: relative;">
-  ${L.sidebar('Today', [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']], { sync: 'savedDevice' })}
+  ${L.sidebar('Today', L.SIDE_P1, { sync: 'savedDevice' })}
   <main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; opacity: 0.45;">
     <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('Sunday 6 December', `color: ${c('muted')};`)}${h1('Today', 56)}</div></div>
   </main>
@@ -123,7 +123,7 @@ const resultsEmpty = {
 };
 
 // ---------- #7 laptop first run ----------
-const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']];
+const { SIDE_P1 } = L;
 const lapTodayEmpty = {
   file: 'L1-TodayEmpty.dc.html', title: 'Today · first run, laptop', w: 1280, h: 800, row: 6, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch;">

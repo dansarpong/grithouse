@@ -458,7 +458,7 @@ const deleted = {
 };
 
 // ---------------- Laptop ----------------
-const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']];
+const { SIDE_P1 } = L;
 const lapToday = {
   file: 'L1-Today.dc.html', title: 'Today · laptop', w: 1280, h: 900, row: 4, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch;">

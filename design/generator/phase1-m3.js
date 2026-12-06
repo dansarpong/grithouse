@@ -1,0 +1,65 @@
+// Answers to design requests #31–#35 (M3). Row 10 of the Phase 1 page.
+const L = require('./lib.js');
+const { c, icon, LABEL, h1, p, small, sectionHead } = L;
+
+const wideHead = (title, sub) => `<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; border-bottom: 2px solid ${c('ink')}; padding-bottom: 14px;">
+  ${h1(title, 48, 'letter-spacing: -0.04em;')}<span style="font-size: 14px; color: ${c('ink2')}; max-width: 560px; text-align: right; line-height: 1.45;">${sub}</span>
+</div>`;
+const slice = (n, title, inner, note) => `<div style="display: flex; flex-direction: column; gap: 10px; min-width: 0;">
+  <span style="${LABEL}"><span class="num">${n}</span> · ${title}</span>
+  <div style="border: 1px solid ${c('rule')}; padding: 16px; display: flex; flex-direction: column; gap: 14px;">${inner}</div>
+  ${note ? p(note, 'font-size: 13px;') : ''}
+</div>`;
+const grid3 = (cells) => `<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start;">${cells.join('')}</div>`;
+const rules = (items) => `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;">${items.map((s) => `<span>${s}</span>`).join('')}</div>`;
+const toast2 = (title, line) => L.toast(`<span style="font-size: 14px; font-weight: 700;">${title}</span><span class="num" style="font-size: 13px;">${line}</span>`, { xp: null });
+const rowsOf = (rows) => `<div style="display: flex; flex-direction: column;">${rows.map(([t, sub, right], i) => L.listRow(t, { sub, right, ic: 'sync', last: i === rows.length - 1 })).join('')}</div>`;
+
+// ---------- #31, #32, #33 sync ----------
+const syncEdge = {
+  file: 'P1-SyncEdgeStates.dc.html', title: 'Sync: first sync, retrying, not sent, signed out', w: 1200, h: 1640, row: 10,
+  body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
+  ${wideHead('Sync edge states', 'Requests #31, #32, #33. Nothing here is lost, so nothing alarms: the pill keeps telling the truth in its quiet words, and the sheet explains. Ink only, no buttons except where the user can act.')}
+  ${grid3([
+    slice('01', 'First sync on a new device', L.syncPanel('sync', 'Syncing', 'Copying everything from your account to this device for the first time. You can use the app meanwhile.', [['Last synced', 'Not yet']]), 'Pill “Syncing”, straight after sign-in. A fact with nothing to say is left out: no “Sending 0 changes”. Never synced reads “Not yet”.'),
+    slice('02', 'Server not answering, retrying', L.syncPanel('device', 'Saved on this phone', 'Everything is saved here. Your account isn’t answering right now, so GritHouse will try again on its own.', [['Waiting to sync', '3 changes'], ['Next try', 'In 2 min'], ['Last synced', 'Sat 5 Dec, 21:40']]), 'Pill stays “Saved on this phone”: true and calm. “Next try” follows the growing wait, relative (“In 30 s”, “In 2 min”).'),
+    slice('03', 'Clock more than a day off', L.syncPanel('device', 'Saved on this phone', 'This phone’s clock is more than a day off, so your account can’t take its changes yet. Set the date and time to automatic in the phone’s settings. Everything is saved here meanwhile.', [['Waiting to sync', '3 changes'], ['Last synced', 'Sat 5 Dec, 21:40']]), 'Only once re-stamping has failed. Sync retries by itself after the clock is fixed.'),
+    slice('04', 'Changes the server won’t take', L.syncPanel('cloud', 'Synced, except 2 changes', '2 changes couldn’t be sent to your account. They’re kept on this device and everything else is synced. This is almost always a fault on our side, and GritHouse tries them again after each update.', [['Not sent', '2 changes'], ['Last synced', 'Just now']]), 'Pill “Synced · 2 not sent”. No list and no retry: nothing the user does can fix it. When Feedback ships, add a Text link “Tell us” → P3-Feedback.'),
+    slice('05', 'Offline, nothing waiting', L.syncPanel('cloudOff', 'Offline', 'This device is offline. Anything you log is saved here and syncs the next time it’s online.', [['Last synced', 'Sat 5 Dec, 21:40']]), 'Pill just “Offline” when nothing waits. Never synced and offline: “Last synced · Not yet”, body “Your account will copy here the next time this device is online.”'),
+    slice('06', 'Signed out with changes waiting', `${L.banner('device', 'You were signed out. 3 changes are saved on this device and will sync after you sign in as <b>you@example.com</b>.')}${L.field('Email', 'you@example.com', { id: 'se-email', type: 'email' })}${L.btnPrimary('Email me a sign-in link', { ic: 'arrowR' })}`, 'On Sign in when the session ends with changes waiting. Information, not an error: role="status", device icon. The address is filled in.'),
+    slice('07', 'Settings › Sync row', rowsOf([['Sync', 'Saved on this phone', '2 min ago'], ['Sync', 'Syncing', 'Not yet'], ['Sync', 'Synced · 2 not sent', 'Just now'], ['Sync', 'Offline · 3 waiting', 'Sat 5 Dec, 21:40']]), 'Sub-line = the pill’s words; right = Last synced. The row opens the sync sheet (laptop: the side panel). The app never names other devices.'),
+    slice('', 'Rules', rules([
+      'New pill wordings: “Syncing” (first sync too), “Synced · N not sent”, and “Offline” alone when nothing waits.',
+      'No spinner, no blocking banner, no red, in every state.',
+      'Every “phone” reads “device” off phones.',
+      'Counts are changes. Times follow the Last synced rule.',
+    ]), ''),
+  ])}
+</div>`,
+};
+
+// ---------- #34, #35 recently deleted ----------
+const delRow = (n, s, r, last) => `<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; ${last ? '' : `border-bottom: 1px solid ${c('rule')};`}"><div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span class="num" style="font-size: 12px; color: ${c('muted')};">${s} · ${r}</span></div>${L.btnSecondary('Restore', { full: false, ic: 'restore', extra: 'min-height: 44px;' })}</div>`;
+const deletedStates = {
+  file: 'P1-DeletedStates.dc.html', title: 'Recently deleted: empty, restore, failures', w: 1200, h: 1200, row: 10,
+  body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
+  ${wideHead('Recently deleted states', 'Requests #34, #35. Delete is two deliberate steps (archive, then delete) and always restorable for 30 days. If the control that failed is still on screen, it is the retry; if it’s gone, the toast links to where the retry lives.')}
+  ${grid3([
+    slice('01', 'Nothing deleted', `<div style="display: flex; flex-direction: column; gap: 4px; padding: 14px 0; border-bottom: 1px solid ${c('rule')};"><span style="font-size: 16px; font-weight: 600;">Nothing deleted.</span><span style="font-size: 14px; color: ${c('muted')}; line-height: 1.4;">Deleted items stay here for 30 days, on every device, then they’re gone for good.</span></div>`, 'Replaces the intro line and the list. Plain text between rules, not dashed. The list reads from the device: no loading state.'),
+    slice('02', 'Days left', `<div style="display: flex; flex-direction: column;">${delRow('Meditate, 5 min', 'Habit · deleted Thu 3 Dec', '27 days left')}${delRow('Run 5k', 'Habit · deleted Sun 8 Nov', '1 day left')}${delRow('Cold shower', 'Habit · deleted Sat 7 Nov', 'Last day', true)}</div>`, '“N days left” from 48 hours; “1 day left” from 24 to 48 hours; “Last day” in the final 24. Counted from the deletion, even when it happened on another device and arrived by sync.'),
+    slice('03', 'Restored', `${toast2('Meditate, 5 min restored', 'Back on Today')}${toast2('Run 5k restored', 'Back in All habits, archived')}`, 'The row leaves the list; focus moves to the next Restore, or the heading if none is left. The habit returns exactly as it was, check-ins and schedule included. No Undo: deleting again is two taps away.'),
+    slice('04', 'Settings › Recently deleted row', `<div style="display: flex; flex-direction: column;">${L.listRow('Recently deleted', { sub: 'Kept for 30 days', ic: 'restore', right: '2' })}${L.listRow('Recently deleted', { sub: 'Kept for 30 days', ic: 'restore', right: 'None', last: true })}</div>`, 'Sub-line never changes; the right value is the count, or “None”. The row always opens the screen.'),
+    slice('05', 'Delete failed', `${L.banner('alert', 'This habit couldn’t be deleted on this device. Tap Delete habit to try again.')}<div style="display: flex; justify-content: center;">${L.btnText('Delete habit')}</div>`, 'In the archived habit’s editor, above “Delete habit”. Storage full: “This habit wasn’t deleted: this device is out of storage. Free up some space, then try again.”'),
+    slice('06', 'Undo on the delete toast failed', `${L.toastError('Meditate, 5 min is still deleted', 'This device is out of storage. Free up some space, then restore it.', { action: 'Recently deleted', href: 'P1-Deleted.dc.html' })}${L.toastError('Meditate, 5 min is still deleted', 'That change wasn’t saved on this device.', { action: 'Recently deleted', href: 'P1-Deleted.dc.html' })}`, 'The editor has closed, so the one action goes to Recently deleted. Stays until closed.'),
+    slice('07', 'Restore failed', L.toastError('Meditate, 5 min is still deleted', 'That change wasn’t saved on this device. Tap Restore to try again.'), 'Restore is still on screen, so it is the retry and the toast has no action. Storage full: “This device is out of storage. Free up some space, then tap Restore again.”'),
+    slice('', 'Rules', rules([
+      '“Delete habit” appears only in an archived habit’s editor (All habits › Archived). An active habit is archived first.',
+      'Delete toast: “<Habit> deleted” / “Restore it from Recently deleted within 30 days” + Undo.',
+      'Deletions from other devices appear after sync, counted from when they were deleted.',
+      'Goals join this list when they ship; until then it holds habits only.',
+    ]), ''),
+  ])}
+</div>`,
+};
+
+module.exports = [syncEdge, deletedStates];

@@ -65,10 +65,14 @@ Ticking runs the toast logic in `components.md`. Habits not scheduled today don'
 **P1-TickFailed**: Today after a tick that couldn't be saved: the box back to empty, the count unchanged, the error toast above the nav.
 **P1-TodayM2**: the end-of-list actions; the tick and target-hit toasts before goals exist; nothing due today; a past day with nothing scheduled.
 
+### M3 · Sync edge states, Recently deleted (design requests #31–#35)
+**P1-SyncEdgeStates**: first sync, server not answering ("Next try"), clock more than a day off, changes the server won't take ("Synced · N not sent"), offline with nothing waiting, signed out with changes waiting (info banner on Sign in, address filled in), and the Settings Sync row in each state.
+**P1-DeletedStates**: nothing deleted; "N days left" / "1 day left" / "Last day"; restored toasts (row leaves, habit returns exactly as it was); the Settings row; delete, Undo-on-delete and restore failures. "Delete habit" lives only in an archived habit's editor.
+
 ### M5–M6 · Game, results, settings
 **P1-LevelUp**: see Level-up screen in `components.md`.
 **P1-Results**: H1 "Last week" with date range and prev/next week buttons; ink summary block "A goal-consistent week · 3 of 4 linked habits hit their weekly target" + what moved which goal; table Habit / Days / Target (Hit with tick, or "N short" in muted, never red); Mood row of 7 squares (logged = ink with the value, missing = dashed "–") + a one-line note; footer "Reviewed on Sunday · +25 XP" + Export link. The goal-consistent summary is the plan's main metric for the user.
-**P1-Settings**: Game (Game layer switch, Celebrations, Haptics); Your data (Sync status, Export everything as JSON or CSV, Recently deleted, Week starts on); Account (email, Sign out); privacy line + version. Rows appear as their features ship: M1 Account; M3 Sync and Recently deleted; M5 Game; M6 Export and Week starts on. A section with no rows yet is left out (`P1-NotBuiltYet`).
+**P1-Settings**: Game (Game layer switch, Celebrations, Haptics); Your data (Sync: sub-line = the pill's words, right = Last synced, opens the sync sheet; Export everything as JSON or CSV; Recently deleted: "Kept for 30 days", right = count or "None"; Week starts on); Account (email, Sign out); privacy line + version. Rows appear as their features ship: M1 Account; M3 Sync and Recently deleted; M5 Game; M6 Export and Week starts on. A section with no rows yet is left out (`P1-NotBuiltYet`).
 **P1-Deleted**: Recently deleted list with the days left and Restore buttons; restoring brings back check-ins and links.
 
 ### Laptop

@@ -223,6 +223,14 @@ function levelFull(lv = 6, cur = 1240, max = 1500, name = 'Steady') {
 }
 
 // ---------- toast (tick feedback) ----------
+function syncPanel(ic, title, body, facts) {
+  return `<div role="dialog" aria-label="${title}" style="background: ${c('paper')}; border: 1px solid ${c('rule')}; border-top: 2px solid ${c('ink')}; padding: 8px 20px 24px; display: flex; flex-direction: column; gap: 14px;">
+  <div style="display: flex; justify-content: center; padding-top: 2px;"><span style="width: 40px; height: 4px; background: ${c('rule')};"></span></div>
+  <div style="display: flex; justify-content: space-between; align-items: center;"><div style="display: flex; align-items: center; gap: 10px;">${icon(ic, 22, 2)}${h2(title)}</div><button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; border: 0; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
+  ${p(body, 'font-size: 14px;')}
+  <div style="display: flex; flex-direction: column;">${facts.map(([a, b], i) => `<div class="num" style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; ${i < facts.length - 1 ? `border-bottom: 1px solid ${c('rule')};` : ''} font-size: 14px;"><span style="color: ${c('muted')};">${a}</span><span style="font-weight: 600; text-align: right;">${b}</span></div>`).join('')}</div>
+</div>`;
+}
 function toastError(title, line, { action = '', href = '#' } = {}) {
   return `<div role="alert" style="display: flex; align-items: flex-start; gap: 10px; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 4px 10px 14px; min-height: 56px; box-sizing: border-box;">${icon('alert', 18, 2, 'margin-top: 1px;')}<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 700;">${title}</span><span style="font-size: 13px; line-height: 1.35;">${line}</span></div>${action ? `<a href="${href}" style="min-height: 44px; margin-top: -8px; display: flex; align-items: center; padding: 0 4px; font-size: 14px; font-weight: 700; color: ${c('inv')}; text-underline-offset: 3px; white-space: nowrap;">${action}</a>` : ''}<button aria-label="Close" style="width: 44px; height: 44px; margin-top: -8px; border: 0; background: transparent; color: ${c('inv')}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${icon('x', 18, 2)}</button></div>`;
 }
@@ -414,6 +422,7 @@ function phone(inner, { nav = null, navItems = NAV_P1, gap = 16, pad = '0 20px 2
 }
 
 module.exports = {
+  syncPanel,
   toastError,
   habitActions,
   codeField,

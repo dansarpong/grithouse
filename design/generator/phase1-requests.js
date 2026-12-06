@@ -67,12 +67,7 @@ const lapHelp = {
 };
 
 // ---------- #5 sync sheet ----------
-const syncPanel = (ic, title, body, facts) => `<div role="dialog" aria-label="${title}" style="background: ${c('paper')}; border: 1px solid ${c('rule')}; border-top: 2px solid ${c('ink')}; padding: 8px 20px 24px; display: flex; flex-direction: column; gap: 14px;">
-  <div style="display: flex; justify-content: center; padding-top: 2px;"><span style="width: 40px; height: 4px; background: ${c('rule')};"></span></div>
-  <div style="display: flex; justify-content: space-between; align-items: center;"><div style="display: flex; align-items: center; gap: 10px;">${icon(ic, 22, 2)}${h2(title)}</div><button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; border: 0; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
-  ${p(body, 'font-size: 14px;')}
-  <div style="display: flex; flex-direction: column;">${facts.map(([a, b], i) => `<div class="num" style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; ${i < facts.length - 1 ? `border-bottom: 1px solid ${c('rule')};` : ''} font-size: 14px;"><span style="color: ${c('muted')};">${a}</span><span style="font-weight: 600; text-align: right;">${b}</span></div>`).join('')}</div>
-</div>`;
+const syncPanel = L.syncPanel;
 const syncStates = {
   file: 'P1-SyncStates.dc.html', title: 'Sync pill sheet', w: 1200, h: 1060, row: 5,
   body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">

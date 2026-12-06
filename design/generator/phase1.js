@@ -430,9 +430,9 @@ const settings = {
     </div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Your data')}
-      ${L.listRow('Sync', { sub: 'Phone and laptop · synced 2 min ago', ic: 'sync', chevron: false })}
+      ${L.listRow('Sync', { sub: 'Synced', right: '2 min ago', ic: 'sync', href: 'P1-SyncStates.dc.html' })}
       <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid ${c('rule')};"><span style="display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600;">${icon('download', 20, 2)}Export everything</span><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">${L.btnSecondary('JSON', { full: true })}${L.btnSecondary('CSV', { full: true })}</div></div>
-      ${L.listRow('Recently deleted', { sub: 'Restore within 30 days', ic: 'restore', right: '2', href: 'P1-Deleted.dc.html' })}
+      ${L.listRow('Recently deleted', { sub: 'Kept for 30 days', ic: 'restore', right: '2', href: 'P1-Deleted.dc.html' })}
       ${L.listRow('Week starts on', { ic: 'calendar', right: 'Monday', last: true })}
     </div>
     <div style="display: flex; flex-direction: column;">
@@ -505,4 +505,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'));
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'));

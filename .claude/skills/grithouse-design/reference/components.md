@@ -14,13 +14,17 @@ Icon (14px) + 12px muted text. Never animated beyond the sync icon rotating whil
 | State | Icon | Text |
 |---|---|---|
 | Saved locally, not yet synced | phone (laptop on non-phones) | Saved on this phone / device |
-| Syncing | sync | Syncing |
+| Syncing (also the first sync on a new device) | sync | Syncing |
 | Up to date | cloud | Synced |
+| Up to date, some changes refused by the server | cloud | Synced · N not sent |
 | Offline with pending changes | cloud-off | Offline · N waiting |
+| Offline, nothing waiting | cloud-off | Offline |
+
+Retrying after server errors, and a clock more than a day off, keep "Saved on this phone": the sheet explains (`P1-SyncEdgeStates`).
 It is a `<button>` (44px tall target, padding around the text) that opens the **Sync sheet** below. Offline is information, not an error.
 
 ## Sync sheet
-`P1-SyncStates`. A Bottom sheet on phone; on laptop the same right panel as Help. Grab bar, the state's icon (22px) + title (same words as the pill) + 44px close, one 14px paragraph, then a fact list (13 muted label left, 14/600 value right, 1px rules). No buttons: syncing is automatic. If the state changes while it's open, the content updates in place. Until sync exists (M1–M2) there is one state, "Saved on this phone", whose text says syncing arrives in a later update. Copy is in `copy.md`.
+`P1-SyncStates`. A Bottom sheet on phone; on laptop the same right panel as Help. Grab bar, the state's icon (22px) + title (same words as the pill) + 44px close, one 14px paragraph, then a fact list (13 muted label left, 14/600 value right, 1px rules). No buttons: syncing is automatic. If the state changes while it's open, the content updates in place. A fact with nothing to say is left out (no "Sending 0 changes"); never synced reads "Last synced · Not yet". Extra sheets for retrying, a wrong clock, refused changes and first sync are on `P1-SyncEdgeStates`. Until sync exists (M1–M2) there is one state, "Saved on this phone", whose text says syncing arrives in a later update. Copy is in `copy.md`.
 
 ## Help sheet and panel
 `P1-Help`, `L1-Help`. Phone: a Bottom sheet titled "Help · <Screen>" holding a `<dl>` of 2–4 questions (dt 15/700, dd 14 ink2, 12px padding, 1px rules), then a 12px muted note. Laptop: a right panel, `min(400px, 100%)` wide, full height, paper fill, 2px ink left edge, `role="dialog" aria-modal="false"`: the page behind stays usable. Title row has a 2px ink rule under it and a 44px close. Esc or close returns focus to the Help button. Text per screen is in `help.md`; it ships with the app so it works offline.

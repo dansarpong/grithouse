@@ -84,6 +84,22 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Subject: "GritHouse sign-in code: <code>" (digits ungrouped, so phones can offer it as autofill)
   - HTML: "Sign in to GritHouse" · "Tap the button on the device where you asked to sign in." · button "Sign in" · "Or type this code" · <code> · "Type it on the Check your email screen. Use it when this email opened on a different device or browser." · "The link and the code last 15 minutes and work once. If you didn’t ask to sign in, ignore this email: nothing happens." · "GritHouse · No ads, no trackers. Your data is never sold."
   - Plain text: the same lines in the same order, with the link written out on its own line after "Tap this link on the device where you asked to sign in:".
+- Sync edge states (`P1-SyncEdgeStates`):
+  - Pill: "Synced · N not sent" · "Offline" (nothing waiting)
+  - First sync (Syncing): "Copying everything from your account to this device for the first time. You can use the app meanwhile." · "Last synced · Not yet"
+  - Retrying (Saved on this phone): "Everything is saved here. Your account isn’t answering right now, so GritHouse will try again on its own." · facts "Waiting to sync", "Next try" ("In 2 min"), "Last synced"
+  - Clock off (Saved on this phone): "This phone’s clock is more than a day off, so your account can’t take its changes yet. Set the date and time to automatic in the phone’s settings. Everything is saved here meanwhile."
+  - Not sent (title "Synced, except N changes"): "N changes couldn’t be sent to your account. They’re kept on this device and everything else is synced. This is almost always a fault on our side, and GritHouse tries them again after each update." · fact "Not sent"
+  - Offline, nothing waiting: "This device is offline. Anything you log is saved here and syncs the next time it’s online." (never synced: "Your account will copy here the next time this device is online.")
+  - Signed out with changes waiting (Sign in banner): "You were signed out. N changes are saved on this device and will sync after you sign in as <address>."
+- Recently deleted (`P1-DeletedStates`):
+  - Empty: "Nothing deleted." / "Deleted items stay here for 30 days, on every device, then they’re gone for good."
+  - Days: "N days left" · "1 day left" · "Last day"
+  - Restored toast: "<Habit> restored" / "Back on Today" or "Back in All habits, archived"
+  - Settings row: "Kept for 30 days" · right count or "None"
+  - Delete failed: "This habit couldn’t be deleted on this device. Tap Delete habit to try again." · storage full: "This habit wasn’t deleted: this device is out of storage. Free up some space, then try again."
+  - Undo on delete not saved: "<Habit> is still deleted" · "This device is out of storage. Free up some space, then restore it." or "That change wasn’t saved on this device." · action "Recently deleted"
+  - Restore not saved: "<Habit> is still deleted" · "That change wasn’t saved on this device. Tap Restore to try again." or "This device is out of storage. Free up some space, then tap Restore again."
 - Sync sheet (`P1-SyncStates`), title = pill text:
   - Saved on this phone, before sync (M1–M2): "Everything you log is saved on this device and works offline. Syncing with your other devices arrives in a later update." · fact "This device"
   - Saved on this phone: "Everything you log is saved here first, so it’s instant and works offline. It copies to your account in the background." · facts "Waiting to sync", "Last synced"

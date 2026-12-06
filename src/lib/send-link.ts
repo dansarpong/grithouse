@@ -9,8 +9,27 @@ export interface OtpErrorLike {
 
 export const DEFAULT_WAIT_SECONDS = 60;
 
+const LOCAL_PART = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/;
+const DOMAIN_LABEL = /^[\p{L}\p{N}]([\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?$/u;
+
+/**
+ * The shape GoTrue accepts, so a malformed address gets the field error instead of a
+ * "sent" screen: one @, an ASCII local part of at most 64 characters with no leading,
+ * trailing or doubled dots, a dotted domain, and 254 characters in all.
+ */
 export function isValidEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  const email = value.trim();
+  const at = email.indexOf('@');
+  if (at < 1 || at !== email.lastIndexOf('@') || email.length > 254) return false;
+  const local = email.slice(0, at);
+  const labels = email.slice(at + 1).split('.');
+  return (
+    local.length <= 64 &&
+    LOCAL_PART.test(local) &&
+    labels.length >= 2 &&
+    labels.every((label) => DOMAIN_LABEL.test(label)) &&
+    !/^[0-9]+$/.test(labels[labels.length - 1]!)
+  );
 }
 
 /**

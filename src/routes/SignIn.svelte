@@ -6,6 +6,7 @@
   import Icon from '../components/Icon.svelte';
   import { auth } from '../lib/auth.svelte';
   import { LinkSender } from '../lib/link-sender.svelte';
+  import { OTHER_BROWSER } from '../lib/magic-link';
   import { formatWait, isValidEmail } from '../lib/send-link';
 
   let { onsent }: { onsent: (email: string) => void } = $props();
@@ -44,7 +45,13 @@
   }
 
   const showInvalid = $derived(invalid || sender.invalid);
-  const banner = $derived(auth.linkError && !sender.banner ? 'expired' : sender.banner);
+  const banner = $derived(
+    auth.linkError === OTHER_BROWSER
+      ? 'other-browser'
+      : auth.linkError && !sender.banner
+        ? 'expired'
+        : sender.banner,
+  );
 </script>
 
 <main class="auth">
@@ -52,70 +59,80 @@
     <span class="wordmark">GritHouse</span>
     <HelpButton />
   </div>
-  <div class="auth-intro">
-    <h1 class="title1" style="font-size: 44px;" tabindex="-1">Habits that move your goals.</h1>
-    <p class="body">Sign in with your email. No password to remember.</p>
-  </div>
-  <form class="auth-form" novalidate onsubmit={submit}>
-    <div class="field">
-      <label for="si-email">Email</label>
-      <input
-        id="si-email"
-        type="email"
-        name="email"
-        autocomplete="email"
-        placeholder="you@example.com"
-        aria-invalid={showInvalid ? 'true' : undefined}
-        aria-describedby={showInvalid ? 'si-email-err' : 'si-email-hint'}
-        bind:value={email}
-        bind:this={input}
-        oninput={edited}
-      />
-      {#if showInvalid}
-        <FieldError id="si-email-err" text="Enter a full email address, like name@example.com." />
-      {:else}
-        <span class="hint" id="si-email-hint">
-          Pasting is fine. Only your email is stored, no name.
-        </span>
-      {/if}
+  <div class="auth-cols">
+    <div class="auth-intro">
+      <h1 class="title1 signin-h1" tabindex="-1">Habits that move your goals.</h1>
+      <p class="body">Sign in with your email. No password to remember.</p>
     </div>
-    {#if banner === 'offline'}
-      <AlertBanner
-        icon="cloud-off"
-        text="You’re offline. Sign-in needs a connection: connect, then send again."
-      />
-    {:else if banner === 'rate'}
-      <AlertBanner icon="mail" text="Too many links asked for. You can send another in a minute." />
-    {:else if banner === 'failed'}
-      <AlertBanner
-        icon="alert"
-        text="We couldn’t send the link. Try again in a moment."
-        action="Try again"
-        onaction={send}
-      />
-    {:else if banner === 'expired'}
-      <AlertBanner
-        icon="mail"
-        text="That sign-in link has expired. Links last 15 minutes."
-        action="Send new"
-        onaction={sendNew}
-      />
-    {/if}
-    {#if sender.waiting}
-      <button class="btn btn-waiting" type="button" aria-disabled="true">
-        <span>Send again in {formatWait(sender.waitLeft)}</span>
-      </button>
-    {:else}
-      <button class="btn btn-primary" type="submit" aria-busy={sender.sending}>
-        {#if sender.sending}
-          <span>Sending link…</span><Icon name="sync" class="spin" />
+    <form class="auth-form" novalidate onsubmit={submit}>
+      <div class="field">
+        <label for="si-email">Email</label>
+        <input
+          id="si-email"
+          type="email"
+          name="email"
+          autocomplete="email"
+          placeholder="you@example.com"
+          aria-invalid={showInvalid ? 'true' : undefined}
+          aria-describedby={showInvalid ? 'si-email-err' : 'si-email-hint'}
+          bind:value={email}
+          bind:this={input}
+          oninput={edited}
+        />
+        {#if showInvalid}
+          <FieldError id="si-email-err" text="Enter a full email address, like name@example.com." />
         {:else}
-          <span>Email me a sign-in link</span><Icon name="arrow-right" stroke={2.5} />
+          <span class="hint" id="si-email-hint">
+            Pasting is fine. Only your email is stored, no name.
+          </span>
         {/if}
-      </button>
-    {/if}
-    <span class="sr-only" role="status">{sender.waitEnded ? 'Email me a sign-in link' : ''}</span>
-  </form>
+      </div>
+      {#if banner === 'offline'}
+        <AlertBanner
+          icon="cloud-off"
+          text="You’re offline. Sign-in needs a connection: connect, then send again."
+        />
+      {:else if banner === 'rate'}
+        <AlertBanner
+          icon="mail"
+          text="Too many links asked for. You can send another in a minute."
+        />
+      {:else if banner === 'failed'}
+        <AlertBanner
+          icon="alert"
+          text="We couldn’t send the link. Try again in a moment."
+          action="Try again"
+          onaction={send}
+        />
+      {:else if banner === 'other-browser'}
+        <AlertBanner
+          icon="alert"
+          text="This link only works where you asked for it. Go back there and type the 6-digit code from the email."
+        />
+      {:else if banner === 'expired'}
+        <AlertBanner
+          icon="mail"
+          text="That sign-in link has expired. Links last 15 minutes."
+          action="Send new"
+          onaction={sendNew}
+        />
+      {/if}
+      {#if sender.waiting}
+        <button class="btn btn-waiting" type="button" aria-disabled="true">
+          <span>Send again in {formatWait(sender.waitLeft)}</span>
+        </button>
+      {:else}
+        <button class="btn btn-primary" type="submit" aria-busy={sender.sending}>
+          {#if sender.sending}
+            <span>Sending link…</span><Icon name="sync" class="spin" />
+          {:else}
+            <span>Email me a sign-in link</span><Icon name="arrow-right" stroke={2.5} />
+          {/if}
+        </button>
+      {/if}
+      <span class="sr-only" role="status">{sender.waitEnded ? 'Email me a sign-in link' : ''}</span>
+    </form>
+  </div>
   <div class="privacy">
     <Icon name="shield" />
     <span>

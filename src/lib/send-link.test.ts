@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyOtpError, formatWait, isValidEmail } from './send-link';
-import { deviceLabel } from './device-label';
+import { deviceLabel, isPhone } from './device-label';
 
 describe('email validation', () => {
   it('wants a full address', () => {
@@ -10,6 +10,33 @@ describe('email validation', () => {
     expect(isValidEmail('you@')).toBe(false);
     expect(isValidEmail('you example@x.com')).toBe(false);
     expect(isValidEmail('')).toBe(false);
+  });
+
+  it('follows GoTrue: no leading, trailing or doubled dots, ASCII local part, length limits', () => {
+    for (const bad of [
+      '.me@example.com',
+      'me.@example.com',
+      'me..you@example.com',
+      'me@example..com',
+      'me@.example.com',
+      'me@example.com.',
+      'mé@example.com',
+      'a@b@example.com',
+      'me@-example.com',
+      'me@example.123',
+      `${'a'.repeat(65)}@example.com`,
+      `me@${'a'.repeat(250)}.com`,
+    ]) {
+      expect(isValidEmail(bad), bad).toBe(false);
+    }
+    for (const good of [
+      'first.last+tag@example.co.uk',
+      `${'a'.repeat(64)}@example.com`,
+      "o'brien@example.org",
+      'me@bücher.de',
+    ]) {
+      expect(isValidEmail(good), good).toBe(true);
+    }
   });
 });
 
@@ -47,19 +74,29 @@ describe('send failures', () => {
 
 describe('device label', () => {
   it('names the device kind and browser', () => {
-    expect(
-      deviceLabel(
-        'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit Chrome/120 Mobile Safari/537',
-      ),
-    ).toBe('Phone · Chrome');
-    expect(deviceLabel('Mozilla/5.0 (Macintosh) AppleWebKit Version/17 Safari/605')).toBe(
+    const pixel =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit Chrome/120 Mobile Safari/537';
+    expect(deviceLabel(pixel, isPhone({ userAgent: pixel }))).toBe('Phone · Chrome');
+    expect(deviceLabel('Mozilla/5.0 (Macintosh) AppleWebKit Version/17 Safari/605', false)).toBe(
       'Laptop · Safari',
     );
-    expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537 Edg/120')).toBe(
+    expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537 Edg/120', false)).toBe(
       'Laptop · Edge',
     );
-    expect(deviceLabel('Mozilla/5.0 (X11; Linux) Gecko/20100101 Firefox/120')).toBe(
+    expect(deviceLabel('Mozilla/5.0 (X11; Linux) Gecko/20100101 Firefox/120', false)).toBe(
       'Laptop · Firefox',
     );
+  });
+
+  it('tells a phone from a tablet or computer, preferring the browser flag', () => {
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148';
+    const ipad = 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) Mobile/15E148 Safari/604';
+    const androidTablet = 'Mozilla/5.0 (Linux; Android 14; SM-X900) AppleWebKit Chrome/120 Safari';
+    expect(isPhone({ userAgent: iphone })).toBe(true);
+    expect(isPhone({ userAgent: androidTablet })).toBe(false);
+    expect(isPhone({ userAgent: 'Mozilla/5.0 (Macintosh) Safari/605' })).toBe(false);
+    expect(isPhone({ userAgent: iphone, userAgentData: { mobile: false } })).toBe(false);
+    expect(isPhone({ userAgent: 'Desktop', userAgentData: { mobile: true } })).toBe(true);
+    expect(isPhone({ userAgent: ipad })).toBe(false);
   });
 });

@@ -1,9 +1,16 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { clearIdentity, readIdentity, writeIdentity, type Identity } from './identity';
-import { authErrorCode } from './magic-link';
+import { authErrorCode, hasLinkCode, OTHER_BROWSER } from './magic-link';
 import { classifyOtpError, isSilentDecline, type SendFailure } from './send-link';
-import { supabase } from './supabase';
-import { readPendingEmail, writePendingEmail, clearPendingEmail } from './pending-email';
+import { landedSearch, supabase } from './supabase';
+import { recordSend, secondsUntilNextSend } from './send-rate';
+import { classifyVerifyError, normaliseCode, type CodeFailure } from './verify-code';
+import {
+  readPendingEmail,
+  readPendingSentAt,
+  writePendingEmail,
+  clearPendingEmail,
+} from './pending-email';
 
 type Status = 'loading' | 'signed-out' | 'signed-in';
 
@@ -17,6 +24,7 @@ class Auth {
 
   async init(): Promise<void> {
     this.linkError = authErrorCode(location.hash) ?? authErrorCode(location.search);
+    const linkCode = !this.linkError && hasLinkCode(landedSearch);
     if (this.linkError) history.replaceState(null, '', location.pathname);
 
     const cached = readIdentity();
@@ -33,8 +41,14 @@ class Auth {
       .getSession()
       .catch(() => ({ data: { session: null }, error: { name: 'AuthRetryableFetchError' } }));
     const networkFailure = error?.name === 'AuthRetryableFetchError';
+    // The client has tried the exchange by now; the address is cleaned up either way.
+    if (linkCode) history.replaceState(null, '', location.pathname);
     if (data.session) {
       this.setUser(data.session);
+    } else if (linkCode && !cached) {
+      // The link carried a code this browser can't exchange: it didn't ask for it.
+      this.linkError = OTHER_BROWSER;
+      this.status = 'signed-out';
     } else if (!cached || (navigator.onLine && !networkFailure)) {
       clearIdentity();
       this.identity = null;
@@ -68,6 +82,8 @@ class Auth {
     email: string,
   ): Promise<{ ok: true } | { ok: false; kind: SendFailure; waitSeconds: number }> {
     if (!navigator.onLine) return { ok: false, kind: 'offline', waitSeconds: 0 };
+    const wait = secondsUntilNextSend(email);
+    if (wait > 0) return { ok: false, kind: 'rate', waitSeconds: wait };
     const { error } = await supabase.auth
       .signInWithOtp({
         email,
@@ -75,11 +91,30 @@ class Auth {
       })
       .catch((e: unknown) => ({ error: { name: 'AuthRetryableFetchError', message: String(e) } }));
     if (!error || isSilentDecline(error)) {
+      recordSend(email);
       writePendingEmail(email);
       this.pendingEmail = email;
       return { ok: true };
     }
     return { ok: false, ...classifyOtpError(error, navigator.onLine) };
+  }
+
+  /**
+   * Sign in with the 6-digit code from the email, on any device. Success arrives through
+   * onAuthStateChange like a followed link.
+   */
+  async verifyCode(
+    email: string,
+    code: string,
+  ): Promise<{ ok: true } | { ok: false; kind: CodeFailure }> {
+    const token = normaliseCode(code);
+    if (!token) return { ok: false, kind: 'wrong' };
+    if (!navigator.onLine) return { ok: false, kind: 'offline' };
+    const { error } = await supabase.auth
+      .verifyOtp({ email, token, type: 'email' })
+      .catch((e: unknown) => ({ error: { name: 'AuthRetryableFetchError', message: String(e) } }));
+    if (!error) return { ok: true };
+    return { ok: false, kind: classifyVerifyError(error, navigator.onLine, readPendingSentAt()) };
   }
 
   forgetPendingEmail(): void {

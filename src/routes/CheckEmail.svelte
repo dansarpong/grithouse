@@ -5,52 +5,54 @@
   import HelpButton from '../components/HelpButton.svelte';
   import Icon from '../components/Icon.svelte';
   import { auth } from '../lib/auth.svelte';
+  import { CodeEntry } from '../lib/code-entry.svelte';
   import { LinkSender } from '../lib/link-sender.svelte';
-  import { checkPastedLink } from '../lib/magic-link';
-  import { supabaseUrl } from '../lib/supabase';
+  import { formatWait } from '../lib/send-link';
 
   let { email, onback }: { email: string; onback: () => void } = $props();
 
   const sender = new LinkSender();
-  onDestroy(() => sender.destroy());
+  const entry = new CodeEntry();
+  onDestroy(() => {
+    sender.destroy();
+    entry.destroy();
+  });
 
-  let pasted = $state('');
-  let invalid = $state(false);
   let input: HTMLInputElement | undefined = $state();
 
-  function follow(e: SubmitEvent) {
+  async function submit(e: SubmitEvent) {
     e.preventDefault();
-    const origins = [location.origin];
-    try {
-      origins.push(new URL(supabaseUrl).origin);
-    } catch {
-      /* no Supabase URL configured */
-    }
-    const result = checkPastedLink(pasted, origins);
-    if (result.kind === 'follow') {
-      location.assign(result.url);
-    } else {
-      invalid = true;
-      input?.focus();
-    }
+    if ((await entry.submit(email)) === 'field-error') input?.focus();
   }
 
-  function edited() {
-    invalid = false;
+  function edited(e: Event) {
+    const field = e.currentTarget as HTMLInputElement;
+    entry.set(field.value);
+    field.value = entry.code;
     sender.clearBanner();
     if (auth.linkError) auth.linkError = null;
   }
 
   async function again() {
-    if (await sender.send(email)) auth.linkError = null;
+    if (await sender.send(email)) {
+      auth.linkError = null;
+      entry.clearBanner();
+    }
   }
 
-  const banner = $derived(auth.linkError && !sender.banner ? 'expired' : sender.banner);
+  const banner = $derived(
+    entry.banner
+      ? `code-${entry.banner}`
+      : auth.linkError && !sender.banner
+        ? 'expired'
+        : sender.banner,
+  );
+  const invalid = $derived(entry.error !== null);
 </script>
 
 <main class="auth">
   <div class="topbar">
-    <div class="topbar-left">
+    <div class="topbar-left phone-only">
       <button
         class="help"
         type="button"
@@ -62,79 +64,133 @@
       </button>
       <span class="label">Sign in</span>
     </div>
+    <span class="wordmark laptop-only">GritHouse</span>
     <div class="topbar-right"><HelpButton /></div>
   </div>
-  <div class="auth-intro tight">
-    <Icon name="mail" size={40} />
-    <h1 class="title1" tabindex="-1">Check your email</h1>
-    <p class="body">
-      We sent a sign-in link to <b>{email}</b>. Open it on this device and you’re in.
-    </p>
-  </div>
-  <form class="auth-form" style="padding-top: 12px; gap: 12px;" novalidate onsubmit={follow}>
-    <div class="field">
-      <label for="ce-link">Or paste the link here</label>
-      <input
-        id="ce-link"
-        type="text"
-        placeholder="https://…"
-        aria-invalid={invalid ? 'true' : undefined}
-        aria-describedby={invalid ? 'ce-link-err' : 'ce-link-hint'}
-        bind:value={pasted}
-        bind:this={input}
-        oninput={edited}
-      />
-      {#if invalid}
-        <FieldError
-          id="ce-link-err"
-          text="That isn’t a GritHouse sign-in link. Copy the whole link from the email."
-        />
-      {:else}
-        <span class="hint" id="ce-link-hint">Handy if the email opened on another device.</span>
-      {/if}
+  <div class="auth-cols">
+    <div class="auth-intro tight">
+      <a
+        class="back-link laptop-only"
+        href="/"
+        onclick={(e) => {
+          e.preventDefault();
+          onback();
+        }}
+      >
+        <Icon name="back" size={20} />Sign in
+      </a>
+      <Icon name="mail" size={40} class="mail-icon" />
+      <h1 class="title1" tabindex="-1">Check your email</h1>
+      <p class="body">
+        We sent a sign-in link and a 6-digit code to <b>{email}</b>. Tap the link on this device, or
+        type the code here.
+      </p>
     </div>
-    {#if banner === 'offline'}
-      <AlertBanner
-        icon="cloud-off"
-        text="You’re offline. Sign-in needs a connection: connect, then send again."
-      />
-    {:else if banner === 'rate'}
-      <AlertBanner icon="mail" text="Too many links asked for. You can send another in a minute." />
-    {:else if banner === 'failed'}
-      <AlertBanner
-        icon="alert"
-        text="We couldn’t send the link. Try again in a moment."
-        action="Try again"
-        onaction={again}
-      />
-    {:else if banner === 'expired'}
-      <AlertBanner
-        icon="mail"
-        text="That sign-in link has expired. Links last 15 minutes."
-        action="Send new"
-        onaction={again}
-      />
-    {/if}
-    <button class="btn btn-primary" type="submit">
-      <span>Sign in</span><Icon name="arrow-right" stroke={2.5} />
-    </button>
-  </form>
-  <div class="link-row">
-    <button class="btn-text" type="button" aria-busy={sender.sending} onclick={again}>
-      {sender.sending ? 'Sending link…' : 'Send it again'}
-    </button>
-    <button
-      class="btn-text"
-      type="button"
-      onclick={() => {
-        auth.forgetPendingEmail();
-        onback();
-      }}
-    >
-      Use a different email
-    </button>
+    <div class="auth-side">
+      <form class="auth-form" novalidate onsubmit={submit}>
+        {#if banner === 'code-offline'}
+          <AlertBanner
+            icon="cloud-off"
+            text="You’re offline. Signing in needs a connection: connect, then try again."
+          />
+        {:else if banner === 'code-rate'}
+          <AlertBanner
+            icon="alert"
+            text="Too many wrong codes. You can try again in a few minutes."
+          />
+        {:else if banner === 'code-expired'}
+          <AlertBanner
+            icon="mail"
+            text="That code has expired. Codes last 15 minutes."
+            action="Send new"
+            onaction={again}
+          />
+        {:else if banner === 'offline'}
+          <AlertBanner
+            icon="cloud-off"
+            text="You’re offline. Sign-in needs a connection: connect, then send again."
+          />
+        {:else if banner === 'rate'}
+          <AlertBanner
+            icon="mail"
+            text="Too many links asked for. You can send another in a minute."
+          />
+        {:else if banner === 'failed'}
+          <AlertBanner
+            icon="alert"
+            text="We couldn’t send the link. Try again in a moment."
+            action="Try again"
+            onaction={again}
+          />
+        {:else if banner === 'expired'}
+          <AlertBanner
+            icon="mail"
+            text="That sign-in link has expired. Links last 15 minutes."
+            action="Send new"
+            onaction={again}
+          />
+        {/if}
+        <div class="field">
+          <label for="ce-code">6-digit code</label>
+          <input
+            id="ce-code"
+            class="code num"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="7"
+            placeholder="······"
+            aria-invalid={invalid ? 'true' : undefined}
+            aria-describedby={invalid ? 'ce-code-err' : 'ce-code-hint'}
+            value={entry.code}
+            bind:this={input}
+            oninput={edited}
+          />
+          {#if entry.error === 'short'}
+            <FieldError id="ce-code-err" text="Enter all 6 digits from the email." />
+          {:else if entry.error === 'wrong'}
+            <FieldError
+              id="ce-code-err"
+              text="That code doesn’t match. Use the code from the newest email."
+            />
+          {:else}
+            <span class="hint" id="ce-code-hint">
+              From the same email. Use it if the link opened somewhere else.
+            </span>
+          {/if}
+        </div>
+        {#if entry.waiting}
+          <button class="btn btn-waiting" type="button" aria-disabled="true">
+            <span>Try again in {formatWait(entry.waitLeft)}</span>
+          </button>
+        {:else}
+          <button class="btn btn-primary" type="submit" aria-busy={entry.busy}>
+            {#if entry.busy}
+              <span>Signing in…</span><Icon name="sync" class="spin" />
+            {:else}
+              <span>Sign in</span><Icon name="arrow-right" stroke={2.5} />
+            {/if}
+          </button>
+        {/if}
+      </form>
+      <div class="link-row">
+        <button class="btn-text" type="button" aria-busy={sender.sending} onclick={again}>
+          {sender.sending ? 'Sending link…' : 'Send it again'}
+        </button>
+        <button
+          class="btn-text"
+          type="button"
+          onclick={() => {
+            auth.forgetPendingEmail();
+            onback();
+          }}
+        >
+          Use a different email
+        </button>
+      </div>
+    </div>
   </div>
-  <div style="margin-top: auto;">
-    <span class="tip">The link expires after 15 minutes. Nothing else to remember.</span>
+  <div class="auth-foot">
+    <span class="tip">The link and the code last 15 minutes and work once.</span>
   </div>
 </main>

@@ -288,13 +288,16 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Sign-in mail (sign-ups are off, so an existing user always gets magic_link): the link
+      // for the browser that asked and the 6-digit code for any other device (P1-SignInEmail).
+      // The hosted project needs this subject and this file pasted into Authentication > Emails
+      // > Magic link; the CLI only applies them locally.
+      "template": {
+        "magic_link": {
+          "subject": "GritHouse sign-in code: {{ .Token }}",
+          "content_path": "./supabase/templates/magic_link.html",
+        },
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

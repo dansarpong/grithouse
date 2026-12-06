@@ -1,0 +1,70 @@
+import { Dexie, type EntityTable } from 'dexie';
+import type { EntityMap, TableName } from '../core';
+
+export type OutboxOp = 'put' | 'delete';
+
+/**
+ * One pending change to push. The row itself is read from its table at push
+ * time (so repeated edits collapse into the latest state); `fields` says which
+ * fields this write touched, for per-field last-writer-wins.
+ */
+export interface OutboxEntry {
+  seq?: number;
+  table: TableName;
+  record_id: string;
+  op: OutboxOp;
+  fields: string[];
+  hlc: string;
+  created_at: string;
+  attempts: number;
+  last_error: string | null;
+}
+
+/** Device-local key/value: device id, HLC state, pull cursors. Never synced. */
+export interface MetaEntry {
+  key: string;
+  value: unknown;
+}
+
+type Tables = { [K in TableName]: EntityTable<EntityMap[K], 'id'> };
+
+export type GritDb = Dexie &
+  Tables & {
+    outbox: EntityTable<OutboxEntry, 'seq'>;
+    meta: EntityTable<MetaEntry, 'key'>;
+  };
+
+/**
+ * `deleted_at` is indexed so the index holds only tombstones (Dexie leaves null
+ * out of an index), which makes the 30-day purge a cheap range scan.
+ * `updated_hlc` is indexed on every table for push/pull ordering.
+ */
+export const SCHEMA_V1: Record<TableName | 'outbox' | 'meta', string> = {
+  user_settings: 'id, updated_hlc, deleted_at',
+  area: 'id, updated_hlc, deleted_at, sort_order',
+  goal: 'id, updated_hlc, deleted_at, status, area_id',
+  habit: 'id, updated_hlc, deleted_at, area_id, sort_order',
+  habit_schedule: 'id, updated_hlc, deleted_at, [habit_id+effective_from]',
+  habit_goal_link: 'id, updated_hlc, deleted_at, habit_id, goal_id',
+  checkin: 'id, updated_hlc, deleted_at, local_date, [habit_id+local_date]',
+  mood_checkin: 'id, updated_hlc, deleted_at, local_date',
+  journal_entry: 'id, updated_hlc, deleted_at, local_date, *tags, conflict_of',
+  freeze_event: 'id, updated_hlc, deleted_at, local_date',
+  game_switch_event: 'id, updated_hlc, deleted_at',
+  task: 'id, updated_hlc, deleted_at, due_on, project_id, goal_id, status',
+  project: 'id, updated_hlc, deleted_at, goal_id',
+  list_item: 'id, updated_hlc, deleted_at, [list+status]',
+  outbox: '++seq, table, record_id, [table+record_id]',
+  meta: 'key',
+};
+
+export function createDb(name: string): GritDb {
+  const db = new Dexie(name) as GritDb;
+  db.version(1).stores(SCHEMA_V1);
+  return db;
+}
+
+/** One database per account on this device, so accounts never mix. */
+export function dbNameFor(userId: string): string {
+  return `grithouse-${userId}`;
+}

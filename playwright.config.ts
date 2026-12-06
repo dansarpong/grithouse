@@ -27,6 +27,8 @@ export default defineConfig({
     {
       name: 'laptop',
       testIgnore: /email-code/,
+      // Layout, nav and axe per screen only: the laptop run is tagged, the phone run covers the rest.
+      grep: /@laptop/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
     {

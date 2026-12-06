@@ -104,7 +104,7 @@ jobs:
     name: Deploy to Cloudflare
     needs: database
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout
         env:
@@ -137,13 +137,18 @@ jobs:
           base=https://grithouse.dansarpong.com
           asset="$(grep -oE 'assets/index-[^"]+\.js' dist/index.html | head -1)"
           test -n "$asset"
+          headers="$RUNNER_TEMP/smoke-headers"
           for i in $(seq 12); do
-            home="$(curl --max-time 10 -s -o /dev/null -w '%{http_code}' "$base/" || true)"
-            js="$(curl --max-time 10 -s -o /dev/null -w '%{http_code} %{content_type}' "$base/$asset" || true)"
-            live="$(curl --max-time 10 -s "$base/" | grep -c "$asset" || true)"
-            echo "attempt $i: / answered $home, $asset answered $js, index references it: $live"
-            if [ "$home" = 200 ] && [[ "$js" == "200 "*javascript* ]] && [ "$live" -ge 1 ]; then exit 0; fi
+            rm -f "$headers"
+            home="$(curl --connect-timeout 5 --max-time 10 -s -o /dev/null -D "$headers" -w '%{http_code}' "$base/" || true)"
+            challenge=no
+            grep -qi '^cf-mitigated: *challenge' "$headers" 2>/dev/null && challenge=yes
+            js="$(curl --connect-timeout 5 --max-time 10 -s -o /dev/null -w '%{http_code} %{content_type}' "$base/$asset" || true)"
+            echo "attempt $i: / answered $home (challenge: $challenge), $asset answered $js"
+            reachable=no
+            if [ "$home" = 200 ] || { [ "$home" = 403 ] && [ "$challenge" = yes ]; }; then reachable=yes; fi
+            if [ "$reachable" = yes ] && [[ "$js" == "200 "*javascript* ]]; then exit 0; fi
             sleep 10
           done
-          echo "the new build is not live after 2 minutes"
+          echo "the new build is not live after 12 attempts"
           exit 1

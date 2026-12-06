@@ -95,7 +95,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Recently deleted (`P1-DeletedStates`):
   - Footnote (phone and laptop): "Restoring brings back its check-ins and schedule too." Once goal links ship: "Restoring brings back its check-ins, schedule and goal links too."
   - Empty: "Nothing deleted." / "Deleted items stay here for 30 days, on every device, then they’re gone for good."
-  - Days: "N days left" · "1 day left" · "Last day"
+  - Days: "N days left" · "1 day left" · "Last day". Counted down to the purge (30 days after the delete reached the account, or 30 from now while it hasn’t synced), never from the deletion; "Last day" holds until the row leaves, never 0 or negative. The meta date ("deleted Thu 3 Dec") is the day it was deleted.
   - Restored toast: "<Habit> restored" / "Back on Today" or "Back in All habits, archived" (no Undo)
   - Settings row: "Kept for 30 days" · right count or "None"
   - Delete failed: "This habit couldn’t be deleted on this device. Tap Delete habit to try again." · storage full: "This habit wasn’t deleted: this device is out of storage. Free up some space, then try again."

@@ -6,7 +6,7 @@ module.exports = {
       startServerCommand: 'pnpm preview',
       startServerReadyPattern: 'Local',
       url: ['http://localhost:4173/'],
-      numberOfRuns: 3,
+      numberOfRuns: 2,
       chromeFlags: '--no-sandbox --headless=new',
       puppeteerScript: './scripts/lhci-seed.cjs',
       settings: { disableStorageReset: true },

@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+dist
+coverage
+.claude
+design
+docs/plan.pdf
+supabase/.temp
+supabase/.branches
+.lighthouseci
+playwright-report
+test-results

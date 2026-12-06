@@ -483,12 +483,10 @@ export class SyncEngine {
       );
       if (this.stopped) return false;
       // The server already holds a dropped id's source under another id: the pull brings that one,
-      // and this copy would only count twice.
-      await markPushed(
-        this.db,
-        groups,
-        result?.dropped.length ? { table, ids: result.dropped } : null,
-      );
+      // and this copy would only count twice. Only ids from this batch are ever dropped locally.
+      const sent = new Set(items.map((i) => i.row.id));
+      const dropped = (result?.dropped ?? []).filter((id) => sent.has(id));
+      await markPushed(this.db, groups, dropped.length ? { table, ids: dropped } : null);
       return false;
     } catch (e) {
       if (!(e instanceof RemoteError) || this.stopped) throw e;

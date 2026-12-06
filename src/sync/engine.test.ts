@@ -357,6 +357,34 @@ describe('append-only pushes', () => {
   });
 });
 
+describe('append-only pushes: what the server says to drop', () => {
+  it('drops only ids that were in the batch just sent', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const event = (ref: string) =>
+      appendRecord(a.db, a.ctx, 'activity_event', () =>
+        createAppendOnly<ActivityEvent>(a.ctx, {
+          kind: 'task_completed',
+          local_date: TODAY,
+          ref_id: ref,
+        }),
+      );
+    const kept = await event('task-1');
+    await sync(a);
+    const next = await event('task-2');
+    const push = a.remote.push.bind(a.remote);
+    a.remote.push = async (table, rows) => {
+      await push(table, rows);
+      return { dropped: [kept.id] };
+    };
+    // No pull: a wrongly dropped row would not come straight back from the server.
+    await a.engine.syncNow({ pull: false });
+    expect(a.remote.pullCalls).toBe(1);
+    expect(await a.db.activity_event.get(kept.id)).toBeDefined();
+    expect(await a.db.activity_event.get(next.id)).toBeDefined();
+  });
+});
+
 describe('a pass that is blocked', () => {
   async function blockedDevice() {
     const server = new FakeServer();

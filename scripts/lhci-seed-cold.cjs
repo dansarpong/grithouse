@@ -1,18 +1,7 @@
-// Same signed-in session as lhci-seed.cjs, but with the service worker, its caches and the HTTP
-// cache gone, so Lighthouse measures a first visit that nothing has warmed.
-const seed = require('./lhci-seed.cjs');
+// A first visit that nothing has warmed. LHCI uses one browser for all runs of a URL and calls
+// this once, so the session is seeded from a file on the same origin that isn't the app:
+// loading the app here would register its service worker and precache it, and Lighthouse
+// would then measure a repeat visit. The cold config runs once for the same reason.
+const seedSession = require('./lhci-session.cjs');
 
-module.exports = async (browser, context) => {
-  await seed(browser, context);
-  const page = await browser.newPage();
-  await page.goto(context.url, { waitUntil: 'domcontentloaded' });
-  await page.evaluate(async () => {
-    for (const registration of await navigator.serviceWorker.getRegistrations()) {
-      await registration.unregister();
-    }
-    for (const key of await caches.keys()) await caches.delete(key);
-  });
-  const cdp = await page.createCDPSession();
-  await cdp.send('Network.clearBrowserCache');
-  await page.close();
-};
+module.exports = (browser, context) => seedSession(browser, new URL('/icon.svg', context.url).href);

@@ -17,8 +17,6 @@ const signIn = {
     <div style="display: flex; flex-direction: column; gap: 14px; padding-top: 16px;">
       ${L.field('Email', '', { id: 'si-email', type: 'email', placeholder: 'you@example.com', hint: 'Pasting is fine. Only your email is stored, no name.' })}
       ${L.btnPrimary('Email me a sign-in link', { href: 'P1-CheckEmail.dc.html' })}
-      <div style="display: flex; align-items: center; gap: 12px; color: ${c('muted')}; font-size: 13px;"><span style="flex-grow: 1; height: 1px; background: ${c('rule')};"></span>or<span style="flex-grow: 1; height: 1px; background: ${c('rule')};"></span></div>
-      ${L.btnSecondary('Use a passkey', { ic: 'key' })}
     </div>
     <div style="margin-top: auto; display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid ${c('rule')}; padding-top: 14px;">${icon('shield', 18, 2)}${small('No ads, no trackers. Your data is never sold. Everything you log is saved on this device first and works offline.')}</div>
   `, { pad: '0 20px 28px' }),
@@ -31,14 +29,11 @@ const checkEmail = {
     <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 32px;">
       ${icon('mail', 40, 2)}
       ${h1('Check your email', 40)}
-      ${p('We sent a sign-in link to <b>you@example.com</b>. Open it on this device and you’re in.')}
+      ${p('We sent a sign-in link to <b>you@example.com</b>. Open the email on this device and tap the link.')}
     </div>
-    <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 12px;">
-      ${L.field('Or paste the link here', '', { id: 'ce-link', placeholder: 'https://…', hint: 'Handy if the email opened on another device.' })}
-      ${L.btnPrimary('Sign in', { href: 'P1-TodayEmpty.dc.html' })}
-    </div>
+    <div style="display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid ${c('rule')}; border-bottom: 1px solid ${c('rule')}; padding: 14px 0;">${icon('alert', 18, 2, 'flex-shrink: 0; margin-top: 1px;')}${p('The link only works in this browser, where you asked for it. Opened anywhere else, it’s used up and you’ll need a new one.', 'font-size: 14px;')}</div>
     <div style="display: flex; justify-content: space-between; padding-top: 4px;">${L.btnText('Send it again')}${L.btnText('Use a different email', { href: 'P1-SignIn.dc.html' })}</div>
-    <div style="margin-top: auto;">${small('The link expires after 15 minutes. Nothing else to remember.')}</div>
+    <div style="margin-top: auto;">${small('The link lasts 15 minutes and works once.')}</div>
   `, { pad: '0 20px 28px' }),
 };
 
@@ -374,7 +369,7 @@ const goalEditor = {
 // ---------------- Game, results, settings ----------------
 const levelUp = {
   file: 'P1-LevelUp.dc.html', title: 'Level up', w: 390, h: 844, row: 3,
-  body: `<div role="dialog" aria-modal="true" aria-label="Level 7 reached" style="flex-grow: 1; background: ${c('signal')}; color: ${c('onSignal')}; padding: 0 20px 28px; display: flex; flex-direction: column; gap: 16px;">
+  body: `<div role="dialog" aria-modal="true" aria-label="Level 7 reached" data-surface="signal" style="flex-grow: 1; background: ${c('signal')}; color: ${c('onSignal')}; padding: 0 20px 28px; display: flex; flex-direction: column; gap: 16px;">
     <div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 2px solid ${c('onSignal')};">${label('Level up')}<button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; border: 0; background: transparent; color: ${c('onSignal')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
     <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 40px;">
       <span class="num" style="font-size: 200px; font-weight: 800; letter-spacing: -0.06em; line-height: 0.8;">7</span>
@@ -508,4 +503,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals];
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'));

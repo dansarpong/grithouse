@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in to GritHouse</title>
+  </head>
+  <body style="margin: 0; padding: 0; background: #f4f2ee">
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      style="background: #f4f2ee"
+    >
+      <tr>
+        <td align="center" style="padding: 32px 16px">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            style="
+              max-width: 560px;
+              background: #fbfaf7;
+              border: 1px solid #c9c5bd;
+              font-family:
+                system-ui,
+                -apple-system,
+                'Segoe UI',
+                Roboto,
+                'Helvetica Neue',
+                Arial,
+                sans-serif;
+              color: #111111;
+            "
+          >
+            <tr>
+              <td style="padding: 32px 32px 0">
+                <div
+                  style="
+                    font-size: 20px;
+                    font-weight: 800;
+                    letter-spacing: -0.02em;
+                    border-bottom: 2px solid #111111;
+                    padding-bottom: 10px;
+                  "
+                >
+                  GritHouse
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 20px 32px 0">
+                <h1
+                  style="
+                    margin: 0 0 10px;
+                    font-size: 32px;
+                    font-weight: 800;
+                    letter-spacing: -0.03em;
+                    line-height: 1.02;
+                  "
+                >
+                  Sign in to GritHouse
+                </h1>
+                <p style="margin: 0; font-size: 15px; line-height: 1.45; color: #3d3d3d">
+                  Tap the button on the device where you asked to sign in.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 20px 32px 0">
+                <a
+                  href="{{ .ConfirmationURL }}"
+                  style="
+                    display: inline-block;
+                    background: #111111;
+                    color: #f4f2ee;
+                    font-size: 15px;
+                    font-weight: 700;
+                    text-decoration: none;
+                    padding: 16px 32px;
+                  "
+                  >Sign in</a
+                >
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 20px 32px 0">
+                <div style="border-top: 1px solid #c9c5bd; padding-top: 20px">
+                  <div
+                    style="
+                      font-size: 11px;
+                      font-weight: 600;
+                      letter-spacing: 0.12em;
+                      text-transform: uppercase;
+                      margin-bottom: 8px;
+                    "
+                  >
+                    Or type this code
+                  </div>
+                  <div
+                    style="
+                      font-size: 44px;
+                      font-weight: 800;
+                      letter-spacing: 0.12em;
+                      line-height: 1.1;
+                    "
+                  >
+                    {{ .Token }}
+                  </div>
+                  <p style="margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: #3d3d3d">
+                    Type it on the Check your email screen. Use it when this email opened on a
+                    different device or browser.
+                  </p>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 20px 32px 0">
+                <div
+                  style="
+                    border-top: 1px solid #c9c5bd;
+                    padding-top: 16px;
+                    font-size: 13px;
+                    line-height: 1.4;
+                    color: #5e5e5e;
+                  "
+                >
+                  The link and the code last 15 minutes and work once. If you didn’t ask to sign in,
+                  ignore this email: nothing happens.
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 20px 32px 32px">
+                <div style="font-size: 13px; line-height: 1.4; color: #5e5e5e">
+                  GritHouse · No ads, no trackers. Your data is never sold.
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

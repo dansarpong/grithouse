@@ -7,7 +7,7 @@ const swatch = (name, tok, use) => `<div style="display: flex; flex-direction: c
 </div>`;
 
 const principle = (n, t, d) => `<div style="display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-top: 1px solid ${c('rule')};">
-  <span class="num" style="font-size: 12px; font-weight: 700; color: ${c('signal')};">${n}</span>
+  <span class="num" style="font-size: 12px; font-weight: 700; color: ${c('ink')};">${n}</span>
   <span style="font-size: 17px; font-weight: 700; letter-spacing: -0.01em;">${t}</span>
   ${p(d, 'font-size: 14px;')}
 </div>`;
@@ -88,8 +88,8 @@ const main = {
       <div style="display: flex; flex-direction: column; gap: 10px;">
         ${sectionHead('Targets & focus')}
         <div style="display: flex; align-items: center; gap: 16px;">
-          <div style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; box-sizing: border-box; outline: 3px solid ${c('signal')}; outline-offset: 3px;"></div>
-          ${p('44 × 44 for check-ins and main buttons (plan, above WCAG’s 24). Focus: 3px outline in signal, 3px offset. Bottom nav never covers the focused item: <code>scroll-padding-bottom</code> = nav height.', 'font-size: 13px;')}
+          <div style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; box-sizing: border-box; outline: 3px solid ${c('ink')}; outline-offset: 3px;"></div>
+          ${p('44 × 44 for check-ins and main buttons (plan, above WCAG’s 24). Focus: 3px ink outline, 3px offset (on-signal colour on the level-up screen). Never signal. Bottom nav never covers the focused item: <code>scroll-padding-bottom</code> = nav height.', 'font-size: 13px;')}
         </div>
       </div>
     </div>
@@ -136,7 +136,7 @@ const components = {
   </div>
 
   <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px;">
-    ${cell('Check-in box', `<div style="display: flex; gap: 16px; align-items: center;">${L.checkBox(false, 'Read')} ${L.checkBox(true, 'Read')}<div style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; box-sizing: border-box; outline: 3px solid ${c('signal')}; outline-offset: 3px;"></div></div>${L.small('Empty · Done · Focused. 44px, 2px ink. Done adds the word “Done” in the row.')}`)}
+    ${cell('Check-in box', `<div style="display: flex; gap: 16px; align-items: center;">${L.checkBox(false, 'Read')} ${L.checkBox(true, 'Read')}<div style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; box-sizing: border-box; outline: 3px solid ${c('ink')}; outline-offset: 3px;"></div></div>${L.small('Empty · Done · Focused. 44px, 2px ink. Done adds the word “Done” in the row.')}`)}
     ${cell('Quantity stepper (M11)', `<div style="display: flex; align-items: center; border: 2px solid ${c('ink')}; width: fit-content;"><button aria-label="Remove one glass" style="width: 44px; height: 44px; border: 0; border-right: 2px solid ${c('ink')}; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('minus', 18, 2.5)}</button><span class="num" style="min-width: 76px; text-align: center; font-size: 15px; font-weight: 700;">5 / 8</span><button aria-label="Add one glass" style="width: 44px; height: 44px; border: 0; border-left: 2px solid ${c('ink')}; background: ${c('ink')}; color: ${c('inv')}; display: flex; align-items: center; justify-content: center;">${icon('plus', 18, 2.5)}</button></div>${L.small('Replaces the box for quantity habits. Long-press + to type a number.')}`)}
     ${cell('Goal line', `<div style="width: 240px;">${L.goalLine({ name: 'Get fit by March', cur: 20, total: 48, hot: true })}</div>${L.small('Arrow + goal + count, 3px bar. Signal fill only on the row just ticked.')}`)}
     ${cell('Goal status', `<div style="display: flex; gap: 8px; flex-wrap: wrap;">${L.statusTag('Not started')}${L.statusTag('In progress')}${L.statusTag('Achieved')}${L.statusTag('Dropped')}</div>${L.small('Outline, ink, signal fill, dashed. The word carries the meaning.')}`)}

@@ -11,3 +11,7 @@ test-results/
 .wrangler/
 supabase/.temp/
 .claude/settings.local.json
+.lighthouseci/
+dev-dist/
+.lighthouseci-cold/
+dist-code/

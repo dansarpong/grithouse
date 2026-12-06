@@ -6,6 +6,10 @@ module.exports = {
     2: 'M2, M4 · Habits and goals',
     3: 'M5–M6 · Game, results, settings',
     4: 'Laptop · same app, wider',
+    5: 'M1 · sign-in states, help, sync (requests #1, #2, #5)',
+    6: 'M1 · empty states, features not built yet (#3, #4, #7, #8)',
+    7: 'M1 · sign in on laptop, Check your email link-only (#11, #17)',
+    8: 'Later · sign-in code, once the email can carry it (#16)',
   },
   phase2: {
     0: 'M7–M10 · Today grows: tasks, areas, freezes',

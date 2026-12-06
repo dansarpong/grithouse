@@ -29,6 +29,7 @@ const THEME_JS = `
 
 const ICONS = {
   check: '<path d="M4 12l5 5L20 6"></path>',
+  alert: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path>',
   plus: '<path d="M12 5v14M5 12h14"></path>',
   minus: '<path d="M5 12h14"></path>',
   arrowR: '<path d="M5 12h14M13 6l6 6-6 6"></path>',
@@ -41,6 +42,7 @@ const ICONS = {
   help: '<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"></path><path d="M12 17.5v.5"></path>',
   link: '<path d="M10 14l4-4"></path><path d="M8.5 11.5l-2 2a3 3 0 0 0 4 4l2-2"></path><path d="M15.5 12.5l2-2a3 3 0 0 0-4-4l-2 2"></path>',
   device: '<path d="M7 3h10v18H7z"></path><path d="M11 18h2"></path>',
+  laptop: '<path d="M5 5h14v10H5z"></path><path d="M2 19h20"></path>',
   cloud: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"></path>',
   cloudOff: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"></path><path d="M4 4l16 16"></path>',
   sync: '<path d="M20 11a8 8 0 0 0-14-4L4 9"></path><path d="M4 4v5h5"></path><path d="M4 13a8 8 0 0 0 14 4l2-2"></path><path d="M20 20v-5h-5"></path>',
@@ -93,6 +95,7 @@ const label = (t, extra = '') => `<span style="${LABEL} ${extra}">${t}</span>`;
 function syncPill(state = 'saved') {
   const map = {
     saved: ['device', 'Saved on this phone'],
+    savedDevice: ['laptop', 'Saved on this device'],
     synced: ['cloud', 'Synced'],
     syncing: ['sync', 'Syncing'],
     offline: ['cloudOff', 'Offline · 3 waiting'],
@@ -234,7 +237,7 @@ const NAV_P2 = [['Today', 'home', 'P2-Today.dc.html'], ['Goals', 'flag', 'P1-Goa
 function navPhone(active, items = NAV_P1) {
   const links = items.map(([t, ic, href]) => {
     const on = t === active;
-    return `<a href="${href}" ${on ? 'aria-current="page"' : ''} style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px; font-size: 11px; font-weight: ${on ? 700 : 500}; text-decoration: none; color: ${on ? c('ink') : c('muted')}; ${on ? `box-shadow: inset 0 3px 0 ${c('signal')};` : ''}">${icon(ic, 20, on ? 2.4 : 2)}${t}</a>`;
+    return `<a href="${href}" ${on ? 'aria-current="page"' : ''} style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px; font-size: 11px; font-weight: ${on ? 700 : 500}; text-decoration: none; color: ${on ? c('ink') : c('muted')}; ${on ? `box-shadow: inset 0 3px 0 ${c('ink')};` : ''}">${icon(ic, 20, on ? 2.4 : 2)}${t}</a>`;
   });
   return `<nav aria-label="Main" style="margin-top: auto; display: grid; grid-template-columns: repeat(${items.length}, minmax(0, 1fr)); border-top: 2px solid ${c('ink')}; background: ${c('paper')};">${links.join('')}</nav>`;
 }
@@ -303,6 +306,27 @@ function banner(ic, t, { action = '', href = '#', tone = 'plain' } = {}) {
   const st = tone === 'signal' ? `background: ${c('signal')}; color: ${c('onSignal')}; border: 2px solid ${c('signal')};` : `border: 2px solid ${c('ink')}; color: ${c('ink')};`;
   return `<div style="display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; min-height: 52px; box-sizing: border-box; ${st}">${icon(ic, 18, 2)}<span style="flex-grow: 1; font-size: 14px; font-weight: 500; line-height: 1.35;">${t}</span>${action ? `<a href="${href}" style="min-height: 44px; display: flex; align-items: center; padding: 0 8px; font-size: 14px; font-weight: 700; color: inherit;">${action}</a>` : ''}</div>`;
 }
+// Not-built-yet note: replaces a main action whose feature ships in a later milestone.
+function pending(t) {
+  return `<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px dashed ${c('muted')}; color: ${c('muted')};">${icon('calendar', 18, 2)}<span style="font-size: 14px; line-height: 1.4;">${t}</span></div>`;
+}
+// Inline field error (never red): icon + message under the field.
+function codeField(value, { id = 'code', err = '', hint = 'From the same email. Use it if the link opened somewhere else.' } = {}) {
+  const desc = err ? `${id}-err` : `${id}-hint`;
+  return `<div style="display: flex; flex-direction: column; gap: 6px;">
+    <label for="${id}" style="font-size: 13px; font-weight: 600;">6-digit code</label>
+    <input id="${id}" class="num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" value="${value}" placeholder="······" aria-describedby="${desc}" ${err ? 'aria-invalid="true"' : ''} style="min-height: 56px; box-sizing: border-box; border: ${err ? 3 : 2}px solid ${c('ink')}; background: ${c('surface')}; color: ${c('ink')}; padding: 0 ${err ? 13 : 14}px; font-size: 28px; font-weight: 700; letter-spacing: 0.3em; border-radius: 0;">
+    ${err ? `<span id="${id}-err" style="display: flex; gap: 6px; align-items: flex-start; font-size: 13px; font-weight: 600; line-height: 1.35;">${icon('alert', 16, 2, 'margin-top: 1px;')}${err}</span>` : `<span id="${id}-hint" style="font-size: 12px; color: ${c('muted')}; line-height: 1.35;">${hint}</span>`}
+  </div>`;
+}
+function fieldError(lbl, value, msg, { id, type = 'text' } = {}) {
+  return `<div style="display: flex; flex-direction: column; gap: 6px;">
+    <label for="${id}" style="font-size: 13px; font-weight: 600;">${lbl}</label>
+    <input id="${id}" type="${type}" value="${value}" aria-invalid="true" aria-describedby="${id}-err" style="min-height: 48px; box-sizing: border-box; border: 3px solid ${c('ink')}; background: ${c('surface')}; color: ${c('ink')}; padding: 0 11px; font-size: 16px; border-radius: 0;">
+    <span id="${id}-err" style="display: flex; gap: 6px; align-items: flex-start; font-size: 13px; font-weight: 600; line-height: 1.35;">${icon('alert', 16, 2, 'margin-top: 1px;')}${msg}</span>
+  </div>`;
+}
+
 // A dimmed screen with a bottom sheet.
 function sheetScreen(title, body, { h = 844, behind = '', closeLabel = 'Close' } = {}) {
   return `<div style="position: relative; flex-grow: 1; display: flex; flex-direction: column;">
@@ -317,7 +341,7 @@ function sheetScreen(title, body, { h = 844, behind = '', closeLabel = 'Close' }
 }
 
 // ---------- laptop sidebar ----------
-function sidebar(active, items) {
+function sidebar(active, items, { sync = 'synced' } = {}) {
   const links = items.map(([t, ic, href]) => {
     const on = t === active;
     return `<a href="${href}" ${on ? 'aria-current="page"' : ''} style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 14px; font-weight: ${on ? 700 : 500}; color: ${on ? c('inv') : c('ink')}; background: ${on ? c('ink') : 'transparent'};">${icon(ic, 18, 2)}${t}</a>`;
@@ -325,7 +349,7 @@ function sidebar(active, items) {
   return `<nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; min-width: 200px; box-sizing: border-box; border-right: 2px solid ${c('ink')}; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px;">
     <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 12px 16px; margin-bottom: 8px; border-bottom: 2px solid ${c('ink')};"><span style="font-size: 18px; font-weight: 800; letter-spacing: -0.02em;">GritHouse</span></div>
     ${links.join('')}
-    <div style="margin-top: auto; padding: 16px 12px 0; display: flex; flex-direction: column; gap: 10px;">${syncPill('synced')}</div>
+    <div style="margin-top: auto; padding: 16px 12px 0; display: flex; flex-direction: column; gap: 10px;">${syncPill(sync)}</div>
   </nav>`;
 }
 
@@ -381,8 +405,9 @@ function phone(inner, { nav = null, navItems = NAV_P1, gap = 16, pad = '0 20px 2
 }
 
 module.exports = {
+  codeField,
   FONT, THEMES, ACCENTS, c, icon, ICONS, LABEL, label, syncPill, helpBtnSimple, topBar, h1, h2, p, small, sectionHead, bar,
   checkBox, goalLine, unlinkedChip, habitRow, weekStrip, MOODS, moodRow, levelSubtle, levelFull, toast, NAV_P1, NAV_P2,
   navPhone, btnPrimary, btnSecondary, btnText, field, toggle, segmented, listRow, statusTag, ring, banner, sheetScreen,
-  sidebar, wrap, phone,
+  sidebar, wrap, phone, pending, fieldError,
 };

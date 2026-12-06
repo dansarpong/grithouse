@@ -5,9 +5,9 @@ description: GritHouse's design system and screen specs. Use before building or 
 
 # GritHouse design
 
-The design is decided. Build what is drawn and specified here; don't pick between alternatives or invent new looks. If something you need isn't covered, request it (see the end of this file) and build the rest meanwhile.
+The design is decided. Build what is drawn and specified here; don't pick between alternatives or invent new looks. If a screen, state or component you need isn't covered, request it (see the end of this file) and don't build that UI until the request is Done.
 
-**Design canvas** (source of truth, 53 boards on 4 pages): https://claude.ai/artifact/DVdWBVEd7nPGF7gPqbz2dS
+**Design canvas** (source of truth, 66 boards on 4 pages): https://claude.ai/artifact/DVdWBVEd7nPGF7gPqbz2dS
 Link to a board: `…/DVdWBVEd7nPGF7gPqbz2dS#artboard-<Board>`, e.g. `#artboard-P1-Today`.
 For exact markup and values, read a board's source with the claude-artifacts `read_file` tool: slug `652cfc3e-4641-4935-b6eb-3307f157a36d`, path `project/<Board>.dc.html`. Colours there are written as `{{c.<token>}}` holes, which map 1:1 to `--gh-<token>` in `tokens.css`.
 
@@ -17,6 +17,7 @@ For exact markup and values, read a board's source with the claude-artifacts `re
 - `reference/components.md`: each component's anatomy, sizes, states, aria and behaviour.
 - `reference/screens.md`: every screen by milestone, with its board, contents, rules and links.
 - `reference/copy.md`: voice rules and the exact strings to use.
+- `reference/help.md`: the Help text for each screen.
 
 ## The look in one paragraph
 
@@ -26,11 +27,12 @@ Swiss grid: warm paper ground, black ink text, one signal colour (red #C8290F), 
 
 1. **Goals are the hero.** Every linked habit row shows its goal line (`→ Goal name · 19/48` + 3px bar). An unlinked habit shows the dashed "Not counting towards anything" chip with **Link to goal**. Every tick raises a toast saying what it moved.
 2. **Forgiving.** No streak counters, no resets, no "missed" states in red. Progress reads "3 of 4 this week". Past days are loggable for 7 days via the week strip. Absence is greeted with Welcome back, not a warning.
-3. **Signal colour is scarce.** Use it only for progress moments: the level line, the bar of the row just ticked, a weekly target just hit, a 100% area ring, the selected day's mini bar, XP figures, the Sunday review banner, the level-up screen. Never for errors, misses, destructive actions or plain buttons. At most one or two signal marks per screen.
+3. **Signal colour is scarce.** Use it only for progress moments, and only these: the level line and level card, the bar of the row just ticked, a weekly target just hit, a 100% area ring, the selected day's mini bar, the current week's bar in charts, XP figures, the Achieved goal tag, the Sunday review banner, the level-up screen. Everything else is ink: navigation state (active tab, current sidebar item), focus rings, numbering, links, selection, errors, misses, destructive actions and buttons. At most one or two signal marks per screen.
 4. **State never relies on colour.** Done = ink-filled box + tick + the word "Done". Selected = ink fill + `aria-pressed`. Errors = ink border + icon + words + a fix.
 5. **The game is quiet feedback, set by the user.** Settings › Game is Off, Subtle or Full; **Subtle is the default** and what every screen is drawn in. Subtle = a 3px level line under the Today title, an XP chip in the tick toast, and the level-up screen. Off removes the level line and XP chips; nothing else changes. Full (M14) swaps the line for the level card, shows XP on a row after its tick and puts the week's quest on Today. M5 ships a plain on/off switch (on = Subtle); M14 replaces it with the three options. All three are on the `States` board; Full is also on `P2-TodayFull`. XP is never shown going down.
-6. **Instant.** A tap updates the UI in under 100 ms from local state; sync status is a quiet pill in the top bar, never a spinner or a blocking banner.
+6. **Instant.** A tap updates the UI in under 100 ms from local state; sync status is a quiet pill in the top bar, never a spinner or a blocking banner. Tapping the pill opens the sync sheet (`P1-SyncStates`).
 7. **Accessible as drawn.** 44×44 targets for check-ins, icon buttons, nav items and steppers. Real `<button>`, `<a href>`, `<input>`+`<label>`. Every reorder (drag) has up/down buttons. Help sits top-right on every screen. Works at 320 px wide and 200% text. Screen-reader name for a habit: "Exercise, done today, 3 of 4 this week". Reduced motion turns all motion into instant state changes.
+8. **Not built means not shown.** Rows, links and nav items for features that haven't shipped are left out, never greyed out or inert. An empty state whose main action isn't built keeps its heading and text and swaps the button for the dashed pending note ("Adding habits arrives in a later update."). Never name milestones in the UI. See `P1-NotBuiltYet`.
 
 ## Layout
 
@@ -42,4 +44,4 @@ Swiss grid: warm paper ground, black ink text, one signal colour (red #C8290F), 
 
 ## Requesting a design
 
-When a screen, state or component you need isn't on the canvas or in these files, add a request to `docs/design-requests.md` using the template at the top of that file. The designer watches that file, adds boards to the canvas and updates this skill. Until then, build from the closest existing pattern and mark the spot with a `TODO(design-request #n)` comment.
+When a screen, state or component you need isn't on the canvas or in these files, add a request to `docs/design-requests.md` using the template at the top of that file. The designer watches that file, adds boards to the canvas, updates this skill and marks the request Done with board links. Until it is Done, don't build that UI: no stand-in from the closest pattern and no placeholder styling. Leave the feature out (rule 8) and carry on with non-UI work (data, sync, logic, tests). Read the designer's `> Designer:` notes under the request; they are part of the spec.

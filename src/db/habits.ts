@@ -20,6 +20,7 @@ import {
   type ScheduleInput,
 } from '../core';
 import type { GritDb } from './schema';
+import { mayBePurgedOnServer } from './sync';
 import { appendRecord, writeRecord } from './write';
 
 export interface HabitInput {
@@ -216,6 +217,7 @@ export async function restoreHabit(
   db: GritDb,
   ctx: RecordContext,
   habitId: string,
+  now: () => number = Date.now,
 ): Promise<Habit | null> {
   return db.transaction('rw', [...HABIT_TABLES(db), db.checkin], async () => {
     const current = await db.habit.get(habitId);
@@ -224,8 +226,9 @@ export async function restoreHabit(
       record: setDeleted(ctx, current, null),
       fields: ['deleted_at'],
     }));
-    // The server may have purged the children with the habit (30 days on): send them again. Where it
-    // still has them, the insert is ignored, and its restore trigger makes them pullable instead.
+    // The server may have purged the children with the habit (about 30 days on): send them again.
+    // Where it still has them, its restore trigger makes them pullable, so nothing is queued.
+    if (!(await mayBePurgedOnServer(db, habitId, now))) return restored;
     const children = [
       ...(await db.habit_schedule.where('habit_id').equals(habitId).toArray()),
       ...(await db.checkin

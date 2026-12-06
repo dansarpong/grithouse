@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(21);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -53,6 +53,14 @@ select is(
       and has_function_privilege('authenticated', p.oid, 'execute')
       and not has_function_privilege('anon', p.oid, 'execute')),
   2, 'pull_changes and push_append_only are SECURITY INVOKER with an empty search_path, for authenticated only');
+select is(
+  has_function_privilege('authenticated', 'private.touch_children_on_restore()', 'execute')
+    or has_function_privilege('anon', 'private.touch_children_on_restore()', 'execute')
+    or has_function_privilege('public', 'private.touch_children_on_restore()', 'execute'),
+  false, 'the restore trigger function cannot be executed by clients');
+select is(
+  (select p.proconfig from pg_proc p where p.oid = 'private.touch_children_on_restore()'::regprocedure),
+  array['search_path=""'], 'the restore trigger function pins an empty search_path');
 select is(has_schema_privilege('anon', 'private', 'usage'), false, 'anon cannot use the private schema');
 
 -- Owner rights

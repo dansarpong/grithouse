@@ -764,7 +764,8 @@ describe('tombstones', () => {
     server.purgeHabit(habit.id);
     expect(server.rows('habit')).toHaveLength(0);
     const { restoreHabit } = await import('../db');
-    await restoreHabit(b.db, b.ctx, habit.id);
+    // B's own clock has moved on too, though it has not pulled.
+    await restoreHabit(b.db, b.ctx, habit.id, () => Date.now() + 31 * DAY);
     await sync(b, a);
     expect(server.rows('checkin')).toHaveLength(1);
     expect(server.rows('habit_schedule')).toHaveLength(1);
@@ -772,6 +773,79 @@ describe('tombstones', () => {
     expect(await a.db.checkin.count()).toBe(1);
     expect(await a.db.habit_schedule.count()).toBe(1);
     expect(await b.db.checkin.count()).toBe(1);
+  });
+
+  it('a fresh restore queues no children: the server still has them and touches them itself', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const habit = await deletedHabit(server, a);
+    const { restoreHabit } = await import('../db');
+    await a.db.outbox.clear();
+    await restoreHabit(a.db, a.ctx, habit.id);
+    expect((await a.db.outbox.toArray()).map((e) => e.table)).toEqual(['habit']);
+  });
+
+  it('a restore of a tombstone seen about 29 days ago queues the children', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const habit = await deletedHabit(server, a);
+    const { restoreHabit } = await import('../db');
+    await a.db.outbox.clear();
+    await restoreHabit(a.db, a.ctx, habit.id, () => Date.now() + 29 * DAY + 1000);
+    expect((await a.db.outbox.toArray()).map((e) => e.table).sort()).toEqual([
+      'checkin',
+      'habit',
+      'habit_schedule',
+    ]);
+  });
+
+  it('children re-sent for a purged habit do not churn pull_rev while the account sits idle', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const habit = await deletedHabit(server, a);
+    server.baseMs += 31 * DAY;
+    await sync(a);
+    const [checkin] = server.rows('checkin');
+    server.put(
+      'checkin',
+      { ...checkin!, id: '0190eeee-0000-7000-8000-0000000000fe', habit_id: habit.id },
+      new Date(server.baseMs + 5_000).toISOString().replace('Z', '000Z'),
+    );
+    await sync(a);
+    await sync(a);
+    const rev = (await a.db.meta.get('pull_rev'))?.value;
+    for (let i = 0; i < 3; i++) await sync(a);
+    expect((await a.db.meta.get('pull_rev'))?.value).toBe(rev);
+    expect(await a.db.checkin.count()).toBe(0);
+  });
+
+  it('a child of a restored habit that lands on an earlier page than the habit is kept once the habit is stored', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const b = await device(server);
+    const habit = await deletedHabit(server, a);
+    ageChildren(server);
+    await sync(b);
+    server.baseMs += 31 * DAY;
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(0);
+    const { restoreHabit, applyPulled } = await import('../db');
+    await restoreHabit(b.db, b.ctx, habit.id);
+    await sync(b);
+    const rows = (table: 'checkin' | 'habit_schedule' | 'habit') =>
+      server.rows(table).map((r) => {
+        const { ts, ...row } = r as typeof r & { ts: string };
+        return { table, row: row as Record<string, unknown>, ts };
+      });
+    const cutoff = '2026-12-05T00:00:00.000Z';
+    // Page 1 holds the children, page 2 the habit; the overlap then sends the children again.
+    await applyPulled(a.db, a.ctx, [...rows('checkin'), ...rows('habit_schedule')], cutoff);
+    expect(await a.db.checkin.count()).toBe(0);
+    await applyPulled(a.db, a.ctx, rows('habit'), cutoff);
+    expect(await a.db.habit.count()).toBe(1);
+    await applyPulled(a.db, a.ctx, [...rows('checkin'), ...rows('habit_schedule')], cutoff);
+    expect(await a.db.checkin.count()).toBe(1);
+    expect(await a.db.habit_schedule.count()).toBe(1);
   });
 
   it('a child newer than its tombstone, arriving on a later pull, does not outlive the purged habit', async () => {

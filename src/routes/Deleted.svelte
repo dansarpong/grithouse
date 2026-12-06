@@ -10,17 +10,22 @@
 
   let container: HTMLElement | undefined = $state();
 
-  // Days left count from the server's date, so a wrong phone clock doesn't change them.
+  // Days left count from when the server saw the delete, to the server's now: a wrong phone clock
+  // changes neither, and the purge uses the same two times.
   const now = $derived(new Date(Date.now() + habits.serverOffset));
   const when = (h: Habit) =>
-    `Habit · deleted ${shortDate(new Date(h.deleted_at!))} · ${daysLeftText(h.deleted_at!, now)}`;
+    `Habit · deleted ${shortDate(new Date(h.deleted_at!))} · ${daysLeftText(habits.deletedSeen[`habit:${h.id}`] ?? null, now)}`;
 
   async function restore(h: Habit) {
     const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
     const at = buttons.findIndex((b) => b.dataset.id === h.id);
     try {
       const done = await habits.restore(h.id);
-      if (!done) return;
+      if (!done) {
+        // Gone already (purged elsewhere or here): drop the row; no state is designed to say so.
+        await habits.reload();
+        return;
+      }
       ui.showToast(
         `${done.name} restored`,
         done.archived ? 'Back in All habits, archived' : 'Back on Today',

@@ -232,6 +232,7 @@ export async function applyPulled(
   db: GritDb,
   ctx: RecordContext,
   rows: readonly PulledRow[],
+  purgeBefore?: string,
 ): Promise<ApplyResult> {
   const result: ApplyResult = { applied: 0, clamped: 0, rejected: 0 };
   await db.transaction(
@@ -261,6 +262,17 @@ export async function applyPulled(
         }
         const store = tableOf(db, table);
         const local = await store.get(remote.id);
+        // The overlap re-sends a tombstone every pull until the server's own purge runs. One already
+        // past the cutoff that this device has purged (or never had) isn't stored or tracked again.
+        if (
+          !local &&
+          purgeBefore &&
+          serverTs &&
+          TABLE_KINDS[table] === 'mutable' &&
+          remote.deleted_at !== null &&
+          serverTs < purgeBefore
+        )
+          continue;
         if (TABLE_KINDS[table] === 'mutable') {
           // The server purges a tombstone 30 days after the time it last changed, on its own clock:
           // remember that time, so the device never purges on its (maybe wrong) clock.
@@ -314,8 +326,17 @@ export async function writeServerOffset(db: GritDb, ms: number): Promise<void> {
  * with a change still waiting to be sent stays until it is, and one never seen coming back from
  * the server stays.
  */
+export function purgeCutoff(serverNow: Date): string {
+  return new Date(serverNow.getTime() - PURGE_AFTER_DAYS * 86_400_000).toISOString();
+}
+
+/** When the server last saw each tombstone, keyed `table:id`. */
+export async function readTombstoneSeen(db: GritDb): Promise<Record<string, string>> {
+  return readSeen(db);
+}
+
 export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<number> {
-  const cutoff = new Date(serverNow.getTime() - PURGE_AFTER_DAYS * 86_400_000).toISOString();
+  const cutoff = purgeCutoff(serverNow);
   let purged = 0;
   await db.transaction(
     'rw',
@@ -343,6 +364,7 @@ export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<numb
         purged++;
       }
       if (changed) await db.meta.put({ key: TOMBSTONES_KEY, value: seen });
+      if (purged > 0) await db.meta.put({ key: PULL_REV_KEY, value: Date.now() + Math.random() });
     },
   );
   return purged;

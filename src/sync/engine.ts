@@ -20,6 +20,7 @@ import {
   loadRowsFor,
   markPushed,
   noteAttempt,
+  purgeCutoff,
   purgeTombstones,
   quarantine,
   quarantinedCount,
@@ -129,8 +130,8 @@ export class SyncEngine {
   private running: Promise<void> | null = null;
   private leaderNow = false;
   private readonly tabId = Math.random().toString(36).slice(2);
-  /** Waiting tabs and whether each is on screen, as the leader last heard. */
-  private peers = new Map<string, boolean>();
+  /** Waiting tabs: whether each is on screen, and when the leader last heard it say so. */
+  private peers = new Map<string, { visible: boolean; at: number }>();
 
   constructor(opts: EngineOptions) {
     this.db = opts.db;
@@ -192,7 +193,12 @@ export class SyncEngine {
     if (typeof addEventListener === 'function') addEventListener('online', onOnline);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
     if (typeof addEventListener === 'function') addEventListener('pagehide', onHide);
+    // A tab killed while on screen may never say it went away, so a visible follower keeps saying it's here.
+    const heartbeat = setInterval(() => {
+      if (!this.leaderNow && this.ownVisible()) this.announce(true);
+    }, this.pollMs);
     this.cleanups.push(() => {
+      clearInterval(heartbeat);
       if (typeof removeEventListener === 'function') {
         removeEventListener('online', onOnline);
         removeEventListener('pagehide', onHide);
@@ -275,7 +281,9 @@ export class SyncEngine {
 
   /** Any tab of this account on screen: the leader's own, or a waiting one that said so. */
   private anyVisible(): boolean {
-    return this.ownVisible() || [...this.peers.values()].some(Boolean);
+    // A visible follower repeats itself every poll; one not heard for three polls was closed unseen.
+    const fresh = this.now() - 3 * this.pollMs;
+    return this.ownVisible() || [...this.peers.values()].some((p) => p.visible && p.at >= fresh);
   }
 
   private pollEvery(): number {
@@ -309,7 +317,7 @@ export class SyncEngine {
     } else if (msg.kind === 'poke') {
       if (this.leaderNow) this.wakeFor(msg.reason);
     } else if (msg.kind === 'vis') {
-      if (this.leaderNow) this.peers.set(msg.tab, msg.visible);
+      if (this.leaderNow) this.peers.set(msg.tab, { visible: msg.visible, at: this.now() });
     } else if (msg.kind === 'who') {
       this.announce();
     }
@@ -388,6 +396,7 @@ export class SyncEngine {
       await this.checkAccount();
       // A change the server keeps refusing doesn't stop what comes in: pull, then report it.
       const blocked = await this.pushAll();
+      let pulled = false;
       if (pull || this.forcePull) {
         // A pull that fails stays wanted; one asked for while it runs is a new request.
         this.forcePull = false;
@@ -398,14 +407,19 @@ export class SyncEngine {
           throw e;
         }
         this.lastPullAt = this.now();
+        pulled = true;
       }
       if (blocked) throw blocked;
       if (this.stopped) return;
       const at = new Date(this.now()).toISOString();
       await writeLastSynced(this.db, at);
-      const offset = await readServerOffset(this.db).catch(() => null);
-      if (offset !== null)
-        await purgeTombstones(this.db, new Date(this.now() + offset)).catch(() => 0);
+      // Only a pass that just measured the server's clock may purge: a stale offset plus a device
+      // clock that jumped forward would purge early.
+      if (pulled) {
+        const offset = await readServerOffset(this.db).catch(() => null);
+        if (offset !== null)
+          await purgeTombstones(this.db, new Date(this.now() + offset)).catch(() => 0);
+      }
       this.failures = 0;
       this.set({
         running: false,
@@ -566,7 +580,8 @@ export class SyncEngine {
       if (this.stopped) return;
       if (page.serverNow) await writeServerOffset(this.db, Date.parse(page.serverNow) - this.now());
       if (page.count === 0 || !page.last) return;
-      await applyPulled(this.db, this.ctx, page.rows);
+      const serverNow = page.serverNow ? Date.parse(page.serverNow) : this.now();
+      await applyPulled(this.db, this.ctx, page.rows, purgeCutoff(new Date(serverNow)));
       position = { ts: canonicalTs(page.last.ts), id: page.last.id };
       stored = stored ? maxCursor(stored, position) : position;
       await writeCursor(this.db, stored);

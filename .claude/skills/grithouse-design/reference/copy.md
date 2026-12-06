@@ -100,6 +100,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Settings row: "Kept for 30 days" · right count or "None"
   - Delete failed: "This habit couldn’t be deleted on this device. Tap Delete habit to try again." · storage full: "This habit wasn’t deleted: this device is out of storage. Free up some space, then try again."
   - Undo on delete not saved: "<Habit> is still deleted" · "This device is out of storage. Free up some space, then restore it." or "That change wasn’t saved on this device." · action "Recently deleted"
+  - Restore on a habit already purged: title "<Habit> can’t be restored" · line "Its 30 days ran out, so it’s gone for good." · no action, stays until closed
   - Restore not saved: "<Habit> is still deleted" · "That change wasn’t saved on this device. Tap Restore to try again." or "This device is out of storage. Free up some space, then tap Restore again."
 - Sync sheet (`P1-SyncStates`), title = pill text:
   - Saved on this phone, before sync (M1–M2): "Everything you log is saved on this device and works offline. Syncing with your other devices arrives in a later update." · fact "This device"

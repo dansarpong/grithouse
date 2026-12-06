@@ -659,6 +659,46 @@ describe('tombstones', () => {
     expect(await b.db.habit_schedule.count()).toBe(1);
   });
 
+  it('tells every tab when it purged, so Recently deleted drops the row', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await deletedHabit(server, a);
+    const rev = async () => (await a.db.meta.get('pull_rev'))?.value;
+    const before = await rev();
+    server.baseMs += 31 * DAY;
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(0);
+    expect(await rev()).not.toBe(before);
+  });
+
+  it('does not bring back a tombstone past its cutoff that the overlap re-sends', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await deletedHabit(server, a);
+    server.baseMs += 31 * DAY;
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(0);
+    // The server has not purged yet, so every pull re-sends it.
+    expect(server.rows('habit')).toHaveLength(1);
+    const seenBefore = (await a.db.meta.get('tombstone_seen'))?.value;
+    await sync(a);
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(0);
+    expect((await a.db.meta.get('tombstone_seen'))?.value).toEqual(seenBefore);
+  });
+
+  it('a pass that only pushes does not purge', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const habit = await deletedHabit(server, a);
+    server.baseMs += 31 * DAY;
+    await createHabit(a.db, a.ctx, { ...input, name: 'Other' }, TODAY);
+    await a.engine.syncNow({ pull: false });
+    expect(await a.db.habit.get(habit.id)).toBeDefined();
+    await sync(a);
+    expect(await a.db.habit.get(habit.id)).toBeUndefined();
+  });
+
   it('keeps a tombstone whose delete has not been sent yet', async () => {
     const server = new FakeServer();
     const a = await device(server);
@@ -747,7 +787,7 @@ describe('how often the leader pulls', () => {
     vi.restoreAllMocks();
   });
 
-  async function leader() {
+  async function leader(now?: () => number) {
     const server = new FakeServer();
     const db = createDb(`sync-${n++}`);
     dbs.push(db);
@@ -761,6 +801,7 @@ describe('how often the leader pulls', () => {
       pollMs: POLL,
       hiddenPollMs: HIDDEN,
       online: () => true,
+      now,
     });
     engines.push(engine);
     return engine;
@@ -801,6 +842,24 @@ describe('how often the leader pulls', () => {
     expect(inside.pollEvery()).toBe(HIDDEN);
   });
 
+  it('stops counting a visible tab it has not heard from for three polls', async () => {
+    stubDocument('hidden');
+    let clock = Date.now();
+    const engine = await leader(() => clock);
+    engine.start();
+    await waitFor(() => engine.snapshot.lastSyncedAt !== null);
+    const inside = engine as unknown as Inside;
+    inside.heard({ kind: 'vis', tab: 'gone', visible: true });
+    expect(inside.pollEvery()).toBe(POLL);
+    clock += 3 * POLL - 1;
+    expect(inside.pollEvery()).toBe(POLL);
+    clock += 2;
+    expect(inside.pollEvery()).toBe(HIDDEN);
+    // Heard again, it counts again.
+    inside.heard({ kind: 'vis', tab: 'gone', visible: true });
+    expect(inside.pollEvery()).toBe(POLL);
+  });
+
   it('accepts a bare snapshot from a tab on another build', async () => {
     const engine = await leader();
     const seen: unknown[] = [];
@@ -813,6 +872,77 @@ describe('how often the leader pulls', () => {
       retryAt: null,
     });
     expect(engine.snapshot.running).toBe(true);
+  });
+});
+
+describe('tabs over a channel', () => {
+  class FakeChannel {
+    static all: FakeChannel[] = [];
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    constructor(readonly name: string) {
+      FakeChannel.all.push(this);
+    }
+    postMessage(data: unknown) {
+      for (const other of FakeChannel.all)
+        if (other !== this && other.name === this.name)
+          setTimeout(() => other.onmessage?.({ data: structuredClone(data) }), 0);
+    }
+    close() {
+      FakeChannel.all = FakeChannel.all.filter((c) => c !== this);
+    }
+  }
+  type Peers = { peers: Map<string, { visible: boolean; at: number }>; channel: FakeChannel };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    FakeChannel.all = [];
+  });
+
+  it('announce, pagehide and the who round trip reach the leader', async () => {
+    const hide: (() => void)[] = [];
+    vi.stubGlobal('document', {
+      visibilityState: 'visible',
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    vi.stubGlobal('addEventListener', (type: string, fn: () => void) => {
+      if (type === 'pagehide') hide.push(fn);
+    });
+    vi.stubGlobal('removeEventListener', () => {});
+    const server = new FakeServer();
+    const locks = new FakeLocks();
+    const db = createDb(`sync-${n++}`);
+    dbs.push(db);
+    const ctx = await loadRecordContext(db, USER);
+    const mk = () => {
+      const e = new SyncEngine({
+        db,
+        ctx,
+        remote: new FakeRemote(server, USER),
+        locks: locks as unknown as LockManager,
+        channel: (name) => new FakeChannel(name) as unknown as BroadcastChannel,
+        pollMs: 3_600_000,
+        hiddenPollMs: 3_600_000,
+        online: () => true,
+      });
+      engines.push(e);
+      return e;
+    };
+    const leader = mk();
+    const follower = mk();
+    leader.start();
+    await waitFor(() => leader.snapshot.lastSyncedAt !== null);
+    follower.start();
+    const peers = (leader as unknown as Peers).peers;
+    // Starting announces: the leader hears a visible tab.
+    await waitFor(() => peers.size === 1 && [...peers.values()][0]!.visible);
+    // Leaving the page says so.
+    for (const fn of hide) fn();
+    await waitFor(() => [...peers.values()].every((p) => !p.visible));
+    // The leader asking who is there gets the answer again.
+    peers.clear();
+    (leader as unknown as Peers).channel.postMessage({ kind: 'who' });
+    await waitFor(() => peers.size === 1);
   });
 });
 

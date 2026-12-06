@@ -21,6 +21,7 @@ import {
   loadHabitData,
   loadRecordContext,
   PULL_REV_KEY,
+  readTombstoneSeen,
   restoreHabit,
   setArchived,
   setCheckin,
@@ -55,6 +56,8 @@ export class HabitsStore {
   deleted = $state<Habit[]>([]);
   /** How far the server's clock is ahead of this device's (ms), as the last sync measured; 0 until one did. */
   serverOffset = $state(0);
+  /** When the server last saw each deleted habit's tombstone (`habit:<id>`): days left count from it. */
+  deletedSeen = $state<Record<string, string>>({});
   weekStart = $state<IsoWeekday>(1);
   today = $state<LocalDate>(dateNow());
   /** The day Today is showing: today, or a past day picked in the week strip. */
@@ -93,6 +96,13 @@ export class HabitsStore {
     const timer = setInterval(() => this.rollOver(), 30_000);
     // Sync stores rows pulled from other devices, in this tab or another: show them.
     let first = true;
+    // Every pull measures the server's clock again, rows or not.
+    const offsetWatch = liveQuery(() => readServerOffset(db)).subscribe({
+      next: (ms) => {
+        if (this.db === db) this.serverOffset = ms ?? 0;
+      },
+      error: () => undefined,
+    });
     const pulled = liveQuery(() => db.meta.get(PULL_REV_KEY)).subscribe({
       next: (row) => {
         if (first) {
@@ -107,6 +117,7 @@ export class HabitsStore {
       document.removeEventListener('visibilitychange', refresh);
       clearInterval(timer);
       pulled.unsubscribe();
+      offsetWatch.unsubscribe();
     };
   }
 
@@ -121,6 +132,7 @@ export class HabitsStore {
     this.checkins = [];
     this.deleted = [];
     this.serverOffset = 0;
+    this.deletedSeen = {};
     this.pending.clear();
     this.writes = Promise.resolve();
     this.gen++;
@@ -143,10 +155,11 @@ export class HabitsStore {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.writes;
       const gen = this.gen;
-      const [data, deleted, offset] = await Promise.all([
+      const [data, deleted, offset, seen] = await Promise.all([
         loadHabitData(db, this.userId, this.today),
         loadDeletedHabits(db),
         readServerOffset(db),
+        readTombstoneSeen(db),
       ]);
       if (this.db !== db || mine !== this.reloadSeq) return;
       if (gen !== this.gen) continue;
@@ -155,6 +168,7 @@ export class HabitsStore {
       this.checkins = data.checkins;
       this.deleted = deleted;
       this.serverOffset = offset ?? 0;
+      this.deletedSeen = seen;
       this.weekStart = data.weekStart;
       return;
     }

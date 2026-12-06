@@ -1550,6 +1550,9 @@ button.pill {
 .toast.error {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Close spans the first two rows: the flexible second row takes its extra height, so the line stays
+     2px under the title. */
+  grid-template-rows: auto 1fr auto;
   column-gap: 12px;
   align-items: start;
   padding: 10px 4px 10px 14px;

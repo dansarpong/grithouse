@@ -39,4 +39,13 @@ describe('supabaseRemote', () => {
     ]);
     expect(res).toEqual({ dropped: ['x'] });
   });
+
+  it('fails a pull whose answer has no rows list, rather than reading it as an empty page', async () => {
+    const cursor = { ts: '2026-12-06T09:00:00.000000Z', id: 'x' };
+    for (const data of [null, {}, { now: 'x' }, { rows: 'no' }, []]) {
+      await expect(supabaseRemote(clientWith(data)).pull(cursor, 500)).rejects.toMatchObject({
+        failure: { status: 502 },
+      });
+    }
+  });
 });

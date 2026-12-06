@@ -99,7 +99,13 @@ export function supabaseRemote(client: SupabaseClient): Remote {
         .abortSignal(signal);
       if (error) throw failure(status, error);
       const answer = (data ?? {}) as { now?: unknown; rows?: unknown };
-      const list = (Array.isArray(answer.rows) ? answer.rows : []) as {
+      if (!Array.isArray(answer.rows))
+        throw new RemoteError({
+          status: 502,
+          code: null,
+          message: 'pull_changes answered without a rows list',
+        });
+      const list = answer.rows as {
         t: TableName;
         ts: string;
         r: Record<string, unknown>;

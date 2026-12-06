@@ -93,4 +93,5 @@ select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok($$ select public.pull_changes('1970-01-01', '00000000-0000-0000-0000-000000000000', 5) $$, '28000', 'not signed in', 'a token without a user is refused');
 
+select * from finish();
 rollback;

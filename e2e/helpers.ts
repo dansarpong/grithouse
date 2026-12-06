@@ -13,7 +13,11 @@ export async function seedSession(page: Page, { withSession = true } = {}) {
   await page.route(`${SUPABASE_URL}/rest/v1/**`, (route) => {
     const request = route.request();
     if (request.url().includes('/rpc/pull_changes'))
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '{"now":"2026-12-06T10:00:00.000000Z","rows":[]}',
+      });
     return route.fulfill({ status: request.method() === 'GET' ? 200 : 201, body: '' });
   });
   const key = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;

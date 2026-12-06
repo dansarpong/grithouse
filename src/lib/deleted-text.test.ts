@@ -13,4 +13,8 @@ describe('daysLeftText', () => {
     expect(daysLeftText(deleted, at('2026-12-31T12:00:00Z'))).toBe('Last day');
     expect(daysLeftText(deleted, at('2027-01-05T12:00:00Z'))).toBe('Last day');
   });
+
+  it('shows all 30 days while the server has not seen the delete', () => {
+    expect(daysLeftText(null, at('2027-03-01T12:00:00Z'))).toBe('30 days left');
+  });
 });

@@ -39,6 +39,7 @@ async function deleteHabit(page: Page, name: string) {
 }
 
 test.describe('at 320px with 200% text', () => {
+  test.use({ viewport: { width: 320, height: 700 } });
   test('the sync pill takes its own line under the label and Help, above the rule', async ({
     page,
   }) => {

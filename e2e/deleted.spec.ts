@@ -120,11 +120,15 @@ test('restoring a habit that was not archived says it is back on Today', async (
         const open = indexedDB.open(`grithouse-${user}`);
         open.onsuccess = () => {
           const db = open.result;
-          const tx = db.transaction('habit', 'readwrite');
+          const tx = db.transaction(['habit', 'meta'], 'readwrite');
           const store = tx.objectStore('habit');
           const get = store.get(id);
           get.onsuccess = () => {
             store.put({ ...get.result, deleted_at: '2026-12-03T09:00:00.000Z' });
+            tx.objectStore('meta').put({
+              key: 'tombstone_seen',
+              value: { [`habit:${id}`]: '2026-12-03T09:00:01.000000Z' },
+            });
           };
           tx.oncomplete = () => (db.close(), resolve());
           tx.onerror = () => reject(tx.error);
@@ -154,10 +158,20 @@ test('"1 day left" and "Last day" near the end of the 30 days', async ({ page })
           const open = indexedDB.open(`grithouse-${user}`);
           open.onsuccess = () => {
             const db = open.result;
-            const tx = db.transaction('habit', 'readwrite');
+            const tx = db.transaction(['habit', 'meta'], 'readwrite');
             const store = tx.objectStore('habit');
+            const meta = tx.objectStore('meta');
             const get = store.get(id);
-            get.onsuccess = () => store.put({ ...get.result, deleted_at: iso });
+            get.onsuccess = () => {
+              store.put({ ...get.result, deleted_at: iso });
+              // The server saw the delete when it arrived: days left count from there.
+              const seen = meta.get('tombstone_seen');
+              seen.onsuccess = () =>
+                meta.put({
+                  key: 'tombstone_seen',
+                  value: { ...(seen.result?.value ?? {}), [`habit:${id}`]: iso },
+                });
+            };
             tx.oncomplete = () => (db.close(), resolve());
             tx.onerror = () => reject(tx.error);
           };

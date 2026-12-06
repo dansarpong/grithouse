@@ -39,7 +39,11 @@ test('the first sync of a device is "Syncing" and says it is copying everything'
   const held = new Promise<void>((r) => (release = r));
   await page.route(`${SUPABASE_URL}/rest/v1/rpc/pull_changes`, async (route) => {
     await held;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{"now":"2026-12-06T10:00:00.000000Z","rows":[]}',
+    });
   });
   await page.goto('/');
   await expect(pill(page)).toHaveText('Syncing');

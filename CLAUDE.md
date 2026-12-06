@@ -46,3 +46,4 @@ Mobile-first, local-first habit + goal tracker. The spec is `docs/plan.pdf` (mil
 - Synced tables have no foreign keys between them: records made offline arrive out of order.
 - Supabase CLI 3.x writes `supabase/config.jsonc`, not `config.toml`.
 - Deploy is a Cloudflare Worker with static assets (`wrangler.jsonc`), not Pages.
+- The repo is SHA-256, which `actions/checkout` can't fetch: workflows check out with `git init --object-format=sha256` and a token fetch.

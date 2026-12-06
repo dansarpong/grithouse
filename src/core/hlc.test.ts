@@ -6,6 +6,7 @@ import {
   HybridLogicalClock,
   isHlc,
   MAX_DRIFT_MS,
+  MAX_LOCAL_AHEAD_MS,
   maxHlc,
   parseHlc,
 } from './hlc';
@@ -211,9 +212,9 @@ describe('HLC clock skew between devices', () => {
     expect(parseHlc(a.hlc.now())).toMatchObject({ physical: 5_000, counter: 8 });
   });
 
-  it('clamps stored state beyond wall plus the drift limit, on load and on adopt', () => {
+  it('clamps stored state beyond wall plus the local limit, on load and on adopt', () => {
     const wall = 1_000;
-    const limit = wall + MAX_DRIFT_MS;
+    const limit = wall + MAX_LOCAL_AHEAD_MS;
     const loaded = new HybridLogicalClock(A, () => wall, { physical: limit + 5_000, counter: 9 });
     expect(loaded.state).toEqual({ physical: limit, counter: 0 });
     const a = clock(A, wall);
@@ -223,7 +224,14 @@ describe('HLC clock skew between devices', () => {
     expect(a.hlc.state.physical).toBe(limit);
   });
 
-  it('tolerates at least the 1 day the server allows', () => {
+  it('tolerates at least the 1 day the server allows when receiving, but keeps local state under it', () => {
     expect(MAX_DRIFT_MS).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+    expect(MAX_LOCAL_AHEAD_MS).toBeLessThan(24 * 60 * 60 * 1000);
+  });
+
+  it('still accepts a received stamp up to the 3 day tolerance, past the local clamp', () => {
+    const { wall, hlc } = clock(A, 1_000);
+    const ahead = formatHlc({ physical: wall.t + MAX_LOCAL_AHEAD_MS + 1, counter: 0, node: B });
+    expect(() => hlc.receive(ahead)).not.toThrow();
   });
 });

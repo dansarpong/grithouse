@@ -29,7 +29,7 @@ export interface UserSettings extends MutableEnvelope {
   /** Celebrations and haptics switches. */
   celebrations: boolean;
   haptics: boolean;
-  /** Sunday review nudge switch (M9). It fires on Sunday at 19:00. */
+  /** Sunday review nudge switch (M9). */
   sunday_nudge: boolean;
   /** Null until the journal is turned on (M8). */
   journal_key: JournalKey | null;

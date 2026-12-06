@@ -22,6 +22,12 @@ export interface HlcParts {
  */
 export const MAX_DRIFT_MS = 3 * 24 * 60 * 60 * 1000;
 
+/**
+ * How far ahead of the wall clock this device's own clock state may sit once loaded or
+ * adopted: under the server's 1 day bound, so a local stamp is never refused for it.
+ */
+export const MAX_LOCAL_AHEAD_MS = 12 * 60 * 60 * 1000;
+
 /** A received stamp is further ahead of the wall clock than MAX_DRIFT_MS. Sync surfaces it. */
 export class HlcDriftError extends Error {
   constructor(
@@ -84,6 +90,7 @@ export class HybridLogicalClock {
     private readonly wallClock: () => number = Date.now,
     state?: HlcState,
     private readonly maxDriftMs: number = MAX_DRIFT_MS,
+    private readonly maxLocalAheadMs: number = MAX_LOCAL_AHEAD_MS,
   ) {
     const start = this.clamp(state ?? { physical: 0, counter: 0 });
     this.physical = start.physical;
@@ -110,7 +117,7 @@ export class HybridLogicalClock {
   /**
    * Take on stored state if it is ahead of memory. Another tab may have advanced the
    * persisted clock; call this inside the write transaction before stamping. State beyond
-   * wall + MAX_DRIFT_MS is clamped, since the server would refuse stamps that far ahead.
+   * wall + MAX_LOCAL_AHEAD_MS is clamped, so a local stamp stays inside the server's 1 day bound.
    */
   adopt(stored: HlcState): void {
     const state = this.clamp(stored);
@@ -150,9 +157,9 @@ export class HybridLogicalClock {
     return this.current();
   }
 
-  /** Stored state beyond wall + drift (a bad clock once, or damaged storage) is pulled back to the limit. */
+  /** Stored state beyond wall + maxLocalAheadMs (a bad clock once, or damaged storage) is pulled back to the limit. */
   private clamp(state: HlcState): HlcState {
-    const limit = this.wallClock() + this.maxDriftMs;
+    const limit = this.wallClock() + this.maxLocalAheadMs;
     return state.physical > limit ? { physical: limit, counter: 0 } : state;
   }
 

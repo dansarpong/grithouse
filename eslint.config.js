@@ -12,6 +12,7 @@ export default ts.config(
       'design',
       'supabase',
       '.lighthouseci',
+      '.lighthouseci-cold',
       'playwright-report',
       'test-results',
       'dev-dist',
@@ -28,6 +29,10 @@ export default ts.config(
   {
     files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: { parserOptions: { parser: ts.parser } },
+  },
+  {
+    files: ['**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
     files: ['**/*.svelte'],

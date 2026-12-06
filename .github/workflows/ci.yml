@@ -2,8 +2,10 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+    paths-ignore:
+      - '.claude/**'
+      - 'design/**'
+      - 'docs/**'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -12,15 +14,18 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  VITE_SUPABASE_URL: http://127.0.0.1:54321
-  VITE_SUPABASE_ANON_KEY: ci-placeholder-key
+defaults:
+  run:
+    shell: bash
 
 jobs:
   check:
     name: Lint, typecheck, test, build, budget
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    env:
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-key
     steps:
       - name: Checkout
         env:
@@ -28,11 +33,13 @@ jobs:
         run: |
           git init --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-          git -c http.extraheader="$auth" fetch --depth=1 origin "$GITHUB_SHA" || git -c http.extraheader="$auth" fetch --depth=1 origin "$GITHUB_REF"
+          auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: pnpm
@@ -43,10 +50,11 @@ jobs:
       - run: pnpm build
       - run: pnpm budget
 
-  e2e:
-    name: E2E and accessibility
+  integration:
+    name: Database, E2E, Lighthouse
+    needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - name: Checkout
         env:
@@ -54,94 +62,43 @@ jobs:
         run: |
           git init --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-          git -c http.extraheader="$auth" fetch --depth=1 origin "$GITHUB_SHA" || git -c http.extraheader="$auth" fetch --depth=1 origin "$GITHUB_REF"
+          auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.5.0
       - name: Start local Supabase
         run: supabase start -x studio,imgproxy,vector,edge-runtime,logflare,realtime,storage-api,postgres-meta
-      - name: Export local API settings
-        run: |
-          supabase status -o env | grep -E '^(API_URL|ANON_KEY)=' | sed -e 's/^API_URL=/VITE_SUPABASE_URL=/' -e 's/^ANON_KEY=/VITE_SUPABASE_ANON_KEY=/' | tr -d '"' >> "$GITHUB_ENV"
-      - run: pnpm test:e2e
-        env:
-          E2E_AUTH: '1'
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report
-          path: |
-            playwright-report
-            test-results
-          retention-days: 7
+      - name: Database and RLS tests
+        run: pnpm db:test
+      - name: E2E and accessibility
+        run: pnpm test:e2e:auth
       - name: Stop Supabase
         if: always()
         run: supabase stop --no-backup
-
-  database:
-    name: Database and RLS tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-          git -c http.extraheader="$auth" fetch --depth=1 origin "$GITHUB_SHA" || git -c http.extraheader="$auth" fetch --depth=1 origin "$GITHUB_REF"
-          git checkout --detach FETCH_HEAD
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 3.5.0
-      - name: Start local Supabase
-        run: supabase start -x studio,imgproxy,vector,edge-runtime,logflare,realtime,storage-api,postgres-meta,gotrue,mailpit
-      - run: supabase test db
-      - name: Stop Supabase
-        if: always()
-        run: supabase stop --no-backup
-
-  lighthouse:
-    name: Lighthouse
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          git init --object-format=sha256 .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-          git -c http.extraheader="$auth" fetch --depth=1 origin "$GITHUB_SHA" || git -c http.extraheader="$auth" fetch --depth=1 origin "$GITHUB_REF"
-          git checkout --detach FETCH_HEAD
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       - name: Lighthouse CI
         run: |
-          real="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
+          real="$(command -v google-chrome)"
           printf '#!/bin/sh\nexec "%s" --no-sandbox "$@"\n' "$real" > "$RUNNER_TEMP/chrome"
           chmod +x "$RUNNER_TEMP/chrome"
           CHROME_PATH="$RUNNER_TEMP/chrome" pnpm lhci
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
         with:
-          name: lighthouse
-          path: .lighthouseci
+          name: integration-reports
+          path: |
+            playwright-report
+            test-results
+            .lighthouseci
+            .lighthouseci-cold
           retention-days: 7

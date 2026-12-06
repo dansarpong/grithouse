@@ -9,3 +9,4 @@ supabase/.branches
 .lighthouseci
 playwright-report
 test-results
+.lighthouseci-cold

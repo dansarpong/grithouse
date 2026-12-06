@@ -1,0 +1,118 @@
+/**
+ * Hybrid logical clock. A stamp is a fixed-width string that sorts correctly
+ * with plain string comparison (also in Postgres with COLLATE "C"):
+ *   <12 hex physical ms>-<4 hex counter>-<node id>
+ * The node is the device id, which breaks ties between devices.
+ *
+ * Ordering comes from the stamp, never from the phone's wall clock alone: a
+ * device whose clock runs behind still produces stamps greater than anything
+ * it has seen, so a wrong clock can't reorder edits.
+ */
+
+export interface HlcParts {
+  physical: number;
+  counter: number;
+  node: string;
+}
+
+const MAX_COUNTER = 0xffff;
+const MAX_PHYSICAL = 0xffffffffffff;
+const STAMP_RE = /^([0-9a-f]{12})-([0-9a-f]{4})-(.+)$/;
+
+export function formatHlc({ physical, counter, node }: HlcParts): string {
+  if (!Number.isInteger(physical) || physical < 0 || physical > MAX_PHYSICAL) {
+    throw new RangeError(`HLC physical time out of range: ${physical}`);
+  }
+  if (!Number.isInteger(counter) || counter < 0 || counter > MAX_COUNTER) {
+    throw new RangeError(`HLC counter out of range: ${counter}`);
+  }
+  return `${physical.toString(16).padStart(12, '0')}-${counter.toString(16).padStart(4, '0')}-${node}`;
+}
+
+export function parseHlc(stamp: string): HlcParts {
+  const m = STAMP_RE.exec(stamp);
+  if (!m) throw new Error(`Invalid HLC stamp: ${stamp}`);
+  return { physical: parseInt(m[1]!, 16), counter: parseInt(m[2]!, 16), node: m[3]! };
+}
+
+export function isHlc(value: string): boolean {
+  return STAMP_RE.test(value);
+}
+
+export function compareHlc(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+export function maxHlc(a: string, b: string): string {
+  return compareHlc(a, b) >= 0 ? a : b;
+}
+
+export interface HlcState {
+  physical: number;
+  counter: number;
+}
+
+export class HybridLogicalClock {
+  private physical: number;
+  private counter: number;
+
+  constructor(
+    readonly node: string,
+    private readonly wallClock: () => number = Date.now,
+    state?: HlcState,
+  ) {
+    this.physical = state?.physical ?? 0;
+    this.counter = state?.counter ?? 0;
+  }
+
+  /** State to persist so a restart can't issue a stamp lower than an earlier one. */
+  get state(): HlcState {
+    return { physical: this.physical, counter: this.counter };
+  }
+
+  /** Stamp for a local event (create or edit). */
+  now(): string {
+    const wall = this.wallClock();
+    if (wall > this.physical) {
+      this.physical = wall;
+      this.counter = 0;
+    } else {
+      this.tick();
+    }
+    return this.current();
+  }
+
+  /** Merge a stamp received from another device; the next local stamp sorts after it. */
+  receive(remote: string): string {
+    const r = parseHlc(remote);
+    const wall = this.wallClock();
+    const top = Math.max(wall, this.physical, r.physical);
+    if (top === this.physical && top === r.physical) {
+      this.counter = Math.max(this.counter, r.counter);
+      this.tick();
+    } else if (top === this.physical) {
+      this.tick();
+    } else if (top === r.physical) {
+      this.physical = top;
+      this.counter = r.counter;
+      this.tick();
+    } else {
+      this.physical = top;
+      this.counter = 0;
+    }
+    return this.current();
+  }
+
+  private tick(): void {
+    if (this.counter >= MAX_COUNTER) {
+      this.physical += 1;
+      this.counter = 0;
+    } else {
+      this.counter += 1;
+    }
+  }
+
+  private current(): string {
+    return formatHlc({ physical: this.physical, counter: this.counter, node: this.node });
+  }
+}

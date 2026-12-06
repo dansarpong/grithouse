@@ -12,7 +12,7 @@
 | Do | Don't |
 |---|---|
 | 3 of 4 this week | Streak: 0 days |
-| Missed Thursday? Log it, up to 7 days back. | You broke your streak! |
+| Missed Thursday? Log it from the week strip. | You broke your streak! |
 | +1 → Get fit by March · 20/48 | Great job!! You're on fire |
 | Not counting towards anything · Link to goal | Unassigned habit |
 | Welcome back. Everything you built is still here. | You've been gone 12 days. Let's get back on track! |
@@ -40,7 +40,7 @@ Every screen sets `document.title` to "<Screen> · GritHouse" (WCAG 2.4.2), and 
 Rules: nav destinations use their nav name (Results, not "Last week"); other screens use their H1; editors use their top-bar label. Sheets, the toast and the level-up screen don't change the title. Errors don't change it either: banners and field errors are announced on their own.
 
 ## Fixed strings
-- Today footnote: "Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets."
+- Today footnote: "Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets."
 - Sunday banner: "It's Sunday. Your week is ready to review." · action "Review"
 - Past-day banner: "Logging for Thursday 3 Dec" · action "Back to today"
 - Unlinked chip: "Not counting towards anything" · "Link to goal"

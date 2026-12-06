@@ -176,7 +176,7 @@ function habitRow(h) {
   </div>`;
 }
 
-// ---------- week strip (log up to 7 days back) ----------
+// ---------- week strip (the last 7 days, all loggable) ----------
 function weekStrip(sel = 6, fills = [3, 4, 2, 4, 3, 1, 2], total = 5, { locked = [] } = {}) {
   const days = [['Mon', '30'], ['Tue', '1'], ['Wed', '2'], ['Thu', '3'], ['Fri', '4'], ['Sat', '5'], ['Sun', '6']];
   const cells = days.map(([d, n], i) => {

@@ -172,7 +172,7 @@ const today = {
       ${habitTpl}
     </div>
     ${L.habitActions()}
-    ${small('Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets.')}
+    ${small('Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets.')}
     <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div role="status" style="position: absolute; left: 12px; right: 12px; bottom: 76px; display: flex; align-items: center; gap: 10px; background: ${c('ink')}; color: ${c('inv')}; padding: 8px 6px 8px 14px; min-height: 56px; box-sizing: border-box;">
       <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 700;">{{toastTitle}}</span><span class="num" style="font-size: 13px;">{{toastLine}}</span></div>
       <sc-if value="{{hasXp}}" hint-placeholder-val="{{true}}"><span class="num" style="font-size: 13px; font-weight: 700; border: 1px solid ${c('inv')}; padding: 2px 6px; flex-shrink: 0;">{{toastXp}}</span></sc-if>
@@ -213,7 +213,7 @@ const pastDay = {
       ${L.habitRow(rowOf(HABITS[3], { done: false, past: true, week: 'counted in this week' }))}
       ${L.habitRow(rowOf(HABITS[4], { done: false, past: true, week: 'counted in this week', last: true }))}
     </div>
-    ${small('Thursday is judged by the schedule you had on Thursday. You can log it until Thursday 10 Dec.')}
+    ${small('Thursday is judged by the schedule you had on Thursday. You can log it until Wednesday 9 Dec.')}
   `, { nav: 'Today' }),
 };
 
@@ -243,7 +243,7 @@ const welcomeBack = {
     <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px;">
       ${L.btnPrimary('Pick one habit for today', { href: 'P1-Today.dc.html' })}
       ${L.btnSecondary('Log days I missed', { href: 'P1-PastDay.dc.html', ic: 'calendar' })}
-      ${small('You can log up to 7 days back.', 'text-align: center;')}
+      ${small('You can log any of the last 7 days.', 'text-align: center;')}
     </div>
   `, { pad: '0 20px 28px' }),
 };

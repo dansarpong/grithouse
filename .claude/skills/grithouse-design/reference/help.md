@@ -24,14 +24,14 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 - **Where do I start?** Add one habit you already half-do and link it to a goal you care about. _Needs: habit editor._ Shown only while there are no habits.
 - **How do I mark a habit done?** Tap its box. A tick and the word “Done” appear. Tap again to undo. _Needs: check-ins_
-- **I missed a day.** Nothing resets. Tap the day in the week strip at the top to log it, up to 7 days back. _Needs: past-day logging_
+- **I missed a day.** Nothing resets. Tap the day in the week strip at the top to log it: any of the last 7 days. _Needs: past-day logging_
 - **What's the line under a habit?** The goal it counts towards and how far along that goal is. Each tick moves it. _Needs: goal links_
 - **What does “3 of 4 this week” mean?** Ticks so far this week against the habit's weekly target. Weeks run Monday to Sunday. _Needs: check-ins_
 - **How do I change or archive a habit?** Open All habits at the end of the list and pick the habit. _Needs: habit editor_
 
 ## Past day · P1-PastDay
 
-- **How far back can I log?** Up to 7 days, using the week strip. _Needs: past-day logging_
+- **How far back can I log?** Any of the last 7 days, today included: the days in the week strip. _Needs: past-day logging_
 - **Which habits are listed?** The ones scheduled that day, under the schedule you had then. _Needs: past-day logging_
 - **Does a late tick count?** Yes. It counts in that day's week[, and its goal moves _(Needs: goal links)_]. _Needs: past-day logging_
 
@@ -65,7 +65,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 ## Results · P1-Results, P1-ResultsEmpty
 
 - **What's a goal-consistent week?** It counts how many of your goal-linked habits hit their weekly target that week. _Needs: results_
-- **What does “2 short” mean?** That habit was 2 check-ins under its weekly target. [Missed days can still be logged up to 7 days back. _(Needs: past-day logging)_] _Needs: results_
+- **What does “2 short” mean?** That habit was 2 check-ins under its weekly target. [Missed days can still be logged if they're in the last 7 days. _(Needs: past-day logging)_] _Needs: results_
 - **When does a week end?** Sunday night. The review is ready on Sunday. _Needs: results_
 
 ## Settings · P1-Settings
@@ -78,7 +78,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 ## Any other screen
 
 - **Is my data safe offline?** Yes. Everything you log is saved on this device first and works offline.
-- **Does missing a day reset anything?** No. Nothing resets[, and you can log up to 7 days back _(Needs: past-day logging)_].
+- **Does missing a day reset anything?** No. Nothing resets[, and you can log any of the last 7 days _(Needs: past-day logging)_].
 
 ## What M1 shows
 

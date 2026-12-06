@@ -95,7 +95,7 @@ const todayM2 = {
   body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
   ${wideHead('Today in M2', 'Requests #19, #20, #21. Ticks still say what they moved: before goals exist, that’s the week’s count. Every Today ends its list with the way to add and manage habits.')}
   ${grid3([
-    slice('01', 'End of the habit list', `<div style="display: flex; flex-direction: column;">${L.habitRow(rowOf(HABITS[4], { unlinked: false, last: true }))}</div>${actions}${small('Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets.')}`, 'Phone, laptop and Phase 2 Today alike. Rows stay a tick target only; habits are edited from All habits.'),
+    slice('01', 'End of the habit list', `<div style="display: flex; flex-direction: column;">${L.habitRow(rowOf(HABITS[4], { unlinked: false, last: true }))}</div>${actions}${small('Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets.')}`, 'Phone, laptop and Phase 2 Today alike. Rows stay a tick target only; habits are edited from All habits.'),
     slice('02', 'Tick, before goals', `${L.habitRow(rowOf(HABITS[4], { done: true, unlinked: false, week: '5 of 7 this week', last: true }))}${toast2('Stretch, 10 min done', '5 of 7 this week')}`, 'Title and the new week count, with Undo. No goal line, no unlinked chip, no XP chip until goals and the game ship.'),
     slice('03', 'Weekly target hit, before goals', `${L.habitRow(rowOf(HABITS[0], { done: true, goal: null, week: '3 of 3 this week', last: true }))}${toast2('Weekly target hit', 'Workout · 3 of 3 this week')}`, 'Same case as the full table in components.md, without the goal.'),
     slice('04', 'Nothing due today', `<div style="display: flex; flex-direction: column;">${sectionHead('Habits', '0 today')}${emptyDay('Nothing due today.', 'Your habits are set for other days.')}</div>${actions}`, 'Only set-days habits can leave a day empty; times-a-week habits show every day of their week.'),
@@ -143,7 +143,7 @@ const lapPastDay = {
         ${L.habitRow(rowOf(HABITS[3], { done: false, past: true, week: 'counted in this week' }))}
         ${L.habitRow(rowOf(HABITS[4], { done: false, past: true, week: 'counted in this week', last: true }))}
       </div>
-      ${small('Thursday is judged by the schedule you had on Thursday. You can log it until Thursday 10 Dec.')}
+      ${small('Thursday is judged by the schedule you had on Thursday. You can log it until Wednesday 9 Dec.')}
     </div>
     <aside style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
       ${sectionHead('Goals this week')}

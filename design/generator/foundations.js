@@ -32,7 +32,7 @@ const main = {
 
   <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px;">
     ${principle('01', 'Goals are the hero', 'Every habit shows the goal it feeds, and every tick shows that goal move: “+1 → Get fit by March · 20/48”.')}
-    ${principle('02', 'Forgiving, never strict', 'No streak counters, no resets, no red for a miss. Progress reads “3 of 4 this week”. Past days stay loggable for 7 days.')}
+    ${principle('02', 'Forgiving, never strict', 'No streak counters, no resets, no red for a miss. Progress reads “3 of 4 this week”. Any of the last 7 days stays loggable.')}
     ${principle('03', 'The game is quiet feedback', 'XP and levels confirm progress and are never taken away. Users choose Off, Subtle (default) or Full in Settings. Signal marks progress, not prizes.')}
     ${principle('04', 'Instant on a cheap phone', 'System fonts, flat colour, inline SVG icons, no images. Each tap answers in under 100 ms, saved on the device first.')}
     ${principle('05', 'Plain adult tone', 'Short sentences, no exclamation marks, no mascots or emoji. Say what happened and what it moved.')}
@@ -66,7 +66,7 @@ const main = {
       ${typeRow('Title 1', '40 / 800 / −0.03em', 'Get fit by March', 'font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02;')}
       ${typeRow('Title 2', '22 / 700 / −0.02em', 'Link to a goal', 'font-size: 22px; font-weight: 700; letter-spacing: -0.02em;')}
       ${typeRow('Row title', '16 / 600', 'Code for an hour', 'font-size: 16px; font-weight: 600;')}
-      ${typeRow('Body', '15 / 400 / 1.45', 'Nothing resets. Log a missed day any time in the next 7 days.', `font-size: 15px; line-height: 1.45; color: ${c('ink2')};`)}
+      ${typeRow('Body', '15 / 400 / 1.45', 'Nothing resets. Log a missed day from the week strip.', `font-size: 15px; line-height: 1.45; color: ${c('ink2')};`)}
       ${typeRow('Meta', '12–13 / 400–600, tabular', '3 of 4 this week · 19/48', `font-size: 13px; color: ${c('muted')}; font-variant-numeric: tabular-nums;`)}
       ${typeRow('Label', '11 / 600 / +0.12em / caps', 'This week', `${LABEL}`)}
       ${p('Numbers are always tabular (<code>font-variant-numeric: tabular-nums</code>) so counts don’t jiggle as they change. Text scales with the user’s setting: sizes in rem in code, tested at 200%.', 'font-size: 13px; margin-top: 12px;')}
@@ -99,7 +99,7 @@ const main = {
     <div style="display: flex; flex-direction: column; gap: 10px;">
       ${sectionHead('Voice')}
       ${voice('3 of 4 this week', 'Streak: 0 days')}
-      ${voice('Missed Thursday? Log it, up to 7 days back.', 'You broke your streak!')}
+      ${voice('Missed Thursday? Log it from the week strip.', 'You broke your streak!')}
       ${voice('+1 → Get fit by March · 20/48', 'Great job!! You’re on fire')}
       ${voice('Not counting towards anything · Link to goal', 'Unassigned habit')}
       ${voice('Welcome back. Everything you built is still here.', 'You’ve been gone 12 days. Let’s get back on track!')}
@@ -143,7 +143,7 @@ const components = {
   </div>
 
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px;">
-    ${cell('Week strip · log up to 7 days back', `<div style="width: 350px;">${L.weekStrip(6)}</div>${L.small('Each day shows how much got done. Tap a past day to log it. Days beyond 7 back are not shown.')}`)}
+    ${cell('Week strip · the last 7 days', `<div style="width: 350px;">${L.weekStrip(6)}</div>${L.small('Each day shows how much got done. Tap a past day to log it. Only today and the 6 days before are shown; all of them can be logged.')}`)}
     ${cell('Mood · one tap (M5)', `<div style="width: 350px;">${L.moodRow(3)}</div>${L.small('Numbers and words, never faces or emoji. Scale is customisable in M14.')}`)}
     ${cell('Tick toast', `<div style="width: 350px;">${L.toast(`<span style="font-size: 14px; font-weight: 700;">Workout done</span><span class="num" style="font-size: 13px;">+1 → Get fit by March · 20/48</span>`)}</div>${L.small('Above the nav, 4 s. XP chip hidden when the game is Off.')}`)}
   </div>

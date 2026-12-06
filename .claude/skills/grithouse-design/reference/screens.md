@@ -41,7 +41,7 @@ Sample content on the boards (Workout, Get fit by March 19/48, and so on) is ill
 5. Sunday only: signal banner "It's Sunday. Your week is ready to review." → Review (Results).
 6. Mood scale "How's today?".
 7. Section head "Habits · N today" and the habit rows, in the order the user set (default: by "when" time). Then a row of two Text actions: "+ Add a habit" (→ HabitEditor) and "All habits" (→ P1-Habits). Rows themselves are only a tick target. On a day with nothing due: "Nothing due today." / "Your habits are set for other days." (`P1-TodayM2`).
-8. Footnote: "Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets."
+8. Footnote: "Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets."
 9. Bottom nav.
 Ticking runs the toast logic in `components.md`. Habits not scheduled today don't appear. A times-a-week habit is listed every day of its week; any day's tick counts towards the weekly target.
 

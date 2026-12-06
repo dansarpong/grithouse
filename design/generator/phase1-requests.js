@@ -37,7 +37,7 @@ const signInStates = {
 // ---------- #1 help ----------
 const HELP_TODAY = [
   ['How do I mark a habit done?', 'Tap its box. A tick and the word “Done” appear. Tap again to undo.'],
-  ['I missed a day.', 'Nothing resets. Tap the day in the week strip at the top to log it, up to 7 days back.'],
+  ['I missed a day.', 'Nothing resets. Tap the day in the week strip at the top to log it: any of the last 7 days.'],
   ['What’s the line under a habit?', 'The goal it counts towards and how far along that goal is. Each tick moves it.'],
   ['What does “3 of 4 this week” mean?', 'Ticks so far this week against the habit’s weekly target. Weeks run Monday to Sunday.'],
 ];

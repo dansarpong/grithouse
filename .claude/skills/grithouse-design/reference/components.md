@@ -29,7 +29,7 @@ It is a `<button>` (44px tall target, padding around the text) that opens the **
 - 7 equal columns, 2px gap, Monday-first (follows the week-start setting), each a `<button>` ≥ 56px tall.
 - Cell: 10px weekday label, 15px bold date, a 22×3 mini bar (track + fill = share of that day's habits done).
 - Selected day: ink fill, inverse text, signal mini-bar fill, `aria-current="date"` on today.
-- Only today and the 6 days before are shown, so every visible day is loggable. Selecting a past day switches Today into past-day mode (see `P1-PastDay`).
+- Only today and the 6 days before are shown, so every visible day is loggable. That is the whole window: "the last 7 days", today included. A day can be logged until 6 days after it (Thu 3 Dec until Wed 9 Dec), and the past-day footnote names that last day. Selecting a past day switches Today into past-day mode (see `P1-PastDay`).
 - aria-label: "Thu 3 December, 1 of 4 done".
 
 ## Habit row

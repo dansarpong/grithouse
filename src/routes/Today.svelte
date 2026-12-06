@@ -8,7 +8,6 @@
     daysBetween,
     isDue,
     lastLoggableDay,
-    MAX_BACKFILL_DAYS,
     weeklyProgress,
     type ScheduledHabit,
   } from '../core';
@@ -21,6 +20,7 @@
   const scheduled = $derived<ScheduledHabit[]>(
     active.map((h) => ({ id: h.id, schedules: habits.schedulesOf(h.id) })),
   );
+  const archivedCount = $derived(habits.habits.length - active.length);
   const empty = $derived(habits.ready && active.length === 0);
 
   const day = $derived(habits.selected);
@@ -148,6 +148,13 @@
       >
         <span>Add a habit</span><Icon name="plus" stroke={2.5} />
       </a>
+      {#if archivedCount > 0}
+        <div class="center-action">
+          <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
+            All habits · {archivedCount} archived
+          </a>
+        </div>
+      {/if}
       <span class="tip phone-only">
         Tip: a habit with a “when” works better than one without. “After dinner” beats “sometime”.
       </span>
@@ -207,8 +214,7 @@
         {weekdayName(day)} is judged by the schedule you had on {weekdayName(day)}. You can log it
         until {dayWithMonth(lastLoggableDay(day))}.
       {:else}
-        Missed a day? Tap it in the week strip to log it, up to {MAX_BACKFILL_DAYS} days back. Nothing
-        resets.
+        Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets.
       {/if}
     </span>
   {/if}

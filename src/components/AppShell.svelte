@@ -16,6 +16,7 @@
     compact = false,
     back,
     editor = false,
+    wide = false,
     children,
     aside,
     action,
@@ -35,6 +36,8 @@
      * laptop it is the H1 of the title row.
      */
     editor?: boolean;
+    /** One column, no aside: the list fills the main area. */
+    wide?: boolean;
     children?: Snippet;
     aside?: Snippet;
     /** A control at the end of the title row, before Help on a laptop. */
@@ -79,7 +82,7 @@
           {#if !editor}<SyncPill />{/if}<HelpButton />
         </div>
       </div>
-      <div class="cols">
+      <div class="cols" class:single={wide}>
         <div class="col-main">
           <div class="title-row" class:laptop-only={editor}>
             <div class="head-left">
@@ -103,7 +106,7 @@
         </div>
         {#if aside}
           <aside class="col-aside">{@render aside()}</aside>
-        {:else}
+        {:else if !wide}
           <div class="col-aside" aria-hidden="true"></div>
         {/if}
       </div>

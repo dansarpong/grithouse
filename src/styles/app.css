@@ -1297,6 +1297,41 @@ button.pill {
   background: var(--gh-ink);
   color: var(--gh-inv);
 }
+/* Seven across while the row is at least 21em wide, otherwise exactly 4 + 3 (components.md, Day
+   toggles). The query follows text size because it is in em. Joined borders overlap by one border
+   width on both axes. */
+.day-toggles-wrap {
+  container-type: inline-size;
+}
+.day-toggles {
+  --bw: 2px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0 var(--bw) var(--bw) 0;
+}
+@container (min-width: 21em) {
+  .day-toggles {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.day-toggles.invalid {
+  --bw: 3px;
+}
+.day-toggles button {
+  padding: 0;
+  min-width: 0;
+  border-width: var(--bw);
+  margin: 0 calc(-1 * var(--bw)) calc(-1 * var(--bw)) 0;
+  font-size: var(--gh-text-meta);
+}
+.segmented button + button {
+  margin-left: -2px;
+}
+.segmented button[aria-pressed='true'],
+.day-toggles button[aria-pressed='true'] {
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
 /* Seven in a row; when a word no longer fits at large text, the row wraps (request #24). The
    joined borders overlap by one border width on both axes. */
 .day-toggles {
@@ -1500,5 +1535,56 @@ button.pill {
     left: 40px;
     right: auto;
     width: min(480px, calc(100% - 80px));
+  }
+}
+
+.center-action {
+  display: flex;
+  justify-content: center;
+}
+.habits-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+}
+
+/* A failed save or archive: a banner above the control that retries */
+.fail-banner {
+  margin-bottom: 0;
+}
+
+/* The on-device data can't open */
+.data-error {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: 0 var(--gh-gutter) var(--gh-s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+}
+.data-error .topbar h1 {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.data-error-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+  padding-top: var(--gh-s4);
+}
+
+@media (min-width: 1024px) {
+  .cols.single .col-main {
+    flex: 1 1 auto;
+  }
+  .habits-body {
+    max-width: 720px;
+    gap: 24px;
+  }
+  .center-action {
+    max-width: 560px;
   }
 }

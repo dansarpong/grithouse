@@ -65,7 +65,7 @@ const OTHER: HelpEntry[] = [
   },
   {
     q: 'Does missing a day reset anything?',
-    a: 'No. Nothing resets, and you can log up to 6 days back.',
+    a: 'No. Nothing resets, and you can log up to 7 days back.',
   },
 ];
 
@@ -76,7 +76,7 @@ const TODAY: HelpEntry[] = [
   },
   {
     q: 'I missed a day.',
-    a: 'Nothing resets. Tap the day in the week strip at the top to log it, up to 6 days back.',
+    a: 'Nothing resets. Tap the day in the week strip at the top to log it, up to 7 days back.',
   },
   {
     q: 'What does “3 of 4 this week” mean?',
@@ -98,7 +98,7 @@ const TODAY_EMPTY: HelpEntry[] = [
 ];
 
 const PAST_DAY: HelpEntry[] = [
-  { q: 'How far back can I log?', a: 'Up to 6 days, using the week strip.' },
+  { q: 'How far back can I log?', a: 'Up to 7 days, using the week strip.' },
   {
     q: 'Which habits are listed?',
     a: 'The ones scheduled that day, under the schedule you had then.',

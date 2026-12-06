@@ -64,23 +64,25 @@
   </a>
 {/snippet}
 
-<AppShell title="Habits" back={{ label: 'Today', to: '/' }} action={add}>
-  <div class="habit-list">
-    <div class="section-head">
-      <span class="label">Active</span><span class="label muted num">{active.length}</span>
-    </div>
-    {#each active as h (h.id)}{@render row(h, sub(h))}{/each}
-  </div>
-  {#if archived.length}
+<AppShell title="Habits" back={{ label: 'Today', to: '/' }} action={add} wide>
+  <div class="habits-body">
     <div class="habit-list">
       <div class="section-head">
-        <span class="label">Archived</span><span class="label muted num">{archived.length}</span>
+        <span class="label">Active</span><span class="label muted num">{active.length}</span>
       </div>
-      {#each archived as h (h.id)}{@render row(h, archivedSub(h))}{/each}
+      {#each active as h (h.id)}{@render row(h, sub(h))}{/each}
     </div>
-  {/if}
-  <span class="tip">
-    Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring it
-    back.
-  </span>
+    {#if archived.length}
+      <div class="habit-list">
+        <div class="section-head">
+          <span class="label">Archived</span><span class="label muted num">{archived.length}</span>
+        </div>
+        {#each archived as h (h.id)}{@render row(h, archivedSub(h))}{/each}
+      </div>
+    {/if}
+    <span class="tip">
+      Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring
+      it back.
+    </span>
+  </div>
 </AppShell>

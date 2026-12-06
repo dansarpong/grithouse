@@ -4,6 +4,7 @@
   import { router } from './lib/router.svelte';
   import { status } from './lib/status.svelte';
   import { createDb, dbNameFor, type GritDb } from './db';
+  import DataError from './components/DataError.svelte';
   import HelpSheet from './components/HelpSheet.svelte';
   import SyncSheet from './components/SyncSheet.svelte';
   import { ui } from './lib/ui.svelte';
@@ -23,6 +24,8 @@
   import Today from './routes/Today.svelte';
 
   let sentTo = $state<string | null>(null);
+  // The on-device database couldn't be opened: a full-screen state replaces the app.
+  let dataError = $state(false);
   const checkEmailFor = $derived(sentTo);
 
   // A failed link lands back here: if we know where it was sent, reopen Check your email with the
@@ -122,6 +125,7 @@
   $effect(() => {
     const id = userId;
     if (!id) return;
+    dataError = false;
     const db: GritDb = createDb(dbNameFor(id));
     const stop = status.start(db);
     let stopHabits = () => {};
@@ -133,8 +137,7 @@
         else stopHabits = s;
       })
       .catch(() => {
-        // The local data couldn't be opened. No error screen is designed (request #25), so the
-        // app stays on its shell; the next load tries again.
+        if (!closed) dataError = true;
       });
     return () => {
       closed = true;
@@ -146,7 +149,9 @@
   });
 </script>
 
-{#if auth.status === 'signed-in'}
+{#if auth.status === 'signed-in' && dataError}
+  <DataError />
+{:else if auth.status === 'signed-in'}
   {#if router.route === '/goals'}
     <Goals />
   {:else if router.route === '/results'}

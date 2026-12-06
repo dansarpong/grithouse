@@ -48,6 +48,8 @@
   let nameInvalid = $state(false);
   let daysInvalid = $state(false);
   let saving = $state(false);
+  let saveError = $state<'full' | 'other' | null>(null);
+  let archiveError = $state<'full' | 'other' | null>(null);
   let nameInput: HTMLInputElement | undefined = $state();
   let daysGroup: HTMLDivElement | undefined = $state();
 
@@ -91,6 +93,15 @@
     };
   }
 
+  /** Storage full is named; any other local failure just says it failed. */
+  function failureOf(e: unknown): 'full' | 'other' {
+    const inner = (e as { inner?: { name?: string } } | null)?.inner;
+    return (e as Error | null)?.name === 'QuotaExceededError' ||
+      inner?.name === 'QuotaExceededError'
+      ? 'full'
+      : 'other';
+  }
+
   /** The week's count for the toast after a habit comes back. */
   function weekLine(id: string): string {
     const p = weeklyProgress(
@@ -108,6 +119,7 @@
     e.preventDefault();
     if (saving) return;
     saving = true;
+    saveError = null;
     try {
       if (!(await valid())) return;
       if (editingId) {
@@ -118,8 +130,9 @@
         }
       } else await habits.create(input());
       router.go('/');
-    } catch {
-      // Nothing was saved and the form is as it was: the user can try again.
+    } catch (e) {
+      // Nothing was saved and the form keeps every value: Save is the retry.
+      saveError = failureOf(e);
     } finally {
       saving = false;
     }
@@ -128,6 +141,7 @@
   async function archive() {
     if (!editingId || saving) return;
     saving = true;
+    archiveError = null;
     try {
       const id = editingId;
       const done = await habits.setArchived(id, true);
@@ -136,8 +150,8 @@
         void habits.setArchived(id, false);
       });
       router.go('/');
-    } catch {
-      // Nothing changed: the user can try again.
+    } catch (e) {
+      archiveError = failureOf(e);
     } finally {
       saving = false;
     }
@@ -161,7 +175,15 @@
     title={editingId ? 'Edit habit' : 'New habit'}
     back={{ label: 'Today', to: '/' }}
   >
-    <form class="editor-form page-body" novalidate onsubmit={save}>
+    <form
+      class="editor-form page-body"
+      novalidate
+      onsubmit={save}
+      oninput={() => {
+        saveError = null;
+        archiveError = null;
+      }}
+    >
       {#if archived}
         <div class="banner">
           <Icon name="calendar" />
@@ -247,25 +269,30 @@
             </div>
           </div>
         {:else if rule === 'set_days'}
-          <div
-            role="group"
-            aria-label="Days"
-            class="day-toggles"
-            class:invalid={daysInvalid}
-            tabindex="-1"
-            aria-describedby={daysInvalid ? 'he-days-err' : undefined}
-            bind:this={daysGroup}
-          >
-            {#each DAYS as d (d.n)}
-              <button
-                type="button"
-                aria-label={d.name}
-                aria-pressed={days.includes(d.n)}
-                onclick={() => toggleDay(d.n)}
-              >
-                {d.label}
-              </button>
-            {/each}
+          <div class="day-toggles-wrap">
+            <div
+              role="group"
+              aria-label="Days"
+              class="day-toggles"
+              class:invalid={daysInvalid}
+              tabindex="-1"
+              aria-describedby={daysInvalid ? 'he-days-err' : undefined}
+              bind:this={daysGroup}
+            >
+              {#each DAYS as d (d.n)}
+                <button
+                  type="button"
+                  aria-label={d.name}
+                  aria-pressed={days.includes(d.n)}
+                  onclick={() => {
+                    toggleDay(d.n);
+                    saveError = null;
+                  }}
+                >
+                  {d.label}
+                </button>
+              {/each}
+            </div>
           </div>
           {#if daysInvalid}
             <FieldError id="he-days-err" text="Pick at least one day, or choose Daily." />
@@ -289,10 +316,36 @@
         </span>
       </div>
       <div class="editor-actions">
+        {#if saveError}
+          <div class="banner fail-banner" role="alert">
+            <Icon name="alert" />
+            <span>
+              {#if saveError === 'full'}
+                This habit wasn’t saved: this device is out of storage. Free up some space, then tap
+                Save again.
+              {:else}
+                This habit couldn’t be saved on this device. Tap Save to try again.
+              {/if}
+            </span>
+          </div>
+        {/if}
         <button class="btn btn-primary" type="submit" style="justify-content: center;">
           <span>{archived ? 'Unarchive habit' : editingId ? 'Save changes' : 'Save habit'}</span>
         </button>
         {#if editingId && !archived}
+          {#if archiveError}
+            <div class="banner fail-banner" role="alert">
+              <Icon name="alert" />
+              <span>
+                {#if archiveError === 'full'}
+                  This habit wasn’t archived: this device is out of storage. Free up some space,
+                  then try again.
+                {:else}
+                  This habit couldn’t be archived on this device. Tap Archive habit to try again.
+                {/if}
+              </span>
+            </div>
+          {/if}
           <button class="btn-text" type="button" onclick={archive}>Archive habit</button>
         {/if}
       </div>

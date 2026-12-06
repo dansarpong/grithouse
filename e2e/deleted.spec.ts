@@ -81,7 +81,9 @@ test('Recently deleted lists the habit with its days left and Restore brings it 
     ),
   ).toBeVisible();
   await expect(page.getByText('Habit · deleted Sun 6 Dec · 30 days left')).toBeVisible();
-  await expect(page.getByText('Restoring brings back its check-ins and links too.')).toBeVisible();
+  await expect(
+    page.getByText('Restoring brings back its check-ins and schedule too.'),
+  ).toBeVisible();
   await expect(
     page
       .getByRole('navigation', { name: 'Main' })
@@ -131,7 +133,7 @@ test('restoring a habit that was not archived says it is back on Today', async (
     { id, user: '0190aaaa-0000-7000-8000-0000000000aa' },
   );
   await page.goto('/settings/deleted');
-  await expect(page.getByText('Habit · deleted Thu 3 Dec · 26 days left')).toBeVisible();
+  await expect(page.getByText('Habit · deleted Thu 3 Dec · 27 days left')).toBeVisible();
   await page.getByRole('button', { name: 'Restore' }).click();
   await expect(toast(page)).toContainText('Stretch restored');
   await expect(toast(page)).toContainText('Back on Today');
@@ -143,6 +145,7 @@ test('"1 day left" and "Last day" near the end of the 30 days', async ({ page })
   await page.goto('/');
   await addHabit(page, 'Old');
   await addHabit(page, 'Older');
+  await addHabit(page, 'Recent');
   const stamp = async (name: string, iso: string) => {
     const id = await idOf(page, name);
     await page.evaluate(
@@ -162,12 +165,14 @@ test('"1 day left" and "Last day" near the end of the 30 days', async ({ page })
       { id, iso, user: '0190aaaa-0000-7000-8000-0000000000aa' },
     );
   };
-  // Now is 6 Dec 10:00. Deleted 6 Nov 22:00 = 29d 12h ago: 12h left. 7 Nov 22:00: 36h... no, 28d 12h ago.
+  // Days are calendar days: now is 6 Dec 10:00, so a delete on 6 Nov is 30 days on (last day), on 7 Nov 29 days on (1 day left), and on 3 Dec 27 days left at any hour.
   await stamp('Old', '2026-11-06T22:00:00.000Z');
   await stamp('Older', '2026-11-07T22:00:00.000Z');
+  await stamp('Recent', '2026-12-03T23:30:00.000Z');
   await page.goto('/settings/deleted');
   await expect(page.getByText('Habit · deleted Fri 6 Nov · Last day')).toBeVisible();
   await expect(page.getByText('Habit · deleted Sat 7 Nov · 1 day left')).toBeVisible();
+  await expect(page.getByText('Habit · deleted Thu 3 Dec · 27 days left')).toBeVisible();
 });
 
 test('a delete that cannot be saved shows the banner above Delete habit', async ({ page }) => {

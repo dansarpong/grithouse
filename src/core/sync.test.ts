@@ -7,7 +7,7 @@ import {
   chunk,
   classifyFailure,
   collapseOutbox,
-  hoursLeft,
+  daysLeft,
   hasStaleStamp,
   isDefiniteHlcFailure,
   restamp,
@@ -169,15 +169,17 @@ describe('chunk', () => {
   });
 });
 
-describe('hoursLeft', () => {
-  const del = '2026-12-03T09:00:00Z';
-  it('counts down from 720 hours at the delete to 0 at 30 days', () => {
-    expect(hoursLeft(del, new Date('2026-12-03T09:00:00Z'))).toBe(720);
-    expect(hoursLeft(del, new Date('2026-12-06T10:00:00Z'))).toBe(647);
-    expect(hoursLeft(del, new Date('2027-01-02T09:00:00Z'))).toBe(0);
-    expect(hoursLeft(del, new Date('2027-03-01T10:00:00Z'))).toBe(0);
+describe('daysLeft', () => {
+  const del = '2026-12-03T22:00:00Z';
+  it('counts calendar days: 27 on the 6th for a delete on the 3rd, at any time of day', () => {
+    expect(daysLeft(del, new Date('2026-12-03T22:30:00Z'))).toBe(30);
+    expect(daysLeft(del, new Date('2026-12-06T12:00:00Z'))).toBe(27);
+    expect(daysLeft('2026-12-03T06:00:00Z', new Date('2026-12-06T12:00:00Z'))).toBe(27);
+    expect(daysLeft(del, new Date('2027-01-01T12:00:00Z'))).toBe(1);
+    expect(daysLeft(del, new Date('2027-01-02T12:00:00Z'))).toBe(0);
+    expect(daysLeft(del, new Date('2027-03-01T12:00:00Z'))).toBe(0);
   });
-  it('never goes above 720 for a delete stamped in the future', () => {
-    expect(hoursLeft(del, new Date('2026-12-01T00:00:00Z'))).toBe(720);
+  it('never goes above 30 for a delete stamped in the future', () => {
+    expect(daysLeft(del, new Date('2026-12-01T12:00:00Z'))).toBe(30);
   });
 });

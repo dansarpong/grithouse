@@ -142,7 +142,7 @@ export function syncView(i: SyncInput): SyncView {
       icon: 'cloud',
       pill: 'Synced',
       title: 'Synced',
-      body: `This ${thing} and your account match. Changes from your other devices show up here whenever this ${thing} is online.`,
+      body: `This ${thing} and your account match. Changes from your other devices show up within a few minutes while GritHouse is open, and as soon as you open it.`,
       facts: [lastFact, ['Signed in as', i.email]],
       lastSynced: last,
     };

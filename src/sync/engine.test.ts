@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createAppendOnly,
   dayState,
@@ -50,6 +50,7 @@ async function device(
   server: FakeServer,
   user: string | null = USER,
   wallClock: () => number = Date.now,
+  now?: () => number,
 ) {
   const db = createDb(`sync-${n++}`);
   dbs.push(db);
@@ -63,6 +64,7 @@ async function device(
     channel: null,
     pollMs: 60_000,
     online: () => true,
+    now,
   });
   engines.push(engine);
   return { db, ctx, remote, engine };
@@ -567,38 +569,66 @@ describe('the pull cursor', () => {
 });
 
 describe('tombstones', () => {
-  it('purges a tombstone 30 days after the server saw it, with a habit’s check-ins and schedules', async () => {
-    const server = new FakeServer();
-    const a = await device(server);
+  const DAY = 86_400_000;
+  const deletedHabit = async (server: FakeServer, a: Device) => {
     const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
     await setCheckin(a.db, a.ctx, habit.id, TODAY, true, TODAY);
     await deleteHabit(a.db, a.ctx, habit.id);
     await sync(a);
+    expect(server.rows('habit')).toHaveLength(1);
+    return habit;
+  };
+
+  it('purges 30 days after the server saw it, even when the account sat idle: server time moves on, nothing else does', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await deletedHabit(server, a);
     expect(await a.db.habit.count()).toBe(1);
-    const { purgeTombstones } = await import('../db');
-    const later = (days: number) => new Date(Date.now() + days * 86_400_000);
-    expect(await purgeTombstones(a.db, later(29))).toBe(0);
-    // The server's clock moves on and the device hears from it: now the 30 days are up.
-    server.baseMs += 31 * 86_400_000;
-    await createHabit(a.db, a.ctx, { ...input, name: 'Other' }, TODAY);
+    server.baseMs += 29 * DAY;
     await sync(a);
-    expect(await purgeTombstones(a.db, later(31))).toBe(1);
     expect(await a.db.habit.count()).toBe(1);
+    server.baseMs += 2 * DAY;
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(0);
     expect(await a.db.checkin.count()).toBe(0);
-    expect(await a.db.habit_schedule.count()).toBe(1);
+    expect(await a.db.habit_schedule.count()).toBe(0);
   });
 
-  it('a phone clock far ahead purges nothing the server has not aged', async () => {
+  it('a phone clock 90 days ahead purges nothing the server has not aged', async () => {
     const server = new FakeServer();
-    const a = await device(server);
-    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
-    await setCheckin(a.db, a.ctx, habit.id, TODAY, true, TODAY);
-    await deleteHabit(a.db, a.ctx, habit.id);
+    const a = await device(server, USER, Date.now, () => Date.now() + 90 * DAY);
+    await deletedHabit(server, a);
     await sync(a);
-    const { purgeTombstones } = await import('../db');
-    expect(await purgeTombstones(a.db, new Date(Date.now() + 90 * 86_400_000))).toBe(0);
     expect(await a.db.habit.count()).toBe(1);
     expect(await a.db.checkin.count()).toBe(1);
+  });
+
+  it('a phone clock 90 days behind still purges on server time', async () => {
+    const server = new FakeServer();
+    const a = await device(server, USER, Date.now, () => Date.now() - 90 * DAY);
+    await deletedHabit(server, a);
+    server.baseMs += 31 * DAY;
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(0);
+  });
+
+  it('keeps a habit that was restored on another device, with its check-ins and schedules', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const b = await device(server);
+    const habit = await deletedHabit(server, a);
+    await sync(b);
+    expect(((await b.db.habit.get(habit.id)) as Habit).deleted_at).not.toBeNull();
+    const { restoreHabit } = await import('../db');
+    await restoreHabit(a.db, a.ctx, habit.id);
+    await sync(a, b);
+    expect(((await b.db.habit.get(habit.id)) as Habit).deleted_at).toBeNull();
+    // The tombstone b saw is long past its 30 days on the server's clock; the row is live again.
+    server.baseMs += 40 * DAY;
+    await sync(b);
+    expect(await b.db.habit.get(habit.id)).toBeDefined();
+    expect(await b.db.checkin.count()).toBe(1);
+    expect(await b.db.habit_schedule.count()).toBe(1);
   });
 
   it('keeps a tombstone whose delete has not been sent yet', async () => {
@@ -652,6 +682,109 @@ describe('tabs', () => {
     await createHabit(db, ctx, { ...input, name: 'Second' }, TODAY);
     await waitFor(() => server.rows('habit').length === 2);
     expect(locks.waiting).toBe(0);
+  });
+});
+
+describe('retries respect the backoff', () => {
+  it('writes during an outage do not retry faster than the backoff', async () => {
+    const server = new FakeServer();
+    server.failNext = { status: 503, times: 1000 };
+    const a = await device(server);
+    a.engine.start();
+    await waitFor(() => a.engine.snapshot.failure === 'transient');
+    const calls = () => a.remote.pushCalls + a.remote.pullCalls;
+    const before = calls();
+    for (let i = 0; i < 5; i++) {
+      await createHabit(a.db, a.ctx, { ...input, name: `H${i}` }, TODAY);
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    // The first retry is a second or more away (2 s base, 20% jitter); nothing may sneak in earlier.
+    expect(calls()).toBe(before);
+    expect(await a.db.outbox.count()).toBeGreaterThan(0);
+  });
+});
+
+describe('how often the leader pulls', () => {
+  const POLL = 111_000;
+  const HIDDEN = 777_000;
+  const stubDocument = (state: string) =>
+    vi.stubGlobal('document', {
+      visibilityState: state,
+      addEventListener() {},
+      removeEventListener() {},
+    });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function leader() {
+    const server = new FakeServer();
+    const db = createDb(`sync-${n++}`);
+    dbs.push(db);
+    const ctx = await loadRecordContext(db, USER);
+    const engine = new SyncEngine({
+      db,
+      ctx,
+      remote: new FakeRemote(server, USER),
+      locks: null,
+      channel: null,
+      pollMs: POLL,
+      hiddenPollMs: HIDDEN,
+      online: () => true,
+    });
+    engines.push(engine);
+    return engine;
+  }
+  const timers = () => {
+    const delays: number[] = [];
+    const real = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+      if (ms !== undefined && ms >= 100_000) delays.push(ms);
+      return real(fn, ms);
+    }) as typeof setTimeout);
+    return delays;
+  };
+  type Inside = { heard(m: unknown): void; pollEvery(): number };
+
+  it('waits the slow interval while every tab is hidden', async () => {
+    stubDocument('hidden');
+    const delays = timers();
+    const engine = await leader();
+    engine.start();
+    await waitFor(() => engine.snapshot.lastSyncedAt !== null && delays.length > 0);
+    expect(delays).toEqual([HIDDEN]);
+  });
+
+  it('uses the fast interval while a waiting tab is on screen, and the slow one again when it hides', async () => {
+    stubDocument('hidden');
+    const delays = timers();
+    const engine = await leader();
+    engine.start();
+    await waitFor(() => delays.length > 0);
+    const inside = engine as unknown as Inside;
+    expect(inside.pollEvery()).toBe(HIDDEN);
+    inside.heard({ kind: 'vis', tab: 'other', visible: true });
+    expect(inside.pollEvery()).toBe(POLL);
+    inside.heard({ kind: 'poke', reason: 'visible' });
+    await waitFor(() => delays.includes(POLL));
+    inside.heard({ kind: 'vis', tab: 'other', visible: false });
+    expect(inside.pollEvery()).toBe(HIDDEN);
+  });
+
+  it('accepts a bare snapshot from a tab on another build', async () => {
+    const engine = await leader();
+    const seen: unknown[] = [];
+    engine.subscribe((s) => seen.push(s));
+    (engine as unknown as Inside).heard({
+      running: true,
+      lastSyncedAt: null,
+      failure: null,
+      quarantined: 0,
+      retryAt: null,
+    });
+    expect(engine.snapshot.running).toBe(true);
   });
 });
 

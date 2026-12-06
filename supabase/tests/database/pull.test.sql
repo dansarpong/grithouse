@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -30,7 +30,7 @@ select set_config('request.jwt.claims', json_build_object('sub', 'aaaaaaaa-0000-
 set local role authenticated;
 
 create function pg_temp.pull(ts text, id text, n int default 500) returns jsonb
-language sql as $$ select public.pull_changes(ts::timestamptz, id::uuid, n) $$;
+language sql as $$ select public.pull_changes(ts::timestamptz, id::uuid, n) -> 'rows' $$;
 
 select is(jsonb_array_length(pg_temp.pull('1970-01-01', '00000000-0000-0000-0000-000000000000')), 4,
   'a first pull returns every row of the caller, across tables, and none of another user');
@@ -83,9 +83,14 @@ select is(jsonb_array_length(pg_temp.pull('1970-01-01', '00000000-0000-0000-0000
 reset role;
 select is(has_function_privilege('anon', 'public.pull_changes(timestamptz, uuid, integer)', 'execute'), false, 'anon cannot execute pull_changes');
 select is(has_function_privilege('authenticated', 'public.pull_changes(timestamptz, uuid, integer)', 'execute'), true, 'authenticated can execute pull_changes');
+select ok(
+  abs(extract(epoch from (public.pull_changes('1970-01-01', '00000000-0000-0000-0000-000000000000') ->> 'now')::timestamptz - now())) < 5
+    and (public.pull_changes('1970-01-01', '00000000-0000-0000-0000-000000000000') ->> 'now') ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$',
+  'the answer carries the server time as canonical UTC text, so a device can learn its clock offset');
+
+
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok($$ select public.pull_changes('1970-01-01', '00000000-0000-0000-0000-000000000000', 5) $$, '28000', 'not signed in', 'a token without a user is refused');
 
-select * from finish();
 rollback;

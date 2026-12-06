@@ -14,15 +14,19 @@ function clientWith(data: unknown, calls: { fn: string; args: unknown }[] = []):
 describe('supabaseRemote', () => {
   it('moves the cursor past rows of tables it does not know, so they cannot stall it', async () => {
     const remote = supabaseRemote(
-      clientWith([
-        { t: 'habit', ts: '2026-12-06T10:00:00.000001Z', r: { id: 'a' } },
-        { t: 'from_the_future', ts: '2026-12-06T10:00:00.000002Z', r: { id: 'b' } },
-        { t: 'toString', ts: '2026-12-06T10:00:00.000003Z', r: { id: 'c' } },
-      ]),
+      clientWith({
+        now: '2026-12-06T10:00:01.000000Z',
+        rows: [
+          { t: 'habit', ts: '2026-12-06T10:00:00.000001Z', r: { id: 'a' } },
+          { t: 'from_the_future', ts: '2026-12-06T10:00:00.000002Z', r: { id: 'b' } },
+          { t: 'toString', ts: '2026-12-06T10:00:00.000003Z', r: { id: 'c' } },
+        ],
+      }),
     );
     const page = await remote.pull({ ts: '2026-12-06T09:00:00.000000Z', id: 'x' }, 500);
     expect(page.rows.map((r) => r.table)).toEqual(['habit']);
     expect(page.count).toBe(3);
+    expect(page.serverNow).toBe('2026-12-06T10:00:01.000000Z');
     expect(page.last).toEqual({ ts: '2026-12-06T10:00:00.000003Z', id: 'c' });
   });
 

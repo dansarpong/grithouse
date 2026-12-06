@@ -39,8 +39,6 @@ async function deleteHabit(page: Page, name: string) {
 }
 
 test.describe('at 320px with 200% text', () => {
-  test.use({ viewport: { width: 320, height: 700 } });
-
   test('the sync pill takes its own line under the label and Help, above the rule', async ({
     page,
   }) => {
@@ -75,6 +73,45 @@ test.describe('at 320px with 200% text', () => {
     expect(u.x + u.width).toBeGreaterThan(t.x + t.width - 24);
     expect(await undo.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await expect(undo).toHaveText('Undo');
+  });
+
+  test('a not-saved toast with an action: icon, title and Close on the first row, the line full width, the action right-aligned below', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'habit' && (window as unknown as { failPut?: boolean }).failPut)
+          throw new DOMException('no', 'QuotaExceededError');
+        return put.apply(this, args);
+      };
+    });
+    await page.goto('/');
+    await addHabit(page, 'Meditate');
+    await deleteHabit(page, 'Meditate');
+    await largeText(page);
+    await page.evaluate(() => {
+      (window as unknown as { failPut?: boolean }).failPut = true;
+    });
+    await toast(page).getByRole('button', { name: 'Undo' }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('is still deleted');
+    const icon = await box(alert.locator('.toast-icon'));
+    const title = await box(alert.locator('.toast-title'));
+    const close = await box(alert.getByRole('button', { name: 'Close' }));
+    const line = await box(alert.locator('.toast-line'));
+    const action = await box(alert.getByRole('link', { name: 'Recently deleted' }));
+    const t = await box(alert);
+    // First row: icon, title and Close side by side.
+    expect(Math.abs(icon.y - title.y)).toBeLessThan(12);
+    expect(close.y).toBeLessThan(title.y + title.height);
+    expect(close.x).toBeGreaterThan(title.x + title.width - 1);
+    // The line runs the full width under them, and the action sits right-aligned below it.
+    expect(line.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+    expect(line.x).toBeLessThanOrEqual(icon.x + 1);
+    expect(action.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+    expect(action.x + action.width).toBeGreaterThan(t.x + t.width - 24);
+    expect(action.height).toBeGreaterThanOrEqual(44);
   });
 
   test('Recently deleted rows stack Restore under the name and meta', async ({ page }) => {
@@ -171,4 +208,44 @@ test('Help sits at the same place on laptop All habits, Settings and Recently de
   expect(await helpX('/settings/deleted')).toBe(a);
   const column = await page.locator('.page-body.list-column').boundingBox();
   expect(column!.width).toBeLessThanOrEqual(720);
+});
+
+test('on a phone at normal text a not-saved toast keeps its action on its own line, under the text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'habit' && (window as unknown as { failPut?: boolean }).failPut)
+        throw new DOMException('no', 'QuotaExceededError');
+      return put.apply(this, args);
+    };
+  });
+  await page.goto('/');
+  await addHabit(page, 'Meditate');
+  await deleteHabit(page, 'Meditate');
+  await page.evaluate(() => {
+    (window as unknown as { failPut?: boolean }).failPut = true;
+  });
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  const alert = page.getByRole('alert');
+  const title = await box(alert.locator('.toast-title'));
+  const line = await box(alert.locator('.toast-line'));
+  const action = await box(alert.getByRole('link', { name: 'Recently deleted' }));
+  expect(action.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+  // The title is never cut inside a word: it is as wide as its words need.
+  expect(
+    await alert.locator('.toast-title').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  expect(title.width).toBeGreaterThan(150);
+});
+
+test('laptop content starts at the top padding, with no gap row above it @laptop', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'laptop', 'a laptop layout');
+  await page.goto('/habits');
+  const title = await box(page.locator('.title-row').first());
+  expect(title.y).toBeLessThanOrEqual(32 + 1);
 });

@@ -10,7 +10,8 @@
 
   let container: HTMLElement | undefined = $state();
 
-  const now = new Date();
+  // Days left count from the server's date, so a wrong phone clock doesn't change them.
+  const now = $derived(new Date(Date.now() + habits.serverOffset));
   const when = (h: Habit) =>
     `Habit · deleted ${shortDate(new Date(h.deleted_at!))} · ${daysLeftText(h.deleted_at!, now)}`;
 
@@ -74,7 +75,7 @@
           </div>
         {/each}
       </div>
-      <span class="tip">Restoring brings back its check-ins and links too.</span>
+      <span class="tip">Restoring brings back its check-ins and schedule too.</span>
     {/if}
   </div>
 </AppShell>

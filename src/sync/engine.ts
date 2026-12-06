@@ -17,7 +17,6 @@ import {
 } from '../core';
 import {
   applyPulled,
-  dropLocalRows,
   loadRowsFor,
   markPushed,
   noteAttempt,
@@ -26,10 +25,12 @@ import {
   quarantinedCount,
   readCursor,
   readLastSynced,
+  readServerOffset,
   requeueQuarantined,
   restampStored,
   writeCursor,
   writeLastSynced,
+  writeServerOffset,
   type GritDb,
   type OutboxEntry,
 } from '../db';
@@ -91,7 +92,12 @@ const EMPTY: SyncSnapshot = {
 };
 
 type ChannelMessage =
-  { kind: 'snap'; snap: SyncSnapshot } | { kind: 'poke'; reason: 'online' | 'visible' };
+  | { kind: 'snap'; snap: SyncSnapshot }
+  | { kind: 'poke'; reason: 'online' | 'visible' }
+  /** A waiting tab says whether it is on screen, so the leader polls at the visible rate for it. */
+  | { kind: 'vis'; tab: string; visible: boolean }
+  /** A new leader asks every waiting tab to say again. */
+  | { kind: 'who' };
 
 type Item = Awaited<ReturnType<typeof loadRowsFor>>[number];
 
@@ -122,6 +128,9 @@ export class SyncEngine {
   private cleanups: (() => void)[] = [];
   private running: Promise<void> | null = null;
   private leaderNow = false;
+  private readonly tabId = Math.random().toString(36).slice(2);
+  /** Waiting tabs and whether each is on screen, as the leader last heard. */
+  private peers = new Map<string, boolean>();
 
   constructor(opts: EngineOptions) {
     this.db = opts.db;
@@ -168,29 +177,26 @@ export class SyncEngine {
     void this.hydrate();
     if (this.channelFactory) {
       const channel = this.channelFactory(`${LOCK_PREFIX}${this.ctx.userId}`);
-      channel.onmessage = (e: MessageEvent<ChannelMessage>) => {
-        const msg = e.data;
-        if (msg.kind === 'poke') {
-          if (this.leaderNow) this.wakeFor(msg.reason);
-          return;
-        }
-        if (this.leaderNow) return;
-        this.snap = { ...msg.snap };
-        this.emit(false);
-      };
+      channel.onmessage = (e: MessageEvent<ChannelMessage | SyncSnapshot>) => this.heard(e.data);
       this.channel = channel;
+      this.announce();
     }
     // Every tab watches the connection and its own visibility: the leader acts on it, a follower
     // asks the leader (which may be hidden, and would not otherwise know a visible tab wants fresh data).
     const onOnline = () => this.nudge('online');
     const onVisible = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible')
-        this.nudge('visible');
+      this.announce();
+      if (this.ownVisible()) this.nudge('visible');
     };
+    const onHide = () => this.announce(false);
     if (typeof addEventListener === 'function') addEventListener('online', onOnline);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
+    if (typeof addEventListener === 'function') addEventListener('pagehide', onHide);
     this.cleanups.push(() => {
-      if (typeof removeEventListener === 'function') removeEventListener('online', onOnline);
+      if (typeof removeEventListener === 'function') {
+        removeEventListener('online', onOnline);
+        removeEventListener('pagehide', onHide);
+      }
       if (typeof document !== 'undefined')
         document.removeEventListener('visibilitychange', onVisible);
     });
@@ -240,14 +246,19 @@ export class SyncEngine {
 
   private async lead(): Promise<void> {
     this.leaderNow = true;
+    // Only a bigger outbox is news: Dexie emits again for writes that leave the count as it was
+    // (an attempt counter ticking), and those must never become a retry loop.
+    let waiting = 0;
     const watching = liveQuery(() => this.db.outbox.count()).subscribe({
       next: (n) => {
-        if (n > 0) this.poke();
+        if (n > waiting) this.poke();
+        waiting = n;
       },
       error: () => undefined,
     });
     this.cleanups.push(() => watching.unsubscribe());
     this.forcePull = true;
+    this.channel?.postMessage({ kind: 'who' } satisfies ChannelMessage);
     while (!this.stopped) {
       if (this.online()) await this.syncNow({ pull: this.forcePull || this.pullDue() });
       if (this.stopped) break;
@@ -258,9 +269,50 @@ export class SyncEngine {
     this.leaderNow = false;
   }
 
+  private ownVisible(): boolean {
+    return typeof document === 'undefined' || document.visibilityState === 'visible';
+  }
+
+  /** Any tab of this account on screen: the leader's own, or a waiting one that said so. */
+  private anyVisible(): boolean {
+    return this.ownVisible() || [...this.peers.values()].some(Boolean);
+  }
+
+  private pollEvery(): number {
+    return this.anyVisible() ? this.pollMs : this.hiddenPollMs;
+  }
+
   private pullDue(): boolean {
-    const visible = typeof document === 'undefined' || document.visibilityState === 'visible';
-    return this.now() - this.lastPullAt >= (visible ? this.pollMs : this.hiddenPollMs);
+    return this.now() - this.lastPullAt >= this.pollEvery();
+  }
+
+  /** A waiting tab tells the leader whether it is on screen. */
+  private announce(visible = this.ownVisible()): void {
+    if (this.leaderNow) return;
+    this.channel?.postMessage({ kind: 'vis', tab: this.tabId, visible } satisfies ChannelMessage);
+  }
+
+  private heard(msg: ChannelMessage | SyncSnapshot): void {
+    if (!msg || typeof msg !== 'object') return;
+    if (!('kind' in msg)) {
+      // A tab on an older build sends the bare snapshot.
+      if (!this.leaderNow && 'running' in msg) {
+        this.snap = { ...msg };
+        this.emit(false);
+      }
+      return;
+    }
+    if (msg.kind === 'snap') {
+      if (this.leaderNow) return;
+      this.snap = { ...msg.snap };
+      this.emit(false);
+    } else if (msg.kind === 'poke') {
+      if (this.leaderNow) this.wakeFor(msg.reason);
+    } else if (msg.kind === 'vis') {
+      if (this.leaderNow) this.peers.set(msg.tab, msg.visible);
+    } else if (msg.kind === 'who') {
+      this.announce();
+    }
   }
 
   /** This tab came online or became visible: the leader acts, a follower tells the leader. */
@@ -271,7 +323,7 @@ export class SyncEngine {
 
   private wakeFor(reason: 'online' | 'visible'): void {
     if (reason === 'online') this.poke({ pull: true, resetBackoff: true });
-    else this.poke({ pull: this.now() - this.lastPullAt > FOCUS_PULL_MS });
+    else this.poke({ pull: this.now() - this.lastPullAt > FOCUS_PULL_MS, resetBackoff: true });
   }
 
   /** Wait for the next reason to run: a poke, the poll timer, the backoff, or a stop. */
@@ -281,7 +333,7 @@ export class SyncEngine {
       return Promise.resolve(true);
     }
     this.pokeNext = false;
-    const delay = this.failures > 0 ? backoffMs(this.failures, this.random) : this.pollMs;
+    const delay = this.failures > 0 ? backoffMs(this.failures, this.random) : this.pollEvery();
     this.set({ retryAt: this.failures > 0 ? this.now() + delay : null });
     return new Promise<boolean>((resolve) => {
       const done = (woken: boolean) => () => {
@@ -290,9 +342,10 @@ export class SyncEngine {
         resolve(woken);
       };
       const timer = setTimeout(done(false), delay);
-      // A local write during a backoff waits for the backoff; coming online or back to the tab doesn't.
+      // A local write during a backoff waits for the backoff; only coming online or back to a tab
+      // (which reset it) cuts it short.
       this.wake = () => {
-        if (this.stopped || this.failures === 0 || this.forcePull) done(true)();
+        if (this.stopped || this.failures === 0) done(true)();
         else this.pokeNext = false;
       };
     });
@@ -350,7 +403,9 @@ export class SyncEngine {
       if (this.stopped) return;
       const at = new Date(this.now()).toISOString();
       await writeLastSynced(this.db, at);
-      await purgeTombstones(this.db, new Date(this.now())).catch(() => 0);
+      const offset = await readServerOffset(this.db).catch(() => null);
+      if (offset !== null)
+        await purgeTombstones(this.db, new Date(this.now() + offset)).catch(() => 0);
       this.failures = 0;
       this.set({
         running: false,
@@ -427,10 +482,13 @@ export class SyncEngine {
         items.map((i) => i.row),
       );
       if (this.stopped) return false;
-      await markPushed(this.db, groups);
-      // The server already holds that source under another id: the pull brings it, and this copy
-      // would only count twice.
-      if (result?.dropped.length) await dropLocalRows(this.db, table, result.dropped);
+      // The server already holds a dropped id's source under another id: the pull brings that one,
+      // and this copy would only count twice.
+      await markPushed(
+        this.db,
+        groups,
+        result?.dropped.length ? { table, ids: result.dropped } : null,
+      );
       return false;
     } catch (e) {
       if (!(e instanceof RemoteError) || this.stopped) throw e;
@@ -508,6 +566,7 @@ export class SyncEngine {
       const after = position;
       const page = await this.withRefresh(() => this.remote.pull(after, PULL_PAGE));
       if (this.stopped) return;
+      if (page.serverNow) await writeServerOffset(this.db, Date.parse(page.serverNow) - this.now());
       if (page.count === 0 || !page.last) return;
       await applyPulled(this.db, this.ctx, page.rows);
       position = { ts: canonicalTs(page.last.ts), id: page.last.id };

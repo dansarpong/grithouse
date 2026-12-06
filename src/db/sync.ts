@@ -33,8 +33,6 @@ export interface PulledRow {
 }
 
 const TOMBSTONES_KEY = 'tombstone_seen';
-/** Never trust a phone clock further ahead of the newest server time it has seen than this. */
-const PURGE_CLOCK_SLACK_MS = 12 * 3_600_000;
 
 type SeenMap = Record<string, string>;
 
@@ -131,12 +129,21 @@ export async function loadRowsFor(
 export async function markPushed(
   db: GritDb,
   groups: readonly PendingRecord<OutboxEntry>[],
+  /** Append-only ids the server holds under another id: their local copies go in the same transaction. */
+  dropped: { table: TableName; ids: readonly string[] } | null = null,
 ): Promise<void> {
-  await db.transaction('rw', db.outbox, db.quarantine, async () => {
+  const stores = [
+    db.outbox,
+    db.quarantine,
+    db.meta,
+    ...(dropped ? [tableOf(db, dropped.table)] : []),
+  ];
+  await db.transaction('rw', stores, async () => {
     const seqs = groups.flatMap((g) => g.entries.map((e) => e.seq!));
     await db.outbox.bulkDelete(seqs);
     for (const g of groups)
       await db.quarantine.where('[table+record_id]').equals([g.table, g.record_id]).delete();
+    if (dropped?.ids.length) await dropLocalRows(db, dropped.table, dropped.ids);
   });
 }
 
@@ -287,18 +294,28 @@ export async function applyPulled(
   return result;
 }
 
+const SERVER_OFFSET_KEY = 'server_offset_ms';
+
+/** How far the server's clock is ahead of this device's, as of the last pull; null before the first. */
+export async function readServerOffset(db: GritDb): Promise<number | null> {
+  const value = (await db.meta.get(SERVER_OFFSET_KEY))?.value;
+  return typeof value === 'number' ? value : null;
+}
+
+export async function writeServerOffset(db: GritDb, ms: number): Promise<void> {
+  await db.meta.put({ key: SERVER_OFFSET_KEY, value: ms });
+}
+
 /**
  * Hard-delete tombstones 30 days after the server last saw them (conflict rule 5), with a deleted
- * habit's schedule versions and check-ins. The time is the server's own (`server_updated_at` as
- * pulled), and "now" never runs more than 12 hours past the newest server time this device has
- * seen, so a phone clock set far ahead purges nothing early. A tombstone with a change still
- * waiting to be sent stays until it is, and one never seen coming back from the server stays.
+ * habit's schedule versions and check-ins. Both times are the server's: `server_updated_at` as
+ * pulled, and `serverNow`, the device clock corrected by the offset the last pull measured, so a
+ * wrong phone clock purges nothing early and an idle account still purges on time. A tombstone
+ * with a change still waiting to be sent stays until it is, and one never seen coming back from
+ * the server stays.
  */
-export async function purgeTombstones(db: GritDb, now: Date): Promise<number> {
-  const cursor = await readCursor(db);
-  if (!cursor) return 0;
-  const trusted = Math.min(now.getTime(), Date.parse(cursor.ts) + PURGE_CLOCK_SLACK_MS);
-  const cutoff = new Date(trusted - PURGE_AFTER_DAYS * 86_400_000).toISOString();
+export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<number> {
+  const cutoff = new Date(serverNow.getTime() - PURGE_AFTER_DAYS * 86_400_000).toISOString();
   let purged = 0;
   await db.transaction(
     'rw',

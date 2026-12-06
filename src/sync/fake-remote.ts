@@ -19,6 +19,8 @@ export class FakeServer {
   private tick = 0;
   /** The server's wall time, whole seconds; moved forward to make time pass for the server. */
   baseMs = Date.parse('2026-12-06T10:00:00Z');
+  /** Added to the server's wall time in `serverNow`, which a test moves to make time pass for an idle account. */
+  clockSkewMs = 0;
   /** Epoch ms the server believes it is; stamps more than a day ahead are refused. */
   nowMs = Date.now();
   pushes: { table: TableName; rows: number }[] = [];
@@ -137,6 +139,7 @@ export class FakeServer {
     return {
       rows: page,
       count: page.length,
+      serverNow: `${new Date(this.baseMs + this.clockSkewMs).toISOString().slice(0, 19)}.000000Z`,
       last: tail ? { ts: tail.ts, id: tail.row.id } : null,
     };
   }

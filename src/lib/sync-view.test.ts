@@ -103,7 +103,7 @@ describe('the sheet', () => {
   it('Synced: last synced and who is signed in', () => {
     const view = v();
     expect(view.body).toBe(
-      'This phone and your account match. Changes from your other devices show up here whenever this phone is online.',
+      'This phone and your account match. Changes from your other devices show up within a few minutes while GritHouse is open, and as soon as you open it.',
     );
     expect(view.facts).toEqual([
       ['Last synced', '2 min ago'],

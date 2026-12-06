@@ -668,7 +668,8 @@ b,
     display: flex;
   }
   .bottom-nav,
-  .page .topbar {
+  .page .topbar,
+  .page .topbar-box {
     display: none;
   }
   .page {
@@ -1547,8 +1548,38 @@ button.pill {
   font-size: var(--gh-text-meta);
 }
 .toast.error {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: start;
   padding: 10px 4px 10px 14px;
+}
+/* Icon, title and Close on the first row; the line under the title; the action link always on a
+   line of its own under the text, right-aligned (P1-DeletedStates, slice 06). */
+.toast.error .toast-icon {
+  grid-column: 1;
+  grid-row: 1;
+}
+.toast.error .toast-title {
+  grid-column: 2;
+  grid-row: 1;
+  overflow-wrap: anywhere;
+}
+.toast.error .toast-line {
+  grid-column: 2;
+  grid-row: 2;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.toast.error .toast-close {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+.toast.error .toast-action {
+  grid-column: 2 / 4;
+  grid-row: 3;
+  justify-self: end;
+  margin-top: 0;
 }
 .toast-icon {
   display: flex;
@@ -1747,17 +1778,25 @@ button.pill {
   container-type: inline-size;
 }
 @container (width < 15.5em) {
-  .toast {
+  .toast.error .toast-line {
+    grid-column: 1 / -1;
+  }
+  .toast.error .toast-close {
+    grid-row: 1;
+  }
+  .toast.error .toast-action {
+    grid-column: 1 / -1;
+  }
+  .toast:not(.error) {
     flex-wrap: wrap;
   }
-  .toast::after {
+  .toast:not(.error)::after {
     content: '';
     order: 1;
     flex-basis: 100%;
     height: 0;
     margin: -12px 0 0;
   }
-  .toast-action,
   .toast-undo {
     order: 2;
     margin-left: auto;

@@ -559,7 +559,7 @@ test.describe('signed in', () => {
     const sync = page.getByRole('dialog', { name: 'Synced' });
     await expect(
       sync.getByText(
-        `This ${isMobile ? 'phone' : 'device'} and your account match. Changes from your other devices show up here whenever this ${isMobile ? 'phone' : 'device'} is online.`,
+        `This ${isMobile ? 'phone' : 'device'} and your account match. Changes from your other devices show up within a few minutes while GritHouse is open, and as soon as you open it.`,
       ),
     ).toBeVisible();
     await expect(sync.getByText('Last synced', { exact: true })).toBeVisible();

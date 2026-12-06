@@ -115,10 +115,16 @@ export function chunk<T>(items: readonly T[], size: number): T[][] {
   return out;
 }
 
-/** Hours a tombstone has left before the purge, never below 0. Thirty days' worth on the day of the delete. */
-export function hoursLeft(deletedAt: string, now: Date, purgeAfterDays = PURGE_AFTER_DAYS): number {
-  const elapsed = now.getTime() - new Date(deletedAt).getTime();
-  return Math.max(0, Math.floor((purgeAfterDays * 86_400_000 - Math.max(0, elapsed)) / 3_600_000));
+const dayNumber = (d: Date) =>
+  Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+
+/**
+ * Calendar days a tombstone has left before the purge, counted on the device's local dates, never
+ * below 0: a habit deleted on the 3rd has 27 days left on the 6th, whatever the time of day.
+ */
+export function daysLeft(deletedAt: string, now: Date, purgeAfterDays = PURGE_AFTER_DAYS): number {
+  const gone = dayNumber(now) - dayNumber(new Date(deletedAt));
+  return Math.max(0, purgeAfterDays - Math.max(0, gone));
 }
 
 /** A refusal that can only be about a stamp's bound, not about the row's other contents. */

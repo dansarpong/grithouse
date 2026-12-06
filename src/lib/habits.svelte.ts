@@ -17,6 +17,7 @@ import {
   deleteHabit,
   loadDayCheckins,
   loadDeletedHabits,
+  readServerOffset,
   loadHabitData,
   loadRecordContext,
   PULL_REV_KEY,
@@ -52,6 +53,8 @@ export class HabitsStore {
   checkins = $state<Checkin[]>([]);
   /** Deleted habits inside their 30 days, most recently deleted first (Recently deleted). */
   deleted = $state<Habit[]>([]);
+  /** How far the server's clock is ahead of this device's (ms), as the last sync measured; 0 until one did. */
+  serverOffset = $state(0);
   weekStart = $state<IsoWeekday>(1);
   today = $state<LocalDate>(dateNow());
   /** The day Today is showing: today, or a past day picked in the week strip. */
@@ -117,6 +120,7 @@ export class HabitsStore {
     this.schedules = [];
     this.checkins = [];
     this.deleted = [];
+    this.serverOffset = 0;
     this.pending.clear();
     this.writes = Promise.resolve();
     this.gen++;
@@ -139,9 +143,10 @@ export class HabitsStore {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.writes;
       const gen = this.gen;
-      const [data, deleted] = await Promise.all([
+      const [data, deleted, offset] = await Promise.all([
         loadHabitData(db, this.userId, this.today),
         loadDeletedHabits(db),
+        readServerOffset(db),
       ]);
       if (this.db !== db || mine !== this.reloadSeq) return;
       if (gen !== this.gen) continue;
@@ -149,6 +154,7 @@ export class HabitsStore {
       this.schedules = data.schedules;
       this.checkins = data.checkins;
       this.deleted = deleted;
+      this.serverOffset = offset ?? 0;
       this.weekStart = data.weekStart;
       return;
     }

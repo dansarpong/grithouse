@@ -23,6 +23,8 @@ export interface PullPage {
   rows: (PulledRow & { ts: string })[];
   /** Rows the server sent, known tables or not: a short page is the last one. */
   count: number;
+  /** The server's own time when it answered (canonical UTC text), or null from a server that doesn't say. */
+  serverNow: string | null;
   /** Position of the last row sent, whatever its table, so unknown rows can't stall the cursor. */
   last: PullCursor | null;
 }
@@ -96,7 +98,8 @@ export function supabaseRemote(client: SupabaseClient): Remote {
         .rpc('pull_changes', { after_ts: after.ts, after_id: after.id, max_rows: limit })
         .abortSignal(signal);
       if (error) throw failure(status, error);
-      const list = (Array.isArray(data) ? data : []) as {
+      const answer = (data ?? {}) as { now?: unknown; rows?: unknown };
+      const list = (Array.isArray(answer.rows) ? answer.rows : []) as {
         t: TableName;
         ts: string;
         r: Record<string, unknown>;
@@ -107,6 +110,7 @@ export function supabaseRemote(client: SupabaseClient): Remote {
           .filter((x) => Object.hasOwn(TABLE_KINDS, x.t))
           .map((x) => ({ table: x.t, ts: canonicalTs(x.ts), row: x.r })),
         count: list.length,
+        serverNow: typeof answer.now === 'string' ? canonicalTs(answer.now) : null,
         last: tail ? { ts: canonicalTs(tail.ts), id: String(tail.r.id) } : null,
       };
     },

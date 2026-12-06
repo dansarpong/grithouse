@@ -77,6 +77,18 @@ describe('check-in writes', () => {
     expect(await store.toggle(id, today)).toEqual({ ok: false, kind: 'full' });
   });
 
+  it('reports a failure when the write and the read after it both fail', async () => {
+    const { db, store, id, today } = await withHabit();
+    expect(await store.toggle(id, today)).toEqual({ ok: true });
+    db.checkin.hook('creating', () => {
+      throw new Error('closed');
+    });
+    db.checkin.hook('reading', () => {
+      throw new Error('closed');
+    });
+    expect(await store.toggle(id, today)).toEqual({ ok: false, kind: 'other' });
+  });
+
   it('shows what another tab wrote when its own write was skipped', async () => {
     const { db, store, id, today } = await withHabit();
     await setCheckin(db, store['ctx']!, id, today, true, today);

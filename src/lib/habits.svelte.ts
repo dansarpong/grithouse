@@ -1,4 +1,5 @@
 import { SvelteMap } from 'svelte/reactivity';
+import { ui } from './ui.svelte';
 import {
   canLogOn,
   dayState,
@@ -24,11 +25,6 @@ import {
 
 const dateNow = () => localDateOf(new Date());
 
-/**
- * Today's habits, schedules and recent check-ins, held in memory and written through to IndexedDB.
- * A tap changes what the screen shows at once (from `pending`) and the write follows, so the UI
- * never waits on the database.
- */
 /** Why a tick didn't save: storage full is named, anything else just failed. */
 export type SetDoneResult = { ok: true } | { ok: false; kind: 'full' | 'other' };
 
@@ -39,6 +35,11 @@ export function failureKind(e: unknown): 'full' | 'other' {
     : 'other';
 }
 
+/**
+ * Today's habits, schedules and recent check-ins, held in memory and written through to IndexedDB.
+ * A tap changes what the screen shows at once (from `pending`) and the write follows, so the UI
+ * never waits on the database.
+ */
 export class HabitsStore {
   ready = $state(false);
   habits = $state<Habit[]>([]);
@@ -85,6 +86,8 @@ export class HabitsStore {
   }
 
   close(): void {
+    // A leftover toast names a habit of the account that is leaving.
+    ui.dismissToast();
     this.db = null;
     this.ctx = null;
     this.ready = false;
@@ -161,12 +164,16 @@ export class HabitsStore {
         if (written) this.checkins.push(written);
         else {
           // Refused, or another tab already wrote that state: show what is stored.
-          const stored = await loadDayCheckins(db, habitId, date);
-          if (this.db !== db) return failed ?? { ok: true };
-          this.checkins = [
-            ...this.checkins.filter((c) => c.habit_id !== habitId || c.local_date !== date),
-            ...stored,
-          ];
+          try {
+            const stored = await loadDayCheckins(db, habitId, date);
+            if (this.db !== db) return failed ?? { ok: true };
+            this.checkins = [
+              ...this.checkins.filter((c) => c.habit_id !== habitId || c.local_date !== date),
+              ...stored,
+            ];
+          } catch (e) {
+            failed ??= { ok: false, kind: failureKind(e) };
+          }
         }
         this.gen++;
         return failed ?? { ok: true };

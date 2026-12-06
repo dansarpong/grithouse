@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(27);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -46,6 +46,18 @@ select results_eq(
   'a stale full-row upsert cannot undo newer values or lower updated_hlc'
 );
 
+-- 2b. A write whose updated_hlc is newer but whose field stamps are all older merges nothing,
+-- so updated_hlc and device_id do not move.
+update public.habit set name = 'Spoof', updated_hlc = pg_temp.h(9, 'z'),
+  device_id = 'cccccccc-0000-4000-8000-00000000000f',
+  field_hlc = jsonb_build_object('name', pg_temp.h(1, 'z'))
+where id = '11111111-0000-4000-8000-000000000001';
+select results_eq(
+  $$ select name, updated_hlc = pg_temp.h(3, 'a') collate "C", device_id::text from public.habit $$,
+  $$ values ('Lift', true, 'cccccccc-0000-4000-8000-00000000000a') $$,
+  'updated_hlc and device_id move only when a field actually merged'
+);
+
 -- 3. A newer edit wins, and the merged field_hlc keeps the newest stamp per field.
 update public.habit set name = 'Run', updated_hlc = pg_temp.h(4, 'b'),
   field_hlc = jsonb_build_object('name', pg_temp.h(4, 'b'))
@@ -75,6 +87,12 @@ update public.habit set deleted_at = null, updated_hlc = pg_temp.h(7, 'a'),
   field_hlc = jsonb_build_object('deleted_at', pg_temp.h(7, 'a'))
 where id = '11111111-0000-4000-8000-000000000001';
 select is((select deleted_at from public.habit), null, 'a restore stamped after the delete clears deleted_at');
+
+-- 5b. A delete re-sent with a stamp older than the restore does not undo the restore.
+update public.habit set deleted_at = '2026-12-06T09:00:00Z', updated_hlc = pg_temp.h(5, 'a'),
+  field_hlc = jsonb_build_object('deleted_at', pg_temp.h(5, 'a'))
+where id = '11111111-0000-4000-8000-000000000001';
+select is((select deleted_at from public.habit), null, 'an older delete re-sent after a newer restore leaves the row live');
 
 -- 6. Delete arriving after an edit (other order) also wins.
 update public.habit set deleted_at = '2026-12-06T11:00:00Z', updated_hlc = pg_temp.h(8, 'b'),
@@ -136,6 +154,55 @@ select throws_ok(
     pg_temp.h(1, 'a')),
   '23514', null, 'an HLC more than 3 days in the future is refused');
 
+-- 11b. The bound is 1 day, and every stamp in field_hlc is checked, not just updated_hlc.
+select throws_ok(
+  format($$ insert into public.area (id, user_id, created_hlc, updated_hlc, device_id, name, icon)
+    values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', %L, %L, gen_random_uuid(), 'x', 'y') $$,
+    lpad(to_hex(((extract(epoch from now()) + 2 * 86400) * 1000)::bigint), 12, '0') || '-0000-a',
+    pg_temp.h(1, 'a')),
+  '23514', null, 'an HLC 2 days in the future is refused');
+select throws_ok(
+  $$ update public.habit set field_hlc = jsonb_build_object('name', 'not-a-stamp') $$,
+  '23514', null, 'a malformed stamp in field_hlc is refused on update');
+select throws_ok(
+  format($$ update public.habit set name = 'Future', field_hlc = jsonb_build_object('name', %L) $$,
+    lpad(to_hex(((extract(epoch from now()) + 5 * 86400) * 1000)::bigint), 12, '0') || '-0000-a'),
+  '23514', null, 'a future stamp in field_hlc is refused on update');
+select throws_ok(
+  format($$ insert into public.area (id, user_id, created_hlc, updated_hlc, device_id, name, icon, field_hlc)
+    values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', %L, %L, gen_random_uuid(), 'x', 'y', '{"name": "bad"}') $$,
+    pg_temp.h(1, 'a'), pg_temp.h(1, 'a')),
+  '23514', null, 'a malformed stamp in field_hlc is refused on insert');
+
+-- 11c. Many weight keys fit: 170 habits, each stamped under "weights.<id>".
+insert into public.goal (id, user_id, created_hlc, updated_hlc, device_id, name, type, weights, field_hlc)
+select '22222222-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001',
+  pg_temp.h(1, 'a'), pg_temp.h(1, 'a'), 'cccccccc-0000-4000-8000-00000000000a', 'Big', 'mixed',
+  jsonb_object_agg(id, 1), jsonb_object_agg('weights.' || id, pg_temp.h(1, 'cccccccc-0000-4000-8000-00000000000a'))
+from (select gen_random_uuid()::text as id from generate_series(1, 170)) g;
+select cmp_ok(
+  (select octet_length(field_hlc::text) from public.goal where name = 'Big'), '>', 16384,
+  'a goal with 170 weighted habits stores a field_hlc larger than the old 16 KB cap');
+
+-- 11d. Default settings stamped with the minimum HLC never overwrite an earlier edit.
+update public.user_settings set timezone = 'Africa/Accra', updated_hlc = pg_temp.h(3, 'a'),
+  field_hlc = jsonb_build_object('timezone', pg_temp.h(3, 'a'));
+insert into public.user_settings (id, user_id, created_hlc, updated_hlc, device_id, timezone, field_hlc)
+values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001',
+  '000000000000-0000-b', '000000000000-0000-b', 'cccccccc-0000-4000-8000-00000000000b', 'UTC',
+  jsonb_build_object('timezone', '000000000000-0000-b'))
+on conflict (id) do update set timezone = excluded.timezone, updated_hlc = excluded.updated_hlc,
+  device_id = excluded.device_id, field_hlc = excluded.field_hlc;
+select is((select timezone from public.user_settings), 'Africa/Accra', 'a fresh device''s default settings do not undo an edit from another device');
+
+-- 11e. An update that merges nothing leaves server_updated_at alone.
+set local session_replication_role = replica;
+update public.habit set server_updated_at = now() - interval '40 days';
+set local session_replication_role = origin;
+update public.habit set name = name;
+select cmp_ok((select server_updated_at from public.habit), '<', now() - interval '39 days',
+  'a no-op update does not refresh server_updated_at');
+
 -- 12. Purge removes old tombstones and a habit's check-ins, keeps the rest.
 insert into public.checkin (id, user_id, created_hlc, updated_hlc, device_id, habit_id, local_date, action)
 values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', pg_temp.h(1, 'a'), pg_temp.h(1, 'a'),
@@ -143,12 +210,18 @@ values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', pg_temp.h(1, 
 set local session_replication_role = replica;
 update public.habit set server_updated_at = now() - interval '31 days';
 set local session_replication_role = origin;
-select is(public.purge_tombstones(), 2, 'purge removes a 31-day-old tombstone and its check-in');
+select is(private.purge_tombstones(), 2, 'purge removes a 31-day-old tombstone and its check-in');
 select is(
   (select count(*)::int from public.goal) + (select count(*)::int from public.user_settings),
-  2, 'purge keeps live rows');
+  3, 'purge keeps live rows');
 
 select is((select count(*)::int from cron.job where jobname = 'purge-tombstones'), 1, 'the daily purge job is scheduled');
+
+select is(
+  (select username from cron.job where jobname = 'purge-tombstones'),
+  (select tableowner::text from pg_tables where schemaname = 'public' and tablename = 'habit'),
+  'the purge job runs as the table owner, so it needs no SECURITY DEFINER');
+select is((select prosecdef from pg_proc where proname = 'purge_tombstones'), false, 'purge_tombstones is not SECURITY DEFINER');
 
 select * from finish();
 rollback;

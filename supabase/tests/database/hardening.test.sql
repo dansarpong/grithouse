@@ -1,8 +1,10 @@
 begin;
-select plan(14);
+select plan(18);
 
 insert into auth.users (id, instance_id, aud, role, email)
-values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
+values
+  ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test'),
+  ('bbbbbbbb-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'b@example.test');
 
 create function pg_temp.as_owner() returns void language plpgsql as $$
 begin
@@ -35,10 +37,15 @@ select is(
   has_table_privilege('authenticated', 'public.zz_future', 'select') or has_table_privilege('anon', 'public.zz_future', 'select'),
   false, 'a table added later is closed by default');
 select is(
-  has_function_privilege('authenticated', 'public.merge_mutable()', 'execute')
-    or has_function_privilege('anon', 'public.touch_server_updated_at()', 'execute')
-    or has_function_privilege('authenticated', 'public.purge_tombstones()', 'execute'),
+  has_function_privilege('authenticated', 'private.merge_mutable()', 'execute')
+    or has_function_privilege('anon', 'private.touch_server_updated_at()', 'execute')
+    or has_function_privilege('authenticated', 'private.purge_tombstones()', 'execute'),
   false, 'trigger and purge functions cannot be executed by clients');
+select is(
+  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
+  0, 'the API-exposed public schema holds no functions of ours');
+select is(has_schema_privilege('anon', 'private', 'usage'), false, 'anon cannot use the private schema');
 
 -- Owner rights
 select pg_temp.as_owner();
@@ -56,7 +63,22 @@ $$;
 select is(pg_temp.owner_delete(), 0, 'an owner DELETE touches no rows');
 select throws_ok(
   $$ update public.area set user_id = 'bbbbbbbb-0000-4000-8000-000000000002' $$,
-  null, null, 'an owner cannot move a row to another user');
+  '23514', 'id and user_id cannot change', 'an owner cannot move a row to a real second user (trigger)');
+reset role;
+-- With the trigger off, the update policy's WITH CHECK is what stops it.
+alter table public.area disable trigger area_merge;
+select pg_temp.as_owner();
+select throws_ok(
+  $$ update public.area set user_id = 'bbbbbbbb-0000-4000-8000-000000000002' $$,
+  '42501', null, 'an owner cannot move a row to a real second user (policy)');
+reset role;
+-- Control: with the trigger off and the policy dropped, the same update goes through,
+-- so the two assertions above really depend on those guards.
+drop policy area_update_own on public.area;
+select pg_temp.as_owner();
+select lives_ok(
+  $$ update public.area set user_id = 'bbbbbbbb-0000-4000-8000-000000000002' $$,
+  'without the trigger and the policy the transfer succeeds (the test has teeth)');
 select throws_ok($$ truncate public.area $$, '42501', null, 'an owner cannot TRUNCATE');
 reset role;
 

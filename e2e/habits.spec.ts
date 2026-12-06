@@ -1175,7 +1175,7 @@ test.describe('Past day layout', () => {
     expect(await back.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('underline');
   });
 
-  test('the banner keeps icon, text and action in one row at 320 px and 200% text', async ({
+  test('the banner is one row at 320 px, and at 200% text its action drops under the text', async ({
     page,
     isMobile,
   }) => {
@@ -1198,8 +1198,13 @@ test.describe('Past day layout', () => {
         };
       });
       expect(rects.text.left, scale).toBeGreaterThanOrEqual(rects.icon.right - 1);
-      expect(rects.action.left, scale).toBeGreaterThanOrEqual(rects.text.right - 1);
-      expect(rects.action.top, scale).toBeLessThan(rects.text.bottom);
+      if (scale === '100%') {
+        expect(rects.action.left, scale).toBeGreaterThanOrEqual(rects.text.right - 1);
+        expect(rects.action.top, scale).toBeLessThan(rects.text.bottom);
+      } else {
+        // The 18em rule (P1-ReflowStates): too narrow for text and action side by side.
+        expect(rects.action.top, scale).toBeGreaterThanOrEqual(rects.text.bottom - 1);
+      }
       expect(rects.bannerBottom - rects.bannerTop, scale).toBeGreaterThanOrEqual(52);
       await expectNoHorizontalOverflow(page, scale);
     }

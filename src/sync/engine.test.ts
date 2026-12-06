@@ -1,8 +1,17 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { dayState, formatHlc, type Checkin, type Habit } from '../core';
 import {
+  createAppendOnly,
+  dayState,
+  formatHlc,
+  type ActivityEvent,
+  type Checkin,
+  type Habit,
+} from '../core';
+import {
+  appendRecord,
   createDb,
+  readCursor,
   createHabit,
   deleteHabit,
   loadRecordContext,
@@ -37,10 +46,14 @@ const input: HabitInput = {
   schedule: { rule: 'daily', times_per_week: null, days: null },
 };
 
-async function device(server: FakeServer, user: string | null = USER) {
+async function device(
+  server: FakeServer,
+  user: string | null = USER,
+  wallClock: () => number = Date.now,
+) {
   const db = createDb(`sync-${n++}`);
   dbs.push(db);
-  const ctx = await loadRecordContext(db, user ?? USER);
+  const ctx = await loadRecordContext(db, user ?? USER, wallClock);
   const remote = new FakeRemote(server, user);
   const engine = new SyncEngine({
     db,
@@ -210,20 +223,32 @@ describe('two devices editing offline converge', () => {
     for (const d of [a, b]) expect(((await d.db.habit.get(id)) as Habit).deleted_at).toBeNull();
   });
 
-  it('a device whose clock is wrong still orders by stamp, not by time', async () => {
-    const { a, b, id } = await pair();
+  it('a device whose clock is a day behind still orders by stamp, not by time', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const b = await device(server, USER, () => Date.now() - 86_400_000);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    const id = habit.id;
+    await sync(a, b);
     await updateHabit(a.db, a.ctx, id, { ...input, name: 'Run' }, TODAY);
     await sync(a, b);
-    // B's wall clock is a day behind, but it has seen A's stamp, so its edit orders after.
-    const behind = Date.now;
-    Date.now = () => behind() - 86_400_000;
-    try {
-      await updateHabit(b.db, b.ctx, id, { ...input, name: 'Swim' }, TODAY);
-    } finally {
-      Date.now = behind;
-    }
+    // B's clock says a day ago, but it has seen A's stamp, so its edit still stamps after A's.
+    await updateHabit(b.db, b.ctx, id, { ...input, name: 'Swim' }, TODAY);
+    expect(((await b.db.habit.get(id)) as Habit).updated_hlc > habit.updated_hlc).toBe(true);
     await sync(b, a);
     for (const d of [a, b]) expect(((await d.db.habit.get(id)) as Habit).name).toBe('Swim');
+  });
+
+  it('a device whose clock is a day behind and has seen nothing loses to the newer edit', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const b = await device(server, USER, () => Date.now() - 86_400_000);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    await sync(a, b);
+    await updateHabit(b.db, b.ctx, habit.id, { ...input, name: 'Swim' }, TODAY);
+    await updateHabit(a.db, a.ctx, habit.id, { ...input, name: 'Run' }, TODAY);
+    await sync(b, a, b);
+    for (const d of [a, b]) expect(((await d.db.habit.get(habit.id)) as Habit).name).toBe('Run');
   });
 });
 
@@ -303,7 +328,75 @@ describe('stamps the server refuses', () => {
   });
 });
 
+describe('append-only pushes', () => {
+  it('the same activity source on two devices counts once: the second copy is dropped locally', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const b = await device(server);
+    const event = (d: Device) =>
+      appendRecord(d.db, d.ctx, 'activity_event', () =>
+        createAppendOnly<ActivityEvent>(d.ctx, {
+          kind: 'task_completed',
+          local_date: TODAY,
+          ref_id: 'task-1',
+        }),
+      );
+    const first = await event(a);
+    const second = await event(b);
+    await sync(a, b, a);
+    expect(server.rows('activity_event').map((r) => r.id)).toEqual([first.id]);
+    // Nothing was set aside, and B's duplicate is gone: both devices hold the one event.
+    expect(await b.db.quarantine.count()).toBe(0);
+    expect(await b.db.outbox.count()).toBe(0);
+    expect(await b.db.activity_event.get(second.id)).toBeUndefined();
+    for (const d of [a, b]) {
+      expect((await d.db.activity_event.toArray()).map((r) => r.id)).toEqual([first.id]);
+    }
+  });
+});
+
+describe('a pass that is blocked', () => {
+  async function blockedDevice() {
+    const server = new FakeServer();
+    server.nowMs = Date.now() - 3 * 86_400_000;
+    const a = await device(server);
+    await createHabit(a.db, a.ctx, input, TODAY);
+    return { server, a };
+  }
+
+  it('still pulls what the server has, then reports the failure', async () => {
+    const { server, a } = await blockedDevice();
+    server.put(
+      'mood_checkin',
+      moodRow('0190eeee-0000-7000-8000-000000000009'),
+      '2026-12-06T10:00:10.000000Z',
+    );
+    await sync(a);
+    expect(await a.db.mood_checkin.count()).toBe(1);
+    expect(a.engine.snapshot.failure).toBe('hlc');
+    expect(await a.db.outbox.count()).toBeGreaterThan(0);
+    expect(await readCursor(a.db)).not.toBeNull();
+  });
+});
+
 describe('failures', () => {
+  it('a pull that failed is still wanted at the next pass', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    server.put(
+      'mood_checkin',
+      moodRow('0190eeee-0000-7000-8000-00000000000a'),
+      '2026-12-06T10:00:10.000000Z',
+    );
+    server.failNext = { status: 503, times: 1 };
+    await a.engine.syncNow({ pull: true });
+    expect(a.engine.snapshot.failure).toBe('transient');
+    expect(await a.db.mood_checkin.count()).toBe(0);
+    await a.engine.syncNow();
+    expect(await a.db.mood_checkin.count()).toBe(1);
+    expect(a.engine.snapshot.failure).toBeNull();
+  });
+
   it('a refused token is refreshed once and the request retried', async () => {
     const server = new FakeServer();
     const a = await device(server);
@@ -474,7 +567,7 @@ describe('the pull cursor', () => {
 });
 
 describe('tombstones', () => {
-  it('purges a local tombstone after 30 days, with the check-ins and schedules of a habit', async () => {
+  it('purges a tombstone 30 days after the server saw it, with a habit’s check-ins and schedules', async () => {
     const server = new FakeServer();
     const a = await device(server);
     const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
@@ -483,11 +576,29 @@ describe('tombstones', () => {
     await sync(a);
     expect(await a.db.habit.count()).toBe(1);
     const { purgeTombstones } = await import('../db');
-    expect(await purgeTombstones(a.db, new Date(Date.now() + 29 * 86_400_000))).toBe(0);
-    expect(await purgeTombstones(a.db, new Date(Date.now() + 31 * 86_400_000))).toBe(1);
-    expect(await a.db.habit.count()).toBe(0);
+    const later = (days: number) => new Date(Date.now() + days * 86_400_000);
+    expect(await purgeTombstones(a.db, later(29))).toBe(0);
+    // The server's clock moves on and the device hears from it: now the 30 days are up.
+    server.baseMs += 31 * 86_400_000;
+    await createHabit(a.db, a.ctx, { ...input, name: 'Other' }, TODAY);
+    await sync(a);
+    expect(await purgeTombstones(a.db, later(31))).toBe(1);
+    expect(await a.db.habit.count()).toBe(1);
     expect(await a.db.checkin.count()).toBe(0);
-    expect(await a.db.habit_schedule.count()).toBe(0);
+    expect(await a.db.habit_schedule.count()).toBe(1);
+  });
+
+  it('a phone clock far ahead purges nothing the server has not aged', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    await setCheckin(a.db, a.ctx, habit.id, TODAY, true, TODAY);
+    await deleteHabit(a.db, a.ctx, habit.id);
+    await sync(a);
+    const { purgeTombstones } = await import('../db');
+    expect(await purgeTombstones(a.db, new Date(Date.now() + 90 * 86_400_000))).toBe(0);
+    expect(await a.db.habit.count()).toBe(1);
+    expect(await a.db.checkin.count()).toBe(1);
   });
 
   it('keeps a tombstone whose delete has not been sent yet', async () => {
@@ -530,7 +641,10 @@ describe('tabs', () => {
     await new Promise((r) => setTimeout(r, 20));
     b.start();
     await waitFor(() => server.rows('habit').length === 1);
-    expect(remoteB.refreshes + server.pushes.length).toBeGreaterThan(0);
+    // Only the leader sent it: one request for the one record, none through the waiting tab.
+    expect(server.pushes.filter((p) => p.table === 'habit')).toHaveLength(1);
+    expect(remoteA.pushCalls).toBeGreaterThan(0);
+    expect(remoteB.pushCalls + remoteB.pullCalls).toBe(0);
     expect(locks.holders).toBe(1);
     expect(locks.waiting).toBe(1);
 
@@ -538,6 +652,47 @@ describe('tabs', () => {
     await createHabit(db, ctx, { ...input, name: 'Second' }, TODAY);
     await waitFor(() => server.rows('habit').length === 2);
     expect(locks.waiting).toBe(0);
+  });
+});
+
+describe('a waiting tab asks the leader', () => {
+  it('coming online in a follower tab makes the leader pull', async () => {
+    const server = new FakeServer();
+    const locks = new FakeLocks();
+    const db = createDb(`sync-${n++}`);
+    dbs.push(db);
+    const ctx = await loadRecordContext(db, USER);
+    const mk = (remote: FakeRemote) => {
+      const e = new SyncEngine({
+        db,
+        ctx,
+        remote,
+        locks: locks as unknown as LockManager,
+        pollMs: 3_600_000,
+        hiddenPollMs: 3_600_000,
+        online: () => true,
+      });
+      engines.push(e);
+      return e;
+    };
+    const remoteA = new FakeRemote(server, USER);
+    const remoteB = new FakeRemote(server, USER);
+    const leader = mk(remoteA);
+    const follower = mk(remoteB);
+    leader.start();
+    await waitFor(() => remoteA.pullCalls >= 1);
+    follower.start();
+    await new Promise((r) => setTimeout(r, 20));
+    server.put(
+      'mood_checkin',
+      moodRow('0190eeee-0000-7000-8000-00000000000b'),
+      '2026-12-06T10:00:10.000000Z',
+    );
+    (follower as unknown as { nudge(reason: string): void }).nudge('online');
+    await waitFor(() => remoteA.pullCalls >= 2);
+    await waitFor(() => leader.snapshot.running === false);
+    expect(await db.mood_checkin.count()).toBe(1);
+    expect(remoteB.pullCalls + remoteB.pushCalls).toBe(0);
   });
 });
 

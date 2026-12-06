@@ -45,7 +45,8 @@ const stampOf = (fh: Record<string, string>, key: string) => fh[key] ?? '';
  * Merge a copy of a record received from the server (`remote`) into the stored one
  * (`local`), field by field: the newer stamp wins, map columns merge per key, and
  * `deleted_at` changes only when its own stamp is newer (a delete beats a concurrent edit
- * because edits never touch it; a restore needs a newer stamp than the delete). Returns
+ * because edits never touch it; a restore needs a newer stamp than the delete; of two deletes the
+ * later stamp's value wins). Returns
  * `local` itself when nothing would change, so callers can skip the write.
  *
  * Order-independent: merging A into B and B into A converge on the same values and stamps.
@@ -89,8 +90,10 @@ export function mergeRecord<T extends MutableEnvelope>(local: T, remote: T, spec
       out.deleted_at = remote.deleted_at;
       changed = true;
     }
-  } else if (remote.deleted_at === null && newerDelete) {
-    out.deleted_at = null;
+  } else if (newerDelete) {
+    // A restore (null), or a later delete of a row already deleted here: the newer stamp's value
+    // wins, so devices that both deleted a row end on the same deleted_at.
+    out.deleted_at = remote.deleted_at;
     changed = true;
   }
 

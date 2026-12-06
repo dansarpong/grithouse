@@ -19,7 +19,17 @@ export class RemoteError extends Error {
 export type RefreshResult = 'ok' | 'expired' | 'network';
 
 export interface PullPage {
+  /** The rows of tables this build knows. */
   rows: (PulledRow & { ts: string })[];
+  /** Rows the server sent, known tables or not: a short page is the last one. */
+  count: number;
+  /** Position of the last row sent, whatever its table, so unknown rows can't stall the cursor. */
+  last: PullCursor | null;
+}
+
+/** What an append-only push left out: ids the server doesn't hold because another id took their place. */
+export interface PushResult {
+  dropped: string[];
 }
 
 /** The server as the sync engine sees it. The Supabase one is below; tests use an in-memory one. */
@@ -27,7 +37,7 @@ export interface Remote {
   /** The signed-in account, or null when there is no session. Never touches the network. */
   userId(): Promise<string | null>;
   /** Send rows of one table: editable tables upsert, append-only tables ignore duplicates. */
-  push(table: TableName, rows: Record<string, unknown>[]): Promise<void>;
+  push(table: TableName, rows: Record<string, unknown>[]): Promise<PushResult | void>;
   /** Rows after a (server_updated_at, id) position, oldest first, at most `limit`. */
   pull(after: PullCursor, limit: number): Promise<PullPage>;
   /** Ask for a new access token once. */
@@ -61,14 +71,22 @@ export function supabaseRemote(client: SupabaseClient): Remote {
 
     async push(table, rows) {
       const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-      // Append-only: `insert ... on conflict do nothing`. No conflict target, on purpose: a
-      // duplicate (kind, ref_id) under another id is a unique violation that only a target-less
-      // clause absorbs. Editable: upsert on the id, and the merge trigger keeps the newer fields.
-      const query =
-        TABLE_KINDS[table] === 'append_only'
-          ? client.from(table).upsert(rows, { ignoreDuplicates: true })
-          : client.from(table).upsert(rows, { onConflict: 'id' });
-      const { error, status } = await query.abortSignal(signal);
+      if (TABLE_KINDS[table] === 'append_only') {
+        // `push_append_only` runs `insert ... on conflict do nothing` with no conflict target. A
+        // PostgREST upsert would name the primary key, so a duplicate (kind, ref_id) under another
+        // id (the same XP source on two devices) would be a unique violation.
+        const { data, error, status } = await client
+          .rpc('push_append_only', { tbl: table, rows })
+          .abortSignal(signal);
+        if (error) throw failure(status, error);
+        const dropped = (data as { dropped?: unknown } | null)?.dropped;
+        return { dropped: Array.isArray(dropped) ? dropped.map(String) : [] };
+      }
+      // Editable: upsert on the id, and the merge trigger keeps the newer fields.
+      const { error, status } = await client
+        .from(table)
+        .upsert(rows, { onConflict: 'id' })
+        .abortSignal(signal);
       if (error) throw failure(status, error);
     },
 
@@ -83,10 +101,13 @@ export function supabaseRemote(client: SupabaseClient): Remote {
         ts: string;
         r: Record<string, unknown>;
       }[];
+      const tail = list[list.length - 1];
       return {
         rows: list
-          .filter((x) => x.t in TABLE_KINDS)
+          .filter((x) => Object.hasOwn(TABLE_KINDS, x.t))
           .map((x) => ({ table: x.t, ts: canonicalTs(x.ts), row: x.r })),
+        count: list.length,
+        last: tail ? { ts: canonicalTs(tail.ts), id: String(tail.r.id) } : null,
       };
     },
 

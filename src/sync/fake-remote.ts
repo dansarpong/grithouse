@@ -17,6 +17,8 @@ type Row = Record<string, unknown> & { id: string; user_id: string };
 export class FakeServer {
   tables = new Map<TableName, Map<string, Row & { ts: string }>>();
   private tick = 0;
+  /** The server's wall time, whole seconds; moved forward to make time pass for the server. */
+  baseMs = Date.parse('2026-12-06T10:00:00Z');
   /** Epoch ms the server believes it is; stamps more than a day ahead are refused. */
   nowMs = Date.now();
   pushes: { table: TableName; rows: number }[] = [];
@@ -37,7 +39,7 @@ export class FakeServer {
 
   private nextTs(): string {
     this.tick += 1;
-    return `2026-12-06T10:00:00.${String(this.tick).padStart(6, '0')}Z`;
+    return `${new Date(this.baseMs).toISOString().slice(0, 19)}.${String(this.tick).padStart(6, '0')}Z`;
   }
 
   /** Make a row visible with an explicit server time, as a transaction that committed late would. */
@@ -66,7 +68,8 @@ export class FakeServer {
     return stamps.some((s) => parseHlc(s).physical > this.nowMs + 86_400_000);
   }
 
-  upsert(userId: string, table: TableName, rows: Row[]): void {
+  upsert(userId: string, table: TableName, rows: Row[]): string[] {
+    const dropped: string[] = [];
     this.maybeFail();
     this.pushes.push({ table, rows: rows.length });
     for (const row of rows) {
@@ -95,7 +98,14 @@ export class FakeServer {
       this.tables.set(table, map);
       const old = map.get(row.id);
       if (TABLE_KINDS[table] === 'append_only') {
-        if (!old) map.set(row.id, { ...row, ts: this.nextTs() });
+        // A second id for the same activity source (user, kind, ref_id) is ignored, like the unique key does.
+        const twin =
+          table === 'activity_event' &&
+          [...map.values()].some(
+            (x) => x.id !== row.id && x.kind === row.kind && x.ref_id === row.ref_id,
+          );
+        if (twin) dropped.push(row.id);
+        else if (!old) map.set(row.id, { ...row, ts: this.nextTs() });
       } else if (!old) {
         map.set(row.id, { ...row, ts: this.nextTs() });
       } else {
@@ -110,6 +120,7 @@ export class FakeServer {
           map.set(row.id, { ...(merged as unknown as Row), ts: this.nextTs() });
       }
     }
+    return dropped;
   }
 
   pull(userId: string, after: PullCursor, limit: number) {
@@ -121,7 +132,13 @@ export class FakeServer {
         if (row.user_id === userId && (ts > after.ts || (ts === after.ts && row.id > after.id)))
           all.push({ table, ts, row: row as Row });
     all.sort((a, b) => (a.ts === b.ts ? (a.row.id < b.row.id ? -1 : 1) : a.ts < b.ts ? -1 : 1));
-    return { rows: all.slice(0, limit) };
+    const page = all.slice(0, limit);
+    const tail = page[page.length - 1];
+    return {
+      rows: page,
+      count: page.length,
+      last: tail ? { ts: tail.ts, id: tail.row.id } : null,
+    };
   }
 }
 
@@ -132,6 +149,9 @@ export class FakeRemote implements Remote {
   expired = false;
   refreshResult: RefreshResult = 'ok';
   refreshes = 0;
+  /** Requests this remote made, so a test can tell which tab sent what. */
+  pushCalls = 0;
+  pullCalls = 0;
 
   constructor(
     readonly server: FakeServer,
@@ -150,11 +170,14 @@ export class FakeRemote implements Remote {
   }
 
   async push(table: TableName, rows: Record<string, unknown>[]) {
+    this.pushCalls += 1;
     this.checkToken();
-    this.server.upsert(this.user!, table, rows as Row[]);
+    const dropped = this.server.upsert(this.user!, table, rows as Row[]);
+    return TABLE_KINDS[table] === 'append_only' ? { dropped } : undefined;
   }
 
   async pull(after: PullCursor, limit: number) {
+    this.pullCalls += 1;
     this.checkToken();
     return this.server.pull(this.user!, after, limit);
   }

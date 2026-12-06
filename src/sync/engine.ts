@@ -17,6 +17,7 @@ import {
 } from '../core';
 import {
   applyPulled,
+  dropLocalRows,
   loadRowsFor,
   markPushed,
   noteAttempt,
@@ -39,8 +40,10 @@ export const PUSH_BATCH = 100;
 export const PULL_PAGE = 500;
 /** How much outbox one pass reads; the rest goes in the next pass. */
 const PASS_LIMIT = 2000;
-/** While the tab is visible, a quiet pull this often picks up other devices' changes. */
-export const POLL_MS = 10 * 60 * 1000;
+/** While a tab is visible, a quiet pull this often picks up other devices' changes. */
+export const POLL_MS = 2 * 60 * 1000;
+/** With every tab hidden the leader still pulls, but this rarely. */
+export const HIDDEN_POLL_MS = 15 * 60 * 1000;
 /** Coming back to a tab pulls if the last pull is older than this. */
 const FOCUS_PULL_MS = 15_000;
 const COALESCE_MS = 300;
@@ -70,6 +73,7 @@ export interface EngineOptions {
   online?: () => boolean;
   random?: () => number;
   pollMs?: number;
+  hiddenPollMs?: number;
   /** The running build. Changes the server refused are tried again once per build. */
   build?: string;
   /** Web Locks; null runs without leader election (every tab syncs: safe, only wasteful). */
@@ -86,6 +90,9 @@ const EMPTY: SyncSnapshot = {
   retryAt: null,
 };
 
+type ChannelMessage =
+  { kind: 'snap'; snap: SyncSnapshot } | { kind: 'poke'; reason: 'online' | 'visible' };
+
 type Item = Awaited<ReturnType<typeof loadRowsFor>>[number];
 
 export class SyncEngine {
@@ -96,6 +103,7 @@ export class SyncEngine {
   private readonly online: () => boolean;
   private readonly random: () => number;
   private readonly pollMs: number;
+  private readonly hiddenPollMs: number;
   private readonly build: string | undefined;
   private readonly locks: LockManager | null;
   private readonly channelFactory: ((name: string) => BroadcastChannel) | null;
@@ -124,6 +132,7 @@ export class SyncEngine {
       opts.online ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine));
     this.random = opts.random ?? Math.random;
     this.pollMs = opts.pollMs ?? POLL_MS;
+    this.hiddenPollMs = opts.hiddenPollMs ?? HIDDEN_POLL_MS;
     this.build = opts.build;
     this.locks =
       opts.locks === undefined
@@ -159,13 +168,32 @@ export class SyncEngine {
     void this.hydrate();
     if (this.channelFactory) {
       const channel = this.channelFactory(`${LOCK_PREFIX}${this.ctx.userId}`);
-      channel.onmessage = (e: MessageEvent<SyncSnapshot>) => {
+      channel.onmessage = (e: MessageEvent<ChannelMessage>) => {
+        const msg = e.data;
+        if (msg.kind === 'poke') {
+          if (this.leaderNow) this.wakeFor(msg.reason);
+          return;
+        }
         if (this.leaderNow) return;
-        this.snap = { ...e.data, running: e.data.running };
+        this.snap = { ...msg.snap };
         this.emit(false);
       };
       this.channel = channel;
     }
+    // Every tab watches the connection and its own visibility: the leader acts on it, a follower
+    // asks the leader (which may be hidden, and would not otherwise know a visible tab wants fresh data).
+    const onOnline = () => this.nudge('online');
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible')
+        this.nudge('visible');
+    };
+    if (typeof addEventListener === 'function') addEventListener('online', onOnline);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
+    this.cleanups.push(() => {
+      if (typeof removeEventListener === 'function') removeEventListener('online', onOnline);
+      if (typeof document !== 'undefined')
+        document.removeEventListener('visibilitychange', onVisible);
+    });
     const lock = `${LOCK_PREFIX}${this.ctx.userId}`;
     if (this.locks) {
       void this.locks
@@ -212,25 +240,13 @@ export class SyncEngine {
 
   private async lead(): Promise<void> {
     this.leaderNow = true;
-    const onOnline = () => this.poke({ pull: true, resetBackoff: true });
-    const onVisible = () => {
-      if (document.visibilityState === 'visible')
-        this.poke({ pull: this.now() - this.lastPullAt > FOCUS_PULL_MS });
-    };
-    if (typeof addEventListener === 'function') addEventListener('online', onOnline);
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
     const watching = liveQuery(() => this.db.outbox.count()).subscribe({
       next: (n) => {
         if (n > 0) this.poke();
       },
       error: () => undefined,
     });
-    this.cleanups.push(() => {
-      if (typeof removeEventListener === 'function') removeEventListener('online', onOnline);
-      if (typeof document !== 'undefined')
-        document.removeEventListener('visibilitychange', onVisible);
-      watching.unsubscribe();
-    });
+    this.cleanups.push(() => watching.unsubscribe());
     this.forcePull = true;
     while (!this.stopped) {
       if (this.online()) await this.syncNow({ pull: this.forcePull || this.pullDue() });
@@ -244,7 +260,18 @@ export class SyncEngine {
 
   private pullDue(): boolean {
     const visible = typeof document === 'undefined' || document.visibilityState === 'visible';
-    return visible && this.now() - this.lastPullAt >= this.pollMs;
+    return this.now() - this.lastPullAt >= (visible ? this.pollMs : this.hiddenPollMs);
+  }
+
+  /** This tab came online or became visible: the leader acts, a follower tells the leader. */
+  private nudge(reason: 'online' | 'visible'): void {
+    if (this.leaderNow) this.wakeFor(reason);
+    else this.channel?.postMessage({ kind: 'poke', reason } satisfies ChannelMessage);
+  }
+
+  private wakeFor(reason: 'online' | 'visible'): void {
+    if (reason === 'online') this.poke({ pull: true, resetBackoff: true });
+    else this.poke({ pull: this.now() - this.lastPullAt > FOCUS_PULL_MS });
   }
 
   /** Wait for the next reason to run: a poke, the poll timer, the backoff, or a stop. */
@@ -297,7 +324,8 @@ export class SyncEngine {
 
   private emit(broadcast: boolean): void {
     for (const l of this.listeners) l(this.snap);
-    if (broadcast && this.leaderNow) this.channel?.postMessage(this.snap);
+    if (broadcast && this.leaderNow)
+      this.channel?.postMessage({ kind: 'snap', snap: this.snap } satisfies ChannelMessage);
   }
 
   private async pass(pull: boolean): Promise<void> {
@@ -305,12 +333,20 @@ export class SyncEngine {
     this.set({ running: true });
     try {
       await this.checkAccount();
-      await this.pushAll();
+      // A change the server keeps refusing doesn't stop what comes in: pull, then report it.
+      const blocked = await this.pushAll();
       if (pull || this.forcePull) {
+        // A pull that fails stays wanted; one asked for while it runs is a new request.
         this.forcePull = false;
-        await this.pullAll();
+        try {
+          await this.pullAll();
+        } catch (e) {
+          this.forcePull = true;
+          throw e;
+        }
         this.lastPullAt = this.now();
       }
+      if (blocked) throw blocked;
       if (this.stopped) return;
       const at = new Date(this.now()).toISOString();
       await writeLastSynced(this.db, at);
@@ -350,7 +386,8 @@ export class SyncEngine {
 
   // ---- push ----
 
-  private async pushAll(): Promise<void> {
+  /** Returns the error to report once the pass is over when a batch stays blocked, else null. */
+  private async pushAll(): Promise<RemoteError | null> {
     let blocked = false;
     for (;;) {
       const entries = await this.db.outbox.orderBy('seq').limit(PASS_LIMIT).toArray();
@@ -364,18 +401,20 @@ export class SyncEngine {
       }
       for (const [table, list] of byTable) {
         for (const batch of chunk(list, PUSH_BATCH)) {
-          if (this.stopped) return;
+          if (this.stopped) return null;
           if (await this.pushBatch(table, batch, false)) blocked = true;
         }
       }
       if (blocked || entries.length < PASS_LIMIT) break;
     }
-    if (blocked)
-      throw new RemoteError({
-        status: 400,
-        code: '23514',
-        message: 'A stamp is past the server bound (created_hlc_check): check this device’s clock',
-      });
+    return blocked
+      ? new RemoteError({
+          status: 400,
+          code: '23514',
+          message:
+            'A stamp is past the server bound (created_hlc_check): check this device’s clock',
+        })
+      : null;
   }
 
   /** Returns true when the batch was left in the outbox because the server keeps refusing its stamps. */
@@ -383,12 +422,15 @@ export class SyncEngine {
     if (items.length === 0) return false;
     const groups: PendingRecord<OutboxEntry>[] = items.map((i) => i.group);
     try {
-      await this.sendWithRefresh(
+      const result = await this.sendWithRefresh(
         table,
         items.map((i) => i.row),
       );
       if (this.stopped) return false;
       await markPushed(this.db, groups);
+      // The server already holds that source under another id: the pull brings it, and this copy
+      // would only count twice.
+      if (result?.dropped.length) await dropLocalRows(this.db, table, result.dropped);
       return false;
     } catch (e) {
       if (!(e instanceof RemoteError) || this.stopped) throw e;
@@ -434,8 +476,8 @@ export class SyncEngine {
     }
   }
 
-  private async sendWithRefresh(table: TableName, rows: Record<string, unknown>[]): Promise<void> {
-    await this.withRefresh(() => this.remote.push(table, rows));
+  private async sendWithRefresh(table: TableName, rows: Record<string, unknown>[]) {
+    return this.withRefresh(() => this.remote.push(table, rows));
   }
 
   /** Run a request; on an expired token refresh the session once and run it again. */
@@ -464,15 +506,14 @@ export class SyncEngine {
     let position: PullCursor = pullStart(stored);
     for (;;) {
       const after = position;
-      const { rows } = await this.withRefresh(() => this.remote.pull(after, PULL_PAGE));
+      const page = await this.withRefresh(() => this.remote.pull(after, PULL_PAGE));
       if (this.stopped) return;
-      if (rows.length === 0) return;
-      await applyPulled(this.db, this.ctx, rows);
-      const last = rows[rows.length - 1]!;
-      position = { ts: canonicalTs(last.ts), id: String(last.row.id) };
+      if (page.count === 0 || !page.last) return;
+      await applyPulled(this.db, this.ctx, page.rows);
+      position = { ts: canonicalTs(page.last.ts), id: page.last.id };
       stored = stored ? maxCursor(stored, position) : position;
       await writeCursor(this.db, stored);
-      if (rows.length < PULL_PAGE) return;
+      if (page.count < PULL_PAGE) return;
     }
   }
 }

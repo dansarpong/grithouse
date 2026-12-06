@@ -20,8 +20,8 @@
 </script>
 
 <!-- Rows are added as their features ship (P1-NotBuiltYet): M5 Game, M6 Export and Week starts on. -->
-<AppShell title="Settings">
-  <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
+<AppShell title="Settings" wide>
+  <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
     <div>
       <div class="section-head"><span class="label">Your data</span></div>
       <button

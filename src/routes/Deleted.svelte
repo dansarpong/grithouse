@@ -39,16 +39,16 @@
   }
 </script>
 
-<AppShell title="Recently deleted" back={{ label: 'Settings', to: '/settings' }} wide>
+<AppShell title="Recently deleted" back={{ label: 'Settings', to: '/settings' }} sub wide>
   <div
-    class="page-body"
+    class="page-body list-column"
     style="display: flex; flex-direction: column; gap: 16px;"
     bind:this={container}
   >
     {#if habits.deleted.length === 0}
-      <div class="deleted-empty">
-        <span class="deleted-empty-title">Nothing deleted.</span>
-        <span class="deleted-empty-line">
+      <div class="empty-note">
+        <span class="empty-note-title">Nothing deleted.</span>
+        <span class="empty-note-line">
           Deleted items stay here for 30 days, on every device, then they’re gone for good.
         </span>
       </div>

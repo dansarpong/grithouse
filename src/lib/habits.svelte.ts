@@ -75,6 +75,8 @@ export class HabitsStore {
     const ctx = await loadRecordContext(db, userId);
     if (this.db !== db) return () => {};
     this.ctx = ctx;
+    // A pull that lands while this first read runs must not be taken for the starting value.
+    const revBefore = (await db.meta.get(PULL_REV_KEY))?.value;
     await this.reload();
     if (this.db !== db) return () => {};
     this.ready = true;
@@ -89,9 +91,12 @@ export class HabitsStore {
     // Sync stores rows pulled from other devices, in this tab or another: show them.
     let first = true;
     const pulled = liveQuery(() => db.meta.get(PULL_REV_KEY)).subscribe({
-      next: () => {
-        if (first) first = false;
-        else this.reload().catch(() => {});
+      next: (row) => {
+        if (first) {
+          first = false;
+          if (row?.value === revBefore) return;
+        }
+        this.reload().catch(() => {});
       },
       error: () => undefined,
     });

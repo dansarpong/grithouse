@@ -316,6 +316,63 @@ test('a change the server refuses is set aside and the rest still arrives', asyn
   await context.close();
 });
 
+test('the same activity source recorded on two devices counts once and nothing is set aside', async ({
+  browser,
+  request,
+}) => {
+  const { account, ctxA, a, ctxB, b } = await twoDevices(browser, request, 'xp');
+  const event = (id: string, device: string) => ({
+    id,
+    user_id: account.id,
+    created_hlc: '018f00000000-0000-' + device,
+    updated_hlc: '018f00000000-0000-' + device,
+    device_id: '0190cccc-0000-7000-8000-00000000000' + device.length,
+    deleted_at: null,
+    kind: 'task_completed',
+    local_date: '2026-12-06',
+    ref_id: 'task-1',
+  });
+  const queue = (row: ReturnType<typeof event>) => ({
+    table: 'activity_event',
+    record_id: row.id,
+    op: 'put',
+    fields: ['*'],
+    hlc: row.updated_hlc,
+    created_at: new Date().toISOString(),
+    attempts: 0,
+    last_error: null,
+  });
+  // Ids are global primary keys, so every run needs its own.
+  const fresh = () =>
+    `0190dddd-${Math.floor(Math.random() * 0xffff)
+      .toString(16)
+      .padStart(4, '0')}-7000-8000-${Date.now().toString(16).padStart(12, '0')}`;
+  const first = event(fresh(), 'a');
+  const second = event(fresh(), 'b');
+  await putLocal(a, account, 'activity_event', first, queue(first));
+  await putLocal(b, account, 'activity_event', second, queue(second));
+  // A write wakes the engine, which then sends everything waiting.
+  await addHabit(a, 'Meditate');
+  await synced(a);
+  await addHabit(b, 'Run 5k');
+  await synced(b);
+  await expect
+    .poll(async () => (await serverRows(request, account, 'activity_event')).length)
+    .toBe(1);
+  await open(a);
+  await open(b);
+  for (const page of [a, b]) {
+    await expect(pill(page)).toHaveText('Synced', { timeout: 20_000 });
+    await expect
+      .poll(async () => (await localRows(page, account, 'activity_event')).length, {
+        timeout: 20_000,
+      })
+      .toBe(1);
+    expect(await localRows(page, account, 'quarantine')).toHaveLength(0);
+  }
+  await Promise.all([ctxA.close(), ctxB.close()]);
+});
+
 test('two tabs of one device send each change once', async ({ browser, request }) => {
   const account = await createAccount(request, 'tabs');
   const context = await browser.newContext();

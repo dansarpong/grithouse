@@ -1,4 +1,5 @@
 import {
+  canonicalTs,
   HlcDriftError,
   isCursor,
   MERGE_SPECS,
@@ -27,6 +28,19 @@ export const PULL_REV_KEY = 'pull_rev';
 export interface PulledRow {
   table: TableName;
   row: Record<string, unknown>;
+  /** The server's `server_updated_at` for the row, as the pull returned it. */
+  ts?: string;
+}
+
+const TOMBSTONES_KEY = 'tombstone_seen';
+/** Never trust a phone clock further ahead of the newest server time it has seen than this. */
+const PURGE_CLOCK_SLACK_MS = 12 * 3_600_000;
+
+type SeenMap = Record<string, string>;
+
+async function readSeen(db: GritDb): Promise<SeenMap> {
+  const value = (await db.meta.get(TOMBSTONES_KEY))?.value;
+  return value && typeof value === 'object' ? (value as SeenMap) : {};
 }
 
 export async function readCursor(db: GritDb): Promise<PullCursor | null> {
@@ -184,6 +198,16 @@ export async function restampStored(
   });
 }
 
+/** Remove local copies of append-only rows the server holds under another id (same activity source). */
+export async function dropLocalRows(
+  db: GritDb,
+  table: TableName,
+  ids: readonly string[],
+): Promise<void> {
+  await tableOf(db, table).bulkDelete([...ids]);
+  if (ids.length) await db.meta.put({ key: PULL_REV_KEY, value: Date.now() + Math.random() });
+}
+
 export interface ApplyResult {
   applied: number;
   /** Rows whose stamp is further ahead than this device tolerates: stored, but they don't move its clock. */
@@ -208,8 +232,11 @@ export async function applyPulled(
     db.tables.filter((t) => t.name in TABLE_KINDS || t.name === 'meta'),
     async () => {
       await adoptStoredClock(db, ctx);
-      for (const { table, row: raw } of rows) {
+      const seen = await readSeen(db);
+      let seenChanged = false;
+      for (const { table, row: raw, ts } of rows) {
         const remote = { ...raw } as unknown as Row;
+        const serverTs = ts ? canonicalTs(ts) : null;
         delete remote.server_updated_at;
         if (remote.user_id !== ctx.userId) {
           result.rejected++;
@@ -227,6 +254,15 @@ export async function applyPulled(
         }
         const store = tableOf(db, table);
         const local = await store.get(remote.id);
+        if (TABLE_KINDS[table] === 'mutable') {
+          // The server purges a tombstone 30 days after the time it last changed, on its own clock:
+          // remember that time, so the device never purges on its (maybe wrong) clock.
+          const key = `${table}:${remote.id}`;
+          if (remote.deleted_at !== null && serverTs && serverTs > (seen[key] ?? '')) {
+            seen[key] = serverTs;
+            seenChanged = true;
+          }
+        }
         if (!local) {
           await store.put(remote);
           result.applied++;
@@ -242,6 +278,7 @@ export async function applyPulled(
           }
         }
       }
+      if (seenChanged) await db.meta.put({ key: TOMBSTONES_KEY, value: seen });
       if (result.applied > 0)
         await db.meta.put({ key: PULL_REV_KEY, value: Date.now() + Math.random() });
       await saveClock(db, ctx);
@@ -251,32 +288,44 @@ export async function applyPulled(
 }
 
 /**
- * Hard-delete tombstones older than 30 days (conflict rule 5), with a deleted habit's schedule
- * versions and check-ins. A tombstone with a change still waiting to be sent stays until it is.
+ * Hard-delete tombstones 30 days after the server last saw them (conflict rule 5), with a deleted
+ * habit's schedule versions and check-ins. The time is the server's own (`server_updated_at` as
+ * pulled), and "now" never runs more than 12 hours past the newest server time this device has
+ * seen, so a phone clock set far ahead purges nothing early. A tombstone with a change still
+ * waiting to be sent stays until it is, and one never seen coming back from the server stays.
  */
 export async function purgeTombstones(db: GritDb, now: Date): Promise<number> {
-  const cutoff = new Date(now.getTime() - PURGE_AFTER_DAYS * 86_400_000).toISOString();
+  const cursor = await readCursor(db);
+  if (!cursor) return 0;
+  const trusted = Math.min(now.getTime(), Date.parse(cursor.ts) + PURGE_CLOCK_SLACK_MS);
+  const cutoff = new Date(trusted - PURGE_AFTER_DAYS * 86_400_000).toISOString();
   let purged = 0;
-  const mutable = (Object.keys(TABLE_KINDS) as TableName[]).filter(
-    (t) => TABLE_KINDS[t] === 'mutable',
-  );
   await db.transaction(
     'rw',
-    db.tables.filter((t) => t.name in TABLE_KINDS || t.name === 'outbox'),
+    db.tables.filter((t) => t.name in TABLE_KINDS || t.name === 'outbox' || t.name === 'meta'),
     async () => {
-      for (const table of mutable) {
-        const old = await tableOf(db, table).where('deleted_at').below(cutoff).primaryKeys();
-        for (const id of old) {
-          if ((await db.outbox.where('[table+record_id]').equals([table, id]).count()) > 0)
-            continue;
-          if (table === 'habit') {
-            await db.habit_schedule.where('habit_id').equals(id).delete();
-            await db.checkin.where('[habit_id+local_date]').between([id, ''], [id, '￿']).delete();
-          }
-          await tableOf(db, table).delete(id);
-          purged++;
+      const seen = await readSeen(db);
+      let changed = false;
+      for (const [key, ts] of Object.entries(seen)) {
+        const [table, id] = key.split(':') as [TableName, string];
+        const row = (await tableOf(db, table).get(id)) as { deleted_at: string | null } | undefined;
+        if (!row || row.deleted_at === null) {
+          delete seen[key];
+          changed = true;
+          continue;
         }
+        if (ts >= cutoff) continue;
+        if ((await db.outbox.where('[table+record_id]').equals([table, id]).count()) > 0) continue;
+        if (table === 'habit') {
+          await db.habit_schedule.where('habit_id').equals(id).delete();
+          await db.checkin.where('[habit_id+local_date]').between([id, ''], [id, '￿']).delete();
+        }
+        await tableOf(db, table).delete(id);
+        delete seen[key];
+        changed = true;
+        purged++;
       }
+      if (changed) await db.meta.put({ key: TOMBSTONES_KEY, value: seen });
     },
   );
   return purged;

@@ -750,7 +750,8 @@ test.describe('signed in', () => {
       ),
     );
     for (const scale of ['100%', '200%']) {
-      for (const path of ['/', '/goals', '/results', '/settings']) {
+      // Single-list pages (Settings, All habits, Recently deleted) share another place, checked in reflow.spec.ts.
+      for (const path of ['/', '/goals', '/results']) {
         await page.goto(path);
         await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -813,7 +814,8 @@ test.describe('signed in', () => {
   }) => {
     test.skip(!!isMobile, 'laptop layout only');
     const spots: string[] = [];
-    for (const path of ['/', '/goals', '/results', '/settings']) {
+    // Single-list pages (Settings, All habits, Recently deleted) share another place, checked in reflow.spec.ts.
+    for (const path of ['/', '/goals', '/results']) {
       await page.goto(path);
       const box = await page.getByLabel('Help').filter({ visible: true }).boundingBox();
       spots.push(`${Math.round(box!.x)},${Math.round(box!.y)}`);

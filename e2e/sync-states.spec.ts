@@ -183,3 +183,34 @@ test('Settings has a Sync row that opens the sheet, with the pill’s words and 
   await expect(sheet(page, 'Synced')).toBeVisible();
   await expectNoAxeViolations(page);
 });
+
+test('a deliberate sign-out in one tab leaves no "signed out" note and no address in the other', async ({
+  page,
+  context,
+}) => {
+  await page.route(`${SUPABASE_URL}/rest/v1/habit?*`, (route: Route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"down"}' }),
+  );
+  await page.goto('/');
+  await addHabit(page, 'Meditate');
+  await expect(pill(page)).toHaveText('Saved on this phone');
+  const other = await context.newPage();
+  await seedSession(other);
+  await other.route(`${SUPABASE_URL}/rest/v1/habit?*`, (route: Route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"down"}' }),
+  );
+  await other.goto('/');
+  await expect(other.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Habits that move your goals.' }),
+  ).toBeVisible();
+  await expect(
+    other.getByRole('heading', { level: 1, name: 'Habits that move your goals.' }),
+  ).toBeVisible();
+  await expect(other.getByRole('status').filter({ hasText: /\S/ })).toHaveCount(0);
+  await expect(other.getByLabel('Email')).toHaveValue('');
+  await expect(page.getByRole('status').filter({ hasText: /\S/ })).toHaveCount(0);
+});

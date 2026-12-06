@@ -68,8 +68,18 @@
   <div class="habits-body">
     <div class="habit-list">
       <div class="section-head">
-        <span class="label">Active</span><span class="label muted num">{active.length}</span>
+        <span class="label">Active</span>{#if active.length}<span class="label muted num">
+            {active.length}
+          </span>{/if}
       </div>
+      {#if active.length === 0}
+        <div class="empty-note">
+          <span class="empty-note-title">No active habits.</span>
+          <span class="empty-note-line">
+            Add one with +, or open an archived habit to bring it back.
+          </span>
+        </div>
+      {/if}
       {#each active as h (h.id)}{@render row(h, sub(h))}{/each}
     </div>
     {#if archived.length}

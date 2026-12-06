@@ -96,6 +96,29 @@ describe('mergeRecord', () => {
     expect(mergeRecord(live, stale, SPEC)).toBe(live);
   });
 
+  it('two devices that deleted the same row converge on the later delete, whole record', () => {
+    const early = doc({
+      deleted_at: '2026-12-06T10:00:00Z',
+      stamps: { deleted_at: 6 },
+      updated_hlc: stamp(6, 'p'),
+      device_id: 'p',
+    });
+    const late = doc({
+      deleted_at: '2026-12-06T11:00:00Z',
+      stamps: { deleted_at: 8 },
+      updated_hlc: stamp(8, 'l'),
+      device_id: 'l',
+    });
+    const a = mergeRecord(early, late, SPEC);
+    const b = mergeRecord(late, early, SPEC);
+    expect(a.deleted_at).toBe('2026-12-06T11:00:00Z');
+    expect(a.updated_hlc).toBe(stamp(8, 'l'));
+    expect(a.device_id).toBe('l');
+    expect(a.field_hlc.deleted_at).toBe(stamp(8));
+    expect(b).toBe(late);
+    expect(a).toEqual(late);
+  });
+
   it('merges map columns per key', () => {
     const a = doc({ prefs: { theme: 'dark' } });
     a.field_hlc['prefs.theme'] = stamp(5);

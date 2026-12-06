@@ -59,7 +59,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 "Not counting towards anything" in a 1px dashed muted box (12px), then a ≥32px-tall **Link to goal** link with a link icon. Opens `P1-LinkGoal`.
 
 ## Tick toast
-- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
+- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav): fixed to the viewport, 16px from its bottom, left edge aligned with the list column, at most 480px wide. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
 - Content: title (14/700) + effect line (13, tabular) + XP chip (1px inverse border; hidden when the game is off) + **Undo** (underlined, 44px target).
 - Effect line by case:
   | Case | Title | Effect line |
@@ -74,6 +74,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
   Before goals ship there's no goal line, no unlinked chip and no "Unlinked" line: the toast still says what moved, which is the week's count. Other toasts use the same frame without the XP chip: archive ("<Habit> archived" / "Find it in All habits" + Undo), unarchive ("<Habit> is back on Today" / its week count), delete ("<Habit> deleted" / "Restore it from Recently deleted within 30 days" + Undo).
 - XP chip: +15 (linked) or +10 (unlinked), plus 50 when the weekly target is hit in that tick (e.g. "+65 XP").
 - Unticking shows no toast.
+- **Not saved** (`P1-TickFailed`): when a tick or untick fails to save, the box returns to its previous state and the error toast replaces any toast. Same frame and position; an 18px alert icon, title (14/700) and a 13px line, a 44px close button; no Undo, no XP chip. `role="alert"`. It stays until closed, the box is tapped again, or another tick succeeds (whose normal toast replaces it). Never says "done" for a failed tick. Copy in `copy.md`.
 
 ## Level line (game on)
 Under the Today title. Row: "Level 6" (12/600) left, "1,240 / 1,500 XP" (12 muted) right; a 3px signal bar under it. Whole element links to game settings. Hidden when the game is off.

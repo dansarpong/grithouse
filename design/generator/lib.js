@@ -223,6 +223,9 @@ function levelFull(lv = 6, cur = 1240, max = 1500, name = 'Steady') {
 }
 
 // ---------- toast (tick feedback) ----------
+function toastError(title, line) {
+  return `<div role="alert" style="display: flex; align-items: flex-start; gap: 10px; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 4px 10px 14px; min-height: 56px; box-sizing: border-box;">${icon('alert', 18, 2, 'margin-top: 1px;')}<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 700;">${title}</span><span style="font-size: 13px; line-height: 1.35;">${line}</span></div><button aria-label="Close" style="width: 44px; height: 44px; margin-top: -8px; border: 0; background: transparent; color: ${c('inv')}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${icon('x', 18, 2)}</button></div>`;
+}
 function toast(main, { xp = '+15 XP', undo = true } = {}) {
   return `<div role="status" style="display: flex; align-items: center; gap: 12px; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 8px 10px 14px; min-height: 56px; box-sizing: border-box;">
     <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">${main}</div>
@@ -411,6 +414,7 @@ function phone(inner, { nav = null, navItems = NAV_P1, gap = 16, pad = '0 20px 2
 }
 
 module.exports = {
+  toastError,
   habitActions,
   codeField,
   textWait,

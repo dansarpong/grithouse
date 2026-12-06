@@ -80,7 +80,7 @@ const editorStates = {
     slice('04', 'Set days · none picked', freq('Set days', { days: [], err: 'Pick at least one day, or choose Daily.' }), 'All days can be switched off; Save then shows this. The group border thickens to 3px.'),
     slice('05', 'Name left empty', L.fieldError('Name', '', 'Give the habit a name, like “Read 20 pages”.', { id: 'hs-name' }), 'Spaces only count as empty. The name is the only required field.'),
     slice('06', 'Editing a habit · foot', `${L.btnPrimary('Save changes', { ic: null })}<div style="display: flex; justify-content: center;">${L.btnText('Archive habit')}</div>`, 'Top bar reads “Edit habit”. “Archive habit” asks nothing: it archives, returns to Today and shows the toast with Undo.'),
-    slice('07', 'An archived habit, opened from All habits', `${L.banner('calendar', 'Archived on Wed 2 Dec. It’s off Today; its check-ins are kept.')}${L.btnPrimary('Unarchive habit', { ic: null })}<div style="display: flex; justify-content: center;">${L.btnText('Delete habit')}</div>`, 'Fields above stay editable; Save is replaced by Unarchive. “Delete habit” ships with Recently deleted: until then leave it out.'),
+    slice('07', 'An archived habit, opened from All habits', `${L.banner('calendar', 'Archived on Wed 2 Dec. It’s off Today; its check-ins are kept.')}${L.btnPrimary('Unarchive habit', { ic: null })}<div style="display: flex; justify-content: center;">${L.btnText('Delete habit')}</div>`, 'Fields above stay editable; Save is replaced by Unarchive, which validates, saves any edits, then unarchives (an invalid field blocks both). “Delete habit” ships with Recently deleted: until then leave it out.'),
     slice('08', 'Toasts', `${toast2('Meditate, 5 min archived', 'Find it in All habits')}${toast2('Meditate, 5 min is back on Today', '1 of 7 this week')}${toast2('Meditate, 5 min deleted', 'Restore it from Recently deleted within 30 days')}`, 'Archive and delete toasts have Undo; unarchive doesn’t need one. No XP chip.'),
     slice('', 'Rules', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>Archive and unarchive keep every check-in. An unarchived habit counts from the day it comes back.</span><span>Delete is a tombstone, restorable for 30 days from Recently deleted, so it needs no typed confirmation.</span><span>Only habits are archived here; goals have Achieved and Dropped.</span></div>`, ''),
   ])}
@@ -178,7 +178,7 @@ const edgeStates = {
   body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
   ${wideHead('Habit edge states', 'Requests #24, #25, #26. A failed save keeps everything the user typed and says why. If the on-device data can’t open, say so and offer one retry.')}
   ${grid3([
-    slice('01', 'Today, every habit archived', `${h2('Start with one habit you already half-do.')}${p('Link it to a goal you care about. Every tick then shows that goal move.', 'font-size: 14px;')}${L.btnPrimary('Add a habit', { ic: 'plus' })}${L.btnSecondary('Set a goal first')}<div style="display: flex; justify-content: center;">${L.btnText('All habits · 1 archived', { href: 'P1-Habits.dc.html' })}</div>`, 'P1-TodayEmpty unchanged, plus this Text action under the buttons, only when archived habits exist. Same on L1-TodayEmpty, after the two buttons.'),
+    slice('01', 'Today, every habit archived', `${h2('Start with one habit you already half-do.')}${p('Link it to a goal you care about. Every tick then shows that goal move.', 'font-size: 14px;')}${L.btnPrimary('Add a habit', { ic: 'plus' })}${L.btnSecondary('Set a goal first')}<div style="display: flex; justify-content: center;">${L.btnText('All habits · 1 archived', { href: 'P1-Habits.dc.html' })}</div>`, 'P1-TodayEmpty unchanged, plus this Text action centred under the full-width buttons, only when archived habits exist. On L1-TodayEmpty it sits in the same row as the two content-width buttons, left-aligned after them, and wraps with them.'),
     slice('02', 'Save failed · storage full', `${failBanner('This habit wasn’t saved: this device is out of storage. Free up some space, then tap Save again.')}${L.btnPrimary('Save habit', { ic: null })}`, 'The banner sits above Save, the control that retries. Every field keeps its value. role="alert".'),
     slice('03', 'Save or archive failed · other', `${failBanner('This habit couldn’t be saved on this device. Tap Save to try again.')}${L.btnPrimary('Save habit', { ic: null })}${failBanner('This habit couldn’t be archived on this device. Tap Archive habit to try again.')}<div style="display: flex; justify-content: center;">${L.btnText('Archive habit')}</div>`, 'Archive failures sit above “Archive habit”. A storage-full archive uses: “This habit wasn’t archived: this device is out of storage. Free up some space, then try again.”'),
     slice('04', 'Local data can’t open', `<div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 2px solid ${c('ink')};"><span style="font-size: 17px; font-weight: 800; letter-spacing: -0.02em;">GritHouse</span>${L.helpBtnSimple()}</div>${icon('alert', 32, 2)}${h2('GritHouse can’t open your data in this browser.')}${p('Nothing has been deleted. This happens in a private window, when the device is out of storage, when the browser blocks site data, or while GritHouse is updating in another tab.', 'font-size: 14px;')}${L.btnPrimary('Try again', { ic: null })}${small('Still stuck? Close other GritHouse tabs and windows, then try again.')}`, 'Replaces the whole screen; no bottom nav, no sidebar. “Try again” reopens the database (a reload). Help stays.'),
@@ -188,4 +188,21 @@ const edgeStates = {
 </div>`,
 };
 
-module.exports = [habits, editorStates, todayM2, lapEditor, lapPastDay, lapHabits, edgeStates];
+// ---------- #28 tick not saved ----------
+const tickFailed = {
+  file: 'P1-TickFailed.dc.html', title: 'Today · tick not saved', w: 390, h: 844, row: 9,
+  body: `<div style="padding: 0 20px; display: flex; flex-direction: column; gap: 16px; flex-grow: 1; overflow: hidden;">
+    ${topBar('GritHouse')}
+    <div style="display: flex; justify-content: space-between; align-items: flex-end;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('Sunday 6 December', `color: ${c('muted')};`)}${h1('Today', 48)}</div><span class="num" style="font-size: 14px; font-weight: 600; padding-bottom: 6px;">1 of 5 done</span></div>
+    <div style="display: flex; flex-direction: column;">${sectionHead('Habits', '5 today')}
+      ${L.habitRow(rowOf(HABITS[0], { done: false, goal: null, week: '2 of 3 this week' }))}
+      ${L.habitRow(rowOf(HABITS[1], { goal: null }))}
+      ${L.habitRow(rowOf(HABITS[2], { goal: null }))}
+      ${L.habitRow(rowOf(HABITS[3], { goal: null, last: true }))}
+    </div>
+  </div>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 76px;">${L.toastError('Workout wasn’t marked done', 'This device is out of storage. Free up some space, then tap the box again.')}</div>
+  ${L.navPhone('Today')}`,
+};
+
+module.exports = [habits, editorStates, todayM2, lapEditor, lapPastDay, lapHabits, edgeStates, tickFailed];

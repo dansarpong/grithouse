@@ -92,6 +92,7 @@ SVG ring, 60px on Today (112px on the area page), 6px stroke (10px large), track
 | Primary | 52px, full width, ink fill, inverse 15/700 text, optional trailing 18px icon (space-between) | One per screen: the main action |
 | Secondary | 48px, 2px ink border, transparent, 15/600, optional leading icon | Other actions |
 | Text | 44px target, 14/600 ink, underlined | Tertiary ("Not now", "Send it again") |
+| Text, waiting | 44px target, 14/600 **muted**, no underline, tabular countdown; a `<button aria-disabled="true">`, not a link | A text action the server makes the user wait for ("Send again in 0:52"). At 0:00 it turns back into the Text style. Announce only the start and the end |
 | Icon | 44×44, no border unless it is an ink square (capture, add) | Back, close, help, add |
 Destructive actions use the Primary style with explicit words ("Delete my account") and a typed confirmation. Never red.
 

@@ -66,7 +66,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - name: Start local Supabase
         run: supabase start -x studio,imgproxy,vector,edge-runtime,logflare,realtime,storage-api,postgres-meta
       - name: Export local API settings
@@ -103,7 +103,7 @@ jobs:
           git checkout --detach FETCH_HEAD
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - name: Start local Supabase
         run: supabase start -x studio,imgproxy,vector,edge-runtime,logflare,realtime,storage-api,postgres-meta,gotrue,mailpit
       - run: supabase test db
@@ -135,8 +135,10 @@ jobs:
       - run: pnpm build
       - name: Lighthouse CI
         run: |
-          export CHROME_PATH="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
-          pnpm lhci
+          real="$(node -e "console.log(require('@playwright/test').chromium.executablePath())")"
+          printf '#!/bin/sh\nexec "%s" --no-sandbox "$@"\n' "$real" > "$RUNNER_TEMP/chrome"
+          chmod +x "$RUNNER_TEMP/chrome"
+          CHROME_PATH="$RUNNER_TEMP/chrome" pnpm lhci
       - uses: actions/upload-artifact@v4
         if: always()
         with:

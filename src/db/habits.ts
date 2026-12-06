@@ -211,6 +211,54 @@ export async function deleteHabit(
   });
 }
 
+/** Bring a deleted habit back, with the check-ins and schedule versions that were hidden with it. */
+export async function restoreHabit(
+  db: GritDb,
+  ctx: RecordContext,
+  habitId: string,
+): Promise<Habit | null> {
+  return db.transaction('rw', [...HABIT_TABLES(db), db.checkin], async () => {
+    const current = await db.habit.get(habitId);
+    if (!current || !current.deleted_at) return null;
+    const restored = await writeRecord(db, ctx, 'habit', () => ({
+      record: setDeleted(ctx, current, null),
+      fields: ['deleted_at'],
+    }));
+    // Always send the children again. What matters is when this push reaches the server, not when the
+    // restore was made: if the server's purge ran meanwhile, the habit arrives as an INSERT (no restore
+    // trigger) and its children are gone. Where it still has them, the insert is ignored, and its
+    // restore trigger makes them pullable instead.
+    const children = [
+      ...(await db.habit_schedule.where('habit_id').equals(habitId).toArray()),
+      ...(await db.checkin
+        .where('[habit_id+local_date]')
+        .between([habitId, ''], [habitId, '\uffff'])
+        .toArray()),
+    ];
+    const table = (c: (typeof children)[number]) => ('rule' in c ? 'habit_schedule' : 'checkin');
+    const at = new Date().toISOString();
+    await db.outbox.bulkAdd(
+      children.map((c) => ({
+        table: table(c) as 'habit_schedule' | 'checkin',
+        record_id: c.id,
+        op: 'put' as const,
+        fields: ['*'],
+        hlc: c.updated_hlc,
+        created_at: at,
+        attempts: 0,
+        last_error: null,
+      })),
+    );
+    return restored;
+  });
+}
+
+/** Deleted habits still inside their 30 days, most recently deleted first. */
+export async function loadDeletedHabits(db: GritDb): Promise<Habit[]> {
+  const gone = await db.habit.where('deleted_at').above('').toArray();
+  return gone.sort((a, b) => (a.deleted_at! < b.deleted_at! ? 1 : -1));
+}
+
 /**
  * Add or remove a yes/no check-in for a day. A new event is appended only when it changes the
  * day's state, so a double tap or a replay never piles up events. Returns null when nothing

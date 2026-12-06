@@ -223,8 +223,20 @@ function levelFull(lv = 6, cur = 1240, max = 1500, name = 'Steady') {
 }
 
 // ---------- toast (tick feedback) ----------
+function syncPanel(ic, title, body, facts) {
+  return `<div role="dialog" aria-label="${title}" style="background: ${c('paper')}; border: 1px solid ${c('rule')}; border-top: 2px solid ${c('ink')}; padding: 8px 20px 24px; display: flex; flex-direction: column; gap: 14px;">
+  <div style="display: flex; justify-content: center; padding-top: 2px;"><span style="width: 40px; height: 4px; background: ${c('rule')};"></span></div>
+  <div style="display: flex; justify-content: space-between; align-items: center;"><div style="display: flex; align-items: center; gap: 10px;">${icon(ic, 22, 2)}${h2(title)}</div><button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; border: 0; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
+  ${p(body, 'font-size: 14px;')}
+  <div style="display: flex; flex-direction: column;">${facts.map(([a, b], i) => `<div class="num" style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; ${i < facts.length - 1 ? `border-bottom: 1px solid ${c('rule')};` : ''} font-size: 14px;"><span style="color: ${c('muted')};">${a}</span><span style="font-weight: 600; text-align: right;">${b}</span></div>`).join('')}</div>
+</div>`;
+}
 function toastError(title, line, { action = '', href = '#' } = {}) {
-  return `<div role="alert" style="display: flex; align-items: flex-start; gap: 10px; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 4px 10px 14px; min-height: 56px; box-sizing: border-box;">${icon('alert', 18, 2, 'margin-top: 1px;')}<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 700;">${title}</span><span style="font-size: 13px; line-height: 1.35;">${line}</span></div>${action ? `<a href="${href}" style="min-height: 44px; margin-top: -8px; display: flex; align-items: center; padding: 0 4px; font-size: 14px; font-weight: 700; color: ${c('inv')}; text-underline-offset: 3px; white-space: nowrap;">${action}</a>` : ''}<button aria-label="Close" style="width: 44px; height: 44px; margin-top: -8px; border: 0; background: transparent; color: ${c('inv')}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${icon('x', 18, 2)}</button></div>`;
+  const ic = icon('alert', 18, 2, 'margin-top: 1px;');
+  const text = `<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 700;">${title}</span><span style="font-size: 13px; line-height: 1.35;">${line}</span></div>`;
+  const close = (mt) => `<button aria-label="Close" style="width: 44px; height: 44px; margin-top: ${mt}px; border: 0; background: transparent; color: ${c('inv')}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${icon('x', 18, 2)}</button>`;
+  if (!action) return `<div role="alert" style="display: flex; align-items: flex-start; gap: 10px; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 4px 10px 14px; min-height: 56px; box-sizing: border-box;">${ic}${text}${close(-8)}</div>`;
+  return `<div role="alert" style="display: flex; flex-direction: column; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 4px 0 14px; box-sizing: border-box;"><div style="display: flex; align-items: flex-start; gap: 10px;">${ic}${text}${close(-8)}</div><div style="display: flex; justify-content: flex-end;"><a href="${href}" style="min-height: 44px; display: flex; align-items: center; padding: 0 10px; font-size: 14px; font-weight: 700; color: ${c('inv')}; text-underline-offset: 3px;">${action}</a></div></div>`;
 }
 function toast(main, { xp = '+15 XP', undo = true } = {}) {
   return `<div role="status" style="display: flex; align-items: center; gap: 12px; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 8px 10px 14px; min-height: 56px; box-sizing: border-box;">
@@ -236,6 +248,7 @@ function toast(main, { xp = '+15 XP', undo = true } = {}) {
 
 // ---------- nav ----------
 const NAV_P1 = [['Today', 'home', 'P1-Today.dc.html'], ['Goals', 'flag', 'P1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']];
+const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'L1-Settings.dc.html']];
 const NAV_P2 = [['Today', 'home', 'P2-Today.dc.html'], ['Goals', 'flag', 'P1-Goals.dc.html'], ['Tasks', 'list', 'P2-Tasks.dc.html'], ['Journal', 'pen', 'P2-Journal.dc.html'], ['More', 'more', 'P2-More.dc.html']];
 function navPhone(active, items = NAV_P1) {
   const links = items.map(([t, ic, href]) => {
@@ -362,6 +375,10 @@ function sidebar(active, items, { sync = 'synced' } = {}) {
   </nav>`;
 }
 
+// ---------- laptop page head ----------
+const lapHead = (lbl, title, right = '') => `<div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px; gap: 16px; flex-wrap: wrap;"><div style="display: flex; flex-direction: column; gap: 4px;">${lbl}${h1(title, 56)}</div><div style="display: flex; align-items: center; gap: 16px;">${right}${helpBtnSimple()}</div></div>`;
+const backLink = (t, href) => `<a href="${href}" style="min-height: 44px; width: fit-content; margin-left: -6px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: inherit; text-decoration: none;">${icon('chevL', 20, 2)}${t}</a>`;
+
 // ---------- board wrapper ----------
 function wrap(b) {
   const page = !!b.expand;
@@ -414,6 +431,10 @@ function phone(inner, { nav = null, navItems = NAV_P1, gap = 16, pad = '0 20px 2
 }
 
 module.exports = {
+  SIDE_P1,
+  lapHead,
+  backLink,
+  syncPanel,
   toastError,
   habitActions,
   codeField,

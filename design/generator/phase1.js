@@ -430,9 +430,9 @@ const settings = {
     </div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Your data')}
-      ${L.listRow('Sync', { sub: 'Phone and laptop · synced 2 min ago', ic: 'sync', chevron: false })}
+      ${L.listRow('Sync', { sub: 'Synced', right: '2 min ago', ic: 'sync', href: 'P1-SyncStates.dc.html' })}
       <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid ${c('rule')};"><span style="display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600;">${icon('download', 20, 2)}Export everything</span><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">${L.btnSecondary('JSON', { full: true })}${L.btnSecondary('CSV', { full: true })}</div></div>
-      ${L.listRow('Recently deleted', { sub: 'Restore within 30 days', ic: 'restore', right: '2', href: 'P1-Deleted.dc.html' })}
+      ${L.listRow('Recently deleted', { sub: 'Kept for 30 days', ic: 'restore', right: '2', href: 'P1-Deleted.dc.html' })}
       ${L.listRow('Week starts on', { ic: 'calendar', right: 'Monday', last: true })}
     </div>
     <div style="display: flex; flex-direction: column;">
@@ -451,14 +451,14 @@ const deleted = {
     ${h1('Recently deleted', 40)}
     ${p('Deleted items stay here for 30 days, on every device, then they’re gone for good.', 'font-size: 14px;')}
     <div style="display: flex; flex-direction: column;">
-      ${[['Meditate, 5 min', 'Habit · deleted Thu 3 Dec', '27 days left'], ['Run a half marathon', 'Goal · deleted Sun 22 Nov', '16 days left']].map(([n, s, r], i) => `<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i < 1 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><div style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span class="num" style="font-size: 12px; color: ${c('muted')};">${s} · ${r}</span></div>${L.btnSecondary('Restore', { full: false, ic: 'restore', extra: 'min-height: 44px;' })}</div>`).join('')}
+      ${[['Meditate, 5 min', 'Habit · deleted Thu 3 Dec', '27 days left'], ['Run 5k', 'Habit · deleted Sun 8 Nov', '1 day left']].map(([n, s, r], i) => `<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i < 1 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><div style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span class="num" style="font-size: 12px; color: ${c('muted')};">${s} · ${r}</span></div>${L.btnSecondary('Restore', { full: false, ic: 'restore', extra: 'min-height: 44px;' })}</div>`).join('')}
     </div>
-    ${small('Restoring brings back its check-ins and links too.')}
+    ${small('Restoring brings back its check-ins and schedule too.')}
   `, { nav: 'Settings' }),
 };
 
 // ---------------- Laptop ----------------
-const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']];
+const { SIDE_P1 } = L;
 const lapToday = {
   file: 'L1-Today.dc.html', title: 'Today · laptop', w: 1280, h: 900, row: 4, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch;">
@@ -505,4 +505,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'));
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'));

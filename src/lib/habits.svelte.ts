@@ -1,3 +1,4 @@
+import { liveQuery } from 'dexie';
 import { SvelteMap } from 'svelte/reactivity';
 import { ui } from './ui.svelte';
 import {
@@ -13,9 +14,15 @@ import {
 } from '../core';
 import {
   createHabit,
+  deleteHabit,
   loadDayCheckins,
+  loadDeletedHabits,
+  readServerOffset,
   loadHabitData,
   loadRecordContext,
+  PULL_REV_KEY,
+  readTombstoneSeen,
+  restoreHabit,
   setArchived,
   setCheckin,
   updateHabit,
@@ -45,6 +52,12 @@ export class HabitsStore {
   habits = $state<Habit[]>([]);
   schedules = $state<HabitSchedule[]>([]);
   checkins = $state<Checkin[]>([]);
+  /** Deleted habits inside their 30 days, most recently deleted first (Recently deleted). */
+  deleted = $state<Habit[]>([]);
+  /** How far the server's clock is ahead of this device's (ms), as the last sync measured; 0 until one did. */
+  serverOffset = $state(0);
+  /** When the server last saw each deleted habit's tombstone (`habit:<id>`): days left count from it. */
+  deletedSeen = $state<Record<string, string>>({});
   weekStart = $state<IsoWeekday>(1);
   today = $state<LocalDate>(dateNow());
   /** The day Today is showing: today, or a past day picked in the week strip. */
@@ -68,6 +81,8 @@ export class HabitsStore {
     const ctx = await loadRecordContext(db, userId);
     if (this.db !== db) return () => {};
     this.ctx = ctx;
+    // A pull that lands while this first read runs must not be taken for the starting value.
+    const revBefore = (await db.meta.get(PULL_REV_KEY))?.value;
     await this.reload();
     if (this.db !== db) return () => {};
     this.ready = true;
@@ -79,9 +94,30 @@ export class HabitsStore {
     };
     document.addEventListener('visibilitychange', refresh);
     const timer = setInterval(() => this.rollOver(), 30_000);
+    // Sync stores rows pulled from other devices, in this tab or another: show them.
+    let first = true;
+    // Every pull measures the server's clock again, rows or not.
+    const offsetWatch = liveQuery(() => readServerOffset(db)).subscribe({
+      next: (ms) => {
+        if (this.db === db) this.serverOffset = ms ?? 0;
+      },
+      error: () => undefined,
+    });
+    const pulled = liveQuery(() => db.meta.get(PULL_REV_KEY)).subscribe({
+      next: (row) => {
+        if (first) {
+          first = false;
+          if (row?.value === revBefore) return;
+        }
+        this.reload().catch(() => {});
+      },
+      error: () => undefined,
+    });
     return () => {
       document.removeEventListener('visibilitychange', refresh);
       clearInterval(timer);
+      pulled.unsubscribe();
+      offsetWatch.unsubscribe();
     };
   }
 
@@ -94,6 +130,9 @@ export class HabitsStore {
     this.habits = [];
     this.schedules = [];
     this.checkins = [];
+    this.deleted = [];
+    this.serverOffset = 0;
+    this.deletedSeen = {};
     this.pending.clear();
     this.writes = Promise.resolve();
     this.gen++;
@@ -116,12 +155,20 @@ export class HabitsStore {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.writes;
       const gen = this.gen;
-      const data = await loadHabitData(db, this.userId, this.today);
+      const [data, deleted, offset, seen] = await Promise.all([
+        loadHabitData(db, this.userId, this.today),
+        loadDeletedHabits(db),
+        readServerOffset(db),
+        readTombstoneSeen(db),
+      ]);
       if (this.db !== db || mine !== this.reloadSeq) return;
       if (gen !== this.gen) continue;
       this.habits = data.habits;
       this.schedules = data.schedules;
       this.checkins = data.checkins;
+      this.deleted = deleted;
+      this.serverOffset = offset ?? 0;
+      this.deletedSeen = seen;
       this.weekStart = data.weekStart;
       return;
     }
@@ -223,6 +270,34 @@ export class HabitsStore {
         return habit;
       }, true)) ?? null
     );
+  }
+
+  /** Tombstone a habit: it leaves Today and All habits and waits in Recently deleted for 30 days. */
+  async delete(id: string): Promise<Habit | null> {
+    return (
+      (await this.enqueue(async (db, ctx) => {
+        const habit = await deleteHabit(db, ctx, id);
+        if (this.db !== db || !habit) return habit;
+        this.habits = this.habits.filter((h) => h.id !== id);
+        this.deleted = [habit, ...this.deleted.filter((h) => h.id !== id)];
+        this.gen++;
+        return habit;
+      }, true)) ?? null
+    );
+  }
+
+  /** Bring a deleted habit back with its check-ins and schedule versions. */
+  async restore(id: string): Promise<Habit | null> {
+    const habit =
+      (await this.enqueue(async (db, ctx) => {
+        const restored = await restoreHabit(db, ctx, id);
+        if (this.db !== db || !restored) return restored;
+        this.deleted = this.deleted.filter((h) => h.id !== id);
+        this.gen++;
+        return restored;
+      }, true)) ?? null;
+    if (habit) await this.reload();
+    return habit;
   }
 
   /**

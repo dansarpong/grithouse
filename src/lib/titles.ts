@@ -8,6 +8,7 @@ const ROUTE_NAMES: Partial<Record<Route, ScreenName>> = {
   '/goals': 'Goals',
   '/results': 'Results',
   '/settings': 'Settings',
+  '/settings/deleted': 'Recently deleted',
   '/habits': 'Habits',
   '/habits/new': 'New habit',
 };

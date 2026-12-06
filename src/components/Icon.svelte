@@ -27,7 +27,8 @@
     | 'sun'
     | 'moon'
     | 'repeat'
-    | 'star';
+    | 'star'
+    | 'restore';
 
   const PATHS: Record<IconName, string[]> = {
     phone: ['M7 3h10v18H7z', 'M11 18h2'],
@@ -68,6 +69,7 @@
       'M7 22l-3-3 3-3',
       'M20 13v2a4 4 0 0 1-4 4H4',
     ],
+    restore: ['M4 12a8 8 0 1 0 2.5-5.8L4 8.5', 'M4 4v4.5h4.5'],
     star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'],
   };
 

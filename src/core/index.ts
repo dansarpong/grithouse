@@ -4,3 +4,6 @@ export * from './envelope';
 export * from './types';
 export * from './settings';
 export * from './habits';
+export * from './merge';
+export * from './cursor';
+export * from './sync';

@@ -1,8 +1,10 @@
 begin;
-select plan(27);
+select plan(33);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
+-- Other accounts' rows (a dirty local database) would break the whole-table checks below; this is rolled back.
+delete from auth.users where id <> 'aaaaaaaa-0000-4000-8000-000000000001';
 
 -- Stamps: <12 hex ms>-<4 hex counter>-<node>. Larger = newer.
 -- h1 < h2 < h3 < h4, all well in the past.
@@ -210,9 +212,14 @@ values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', pg_temp.h(1, 
 set local session_replication_role = replica;
 update public.habit set server_updated_at = now() - interval '31 days';
 set local session_replication_role = origin;
-select is(private.purge_tombstones(), 2, 'purge removes a 31-day-old tombstone and its check-in');
+select private.purge_tombstones();
 select is(
-  (select count(*)::int from public.goal) + (select count(*)::int from public.user_settings),
+  (select count(*)::int from public.habit where user_id = 'aaaaaaaa-0000-4000-8000-000000000001')
+    + (select count(*)::int from public.checkin where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'),
+  0, 'purge removes a 31-day-old tombstone and its check-in');
+select is(
+  (select count(*)::int from public.goal where user_id = 'aaaaaaaa-0000-4000-8000-000000000001')
+    + (select count(*)::int from public.user_settings where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'),
   3, 'purge keeps live rows');
 
 select is((select count(*)::int from cron.job where jobname = 'purge-tombstones'), 1, 'the daily purge job is scheduled');
@@ -222,6 +229,65 @@ select is(
   (select tableowner::text from pg_tables where schemaname = 'public' and tablename = 'habit'),
   'the purge job runs as the table owner, so it needs no SECURITY DEFINER');
 select is((select prosecdef from pg_proc where proname = 'purge_tombstones'), false, 'purge_tombstones is not SECURITY DEFINER');
+
+-- 13. Concurrent deletes: both devices deleted the row, the later stamp's value wins on every copy.
+insert into public.habit (id, user_id, created_hlc, updated_hlc, device_id, name, icon, color, deleted_at, field_hlc)
+values ('22222222-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001',
+  pg_temp.h(1, 'a'), pg_temp.h(6, 'p'), 'cccccccc-0000-4000-8000-00000000000a',
+  'Del', 'dumbbell', 'clay', '2026-12-06 10:00:00+00',
+  jsonb_build_object('name', pg_temp.h(1, 'a'), 'deleted_at', pg_temp.h(6, 'p')));
+update public.habit set deleted_at = '2026-12-06 11:00:00+00', updated_hlc = pg_temp.h(8, 'l'),
+  device_id = 'cccccccc-0000-4000-8000-00000000000b',
+  field_hlc = jsonb_build_object('deleted_at', pg_temp.h(8, 'l'))
+where id = '22222222-0000-4000-8000-000000000002';
+select results_eq(
+  $$ select deleted_at, updated_hlc = pg_temp.h(8, 'l') collate "C", device_id::text,
+            (field_hlc ->> 'deleted_at') = pg_temp.h(8, 'l') collate "C"
+     from public.habit where id = '22222222-0000-4000-8000-000000000002' $$,
+  $$ values ('2026-12-06 11:00:00+00'::timestamptz, true, 'cccccccc-0000-4000-8000-00000000000b', true) $$,
+  'two deletes of one row converge on the later stamp: deleted_at, updated_hlc and device_id move with it'
+);
+update public.habit set deleted_at = '2026-12-06 09:00:00+00', updated_hlc = pg_temp.h(7, 'z'),
+  field_hlc = jsonb_build_object('deleted_at', pg_temp.h(7, 'z'))
+where id = '22222222-0000-4000-8000-000000000002';
+select is(
+  (select deleted_at from public.habit where id = '22222222-0000-4000-8000-000000000002'),
+  '2026-12-06 11:00:00+00'::timestamptz, 'an earlier concurrent delete arriving later changes nothing');
+
+-- 14. Order independence, the fixtures of merge.test.ts through the real trigger: the same two
+-- concurrent edits applied in either order leave the same row.
+insert into public.habit (id, user_id, created_hlc, updated_hlc, device_id, name, icon, color, field_hlc)
+select x.id, 'aaaaaaaa-0000-4000-8000-000000000001', pg_temp.h(1, 'a'), pg_temp.h(1, 'a'),
+  'cccccccc-0000-4000-8000-00000000000a', 'Workout', 'dumbbell', 'clay',
+  jsonb_build_object('name', pg_temp.h(1, 'a'), 'icon', pg_temp.h(1, 'a'), 'color', pg_temp.h(1, 'a'), 'archived', pg_temp.h(1, 'a'), 'deleted_at', pg_temp.h(1, 'a'))
+from (values ('33333333-0000-4000-8000-000000000001'::uuid), ('33333333-0000-4000-8000-000000000002'::uuid)) x(id);
+create function pg_temp.edit_a(hid uuid) returns void language sql as $$
+  update public.habit set name = 'Run', archived = true, updated_hlc = pg_temp.h(5, 'p'),
+    device_id = 'cccccccc-0000-4000-8000-00000000000a',
+    field_hlc = jsonb_build_object('name', pg_temp.h(5, 'p'), 'archived', pg_temp.h(5, 'p')) where id = hid $$;
+create function pg_temp.edit_b(hid uuid) returns void language sql as $$
+  update public.habit set color = 'sage', deleted_at = '2026-12-06 10:00:00+00', updated_hlc = pg_temp.h(6, 'l'),
+    device_id = 'cccccccc-0000-4000-8000-00000000000b',
+    field_hlc = jsonb_build_object('color', pg_temp.h(6, 'l'), 'deleted_at', pg_temp.h(6, 'l')) where id = hid $$;
+select pg_temp.edit_a('33333333-0000-4000-8000-000000000001');
+select pg_temp.edit_b('33333333-0000-4000-8000-000000000001');
+select pg_temp.edit_b('33333333-0000-4000-8000-000000000002');
+select pg_temp.edit_a('33333333-0000-4000-8000-000000000002');
+select results_eq(
+  $$ select name, color, archived, deleted_at, updated_hlc, device_id, field_hlc from public.habit where id = '33333333-0000-4000-8000-000000000001' $$,
+  $$ select name, color, archived, deleted_at, updated_hlc, device_id, field_hlc from public.habit where id = '33333333-0000-4000-8000-000000000002' $$,
+  'rename+archive against recolour+delete end on the same row in either order');
+select results_eq(
+  $$ select name, color, archived, deleted_at is not null, updated_hlc = pg_temp.h(6, 'l') collate "C" from public.habit where id = '33333333-0000-4000-8000-000000000001' $$,
+  $$ values ('Run', 'sage', true, true, true) $$,
+  'and that row has every field edit, the delete, and the newest updated_hlc');
+select results_eq(
+  $$ select field_hlc ->> 'name', field_hlc ->> 'color', field_hlc ->> 'archived', field_hlc ->> 'deleted_at' from public.habit where id = '33333333-0000-4000-8000-000000000001' $$,
+  $$ values (pg_temp.h(5, 'p'), pg_temp.h(6, 'l'), pg_temp.h(5, 'p'), pg_temp.h(6, 'l')) $$,
+  'field_hlc keeps the newest stamp per field');
+select is(
+  (select count(*)::int from public.habit where id in ('33333333-0000-4000-8000-000000000001', '33333333-0000-4000-8000-000000000002') and name = 'Run' and color = 'sage'),
+  2, 'both orders merged both edits');
 
 select * from finish();
 rollback;

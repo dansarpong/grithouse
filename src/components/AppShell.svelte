@@ -14,6 +14,7 @@
     label = '',
     status = '',
     compact = false,
+    sub = false,
     back,
     editor = false,
     wide = false,
@@ -29,6 +30,8 @@
     status?: string;
     /** The smaller H1 of a past day. */
     compact?: boolean;
+    /** A subpage title (Recently deleted): 40px on a phone, 56px on a laptop. */
+    sub?: boolean;
     /** The screen this one returns to: a chevron in the phone top bar, "‹ Today" over the laptop H1. */
     back?: { label: string; to: Route };
     /**
@@ -61,7 +64,7 @@
       {/if}
       {#if label}<span class="label muted">{label}</span>{/if}
       {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
-      <h1 class="display" class:compact tabindex="-1">{title}</h1>
+      <h1 class="display" class:compact class:sub tabindex="-1">{title}</h1>
     </div>
     {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
     {#if status}<span class="status num phone-only">{status}</span>{/if}
@@ -80,27 +83,29 @@
   </nav>
   <div class="shell-main">
     <main class="page" class:editor-page={editor}>
-      <div class="topbar">
-        <div class="topbar-left">
-          {#if back}
-            <a
-              class="help"
-              href={back.to}
-              aria-label="Back"
-              style="margin: 0 0 0 -12px;"
-              onclick={goBack}
-            >
-              <Icon name="back" size={24} />
-            </a>
-          {/if}
-          {#if editor}
-            <h1 class="label" tabindex="-1">{title}</h1>
-          {:else}
-            <span class="label">{back ? back.label : 'GritHouse'}</span>
-          {/if}
-        </div>
-        <div class="topbar-right">
-          {#if !editor}<SyncPill />{/if}<HelpButton />
+      <div class="topbar-box">
+        <div class="topbar">
+          <div class="topbar-left">
+            {#if back}
+              <a
+                class="help"
+                href={back.to}
+                aria-label="Back"
+                style="margin: 0 0 0 -12px;"
+                onclick={goBack}
+              >
+                <Icon name="back" size={24} />
+              </a>
+            {/if}
+            {#if editor}
+              <h1 class="label" tabindex="-1">{title}</h1>
+            {:else}
+              <span class="label">{back ? back.label : 'GritHouse'}</span>
+            {/if}
+          </div>
+          <div class="topbar-right">
+            {#if !editor}<SyncPill />{/if}<HelpButton />
+          </div>
         </div>
       </div>
       <!-- An editor's title row spans the whole main area; elsewhere it heads the first column. -->

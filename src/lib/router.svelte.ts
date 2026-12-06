@@ -1,7 +1,22 @@
 export type Route =
-  '/' | '/goals' | '/results' | '/settings' | '/habits' | '/habits/new' | `/habits/${string}`;
+  | '/'
+  | '/goals'
+  | '/results'
+  | '/settings'
+  | '/settings/deleted'
+  | '/habits'
+  | '/habits/new'
+  | `/habits/${string}`;
 
-const ROUTES: string[] = ['/', '/goals', '/results', '/settings', '/habits', '/habits/new'];
+const ROUTES: string[] = [
+  '/',
+  '/goals',
+  '/results',
+  '/settings',
+  '/settings/deleted',
+  '/habits',
+  '/habits/new',
+];
 
 function current(): Route {
   const p = location.pathname.replace(/\/+$/, '') || '/';

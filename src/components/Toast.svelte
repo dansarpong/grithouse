@@ -21,14 +21,20 @@
       <div
         class="toast"
         class:error={toast.error}
+        class:with-action={toast.error && toast.action}
         role={toast.error ? 'alert' : undefined}
         bind:offsetHeight={height}
       >
-        {#if toast.error}<span class="toast-icon"><Icon name="alert" size={18} /></span>{/if}
-        <div class="toast-text">
+        {#if toast.error}
+          <span class="toast-icon"><Icon name="alert" size={18} /></span>
           <span class="toast-title">{toast.title}</span>
           <span class="toast-line num">{toast.line}</span>
-        </div>
+        {:else}
+          <div class="toast-text">
+            <span class="toast-title">{toast.title}</span>
+            <span class="toast-line num">{toast.line}</span>
+          </div>
+        {/if}
         {#if toast.error}
           {#if toast.action}
             {@const action = toast.action}

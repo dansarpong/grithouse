@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, expectNoHorizontalOverflow, seedSession, USER } from './helpers';
+import {
+  expectNoAxeViolations,
+  expectNoHorizontalOverflow,
+  seedSession,
+  SUPABASE_URL,
+  USER,
+} from './helpers';
 
 /** Computed font sizes in px of the first match of each selector. */
 async function fontSizes(page: Page, selectors: Record<string, string>) {
@@ -547,20 +553,23 @@ test.describe('signed in', () => {
     await help.getByRole('button', { name: /^Close/ }).click();
     await expect(help).toBeHidden();
 
-    await page.getByTestId('sync-pill').filter({ visible: true }).click();
-    const sync = page.getByRole('dialog', {
-      name: `Saved on this ${isMobile ? 'phone' : 'device'}`,
-    });
+    const pill = page.getByTestId('sync-pill').filter({ visible: true });
+    await expect(pill).toHaveText('Synced');
+    await pill.click();
+    const sync = page.getByRole('dialog', { name: 'Synced' });
     await expect(
-      sync.getByText('Syncing with your other devices arrives in a later update.', {
-        exact: false,
-      }),
+      sync.getByText(
+        `This ${isMobile ? 'phone' : 'device'} and your account match. Changes from your other devices show up within a few minutes while GritHouse is open, and as soon as you open it.`,
+      ),
     ).toBeVisible();
-    await expect(sync.getByText('This device', { exact: true })).toBeVisible();
-    // The sheet's title icon is the pill's: a phone on a phone, a laptop anywhere else.
+    await expect(sync.getByText('Last synced', { exact: true })).toBeVisible();
+    await expect(sync.getByText('Just now')).toBeVisible();
+    await expect(sync.getByText('Signed in as')).toBeVisible();
+    await expect(sync.getByText(USER.email)).toBeVisible();
+    // The sheet's title icon is the pill's.
     await expect(sync.locator('svg path').first()).toHaveAttribute(
       'd',
-      isMobile ? 'M7 3h10v18H7z' : 'M5 5h14v10H5z',
+      'M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z',
     );
     await expectNoAxeViolations(page);
     await page.keyboard.press('Escape');
@@ -573,6 +582,7 @@ test.describe('signed in', () => {
     const help = page.getByRole('dialog', { name: 'Help · Settings' });
     await expect(help.locator('dt')).toHaveText([
       'What do you store about me?',
+      'What’s Recently deleted?',
       'Is my data safe offline?',
       'Does missing a day reset anything?',
     ]);
@@ -603,8 +613,14 @@ test.describe('signed in', () => {
     page,
     isMobile,
   }) => {
+    // A server that isn't answering keeps the pill on "Saved on this phone".
+    await page.route(`${SUPABASE_URL}/rest/v1/**`, (route) =>
+      route.fulfill({ status: 503, body: '' }),
+    );
     await page.goto('/');
-    const path = await page.getByTestId('sync-pill').locator('svg path').first().getAttribute('d');
+    const pill = page.getByTestId('sync-pill').filter({ visible: true });
+    await expect(pill).toContainText('Saved on this');
+    const path = await pill.locator('svg path').first().getAttribute('d');
     expect(path).toBe(isMobile ? 'M7 3h10v18H7z' : 'M5 5h14v10H5z');
   });
 
@@ -734,7 +750,8 @@ test.describe('signed in', () => {
       ),
     );
     for (const scale of ['100%', '200%']) {
-      for (const path of ['/', '/goals', '/results', '/settings']) {
+      // Single-list pages (Settings, All habits, Recently deleted) share another place, checked in reflow.spec.ts.
+      for (const path of ['/', '/goals', '/results']) {
         await page.goto(path);
         await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -797,7 +814,8 @@ test.describe('signed in', () => {
   }) => {
     test.skip(!!isMobile, 'laptop layout only');
     const spots: string[] = [];
-    for (const path of ['/', '/goals', '/results', '/settings']) {
+    // Single-list pages (Settings, All habits, Recently deleted) share another place, checked in reflow.spec.ts.
+    for (const path of ['/', '/goals', '/results']) {
       await page.goto(path);
       const box = await page.getByLabel('Help').filter({ visible: true }).boundingBox();
       spots.push(`${Math.round(box!.x)},${Math.round(box!.y)}`);
@@ -866,7 +884,6 @@ test.describe('offline', () => {
   test('stays signed in, with local data, when the session cannot be refreshed offline', async ({
     page,
     context,
-    isMobile,
   }) => {
     await seedSession(page);
     await page.goto('/');
@@ -880,9 +897,7 @@ test.describe('offline', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-    await expect(page.getByTestId('sync-pill').filter({ visible: true })).toHaveText(
-      isMobile ? 'Saved on this phone' : 'Saved on this device',
-    );
+    await expect(page.getByTestId('sync-pill').filter({ visible: true })).toHaveText('Offline');
     await context.setOffline(false);
   });
 });

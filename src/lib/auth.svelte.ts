@@ -1,4 +1,5 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { createDb, dbNameFor, pendingCount } from '../db';
 import { clearIdentity, readIdentity, writeIdentity, type Identity } from './identity';
 import { authErrorCode, hasLinkCode, OTHER_BROWSER } from './magic-link';
 import { classifyOtpError, isSilentDecline, type SendFailure } from './send-link';
@@ -12,6 +13,27 @@ import {
   clearPendingEmail,
 } from './pending-email';
 
+const ENDED_KEY = 'gh.session-ended';
+/** Set by a deliberate sign-out, in storage so every tab sees it; cleared by the next sign-in. */
+const SIGN_OUT_KEY = 'gh.signed-out';
+
+/** A session that ended on its own while changes were waiting on this device. */
+export interface SessionEnded {
+  email: string;
+  waiting: number;
+}
+
+function readEnded(): SessionEnded | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(ENDED_KEY) ?? 'null') as Partial<SessionEnded> | null;
+    return v && typeof v.email === 'string' && typeof v.waiting === 'number' && v.waiting > 0
+      ? { email: v.email, waiting: v.waiting }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 type Status = 'loading' | 'signed-out' | 'signed-in';
 
 class Auth {
@@ -21,6 +43,9 @@ class Auth {
   linkError = $state<string | null>(null);
   /** The address a sign-in link was last sent to, so a failed link can offer "Send new". */
   pendingEmail = $state<string | null>(readPendingEmail());
+  /** Set when the session ended with changes waiting: Sign in says they are kept and for whom. */
+  sessionEnded = $state<SessionEnded | null>(readEnded());
+  private signingOut = false;
 
   async init(): Promise<void> {
     this.linkError = authErrorCode(location.hash) ?? authErrorCode(location.search);
@@ -50,6 +75,7 @@ class Auth {
       this.linkError = OTHER_BROWSER;
       this.status = 'signed-out';
     } else if (!cached || (navigator.onLine && !networkFailure)) {
+      if (cached) void this.noteSessionEnded(cached);
       clearIdentity();
       this.identity = null;
       this.status = 'signed-out';
@@ -60,6 +86,7 @@ class Auth {
     if (session) {
       this.setUser(session);
     } else if (event === 'SIGNED_OUT') {
+      if (this.identity && !this.signingOut) void this.noteSessionEnded(this.identity);
       clearIdentity();
       this.identity = null;
       this.status = 'signed-out';
@@ -74,6 +101,12 @@ class Auth {
     this.identity = identity;
     this.status = 'signed-in';
     this.linkError = null;
+    try {
+      localStorage.removeItem(SIGN_OUT_KEY);
+    } catch {
+      /* nothing to clear */
+    }
+    this.clearEnded();
     clearPendingEmail();
     this.pendingEmail = null;
   }
@@ -122,8 +155,44 @@ class Auth {
     this.pendingEmail = null;
   }
 
+  /**
+   * The session ended without the user asking (revoked, expired, or signed out in another tab):
+   * count what is still waiting on this device so Sign in can say it is kept.
+   */
+  private async noteSessionEnded(who: Identity): Promise<void> {
+    try {
+      // A deliberate sign-out in any tab leaves nothing to explain.
+      if (localStorage.getItem(SIGN_OUT_KEY)) return;
+      const db = createDb(dbNameFor(who.id));
+      const waiting = await pendingCount(db).finally(() => db.close());
+      if (waiting === 0 || this.status === 'signed-in') return;
+      const ended = { email: who.email, waiting };
+      localStorage.setItem(ENDED_KEY, JSON.stringify(ended));
+      this.sessionEnded = ended;
+    } catch {
+      /* storage unavailable: Sign in shows without the note */
+    }
+  }
+
+  private clearEnded(): void {
+    this.sessionEnded = null;
+    try {
+      localStorage.removeItem(ENDED_KEY);
+    } catch {
+      /* nothing to clear */
+    }
+  }
+
   async signOut(): Promise<void> {
+    this.signingOut = true;
+    this.clearEnded();
+    try {
+      localStorage.setItem(SIGN_OUT_KEY, '1');
+    } catch {
+      /* storage unavailable: another tab may show the note */
+    }
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    this.signingOut = false;
     clearIdentity();
     this.identity = null;
     this.status = 'signed-out';

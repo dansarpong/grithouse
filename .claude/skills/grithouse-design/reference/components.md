@@ -2,11 +2,18 @@
 
 All drawn at real size on the **Components** board (`#artboard-Components`). Tokens are from `tokens.css`; "ink" means `var(--gh-ink)` and so on.
 
+## Reflow at large text
+One rule for every line that pairs text with a trailing control: the top bar, toasts, banners with an action, rows with a button. **When the line's content box gets too narrow, the control moves under the text: the top bar below 18em, toasts, banners and rows below 15.5em** (`P1-ReflowStates`). Use an em-based container query on the line itself, like the day toggles (21em), so it follows text size, not screen width. At 100% text on a 390px phone, and on every laptop, everything stays on one line; at 320px with 100% text only the top bar takes two (a banner's content there is 16em, a row's 17.5em).
+- Only text grows. Icons, borders and 44px targets keep their px size.
+- Never clip, truncate, abbreviate or ellipsise, and never break inside a word (no `word-break`, no hyphenation). "Undo" stays "Undo".
+- Each component below says where its control goes.
+
 ## Top bar
 - 48px min height, `border-bottom: 2px solid ink`.
 - Left: context label (11px label style), or a 44×44 back chevron followed by the label of the screen it returns to.
 - Right, in this order: sync pill → (Phase 2) capture button → Help button.
 - Help: a 44×44 button holding a 24px circle (2px ink border) with a bold "?". Same place on every screen (WCAG 3.2.6): the right end of the top bar on phone; on laptop the right end of the main column's title row when signed in (`L1-Today`) and the right end of the header when signed out (`L1-SignIn`). Opens the Help sheet (phone) or Help panel (laptop) below.
+- Large text (Reflow): back, label and Help keep the first line; the sync pill takes a line of its own under it, left-aligned, 44px tall, and the 2px rule moves under the pill. The bar grows; nothing runs over the rule. A pill too long even for its own line wraps between words with the icon on the first line. The pill is a `<button>` (it opens the sync sheet).
 - Capture (Phase 2): 44×44 ink square with a white +, `aria-label="Capture to inbox"`. Opens `P2-Capture`.
 
 ## Sync pill
@@ -14,13 +21,17 @@ Icon (14px) + 12px muted text. Never animated beyond the sync icon rotating whil
 | State | Icon | Text |
 |---|---|---|
 | Saved locally, not yet synced | phone (laptop on non-phones) | Saved on this phone / device |
-| Syncing | sync | Syncing |
+| Syncing (also the first sync on a new device) | sync | Syncing |
 | Up to date | cloud | Synced |
+| Up to date, some changes refused by the server | cloud | Synced · N not sent |
 | Offline with pending changes | cloud-off | Offline · N waiting |
+| Offline, nothing waiting | cloud-off | Offline |
+
+Retrying after server errors, and a clock more than a day off, keep "Saved on this phone": the sheet explains (`P1-SyncEdgeStates`).
 It is a `<button>` (44px tall target, padding around the text) that opens the **Sync sheet** below. Offline is information, not an error.
 
 ## Sync sheet
-`P1-SyncStates`. A Bottom sheet on phone; on laptop the same right panel as Help. Grab bar, the state's icon (22px) + title (same words as the pill) + 44px close, one 14px paragraph, then a fact list (13 muted label left, 14/600 value right, 1px rules). No buttons: syncing is automatic. If the state changes while it's open, the content updates in place. Until sync exists (M1–M2) there is one state, "Saved on this phone", whose text says syncing arrives in a later update. Copy is in `copy.md`.
+`P1-SyncStates`. A Bottom sheet on phone; on laptop the same right panel as Help. Grab bar, the state's icon (22px) + title (same words as the pill) + 44px close, one 14px paragraph, then a fact list (13 muted label left, 14/600 value right, 1px rules). No buttons: syncing is automatic. If the state changes while it's open, the content updates in place. A fact with nothing to say is left out (no "Sending 0 changes"); never synced reads "Last synced · Not yet". Extra sheets for retrying, a wrong clock, refused changes and first sync are on `P1-SyncEdgeStates`. Until sync exists (M1–M2) there is one state, "Saved on this phone", whose text says syncing arrives in a later update. Copy is in `copy.md`.
 
 ## Help sheet and panel
 `P1-Help`, `L1-Help`. Phone: a Bottom sheet titled "Help · <Screen>" holding a `<dl>` of 2–4 questions (dt 15/700, dd 14 ink2, 12px padding, 1px rules), then a 12px muted note. Laptop: a right panel, `min(400px, 100%)` wide, full height, paper fill, 2px ink left edge, `role="dialog" aria-modal="false"`: the page behind stays usable. Title row has a 2px ink rule under it and a 44px close. Esc or close returns focus to the Help button. Text per screen is in `help.md`; it ships with the app so it works offline.
@@ -73,9 +84,10 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 
   Before goals ship there's no goal line, no unlinked chip and no "Unlinked" line: the toast still says what moved, which is the week's count. Other toasts use the same frame without the XP chip: archive ("<Habit> archived" / "Find it in All habits" + Undo), unarchive ("<Habit> is back on Today" / its week count), delete ("<Habit> deleted" / "Restore it from Recently deleted within 30 days" + Undo).
 - XP chip: +15 (linked) or +10 (unlinked), plus 50 when the weekly target is hit in that tick (e.g. "+65 XP").
+- Large text (Reflow): the title and line take the full width and Undo drops to a line under them, right-aligned. On a not-saved toast the close button stays top-right beside the title, and the line under the title runs the full width. The XP chip, when shown, sits before Undo on that line. The toast grows upwards from its place above the nav.
 - Unticking shows no toast.
 - **Not saved** (`P1-TickFailed`): when a tick or untick fails to save, the box returns to its previous state and the error toast replaces any toast. Same frame and position; an 18px alert icon, title (14/700) and a 13px line, a 44px close button; no Undo, no XP chip. `role="alert"`. It stays until closed, the box is tapped again, or another tick succeeds (whose normal toast replaces it). Never says "done" for a failed tick. Copy in `copy.md`.
-- **Any toast action that fails** (Undo on archive, and later on delete) uses the same not-saved toast. The title says the state that stuck ("<Habit> is still archived"); the line says why; and because the control that made the change is gone, it carries one action link to where the retry lives ("All habits"), 44px, underlined, before the close button (`P1-HabitEdgeStates`, slice 06).
+- **Any toast action that fails** (Undo on archive, and later on delete) uses the same not-saved toast. The title says the state that stuck ("<Habit> is still archived"); the line says why; and because the control that made the change is gone, it carries one action link to where the retry lives ("All habits", "Recently deleted"), 44px, underlined. **The action link always sits on its own line under the text, right-aligned, at every width and text size**; the close button stays top-right beside the title. Only the short Undo ever sits beside the text (`P1-HabitEdgeStates` and `P1-DeletedStates`, slice 06).
 
 ## Level line (game on)
 Under the Today title. Row: "Level 6" (12/600) left, "1,240 / 1,500 XP" (12 muted) right; a 3px signal bar under it. Whole element links to game settings. Hidden when the game is off.
@@ -132,11 +144,13 @@ Equal columns sharing 2px ink borders, 44px (40 compact). Selected = ink fill. U
 ## List row
 ≥52px link row: optional 20px icon, title (15/600) with optional subline (13 muted), optional right value (13 muted, tabular), chevron. 1px rule between rows.
 
+A row that ends in a button (Restore on Recently deleted) follows Reflow: below 15.5em the name and meta take the full width and the button sits under them, left-aligned, at its content width.
+
 ## Status tag (goals)
 11px/600 in a small box: Not started (muted outline), In progress (ink outline), Achieved (signal fill, on-signal text), Dropped (dashed muted outline).
 
 ## Banner
-≥52px row, 2px ink border, 18px icon + 14px text + optional bold action link (44px target). Signal-filled variant only for the Sunday review ("It's Sunday. Your week is ready to review." → Review). Used for past-day mode, iPhone reminder note, sync notices, errors.
+≥52px row, 2px ink border, 18px icon + 14px text + optional bold action link (44px target). Signal-filled variant only for the Sunday review ("It's Sunday. Your week is ready to review." → Review). Used for past-day mode, iPhone reminder note, sync notices, errors. With an action at large text (Reflow), the action link drops under the text, right-aligned.
 
 Error banners have `role="alert"`, sit directly above the control that fixes the problem (the button on Sign in, the "Send it again" row on Check your email), never above a field, and replace each other (never stack). They clear when the user edits the form or taps the button again. While the control's action is waiting (a countdown such as "Send again in 0:45"), the banner keeps its words but drops its action link; the action returns at 0:00. Each says what happened and what to do, with at most one action link ("Try again", "Send new").
 

@@ -1,18 +1,24 @@
 <script lang="ts">
-  import { deviceLabel, isPhone } from '../lib/device-label';
+  import { onMount } from 'svelte';
+  import { auth } from '../lib/auth.svelte';
+  import { status } from '../lib/status.svelte';
   import Sheet from './Sheet.svelte';
 
-  // M1 and M2 have one state: everything is saved on the device and syncing comes later.
-  const phone = isPhone();
-  const device = deviceLabel(navigator.userAgent, phone);
+  // The relative times ("In 2 min", "2 min ago") move while the sheet is open.
+  let now = $state(Date.now());
+  onMount(() => {
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+
+  const view = $derived(status.view(auth.identity?.email ?? '', now));
 </script>
 
-<Sheet title={`Saved on this ${phone ? 'phone' : 'device'}`} icon={phone ? 'phone' : 'laptop'}>
-  <p class="body">
-    Everything you log is saved on this device and works offline. Syncing with your other devices
-    arrives in a later update.
-  </p>
+<Sheet title={view.title} icon={view.icon}>
+  <p class="body">{view.body}</p>
   <div class="facts">
-    <div class="fact"><span>This device</span><span>{device}</span></div>
+    {#each view.facts as [label, value] (label)}
+      <div class="fact"><span>{label}</span><span>{value}</span></div>
+    {/each}
   </div>
 </Sheet>

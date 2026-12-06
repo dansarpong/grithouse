@@ -31,11 +31,12 @@ export function weekdayName(date: string): string {
   return fromLocalDate(date).toLocaleDateString('en-GB', { weekday: 'long' });
 }
 
-/** "Thursday 3 Dec": the past-day banner and footnote. */
+/** "Thursday 3 Dec": the past-day banner and footnote. A no-break space keeps "3 Dec" together. */
 export function dayWithMonth(date: string): string {
   return fromLocalDate(date)
     .toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })
-    .replace(',', '');
+    .replace(',', '')
+    .replace(/(\d+) /, '$1\u00A0');
 }
 
 /** "Thu 3 December": the week strip's accessible name. */

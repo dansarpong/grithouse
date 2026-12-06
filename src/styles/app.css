@@ -341,10 +341,11 @@ b,
 }
 /* Past-day mode: icon, wrapping text and action stay on one row. */
 .banner.past {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   order: -1;
 }
 .banner.past span {
+  flex: 1 1 0;
   min-width: 0;
 }
 .banner.past button {
@@ -519,6 +520,64 @@ b,
   font-size: var(--gh-text-meta);
   color: var(--gh-muted);
 }
+.list-row .row-right {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+  text-align: right;
+}
+
+/* Recently deleted */
+.empty-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.empty-note-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.empty-note-line {
+  font-size: 0.875rem;
+  color: var(--gh-muted);
+  line-height: 1.4;
+}
+.deleted-list {
+  display: flex;
+  flex-direction: column;
+}
+.deleted-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.deleted-row:last-child {
+  border-bottom: 0;
+}
+.deleted-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.deleted-name {
+  font-size: var(--gh-text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.deleted-sub {
+  font-size: 0.75rem;
+  color: var(--gh-muted);
+}
+.deleted-row .btn {
+  width: auto;
+  min-height: var(--gh-target);
+  flex-shrink: 0;
+}
 
 .auth {
   padding: 0 var(--gh-gutter) 28px;
@@ -609,7 +668,8 @@ b,
     display: flex;
   }
   .bottom-nav,
-  .page .topbar {
+  .page .topbar,
+  .page .topbar-box {
     display: none;
   }
   .page {
@@ -1116,6 +1176,10 @@ button.pill {
 .display.compact {
   font-size: clamp(1.75rem, 12vw, 2.75rem);
 }
+/* A subpage title (P1-Deleted draws it at 40px). */
+.display.sub {
+  font-size: clamp(1.5rem, 12vw, 2.5rem);
+}
 .habit-list {
   display: flex;
   flex-direction: column;
@@ -1484,8 +1548,48 @@ button.pill {
   font-size: var(--gh-text-meta);
 }
 .toast.error {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Close spans the first two rows: the flexible second row takes its extra height, so the line stays
+     2px under the title. */
+  grid-template-rows: auto 1fr auto;
+  column-gap: 10px;
+  /* `.toast` sets a 12px gap on both axes; the rows touch, the line's own 2px is its only spacing. */
+  row-gap: 0;
+  align-items: start;
   padding: 10px 4px 10px 14px;
+}
+/* The action row is 44px and ends the toast: no bottom padding under it. */
+.toast.error.with-action {
+  padding-bottom: 0;
+}
+/* Icon, title and Close on the first row; the line under the title; the action link always on a
+   line of its own under the text, right-aligned (P1-DeletedStates, slice 06). */
+.toast.error .toast-icon {
+  grid-column: 1;
+  grid-row: 1 / 3;
+}
+.toast.error .toast-title {
+  grid-column: 2;
+  grid-row: 1;
+  overflow-wrap: anywhere;
+}
+.toast.error .toast-line {
+  grid-column: 2;
+  grid-row: 2;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.toast.error .toast-close {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+.toast.error .toast-action {
+  grid-column: 2 / 4;
+  grid-row: 3;
+  justify-self: end;
+  margin-top: 0;
+  padding: 0 10px;
 }
 .toast-icon {
   display: flex;
@@ -1549,7 +1653,8 @@ button.pill {
   .banner.past {
     order: 0;
   }
-  .title-row .display.compact {
+  .title-row .display.compact,
+  .title-row .display.sub {
     font-size: 3.5rem;
   }
   .btn-inline {
@@ -1625,6 +1730,11 @@ button.pill {
   .cols.single .col-main {
     flex: 1 1 auto;
   }
+  /* Single-list pages (All habits, Settings, Recently deleted): the title rule spans the main
+     area and the list sits in one 720px column, so Help is in the same place on all three. */
+  .page-body.list-column {
+    max-width: 720px;
+  }
   .habits-body {
     max-width: 720px;
     gap: 24px;
@@ -1641,5 +1751,96 @@ button.pill {
   }
   .empty-actions .center-action {
     max-width: none;
+  }
+}
+
+/* Large text (components.md > Reflow at large text): a line that pairs text with a trailing
+   control stays on one line while it is at least 18em wide; below that the control moves under the
+   text. The queries are in em, so they follow text size, not screen width. The top bar uses 18em,
+   which is what makes it take two lines at 320px and 100% text. The rest use 15.5em of content
+   width (a banner's 256px at 320px is 16em, a toast's 276px 17em), so they stay on one line there
+   as P1-ReflowStates says they do. */
+.topbar-box {
+  container-type: inline-size;
+}
+@container (width < 18em) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .topbar-right {
+    display: contents;
+  }
+  .topbar-right .pill {
+    order: 2;
+    flex-basis: 100%;
+    align-items: flex-start;
+    min-height: var(--gh-target);
+    padding: 6px 0 10px;
+    line-height: 1.25;
+    text-align: left;
+  }
+  .topbar-right .pill svg {
+    flex-shrink: 0;
+    margin-top: 0.25em;
+  }
+}
+.toast-region {
+  container-type: inline-size;
+}
+@container (width < 15.5em) {
+  .toast.error .toast-line {
+    grid-column: 1 / -1;
+  }
+  .toast.error .toast-close,
+  .toast.error .toast-icon {
+    grid-row: 1;
+  }
+  .toast.error .toast-action {
+    grid-column: 1 / -1;
+  }
+  .toast:not(.error) {
+    flex-wrap: wrap;
+  }
+  .toast:not(.error)::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+    margin: -12px 0 0;
+  }
+  .toast-undo {
+    order: 2;
+    margin-left: auto;
+    margin-top: 0;
+    justify-content: flex-end;
+  }
+}
+.deleted-list {
+  container-type: inline-size;
+}
+@container (width < 15.5em) {
+  .deleted-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .deleted-text {
+    flex-grow: 0;
+    width: 100%;
+  }
+}
+.banner {
+  container-type: inline-size;
+}
+@container (width < 15.5em) {
+  .banner > span {
+    flex-basis: calc(100% - 32px);
+  }
+  .banner > button,
+  .banner > a {
+    margin-left: auto;
+  }
+  .banner.past > span {
+    flex: 1 1 calc(100% - 32px);
   }
 }

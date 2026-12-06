@@ -54,7 +54,7 @@ const help = {
 const lapHelp = {
   file: 'L1-Help.dc.html', title: 'Help panel · laptop', w: 1280, h: 800, row: 5, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch; position: relative;">
-  ${L.sidebar('Today', [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']], { sync: 'savedDevice' })}
+  ${L.sidebar('Today', L.SIDE_P1, { sync: 'savedDevice' })}
   <main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; opacity: 0.45;">
     <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('Sunday 6 December', `color: ${c('muted')};`)}${h1('Today', 56)}</div></div>
   </main>
@@ -67,12 +67,7 @@ const lapHelp = {
 };
 
 // ---------- #5 sync sheet ----------
-const syncPanel = (ic, title, body, facts) => `<div role="dialog" aria-label="${title}" style="background: ${c('paper')}; border: 1px solid ${c('rule')}; border-top: 2px solid ${c('ink')}; padding: 8px 20px 24px; display: flex; flex-direction: column; gap: 14px;">
-  <div style="display: flex; justify-content: center; padding-top: 2px;"><span style="width: 40px; height: 4px; background: ${c('rule')};"></span></div>
-  <div style="display: flex; justify-content: space-between; align-items: center;"><div style="display: flex; align-items: center; gap: 10px;">${icon(ic, 22, 2)}${h2(title)}</div><button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; border: 0; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
-  ${p(body, 'font-size: 14px;')}
-  <div style="display: flex; flex-direction: column;">${facts.map(([a, b], i) => `<div class="num" style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; ${i < facts.length - 1 ? `border-bottom: 1px solid ${c('rule')};` : ''} font-size: 14px;"><span style="color: ${c('muted')};">${a}</span><span style="font-weight: 600; text-align: right;">${b}</span></div>`).join('')}</div>
-</div>`;
+const syncPanel = L.syncPanel;
 const syncStates = {
   file: 'P1-SyncStates.dc.html', title: 'Sync pill sheet', w: 1200, h: 1060, row: 5,
   body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
@@ -81,7 +76,7 @@ const syncStates = {
     slice('M1–M2', 'Saved on this phone · before sync exists', syncPanel('device', 'Saved on this phone', 'Everything you log is saved on this device and works offline. Syncing with your other devices arrives in a later update.', [['This device', 'Phone · Chrome']]), 'The only state until M3.'),
     slice('M3+', 'Saved on this phone', syncPanel('device', 'Saved on this phone', 'Everything you log is saved here first, so it’s instant and works offline. It copies to your account in the background.', [['Waiting to sync', '2 changes'], ['Last synced', '2 min ago']]), 'Online, with changes not yet sent.'),
     slice('M3+', 'Syncing', syncPanel('sync', 'Syncing', 'Copying your changes to your account. Keep using the app; nothing waits on this.', [['Sending', '2 changes'], ['Last synced', '2 min ago']]), ''),
-    slice('M3+', 'Synced', syncPanel('cloud', 'Synced', 'This phone and your account match. Changes from your other devices show up here whenever this phone is online.', [['Last synced', 'Just now'], ['Signed in as', 'you@example.com']]), ''),
+    slice('M3+', 'Synced', syncPanel('cloud', 'Synced', 'This phone and your account match. Changes from your other devices show up within a few minutes while GritHouse is open, and as soon as you open it.', [['Last synced', 'Just now'], ['Signed in as', 'you@example.com']]), ''),
     slice('M3+', 'Offline · N waiting', syncPanel('cloudOff', 'Offline', 'Keep ticking as usual. Your changes are saved on this phone and will sync the next time it’s online. Nothing is lost.', [['Waiting to sync', '3 changes'], ['Last synced', 'Sat 5 Dec, 21:40']]), 'Information, not an error: ink only, no warning icon.'),
     slice('', 'Rules', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>“Last synced” uses relative time under an hour (“Just now”, “2 min ago”), then “Sat 5 Dec, 21:40”.</span><span>Counts are changes, not records: a tick and its undo are 2.</span><span>“This device” names the device type and browser from the user agent.</span><span>Pill and sheet title always use the same words.</span><span>On a laptop, tablet or anything that isn’t a phone, “phone” becomes “device” in every string: “Saved on this device”, “This device and your account match”.</span></div>`, ''),
   ])}
@@ -128,7 +123,7 @@ const resultsEmpty = {
 };
 
 // ---------- #7 laptop first run ----------
-const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']];
+const { SIDE_P1 } = L;
 const lapTodayEmpty = {
   file: 'L1-TodayEmpty.dc.html', title: 'Today · first run, laptop', w: 1280, h: 800, row: 6, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch;">

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createAppendOnly, createRecord, TABLE_NAMES, type Checkin, type Habit } from '../core';
-import { createDb, dbNameFor, loadRecordContext, pendingCount, writeRecord, SCHEMA_V1 } from '.';
+import { createDb, dbNameFor, loadRecordContext, pendingCount, writeRecord, SCHEMA } from '.';
 
 const USER = '0190aaaa-0000-7000-8000-0000000000aa';
 let n = 0;
@@ -29,13 +29,13 @@ const habitBody = {
 };
 
 describe('local schema', () => {
-  it('has a table for every entity, plus outbox and meta', async () => {
+  it('has a table for every entity, plus outbox, quarantine and meta', async () => {
     const db = open();
     dbs.push(db);
     await db.open();
     const names = db.tables.map((t) => t.name).sort();
-    expect(names).toEqual([...TABLE_NAMES, 'outbox', 'meta'].sort());
-    expect(Object.keys(SCHEMA_V1).sort()).toEqual(names);
+    expect(names).toEqual([...TABLE_NAMES, 'outbox', 'quarantine', 'meta'].sort());
+    expect(Object.keys(SCHEMA).sort()).toEqual(names);
   });
 
   it('names databases per account', () => {

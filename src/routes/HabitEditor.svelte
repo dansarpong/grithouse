@@ -50,6 +50,7 @@
   let saving = $state(false);
   let saveError = $state<'full' | 'other' | null>(null);
   let archiveError = $state<'full' | 'other' | null>(null);
+  let deleteError = $state<'full' | 'other' | null>(null);
   let nameInput: HTMLInputElement | undefined = $state();
   let daysGroup: HTMLDivElement | undefined = $state();
 
@@ -156,6 +157,38 @@
     }
   }
 
+  /** "Delete habit" is a tombstone: it waits in Recently deleted for 30 days, so it asks nothing. */
+  async function remove() {
+    if (!editingId || saving) return;
+    saving = true;
+    deleteError = null;
+    try {
+      const id = editingId;
+      const done = await habits.delete(id);
+      if (!done) return;
+      ui.showToast(
+        `${done.name} deleted`,
+        'Restore it from Recently deleted within 30 days',
+        () => {
+          habits.restore(id).catch((e) => {
+            ui.showError(
+              `${done.name} is still deleted`,
+              failureKind(e) === 'full'
+                ? 'This device is out of storage. Free up some space, then restore it.'
+                : 'That change wasn’t saved on this device.',
+              { label: 'Recently deleted', to: '/settings/deleted' },
+            );
+          });
+        },
+      );
+      router.go('/habits');
+    } catch (e) {
+      deleteError = failureKind(e);
+    } finally {
+      saving = false;
+    }
+  }
+
   const caption = $derived(
     (rule === 'times_per_week'
       ? count === 1
@@ -181,6 +214,7 @@
       oninput={() => {
         saveError = null;
         archiveError = null;
+        deleteError = null;
       }}
     >
       {#if archived}
@@ -346,6 +380,21 @@
             </div>
           {/if}
           <button class="btn-text" type="button" onclick={archive}>Archive habit</button>
+        {:else if editingId}
+          {#if deleteError}
+            <div class="banner plain fail-banner" role="alert">
+              <Icon name="alert" />
+              <span>
+                {#if deleteError === 'full'}
+                  This habit wasn’t deleted: this device is out of storage. Free up some space, then
+                  try again.
+                {:else}
+                  This habit couldn’t be deleted on this device. Tap Delete habit to try again.
+                {/if}
+              </span>
+            </div>
+          {/if}
+          <button class="btn-text" type="button" onclick={remove}>Delete habit</button>
         {/if}
       </div>
     </form>

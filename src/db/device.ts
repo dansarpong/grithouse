@@ -9,7 +9,11 @@ const HLC_KEY = 'hlc_state';
  * transaction, which IndexedDB serialises across tabs, so two tabs opening together
  * can't each make a different device id.
  */
-export async function loadRecordContext(db: GritDb, userId: string): Promise<RecordContext> {
+export async function loadRecordContext(
+  db: GritDb,
+  userId: string,
+  wallClock: () => number = Date.now,
+): Promise<RecordContext> {
   const { deviceId, saved } = await db.transaction('rw', db.meta, async () => {
     let id = (await db.meta.get(DEVICE_KEY))?.value as string | undefined;
     if (!id) {
@@ -18,7 +22,7 @@ export async function loadRecordContext(db: GritDb, userId: string): Promise<Rec
     }
     return { deviceId: id, saved: (await db.meta.get(HLC_KEY))?.value as HlcState | undefined };
   });
-  const clock = new HybridLogicalClock(deviceId, Date.now, saved);
+  const clock = new HybridLogicalClock(deviceId, wallClock, saved);
   return { userId, deviceId, clock };
 }
 

@@ -1,12 +1,14 @@
 import { auth } from './auth.svelte';
 import { DEFAULT_WAIT_SECONDS, type SendFailure } from './send-link';
 
-export type Banner = SendFailure | 'expired' | null;
+export type Banner = Exclude<SendFailure, 'invalid'> | 'expired' | null;
 
 /** Send-a-link state shared by the sign-in screens: busy, banner, rate-limit countdown. */
 export class LinkSender {
   sending = $state(false);
   banner = $state<Banner>(null);
+  /** The server refused the address as not an email: shown as the field error on sign-in. */
+  invalid = $state(false);
   waitLeft = $state(0);
   /** Set to the normal label when a wait ends, for screen readers. */
   waitEnded = $state(false);
@@ -17,6 +19,7 @@ export class LinkSender {
   }
 
   clearBanner(): void {
+    this.invalid = false;
     if (this.banner !== 'rate') this.banner = null;
   }
 
@@ -24,11 +27,16 @@ export class LinkSender {
   async send(email: string): Promise<boolean> {
     if (this.sending || this.waiting) return false;
     this.banner = null;
+    this.invalid = false;
     this.waitEnded = false;
     this.sending = true;
     const result = await auth.sendLink(email);
     this.sending = false;
     if (result.ok) return true;
+    if (result.kind === 'invalid') {
+      this.invalid = true;
+      return false;
+    }
     this.banner = result.kind;
     if (result.kind === 'rate') this.startWait(result.waitSeconds || DEFAULT_WAIT_SECONDS);
     return false;

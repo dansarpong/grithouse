@@ -17,8 +17,11 @@ export function checkPastedLink(raw: string, allowedOrigins: string[]): LinkChec
   return { kind: 'follow', url: url.toString() };
 }
 
-/** Reads the error Supabase puts in the URL hash after a failed link, e.g. `otp_expired`. */
+/**
+ * Reads the error Supabase puts in the URL hash (or, with PKCE, the query) after a
+ * failed link, e.g. `otp_expired`. Pass `location.hash` or `location.search`.
+ */
 export function authErrorCode(hash: string): string | null {
-  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const params = new URLSearchParams(hash.replace(/^[#?]/, ''));
   return params.get('error_code') ?? params.get('error');
 }

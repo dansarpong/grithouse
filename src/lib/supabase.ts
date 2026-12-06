@@ -7,7 +7,7 @@ export const supabaseUrl = url;
 
 export const supabase = createClient(url || 'http://127.0.0.1:54321', key || 'missing-key', {
   auth: {
-    flowType: 'implicit',
+    flowType: 'pkce',
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,

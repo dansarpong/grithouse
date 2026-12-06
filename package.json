@@ -16,8 +16,9 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:auth": "node scripts/e2e-auth.mjs",
     "budget": "node scripts/check-budget.mjs",
-    "lhci": "lhci autorun",
+    "lhci": "lhci autorun && lhci autorun --config=lighthouserc.cold.cjs",
     "db:test": "supabase test db"
   },
   "dependencies": {
@@ -44,6 +45,7 @@
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
-    "workbox-window": "^7.4.1"
+    "workbox-window": "^7.4.1",
+    "wrangler": "4.171.0"
   }
 }

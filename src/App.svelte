@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { auth } from './lib/auth.svelte';
   import { router } from './lib/router.svelte';
   import { status } from './lib/status.svelte';
@@ -16,9 +16,33 @@
   import Today from './routes/Today.svelte';
 
   let sentTo = $state<string | null>(null);
+  const checkEmailFor = $derived(sentTo);
 
-  // A failed link lands back here: if we know where it was sent, reopen Check your email with the banner.
-  const checkEmailFor = $derived(sentTo ?? (auth.linkError ? auth.pendingEmail : null));
+  // A failed link lands back here: if we know where it was sent, reopen Check your email with the
+  // banner. Latched in sentTo so typing, Send it again or the banner's Send new never drops it.
+  $effect(() => {
+    if (auth.linkError && auth.pendingEmail && untrack(() => !sentTo)) sentTo = auth.pendingEmail;
+  });
+
+  // Move focus to the new screen's h1 when the screen changes (not on first load).
+  const screen = $derived(
+    auth.status === 'signed-in'
+      ? router.route
+      : auth.status === 'signed-out'
+        ? checkEmailFor
+          ? 'check-email'
+          : 'sign-in'
+        : 'loading',
+  );
+  let firstScreen = true;
+  $effect(() => {
+    if (screen === 'loading') return;
+    if (firstScreen) {
+      firstScreen = false;
+      return;
+    }
+    void tick().then(() => document.querySelector<HTMLElement>('h1')?.focus());
+  });
 
   const help = $derived.by((): { screen: HelpScreen; title: string } => {
     if (auth.status !== 'signed-in') return { screen: 'signin', title: 'Sign in' };

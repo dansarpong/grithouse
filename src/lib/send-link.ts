@@ -1,4 +1,4 @@
-export type SendFailure = 'offline' | 'rate' | 'failed';
+export type SendFailure = 'offline' | 'rate' | 'invalid' | 'failed';
 
 export interface OtpErrorLike {
   name?: string;
@@ -13,6 +13,19 @@ export function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
+/**
+ * Sign-ups are closed, so asking for a link for an address with no account is refused
+ * by the server. The screen must not tell the two cases apart, or it would reveal
+ * which addresses have an account, so this counts as sent.
+ */
+export function isSilentDecline(error: OtpErrorLike): boolean {
+  return (
+    error.code === 'signup_disabled' ||
+    error.code === 'otp_disabled' ||
+    /signups? not allowed/i.test(error.message ?? '')
+  );
+}
+
 /** Maps a Supabase auth error to one of the designed failure states. */
 export function classifyOtpError(
   error: OtpErrorLike,
@@ -23,6 +36,12 @@ export function classifyOtpError(
     error.status === 429 ||
     error.code === 'over_email_send_rate_limit' ||
     error.code === 'over_request_rate_limit';
+  if (
+    error.status === 400 &&
+    (error.code === 'validation_failed' || error.code === 'email_address_invalid')
+  ) {
+    return { kind: 'invalid', waitSeconds: 0 };
+  }
   if (rate) {
     const m = /(\d+)\s*seconds?/i.exec(error.message ?? '');
     const seconds = m ? Number(m[1]) : DEFAULT_WAIT_SECONDS;

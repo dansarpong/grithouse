@@ -1,7 +1,7 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { clearIdentity, readIdentity, writeIdentity, type Identity } from './identity';
 import { authErrorCode } from './magic-link';
-import { classifyOtpError, type SendFailure } from './send-link';
+import { classifyOtpError, isSilentDecline, type SendFailure } from './send-link';
 import { supabase } from './supabase';
 import { readPendingEmail, writePendingEmail, clearPendingEmail } from './pending-email';
 
@@ -16,7 +16,7 @@ class Auth {
   pendingEmail = $state<string | null>(readPendingEmail());
 
   async init(): Promise<void> {
-    this.linkError = authErrorCode(location.hash);
+    this.linkError = authErrorCode(location.hash) ?? authErrorCode(location.search);
     if (this.linkError) history.replaceState(null, '', location.pathname);
 
     const cached = readIdentity();
@@ -69,9 +69,12 @@ class Auth {
   ): Promise<{ ok: true } | { ok: false; kind: SendFailure; waitSeconds: number }> {
     if (!navigator.onLine) return { ok: false, kind: 'offline', waitSeconds: 0 };
     const { error } = await supabase.auth
-      .signInWithOtp({ email, options: { emailRedirectTo: location.origin } })
+      .signInWithOtp({
+        email,
+        options: { emailRedirectTo: location.origin, shouldCreateUser: false },
+      })
       .catch((e: unknown) => ({ error: { name: 'AuthRetryableFetchError', message: String(e) } }));
-    if (!error) {
+    if (!error || isSilentDecline(error)) {
       writePendingEmail(email);
       this.pendingEmail = email;
       return { ok: true };

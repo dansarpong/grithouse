@@ -51,6 +51,8 @@ export const SCHEMA_V1: Record<TableName | 'outbox' | 'meta', string> = {
   journal_entry: 'id, updated_hlc, deleted_at, local_date, *tags, conflict_of',
   freeze_event: 'id, updated_hlc, deleted_at, local_date',
   game_switch_event: 'id, updated_hlc, deleted_at',
+  activity_event: 'id, updated_hlc, deleted_at, local_date, [kind+ref_id]',
+  push_subscription: 'id, updated_hlc, deleted_at, endpoint',
   task: 'id, updated_hlc, deleted_at, due_on, project_id, goal_id, status',
   project: 'id, updated_hlc, deleted_at, goal_id',
   list_item: 'id, updated_hlc, deleted_at, [list+status]',

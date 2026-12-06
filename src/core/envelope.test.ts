@@ -9,7 +9,7 @@ import {
   type RecordContext,
 } from './envelope';
 import { HybridLogicalClock } from './hlc';
-import type { Checkin, Habit } from './types';
+import type { Checkin, Goal, Habit, UserSettings } from './types';
 import { isHlc } from './hlc';
 import { isUuid7 } from './uuid7';
 
@@ -36,6 +36,8 @@ const habitBody = {
   when_cue: 'After work, 6 pm',
   area_id: null,
   sort_order: 0,
+  reminder_time: null,
+  reminder_enabled: false,
 };
 
 describe('record envelope', () => {
@@ -113,6 +115,66 @@ describe('record envelope', () => {
     expect(gone.field_hlc.deleted_at).toBe(gone.updated_hlc);
     const back = setDeleted(c, gone, null);
     expect(back.deleted_at).toBeNull();
+  });
+
+  it('only editable records can be tombstoned', () => {
+    const { ctx: c } = ctx();
+    const ck = createAppendOnly<Checkin>(c, {
+      habit_id: 'h',
+      local_date: '2026-12-06',
+      value: 1,
+      action: 'add',
+    });
+    // @ts-expect-error append-only records have no field_hlc and can't be deleted
+    expect(() => setDeleted(c, ck, '2026-12-06T10:00:00.000Z')).not.toThrow();
+  });
+
+  it('stamps only the changed keys of a map column, as dotted field names', () => {
+    const { ctx: c, wall } = ctx();
+    const s = createRecord<UserSettings>(c, {
+      timezone: 'UTC',
+      week_start: 1,
+      game_intensity: 'subtle',
+      xp_experiment_group: null,
+      hub_name: null,
+      celebrations: true,
+      haptics: true,
+      sunday_nudge: false,
+      journal_key: null,
+      prefs: { theme: 'light', accent: 'red' },
+    });
+    wall.t += 10;
+    const { record, fields } = updateRecord(
+      c,
+      s,
+      { prefs: { theme: 'dark', accent: 'red', names: { hub: 'Home' } } },
+      { maps: ['prefs'] },
+    );
+    expect(fields.sort()).toEqual(['prefs.names', 'prefs.theme']);
+    expect(record.prefs).toEqual({ theme: 'dark', accent: 'red', names: { hub: 'Home' } });
+    expect(record.field_hlc['prefs.theme']).toBe(record.updated_hlc);
+    expect(record.field_hlc['prefs.accent']).toBeUndefined();
+    const dropped = updateRecord(c, record, { prefs: { theme: 'dark' } }, { maps: ['prefs'] });
+    expect(dropped.record.prefs.accent).toBeNull();
+    expect(dropped.fields.sort()).toEqual(['prefs.accent', 'prefs.names']);
+  });
+
+  it('stamps goal weights per key too', () => {
+    const { ctx: c } = ctx();
+    const g = createRecord<Goal>(c, {
+      name: 'Get fit',
+      area_id: null,
+      type: 'mixed',
+      target: 10,
+      unit: null,
+      starts_on: null,
+      ends_on: null,
+      status: 'in_progress',
+      achieved_on: null,
+      weights: { a: 50 },
+    });
+    const { fields } = updateRecord(c, g, { weights: { a: 50, b: 50 } }, { maps: ['weights'] });
+    expect(fields).toEqual(['weights.b']);
   });
 
   it('purges tombstones after 30 days only', () => {

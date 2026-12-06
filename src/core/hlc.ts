@@ -15,6 +15,23 @@ export interface HlcParts {
   node: string;
 }
 
+/**
+ * How far ahead of this device's wall clock a received stamp may be. The database
+ * refuses stamps more than 3 days ahead of the server, so this stays well inside that.
+ */
+export const MAX_DRIFT_MS = 24 * 60 * 60 * 1000;
+
+/** A received stamp is further ahead of the wall clock than MAX_DRIFT_MS. Sync surfaces it. */
+export class HlcDriftError extends Error {
+  constructor(
+    readonly remote: string,
+    readonly aheadByMs: number,
+  ) {
+    super(`HLC stamp ${remote} is ${Math.round(aheadByMs / 1000)}s ahead of this device's clock`);
+    this.name = 'HlcDriftError';
+  }
+}
+
 const MAX_COUNTER = 0xffff;
 const MAX_PHYSICAL = 0xffffffffffff;
 const STAMP_RE = /^([0-9a-f]{12})-([0-9a-f]{4})-(.+)$/;
@@ -60,6 +77,7 @@ export class HybridLogicalClock {
     readonly node: string,
     private readonly wallClock: () => number = Date.now,
     state?: HlcState,
+    private readonly maxDriftMs: number = MAX_DRIFT_MS,
   ) {
     this.physical = state?.physical ?? 0;
     this.counter = state?.counter ?? 0;
@@ -82,10 +100,30 @@ export class HybridLogicalClock {
     return this.current();
   }
 
-  /** Merge a stamp received from another device; the next local stamp sorts after it. */
+  /**
+   * Take on stored state if it is ahead of memory. Another tab may have advanced the
+   * persisted clock; call this inside the write transaction before stamping.
+   */
+  adopt(state: HlcState): void {
+    if (
+      state.physical > this.physical ||
+      (state.physical === this.physical && state.counter > this.counter)
+    ) {
+      this.physical = state.physical;
+      this.counter = state.counter;
+    }
+  }
+
+  /**
+   * Merge a stamp received from another device; the next local stamp sorts after it.
+   * Throws HlcDriftError, leaving the clock untouched, when the stamp is further
+   * ahead of the wall clock than the allowed drift: one bad device clock must not
+   * drag every other device's stamps into the future.
+   */
   receive(remote: string): string {
     const r = parseHlc(remote);
     const wall = this.wallClock();
+    if (r.physical > wall + this.maxDriftMs) throw new HlcDriftError(remote, r.physical - wall);
     const top = Math.max(wall, this.physical, r.physical);
     if (top === this.physical && top === r.physical) {
       this.counter = Math.max(this.counter, r.counter);

@@ -11,7 +11,7 @@ create function pg_temp.insert_sql(tbl text, uid text, rid uuid) returns text
 language sql as $$
   select format(
     'insert into public.%I (id, user_id, created_hlc, updated_hlc, device_id%s) values (%L, %L, %L, %L, %L%s)',
-    tbl, c.cols, rid, uid::uuid,
+    tbl, c.cols, case when tbl = 'user_settings' then uid::uuid else rid end, uid::uuid,
     '018f00000000-0000-device', '018f00000000-0000-device',
     'cccccccc-0000-4000-8000-000000000003', c.vals)
   from (values
@@ -28,7 +28,9 @@ language sql as $$
     ('game_switch_event', ', intensity, changed_at', ', ''off'', now()'),
     ('task', ', title', ', ''Call the bank'''),
     ('project', ', name', ', ''Ship it'''),
-    ('list_item', ', list, title', ', ''reading'', ''A book''')
+    ('list_item', ', list, title', ', ''reading'', ''A book'''),
+    ('activity_event', ', kind, local_date, ref_id', ', ''task_completed'', ''2026-12-06'', ''t1'''),
+    ('push_subscription', ', endpoint, p256dh, auth', ', ''https://push.example.test/1'', ''k'', ''a''')
   ) as c(tbl, cols, vals)
   where c.tbl = $1;
 $$;
@@ -72,8 +74,8 @@ select is(
 -- 2. There is a table for every entity.
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public'),
-  14,
-  'all 14 entity tables exist'
+  16,
+  'all 16 entity tables exist'
 );
 
 -- 3. anon has no access at all.
@@ -92,7 +94,7 @@ begin
   return denied;
 end;
 $$;
-select is(pg_temp.anon_denied(), 14, 'anon cannot read any table');
+select is(pg_temp.anon_denied(), 16, 'anon cannot read any table');
 
 -- 4. Owner sees their row in every table.
 create function pg_temp.visible_rows(uid text) returns int
@@ -108,7 +110,7 @@ begin
   return total;
 end;
 $$;
-select is(pg_temp.visible_rows('aaaaaaaa-0000-4000-8000-000000000001'), 14, 'owner reads their own row in every table');
+select is(pg_temp.visible_rows('aaaaaaaa-0000-4000-8000-000000000001'), 16, 'owner reads their own row in every table');
 
 -- 5. Another user sees nothing.
 select is(pg_temp.visible_rows('bbbbbbbb-0000-4000-8000-000000000002'), 0, 'another user reads no rows from any table');
@@ -153,7 +155,7 @@ begin
   return blocked;
 end;
 $$;
-select is(pg_temp.spoofed_inserts(), 14, 'another user cannot insert rows owned by someone else');
+select is(pg_temp.spoofed_inserts(), 16, 'another user cannot insert rows owned by someone else');
 
 -- 8. Append-only tables accept no updates from their owner; editable tables do.
 create function pg_temp.owner_updates() returns text
@@ -162,9 +164,12 @@ declare t text; n int; res text[] := '{}';
 begin
   perform pg_temp.as_user('aaaaaaaa-0000-4000-8000-000000000001');
   for t in select tablename from pg_tables where schemaname = 'public' order by 1 loop
-    execute format('update public.%I set deleted_at = now()', t);
-    get diagnostics n = row_count;
-    if n > 0 then res := res || t; end if;
+    begin
+      execute format('update public.%I set deleted_at = now()', t);
+      get diagnostics n = row_count;
+      if n > 0 then res := res || t; end if;
+    exception when insufficient_privilege then null;
+    end;
   end loop;
   reset role;
   return array_to_string(res, ',');
@@ -172,7 +177,7 @@ end;
 $$;
 select is(
   pg_temp.owner_updates(),
-  'area,goal,habit,habit_goal_link,journal_entry,list_item,project,task,user_settings',
+  'area,goal,habit,habit_goal_link,journal_entry,list_item,project,push_subscription,task,user_settings',
   'only editable tables accept updates; append-only tables are insert-only'
 );
 

@@ -61,7 +61,7 @@ export function createRecord<T extends MutableEnvelope>(ctx: RecordContext, body
   } as unknown as T;
 }
 
-/** New append-only record (check-in, mood, freeze event, schedule version). */
+/** New append-only record (check-in, mood, freeze event, schedule version, activity event). */
 export function createAppendOnly<T extends Envelope>(ctx: RecordContext, body: AppendBody<T>): T {
   const hlc = ctx.clock.now();
   return {
@@ -81,44 +81,73 @@ export interface Change<T> {
   fields: string[];
 }
 
+export interface UpdateOptions {
+  /**
+   * jsonb map columns (`MAP_FIELDS[table]`) that merge per key: only the keys that
+   * changed are stamped, as `<column>.<key>`. A key that is dropped from the patch is
+   * kept with the value null, because the server never removes keys.
+   */
+  maps?: readonly string[];
+}
+
 /** Edit an editable record. Unchanged fields keep their stamp. */
 export function updateRecord<T extends MutableEnvelope>(
   ctx: RecordContext,
   record: T,
   patch: Partial<Body<T>>,
+  options: UpdateOptions = {},
 ): Change<T> {
-  const fields = Object.keys(patch).filter((key) => {
+  const maps = new Set<string>(options.maps ?? []);
+  const current = record as unknown as Record<string, unknown>;
+  const incoming = patch as Record<string, unknown>;
+  const values: Record<string, unknown> = {};
+  const fields: string[] = [];
+  for (const key of Object.keys(incoming)) {
     if (ENVELOPE_KEY_SET.has(key)) throw new Error(`Cannot patch envelope field "${key}"`);
-    return !isEqual(
-      (record as Record<string, unknown>)[key],
-      (patch as Record<string, unknown>)[key],
-    );
-  });
+    if (maps.has(key)) {
+      const before = (current[key] ?? {}) as Record<string, unknown>;
+      const after = (incoming[key] ?? {}) as Record<string, unknown>;
+      const merged: Record<string, unknown> = { ...before };
+      for (const sub of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        const next = sub in after ? after[sub] : null;
+        if (isEqual(before[sub], next)) continue;
+        merged[sub] = next;
+        fields.push(`${key}.${sub}`);
+      }
+      values[key] = merged;
+    } else if (!isEqual(current[key], incoming[key])) {
+      values[key] = incoming[key];
+      fields.push(key);
+    }
+  }
   if (fields.length === 0) return { record, fields };
   const hlc = ctx.clock.now();
   const field_hlc = { ...record.field_hlc };
-  for (const key of fields) field_hlc[key] = hlc;
+  for (const field of fields) field_hlc[field] = hlc;
   return {
-    record: { ...record, ...patch, updated_hlc: hlc, device_id: ctx.deviceId, field_hlc },
+    record: { ...record, ...values, updated_hlc: hlc, device_id: ctx.deviceId, field_hlc },
     fields,
   };
 }
 
-/** Tombstone a record. Restore by passing `null`. */
-export function setDeleted<T extends Envelope>(
+/**
+ * Tombstone an editable record. Restore by passing `null`. Append-only records
+ * (check-ins, mood, freeze, schedule, activity) can't be deleted: the type says so,
+ * and a parent's tombstone hides them.
+ */
+export function setDeleted<T extends MutableEnvelope>(
   ctx: RecordContext,
   record: T,
   deletedAt: string | null,
 ): T {
   const hlc = ctx.clock.now();
-  const next = { ...record, deleted_at: deletedAt, updated_hlc: hlc, device_id: ctx.deviceId };
-  if ('field_hlc' in record) {
-    (next as unknown as MutableEnvelope).field_hlc = {
-      ...(record as unknown as MutableEnvelope).field_hlc,
-      deleted_at: hlc,
-    };
-  }
-  return next;
+  return {
+    ...record,
+    deleted_at: deletedAt,
+    updated_hlc: hlc,
+    device_id: ctx.deviceId,
+    field_hlc: { ...record.field_hlc, deleted_at: hlc },
+  };
 }
 
 export const PURGE_AFTER_DAYS = 30;

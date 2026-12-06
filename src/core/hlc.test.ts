@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { compareHlc, formatHlc, HybridLogicalClock, isHlc, maxHlc, parseHlc } from './hlc';
+import {
+  compareHlc,
+  formatHlc,
+  HlcDriftError,
+  HybridLogicalClock,
+  isHlc,
+  MAX_DRIFT_MS,
+  maxHlc,
+  parseHlc,
+} from './hlc';
 
 const A = '0190aaaa-0000-7000-8000-000000000001';
 const B = '0190bbbb-0000-7000-8000-000000000002';
@@ -178,5 +187,27 @@ describe('HLC clock skew between devices', () => {
     }
     expect([...log].sort()).toEqual(log);
     expect(new Set(log).size).toBe(log.length);
+  });
+
+  it('rejects a received stamp too far ahead of the wall clock and leaves the clock alone', () => {
+    const a = clock(A, 1_000);
+    const before = a.hlc.now();
+    const state = a.hlc.state;
+    const bad = formatHlc({ physical: 1_000 + MAX_DRIFT_MS + 1, counter: 0, node: B });
+    expect(() => a.hlc.receive(bad)).toThrow(HlcDriftError);
+    expect(a.hlc.state).toEqual(state);
+    expect(a.hlc.now() > before).toBe(true);
+    const ok = formatHlc({ physical: 1_000 + MAX_DRIFT_MS, counter: 0, node: B });
+    expect(() => a.hlc.receive(ok)).not.toThrow();
+  });
+
+  it('adopt takes stored state only when it is ahead', () => {
+    const a = clock(A, 1_000);
+    a.hlc.now();
+    a.hlc.adopt({ physical: 5_000, counter: 7 });
+    expect(a.hlc.state).toEqual({ physical: 5_000, counter: 7 });
+    a.hlc.adopt({ physical: 4_000, counter: 99 });
+    expect(a.hlc.state).toEqual({ physical: 5_000, counter: 7 });
+    expect(parseHlc(a.hlc.now())).toMatchObject({ physical: 5_000, counter: 8 });
   });
 });

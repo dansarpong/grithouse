@@ -8,7 +8,17 @@ export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type GameIntensity = 'off' | 'subtle' | 'full';
 export type XpExperimentGroup = 'game' | 'control';
 
-/** Settings for one account (one row per user). Email lives in auth, not here. */
+/** Journal passphrase check (M8): salt and verifier travel together, so they are one field. */
+export interface JournalKey {
+  salt: string;
+  verifier: string;
+  kdf: string;
+}
+
+/**
+ * Settings for one account. One row per user with `id === user_id`, so every
+ * device writes the same row. Email lives in auth, not here.
+ */
 export interface UserSettings extends MutableEnvelope {
   timezone: string;
   /** Week start day, 1 = Monday. */
@@ -19,14 +29,25 @@ export interface UserSettings extends MutableEnvelope {
   /** Celebrations and haptics switches. */
   celebrations: boolean;
   haptics: boolean;
-  /** Theme, accent, spacing, module switches, section order, custom names, mood scale (M14). */
+  /** Sunday review nudge switch (M9). It fires on Sunday at 19:00. */
+  sunday_nudge: boolean;
+  /** Null until the journal is turned on (M8). */
+  journal_key: JournalKey | null;
+  /**
+   * Theme, accent, spacing, module switches, section order, custom names, mood scale (M14).
+   * Merges per top-level key (`field_hlc["prefs.theme"]`), so a theme change on one
+   * device and a section rename on another both survive. Remove a key by setting it to null.
+   */
   prefs: Record<string, unknown>;
 }
+
+/** Fractional rank (double precision): a row moved between two others takes their midpoint. */
+export type SortOrder = number;
 
 export interface Area extends MutableEnvelope {
   name: string;
   icon: string;
-  sort_order: number;
+  sort_order: SortOrder;
 }
 
 export type GoalType = 'total' | 'consistency' | 'amount' | 'streak' | 'mixed';
@@ -42,7 +63,9 @@ export interface Goal extends MutableEnvelope {
   starts_on: LocalDate | null;
   ends_on: LocalDate | null;
   status: GoalStatus;
-  /** Mixed goals: weights per item id, equal when empty. */
+  /** Set when the goal is achieved; with `status` it drives the one-off XP event. */
+  achieved_on: LocalDate | null;
+  /** Mixed goals: weights per item id, equal when empty. Merges per key like `prefs`. */
   weights: Record<string, number>;
 }
 
@@ -59,7 +82,10 @@ export interface Habit extends MutableEnvelope {
   /** The optional "When will you do it?" cue. */
   when_cue: string | null;
   area_id: string | null;
-  sort_order: number;
+  sort_order: SortOrder;
+  /** Reminder time of day, `HH:MM`, in the device's local time (M9). */
+  reminder_time: string | null;
+  reminder_enabled: boolean;
 }
 
 export type ScheduleRule = 'daily' | 'times_per_week' | 'set_days';
@@ -158,7 +184,7 @@ export interface Task extends MutableEnvelope {
   in_inbox: boolean;
   status: TaskStatus;
   completed_on: LocalDate | null;
-  sort_order: number;
+  sort_order: SortOrder;
 }
 
 export type ProjectStatus = 'open' | 'done' | 'archived';
@@ -168,7 +194,7 @@ export interface Project extends MutableEnvelope {
   /** Projects sit under goals. */
   goal_id: string | null;
   status: ProjectStatus;
-  sort_order: number;
+  sort_order: SortOrder;
 }
 
 export type ListKind = 'reading' | 'ideas';
@@ -181,7 +207,30 @@ export interface ListItem extends MutableEnvelope {
   note: string | null;
   status: ListItemStatus;
   finished_on: LocalDate | null;
-  sort_order: number;
+  sort_order: SortOrder;
+}
+
+export type ActivityKind = 'task_completed' | 'journal_entry' | 'results_viewed' | 'goal_achieved';
+
+/**
+ * Append-only record of an XP source that isn't a check-in. XP is derived from these
+ * and never shrinks: reopening a task adds no event and removes none. `ref_id` names
+ * what earned it (task id, goal id, the entry's local date, the week start), and
+ * (kind, ref_id) is unique, so two devices recording the same thing count once:
+ * push with ignore-duplicates and dedupe on (kind, ref_id) when reading.
+ */
+export interface ActivityEvent extends Envelope {
+  kind: ActivityKind;
+  local_date: LocalDate;
+  ref_id: string;
+}
+
+/** A Web Push subscription for one device (M9). */
+export interface PushSubscription extends MutableEnvelope {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  label: string | null;
 }
 
 /** Everything the app stores, keyed by table name. */
@@ -197,6 +246,8 @@ export interface EntityMap {
   journal_entry: JournalEntry;
   freeze_event: FreezeEvent;
   game_switch_event: GameSwitchEvent;
+  activity_event: ActivityEvent;
+  push_subscription: PushSubscription;
   task: Task;
   project: Project;
   list_item: ListItem;
@@ -217,9 +268,27 @@ export const TABLE_KINDS: Record<TableName, 'mutable' | 'append_only'> = {
   journal_entry: 'mutable',
   freeze_event: 'append_only',
   game_switch_event: 'append_only',
+  activity_event: 'append_only',
+  push_subscription: 'mutable',
   task: 'mutable',
   project: 'mutable',
   list_item: 'mutable',
 };
 
 export const TABLE_NAMES = Object.keys(TABLE_KINDS) as TableName[];
+
+export type MutableTableName = {
+  [K in TableName]: EntityMap[K] extends MutableEnvelope ? K : never;
+}[TableName];
+export type AppendOnlyTableName = Exclude<TableName, MutableTableName>;
+
+/** jsonb map columns that merge per key; their `field_hlc` keys are `<column>.<key>`. */
+export const MAP_FIELDS = {
+  user_settings: ['prefs'],
+  goal: ['weights'],
+} as const satisfies Partial<Record<MutableTableName, readonly string[]>>;
+
+/** The one settings row of an account: its id is the user id. */
+export function settingsId(userId: string): string {
+  return userId;
+}

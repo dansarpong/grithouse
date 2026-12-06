@@ -50,13 +50,21 @@
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(hitTimer));
 
-  function notSaved(name: string, date: string, wasDone: boolean, kind: 'full' | 'other') {
+  function notSaved(
+    id: string,
+    name: string,
+    date: string,
+    wasDone: boolean,
+    kind: 'full' | 'other',
+  ) {
     const when = date === habits.today ? '' : ` for ${weekdayName(date)}`;
     ui.showError(
       wasDone ? `${name} is still marked done${when}` : `${name} wasn’t marked done${when}`,
       kind === 'full'
         ? 'This device is out of storage. Free up some space, then tap the box again.'
         : 'That change wasn’t saved on this device. Tap the box to try again.',
+      undefined,
+      `${id}|${date}`,
     );
   }
 
@@ -70,16 +78,17 @@
     const hit = n === row.progress.target;
     clearTimeout(hitTimer);
     hitId = null;
-    // Tapping the box again is the retry: a failure toast is done with.
-    if (ui.toast?.error) ui.dismissToast();
+    // Tapping the same box again is the retry: its failure toast is done with.
+    if (ui.toast?.error && ui.toast.key === `${id}|${date}`) ui.dismissToast();
     const result = await habits.toggle(id, date);
     if (!result.ok) {
-      notSaved(name, date, wasDone, result.kind);
+      notSaved(id, name, date, wasDone, result.kind);
       return;
     }
     if (wasDone) {
       // Unticking shows no toast, and the one for this habit's tick has nothing left to undo.
-      ui.dismissToast();
+      // An error toast from an earlier tap stays: it reports a write that didn't happen.
+      if (!ui.toast?.error) ui.dismissToast();
       return;
     }
     if (hit) {
@@ -94,7 +103,7 @@
       () => {
         if (hitId === id) hitId = null;
         void habits.setDone(id, date, false).then((r) => {
-          if (!r.ok) notSaved(name, date, true, r.kind);
+          if (!r.ok) notSaved(id, name, date, true, r.kind);
         });
       },
     );

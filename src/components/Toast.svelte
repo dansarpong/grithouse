@@ -37,7 +37,7 @@
               href={action.to}
               onclick={(e) => {
                 router.click(e, action.to);
-                ui.dismissToast();
+                if (e.defaultPrevented) ui.dismissToast();
               }}
             >
               {action.label}

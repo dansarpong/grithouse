@@ -757,6 +757,23 @@ test.describe('Tick not saved', () => {
     await expect(alert).toHaveCount(0);
   });
 
+  test('unticking another habit leaves the error toast in place', async ({ page }) => {
+    await failCheckins(page);
+    await page.goto('/');
+    await addHabit(page, { name: 'Workout', often: 'Times a week' });
+    await addHabit(page, { name: 'Read', often: 'Times a week' });
+    await row(page, 'Read').click();
+    await expect(toast(page)).toContainText('Read done');
+    await fail(page, 'InvalidStateError');
+    await row(page, 'Workout').click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Workout wasn’t marked done');
+    await fail(page, null);
+    await row(page, 'Read').click();
+    await expect(page.getByRole('button', { name: /^Read, not done today/ })).toBeVisible();
+    await expect(alert).toContainText('Workout wasn’t marked done');
+  });
+
   test('on a past day the title names the day', async ({ page }) => {
     await failCheckins(page);
     await page.clock.setFixedTime(new Date('2026-12-01T10:00:00Z'));

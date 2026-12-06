@@ -82,7 +82,8 @@ b,
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 var(--gh-gutter) var(--gh-s5);
+  /* A showing toast adds its height, so the end of the page can scroll out from under it. */
+  padding: 0 var(--gh-gutter) calc(var(--gh-s5) + var(--gh-toast-h, 0px));
   display: flex;
   flex-direction: column;
   gap: var(--gh-s4);
@@ -614,7 +615,7 @@ b,
   .page {
     max-width: none;
     margin: 0;
-    padding: 32px 40px;
+    padding: 32px 40px calc(32px + var(--gh-toast-h, 0px));
     gap: 20px;
   }
   .phone-only {

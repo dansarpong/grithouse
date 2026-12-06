@@ -58,12 +58,11 @@ const MON = '2026-11-30';
 const SUN = '2026-12-06';
 
 describe('dates', () => {
-  it('works on calendar days across month, year and daylight-saving edges', () => {
+  it('works on calendar days across month and year ends and leap days', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
     expect(addDays('2024-02-28', 1)).toBe('2024-02-29');
-    expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2);
-    expect(daysBetween('2026-10-24', '2026-10-26')).toBe(2);
+    expect(daysBetween('2026-02-27', '2026-03-02')).toBe(3);
   });
 
   it('numbers weekdays Monday 1 to Sunday 7', () => {
@@ -92,13 +91,14 @@ describe('dates', () => {
     ]);
   });
 
-  it('allows logging today and up to 7 days back, never the future or day 8', () => {
+  it('allows logging today and the 6 days before it, never the future or day 7', () => {
     expect(canLogOn(SUN, SUN)).toBe(true);
-    expect(canLogOn('2026-11-29', SUN)).toBe(true);
-    expect(canLogOn(addDays(SUN, -7), SUN)).toBe(true);
-    expect(canLogOn(addDays(SUN, -8), SUN)).toBe(false);
+    expect(canLogOn(MON, SUN)).toBe(true);
+    expect(canLogOn(addDays(SUN, -6), SUN)).toBe(true);
+    expect(canLogOn(addDays(SUN, -7), SUN)).toBe(false);
     expect(canLogOn(addDays(SUN, 1), SUN)).toBe(false);
-    expect(lastLoggableDay('2026-12-03')).toBe('2026-12-10');
+    expect(stripDates(SUN).every((d) => canLogOn(d, SUN))).toBe(true);
+    expect(lastLoggableDay('2026-12-03')).toBe('2026-12-09');
   });
 });
 
@@ -124,6 +124,39 @@ describe('local date and timezone', () => {
     expect(localDateOf(instant)).toBe('2026-12-07');
     env.TZ = 'Pacific/Pago_Pago';
     expect(localDateOf(instant)).toBe('2026-12-05');
+  });
+
+  it('counts calendar days across daylight-saving changes', () => {
+    // 8 March 2026 is 23 hours long in New York; 1 November is 25.
+    env.TZ = 'America/New_York';
+    expect(new Date(2026, 2, 9).getTime() - new Date(2026, 2, 8).getTime()).toBe(23 * 3_600_000);
+    expect(addDays('2026-03-07', 1)).toBe('2026-03-08');
+    expect(addDays('2026-03-07', 2)).toBe('2026-03-09');
+    expect(daysBetween('2026-03-07', '2026-03-09')).toBe(2);
+    expect(addDays('2026-10-31', 2)).toBe('2026-11-02');
+    expect(daysBetween('2026-10-31', '2026-11-02')).toBe(2);
+    expect(weekDates('2026-11-01').map((d) => d.slice(5))).toEqual([
+      '10-26',
+      '10-27',
+      '10-28',
+      '10-29',
+      '10-30',
+      '10-31',
+      '11-01',
+    ]);
+    expect(stripDates('2026-03-09')[0]).toBe('2026-03-03');
+    env.TZ = 'Europe/London';
+    expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2);
+    expect(daysBetween('2026-10-24', '2026-10-26')).toBe(2);
+  });
+
+  it('keeps the date of a wall-clock time that a change skips or repeats', () => {
+    env.TZ = 'America/New_York';
+    expect(localDateOf(new Date(2026, 2, 8, 2, 30))).toBe('2026-03-08');
+    expect(localDateOf(new Date(2026, 10, 1, 1, 30))).toBe('2026-11-01');
+    expect(localDateOf(new Date('2026-11-01T06:30:00Z'))).toBe('2026-11-01');
+    expect(localDateOf(new Date('2026-11-01T04:30:00Z'))).toBe('2026-11-01');
+    expect(localDateOf(new Date('2026-11-01T03:30:00Z'))).toBe('2026-10-31');
   });
 
   it('keeps a stored check-in on its date whatever timezone the device moves to', () => {
@@ -270,20 +303,41 @@ describe('weekly progress', () => {
     expect(weeklyProgress(v, events, 'h1', '2026-12-05', 6).done).toBe(2);
   });
 
-  it('keeps the week target when daily becomes N a week mid-week', () => {
+  it('takes a week target from the rule in force on its last day, whichever day is viewed', () => {
     const v = [
       sched('2026-11-01', 'daily'),
       sched('2026-12-03', 'times_per_week', { times_per_week: 2 }),
     ];
     const events = [ev(MON, 'add', '01'), ev('2026-12-01', 'add', '02')];
-    // On Sunday the new rule is in force: 2 a week, and the two earlier ticks still count.
-    expect(weeklyProgress(v, events, 'h1', SUN)).toEqual({ done: 2, target: 2, hit: true });
-    // Looking at Tuesday, the daily rule was in force: 7 a week.
+    // The week ended on Sunday under "2 a week", and the two earlier ticks still count.
+    for (const day of weekDates(SUN))
+      expect(weeklyProgress(v, events, 'h1', day, 1, SUN)).toEqual({
+        done: 2,
+        target: 2,
+        hit: true,
+      });
     expect(weeklyProgress(v, events, 'h1', '2026-12-01')).toEqual({
       done: 2,
-      target: 7,
-      hit: false,
+      target: 2,
+      hit: true,
     });
+  });
+
+  it('caps the rule at today while the week is still running', () => {
+    const v = [
+      sched('2026-11-01', 'daily'),
+      sched('2026-12-03', 'times_per_week', { times_per_week: 2 }),
+    ];
+    const events = [ev(MON, 'add', '01'), ev('2026-12-01', 'add', '02')];
+    // On Tuesday the change on Thursday doesn't exist yet: the daily rule's 7 applies to the whole week.
+    for (const day of weekDates(SUN))
+      expect(weeklyProgress(v, events, 'h1', day, 1, '2026-12-01')).toEqual({
+        done: 2,
+        target: 7,
+        hit: false,
+      });
+    // From Thursday the new rule is the one that counts.
+    expect(weeklyProgress(v, events, 'h1', MON, 1, '2026-12-03').target).toBe(2);
   });
 
   it('judges a week where set days change by what was due each day', () => {
@@ -299,7 +353,11 @@ describe('weekly progress', () => {
 
   it('has no target before the habit has a schedule', () => {
     const v = [sched('2026-12-04', 'daily')];
-    expect(weeklyProgress(v, [], 'h1', '2026-12-02')).toEqual({ done: 0, target: 0, hit: false });
+    expect(weeklyProgress(v, [], 'h1', '2026-12-02', 1, '2026-12-02')).toEqual({
+      done: 0,
+      target: 0,
+      hit: false,
+    });
   });
 });
 

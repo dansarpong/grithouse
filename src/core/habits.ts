@@ -1,7 +1,7 @@
 import type { Checkin, HabitSchedule, IsoWeekday, LocalDate } from './types';
 
-/** Logging is allowed for today and up to this many days back (plan conflict rule 7). */
-export const MAX_BACKFILL_DAYS = 7;
+/** Logging is allowed for today and up to this many days before it: the 7 cells of the week strip. */
+export const MAX_BACKFILL_DAYS = 6;
 
 const DAY_MS = 86_400_000;
 
@@ -55,7 +55,7 @@ export function stripDates(today: LocalDate): LocalDate[] {
   return Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
 }
 
-/** Today or up to 7 days back; never the future. */
+/** Today or up to 6 days back; never the future. */
 export function canLogOn(date: LocalDate, today: LocalDate): boolean {
   const back = daysBetween(date, today);
   return back >= 0 && back <= MAX_BACKFILL_DAYS;
@@ -144,8 +144,10 @@ export interface WeekProgress {
 }
 
 /**
- * "3 of 4 this week" for the week containing `date`.
- * - Times a week (the schedule in force on `date`): target N; every day's tick counts.
+ * "3 of 4 this week" for the week containing `date`. The target is the same whichever day of
+ * the week you look at: it comes from the rule in force on the week's last day, or on `today`
+ * when the week isn't over (a rule that starts later in the week is only known from then on).
+ * - Times a week: target N; every day's tick counts.
  * - Daily and set days: the target is the days of the week that were due, each judged by the
  *   rule in force that day; a tick counts on a day that was due.
  * A week with no schedule yet has a target of 0.
@@ -156,12 +158,15 @@ export function weeklyProgress(
   habitId: string,
   date: LocalDate,
   weekStart: IsoWeekday = 1,
+  today?: LocalDate,
 ): WeekProgress {
-  const reference = scheduleInForce(versions, date);
+  const days = weekDates(date, weekStart);
+  const last = days[6]!;
+  const reference = scheduleInForce(versions, today && today < last ? today : last);
   if (!reference) return { done: 0, target: 0, hit: false };
   let done = 0;
   let due = 0;
-  for (const day of weekDates(date, weekStart)) {
+  for (const day of days) {
     if (!isDue(versions, day)) continue;
     due += 1;
     if (dayState(events, habitId, day) === 'done') done += 1;

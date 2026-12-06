@@ -1,8 +1,9 @@
 import { PURGE_AFTER_DAYS, daysLeft } from '../core';
 
 /**
- * "N days left", "1 day left", "Last day" (P1-DeletedStates), in calendar days from the time the
- * server last saw the tombstone. A tombstone it hasn't seen yet is never purged: all 30 days.
+ * "N days left", "1 day left", "Last day" (P1-DeletedStates), counted down to the purge: 30 days after
+ * the server saw the delete. One it hasn't seen yet is never purged: all 30 days. "Last day" holds
+ * after the purge time until the row leaves.
  */
 export function daysLeftText(seenAt: string | null, now: Date): string {
   const days = seenAt === null ? PURGE_AFTER_DAYS : daysLeft(seenAt, now);

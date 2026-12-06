@@ -127,7 +127,7 @@ test('restoring a habit that was not archived says it is back on Today', async (
             store.put({ ...get.result, deleted_at: '2026-12-03T09:00:00.000Z' });
             tx.objectStore('meta').put({
               key: 'tombstone_seen',
-              value: { [`habit:${id}`]: '2026-12-03T09:00:01.000000Z' },
+              value: { [`habit:${id}`]: '2026-12-03T10:00:00.000000Z' },
             });
           };
           tx.oncomplete = () => (db.close(), resolve());
@@ -179,7 +179,7 @@ test('"1 day left" and "Last day" near the end of the 30 days', async ({ page })
       { id, iso, user: '0190aaaa-0000-7000-8000-0000000000aa' },
     );
   };
-  // Days are calendar days: now is 6 Dec 10:00, so a delete on 6 Nov is 30 days on (last day), on 7 Nov 29 days on (1 day left), and on 3 Dec 27 days left at any hour.
+  // Days count down to the purge, 30 days after the server saw the delete. Now is 6 Dec 10:00: seen 6 Nov 22:00 purges in 12 hours (last day), seen 7 Nov 22:00 in 36 (1 day left), seen 3 Dec 23:30 in 27 days 13 hours.
   await stamp('Old', '2026-11-06T22:00:00.000Z');
   await stamp('Older', '2026-11-07T22:00:00.000Z');
   await stamp('Recent', '2026-12-03T23:30:00.000Z');

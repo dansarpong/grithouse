@@ -680,23 +680,63 @@ describe('tombstones', () => {
     expect(await a.db.habit.count()).toBe(0);
     // The server has not purged yet, so every pull re-sends it.
     expect(server.rows('habit')).toHaveLength(1);
-    const seenBefore = (await a.db.meta.get('tombstone_seen'))?.value;
+    const meta = async () => ({
+      seen: (await a.db.meta.get('tombstone_seen'))?.value,
+      rev: (await a.db.meta.get('pull_rev'))?.value,
+    });
+    const before = await meta();
     await sync(a);
     await sync(a);
     expect(await a.db.habit.count()).toBe(0);
-    expect((await a.db.meta.get('tombstone_seen'))?.value).toEqual(seenBefore);
+    expect(await a.db.checkin.count()).toBe(0);
+    expect(await a.db.habit_schedule.count()).toBe(0);
+    expect(await meta()).toEqual(before);
   });
 
-  it('a pass that only pushes does not purge', async () => {
+  it('a new device never keeps the check-ins and schedules of a habit already past its 30 days', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await deletedHabit(server, a);
+    server.baseMs += 31 * DAY;
+    const b = await device(server);
+    await sync(b);
+    expect(await b.db.habit.count()).toBe(0);
+    expect(await b.db.checkin.count()).toBe(0);
+    expect(await b.db.habit_schedule.count()).toBe(0);
+  });
+
+  it('drops children stored from an earlier page when the tombstone arrives past its cutoff', async () => {
     const server = new FakeServer();
     const a = await device(server);
     const habit = await deletedHabit(server, a);
-    server.baseMs += 31 * DAY;
+    const b = await device(server);
+    const pulled = (table: 'checkin' | 'habit_schedule' | 'habit') =>
+      server.rows(table).map((row) => ({
+        table,
+        row: row as unknown as Record<string, unknown>,
+        ts: '2026-12-01T10:00:00.000000Z',
+      }));
+    const { applyPulled } = await import('../db');
+    await applyPulled(b.db, b.ctx, [...pulled('checkin'), ...pulled('habit_schedule')]);
+    expect(await b.db.checkin.count()).toBe(1);
+    expect(await b.db.habit_schedule.count()).toBe(1);
+    await applyPulled(b.db, b.ctx, pulled('habit'), '2026-12-05T00:00:00.000Z');
+    expect(await b.db.habit.get(habit.id)).toBeUndefined();
+    expect(await b.db.checkin.count()).toBe(0);
+    expect(await b.db.habit_schedule.count()).toBe(0);
+  });
+
+  it('a pass that only pushes does not purge, even when the device clock has jumped ahead', async () => {
+    const server = new FakeServer();
+    let skew = 0;
+    const a = await device(server, USER, Date.now, () => Date.now() + skew);
+    const habit = await deletedHabit(server, a);
+    // The offset from the last pull is stale now: with the gate gone, 31 days of skew would purge.
+    skew = 31 * DAY;
     await createHabit(a.db, a.ctx, { ...input, name: 'Other' }, TODAY);
     await a.engine.syncNow({ pull: false });
     expect(await a.db.habit.get(habit.id)).toBeDefined();
-    await sync(a);
-    expect(await a.db.habit.get(habit.id)).toBeUndefined();
+    expect(await a.db.checkin.count()).toBe(1);
   });
 
   it('keeps a tombstone whose delete has not been sent yet', async () => {
@@ -896,6 +936,50 @@ describe('tabs over a channel', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     FakeChannel.all = [];
+  });
+
+  it('a visible waiting tab repeats itself every poll, a hidden one does not', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const sent: { kind: string; visible?: boolean }[] = [];
+    const never = { request: () => new Promise<void>(() => {}) };
+    const mk = async (state: string) => {
+      vi.stubGlobal('document', {
+        visibilityState: state,
+        addEventListener() {},
+        removeEventListener() {},
+      });
+      const db = createDb(`sync-${n++}`);
+      dbs.push(db);
+      const e = new SyncEngine({
+        db,
+        ctx: await loadRecordContext(db, USER),
+        remote: new FakeRemote(new FakeServer(), USER),
+        locks: never as unknown as LockManager,
+        channel: () =>
+          ({
+            postMessage: (m: { kind: string }) => sent.push(m),
+            close() {},
+          }) as unknown as BroadcastChannel,
+        pollMs: 60_000,
+        online: () => true,
+      });
+      engines.push(e);
+      e.start();
+      return e;
+    };
+    try {
+      await mk('visible');
+      sent.length = 0;
+      vi.advanceTimersByTime(3 * 60_000);
+      expect(sent.filter((m) => m.kind === 'vis' && m.visible)).toHaveLength(3);
+      await mk('hidden');
+      sent.length = 0;
+      vi.advanceTimersByTime(3 * 60_000);
+      // Only the visible one speaks.
+      expect(sent.filter((m) => m.kind === 'vis' && !m.visible)).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('announce, pagehide and the who round trip reach the leader', async () => {

@@ -1554,14 +1554,20 @@ button.pill {
      2px under the title. */
   grid-template-rows: auto 1fr auto;
   column-gap: 12px;
+  /* `.toast` sets a 12px gap on both axes; the rows touch, the line's own 2px is its only spacing. */
+  row-gap: 0;
   align-items: start;
   padding: 10px 4px 10px 14px;
+}
+/* The action row is 44px and ends the toast: no bottom padding under it. */
+.toast.error.with-action {
+  padding-bottom: 0;
 }
 /* Icon, title and Close on the first row; the line under the title; the action link always on a
    line of its own under the text, right-aligned (P1-DeletedStates, slice 06). */
 .toast.error .toast-icon {
   grid-column: 1;
-  grid-row: 1;
+  grid-row: 1 / 3;
 }
 .toast.error .toast-title {
   grid-column: 2;
@@ -1784,7 +1790,8 @@ button.pill {
   .toast.error .toast-line {
     grid-column: 1 / -1;
   }
-  .toast.error .toast-close {
+  .toast.error .toast-close,
+  .toast.error .toast-icon {
     grid-row: 1;
   }
   .toast.error .toast-action {

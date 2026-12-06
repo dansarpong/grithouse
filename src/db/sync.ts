@@ -242,7 +242,31 @@ export async function applyPulled(
       await adoptStoredClock(db, ctx);
       const seen = await readSeen(db);
       let seenChanged = false;
+      // Habits whose tombstone is past the cutoff and unknown here: their schedule versions and
+      // check-ins, in this page or stored from an earlier one, are never kept (the purge removes them).
+      const purged = new Set<string>();
+      if (purgeBefore) {
+        for (const { table, row: raw, ts } of rows) {
+          if (table !== 'habit' || raw.deleted_at === null || raw.deleted_at === undefined)
+            continue;
+          if (!ts || canonicalTs(ts) >= purgeBefore) continue;
+          if (raw.user_id === ctx.userId && !(await db.habit.get(raw.id as string)))
+            purged.add(raw.id as string);
+        }
+        for (const id of purged) {
+          await db.habit_schedule.where('habit_id').equals(id).delete();
+          await db.checkin
+            .where('[habit_id+local_date]')
+            .between([id, ''], [id, '\uffff'])
+            .delete();
+        }
+      }
       for (const { table, row: raw, ts } of rows) {
+        if (
+          (table === 'habit_schedule' || table === 'checkin') &&
+          purged.has(raw.habit_id as string)
+        )
+          continue;
         const remote = { ...raw } as unknown as Row;
         const serverTs = ts ? canonicalTs(ts) : null;
         delete remote.server_updated_at;

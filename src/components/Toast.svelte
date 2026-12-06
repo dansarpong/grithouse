@@ -21,6 +21,7 @@
       <div
         class="toast"
         class:error={toast.error}
+        class:with-action={toast.error && toast.action}
         role={toast.error ? 'alert' : undefined}
         bind:offsetHeight={height}
       >

@@ -170,16 +170,19 @@ describe('chunk', () => {
 });
 
 describe('daysLeft', () => {
-  const del = '2026-12-03T22:00:00Z';
-  it('counts calendar days: 27 on the 6th for a delete on the 3rd, at any time of day', () => {
-    expect(daysLeft(del, new Date('2026-12-03T22:30:00Z'))).toBe(30);
-    expect(daysLeft(del, new Date('2026-12-06T12:00:00Z'))).toBe(27);
-    expect(daysLeft('2026-12-03T06:00:00Z', new Date('2026-12-06T12:00:00Z'))).toBe(27);
-    expect(daysLeft(del, new Date('2027-01-01T12:00:00Z'))).toBe(1);
-    expect(daysLeft(del, new Date('2027-01-02T12:00:00Z'))).toBe(0);
-    expect(daysLeft(del, new Date('2027-03-01T12:00:00Z'))).toBe(0);
+  const seen = '2026-12-03T22:00:00Z';
+  it('counts down to the purge in 24-hour steps', () => {
+    expect(daysLeft(seen, new Date('2026-12-03T22:00:00Z'))).toBe(30);
+    expect(daysLeft(seen, new Date('2026-12-03T22:30:00Z'))).toBe(29);
+    expect(daysLeft(seen, new Date('2026-12-06T12:00:00Z'))).toBe(27);
+    // 48 hours left: 2 days; 47 hours: 1 day; 23 hours: the last day.
+    expect(daysLeft(seen, new Date('2026-12-31T22:00:00Z'))).toBe(2);
+    expect(daysLeft(seen, new Date('2026-12-31T23:00:00Z'))).toBe(1);
+    expect(daysLeft(seen, new Date('2027-01-01T22:00:00Z'))).toBe(1);
+    expect(daysLeft(seen, new Date('2027-01-01T23:00:00Z'))).toBe(0);
   });
-  it('never goes above 30 for a delete stamped in the future', () => {
-    expect(daysLeft(del, new Date('2026-12-01T12:00:00Z'))).toBe(30);
+  it('holds at 0 after the purge time, until the row leaves, and never goes above 30', () => {
+    expect(daysLeft(seen, new Date('2027-03-01T12:00:00Z'))).toBe(0);
+    expect(daysLeft(seen, new Date('2026-12-01T12:00:00Z'))).toBe(30);
   });
 });

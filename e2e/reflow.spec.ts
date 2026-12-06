@@ -18,6 +18,8 @@ test.beforeEach(async ({ page }) => {
 
 const toast = (page: Page) => page.getByRole('status').filter({ hasText: /\S/ });
 const largeText = (page: Page) => page.addStyleTag({ content: 'html { font-size: 200%; }' });
+// A toast slides in for 180 ms: measure once it stops.
+const settle = (page: Page) => page.waitForTimeout(400);
 const box = async (locator: ReturnType<Page['locator']>) => (await locator.boundingBox())!;
 
 async function addHabit(page: Page, name: string) {
@@ -97,6 +99,7 @@ test.describe('at 320px with 200% text', () => {
     await toast(page).getByRole('button', { name: 'Undo' }).click();
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('is still deleted');
+    await settle(page);
     const icon = await box(alert.locator('.toast-icon'));
     const title = await box(alert.locator('.toast-title'));
     const close = await box(alert.getByRole('button', { name: 'Close' }));
@@ -231,6 +234,8 @@ test('on a phone at normal text a not-saved toast keeps its action on its own li
   });
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   const alert = page.getByRole('alert');
+  await expect(alert).toContainText('is still deleted');
+  await settle(page);
   const title = await box(alert.locator('.toast-title'));
   const line = await box(alert.locator('.toast-line'));
   const action = await box(alert.getByRole('link', { name: 'Recently deleted' }));
@@ -250,3 +255,56 @@ test('laptop content starts at the top padding, with no gap row above it @laptop
   const title = await box(page.locator('.title-row').first());
   expect(title.y).toBeLessThanOrEqual(32 + 1);
 });
+
+for (const width of [412, 320]) {
+  test(`not-saved toast spacing at ${width}px: the line 2px under the title, the action 44px at the foot, 10px under a line with no action`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'habit' && (window as unknown as { failPut?: boolean }).failPut)
+          throw new DOMException('no', 'QuotaExceededError');
+        return put.apply(this, args);
+      };
+    });
+    await page.goto('/');
+    await addHabit(page, 'Meditate');
+    await deleteHabit(page, 'Meditate');
+    const fail = (on: boolean) =>
+      page.evaluate((v) => {
+        (window as unknown as { failPut?: boolean }).failPut = v;
+      }, on);
+
+    // With an action: Undo on the delete toast cannot be saved.
+    await fail(true);
+    await toast(page).getByRole('button', { name: 'Undo' }).click();
+    let alert = page.getByRole('alert');
+    await expect(alert).toContainText('is still deleted');
+    await settle(page);
+    let title = await box(alert.locator('.toast-title'));
+    let line = await box(alert.locator('.toast-line'));
+    const action = await box(alert.getByRole('link', { name: 'Recently deleted' }));
+    let t = await box(alert);
+    expect(Math.abs(line.y - (title.y + title.height) - 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(action.y - (line.y + line.height))).toBeLessThanOrEqual(1);
+    expect(action.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(t.y + t.height - (action.y + action.height))).toBeLessThanOrEqual(1);
+
+    // Without one: Restore is still on screen, so it is the retry.
+    await fail(false);
+    await page.goto('/settings/deleted');
+    await fail(true);
+    await page.getByRole('button', { name: 'Restore' }).click();
+    alert = page.getByRole('alert');
+    await expect(alert).toContainText('is still deleted');
+    await settle(page);
+    await expect(alert.getByRole('link')).toHaveCount(0);
+    title = await box(alert.locator('.toast-title'));
+    line = await box(alert.locator('.toast-line'));
+    t = await box(alert);
+    expect(Math.abs(line.y - (title.y + title.height) - 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(t.y + t.height - (line.y + line.height) - 10)).toBeLessThanOrEqual(1);
+  });
+}

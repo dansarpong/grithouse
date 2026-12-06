@@ -546,9 +546,9 @@ test.describe('signed in', () => {
       'Where do I start?',
       'How do I mark a habit done?',
       'I missed a day.',
+      'What’s the line under a habit?',
       'What does “3 of 4 this week” mean?',
     ]);
-    await expect(help.getByText('goal', { exact: false })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await help.getByRole('button', { name: /^Close/ }).click();
     await expect(help).toBeHidden();
@@ -624,23 +624,6 @@ test.describe('signed in', () => {
     expect(path).toBe(isMobile ? 'M7 3h10v18H7z' : 'M5 5h14v10H5z');
   });
 
-  test('the pending note is an 18px icon and muted text', async ({ page }) => {
-    await page.goto('/goals');
-    const note = page.locator('.pending-note');
-    const look = await note.evaluate((el) => {
-      const svg = el.querySelector('svg')!.getBoundingClientRect();
-      return {
-        w: svg.width,
-        h: svg.height,
-        text: getComputedStyle(el.querySelector('span')!).color,
-        icon: getComputedStyle(el.querySelector('svg')!).color,
-      };
-    });
-    expect([look.w, look.h]).toEqual([18, 18]);
-    expect(look.text).toBe('rgb(94, 94, 94)');
-    expect(look.icon).toBe('rgb(94, 94, 94)');
-  });
-
   test('text scales with the font size: buttons, inputs, dates, rows and notes at 200%', async ({
     page,
     isMobile,
@@ -657,7 +640,6 @@ test.describe('signed in', () => {
       exampleGoal: '.example-body .goal-line',
       ...(isMobile ? { date: '.date-small' } : {}),
     });
-    await expectGrowsAt200(page, '/goals', { note: '.pending-note span' });
     await expectGrowsAt200(page, '/settings', {
       rowTitle: '.list-row .row-title',
       rowSub: '.list-row .row-sub',
@@ -665,15 +647,14 @@ test.describe('signed in', () => {
     await expectGrowsAt200(page, '/results', { secondary: '.btn-secondary span' });
   });
 
-  test('unbuilt features are left out, not greyed out', async ({ page }) => {
+  test('features that have not shipped are left out, not greyed out', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'Add a habit' })).toBeVisible();
     await expect(page.getByText('Adding habits arrives in a later update.')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Set a goal first' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Set a goal first' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Set a goal first' })).toBeVisible();
     await page.goto('/goals');
     await expect(page.getByText('No goals yet')).toBeVisible();
-    await expect(page.getByText('Creating goals arrives in a later update.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create a goal' })).toBeVisible();
     await page.goto('/results');
     await expect(page.getByRole('heading', { name: 'Nothing to count yet.' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to Today' })).toBeVisible();

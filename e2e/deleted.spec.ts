@@ -82,7 +82,7 @@ test('Recently deleted lists the habit with its days left and Restore brings it 
   ).toBeVisible();
   await expect(page.getByText('Habit · deleted Sun 6 Dec · 30 days left')).toBeVisible();
   await expect(
-    page.getByText('Restoring brings back its check-ins and schedule too.'),
+    page.getByText('Restoring brings it back exactly as it was, with its history and links.'),
   ).toBeVisible();
   await expect(
     page

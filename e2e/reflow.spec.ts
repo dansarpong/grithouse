@@ -312,3 +312,74 @@ for (const width of [412, 320]) {
     expect(Math.abs(t.y + t.height - (line.y + line.height) - 10)).toBeLessThanOrEqual(1);
   });
 }
+
+test.describe('goals at 320px with 200% text', () => {
+  test.use({ viewport: { width: 320, height: 700 } });
+  const LONG = 'Exercise forty-eight times before the end of February twenty twenty-seven';
+
+  async function setUp(page: Page) {
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Workout');
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await page.goto('/goals/new');
+    await page.getByLabel('Goal', { exact: true }).fill(LONG);
+    await page.getByLabel('Target').fill('48');
+    await page.getByLabel('Unit').fill('workouts');
+    await page.getByLabel('Ends').fill('2027-02-28');
+    await page.getByRole('checkbox', { name: /Workout/ }).check();
+    await page.getByRole('button', { name: 'Create goal' }).click();
+    await expect(page.getByText('Each workout adds 1.')).toBeVisible();
+  }
+
+  test('the list, detail, editor, link sheet and Today row wrap and never overflow', async ({
+    page,
+  }) => {
+    await setUp(page);
+    await largeText(page);
+    await expectNoHorizontalOverflow(page, 'goal page');
+    await expectNoAxeViolations(page);
+
+    await page.goto('/goals');
+    await largeText(page);
+    await expect(page.getByRole('link', { name: new RegExp(LONG) })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'goals list');
+
+    await page.goto('/');
+    await largeText(page);
+    await expect(page.locator('.goal-line').first()).toContainText(LONG);
+    await expectNoHorizontalOverflow(page, 'Today with a goal line');
+    await page.getByRole('button', { name: /^Workout,/ }).click();
+    await settle(page);
+    await expectNoHorizontalOverflow(page, 'tick toast with a goal');
+
+    await page.goto('/goals/new');
+    await largeText(page);
+    await page.getByRole('button', { name: 'Create goal' }).click();
+    await expect(page.getByText('Give the goal a name, like “Get fit by March”.')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'goal editor errors');
+  });
+
+  test('the link sheet and its states fit', async ({ page }) => {
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Workout');
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await page.getByRole('button', { name: 'Link to goal' }).click();
+    await largeText(page);
+    const sheet = page.getByRole('dialog', { name: 'Link “Workout”' });
+    await expect(sheet.getByText('No goals yet.')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'link sheet, no goals');
+    await sheet.getByRole('button', { name: 'Not now' }).click();
+    await page.goto('/goals/new');
+    await page.getByLabel('Goal', { exact: true }).fill(LONG);
+    await page.getByLabel('Target').fill('5');
+    await page.getByRole('button', { name: 'Create goal' }).click();
+    await expect(page.getByRole('heading', { name: LONG }).first()).toBeVisible();
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Link to goal' }).click();
+    await largeText(page);
+    await page.getByRole('button', { name: 'Link goals' }).click();
+    await expect(page.getByText('Pick a goal to link, or tap Not now.')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'link sheet, nothing picked');
+  });
+});

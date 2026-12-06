@@ -416,3 +416,44 @@ test('signing out and into another account leaves nothing of the first on the se
   expect(await serverRows(request, first, 'habit')).toHaveLength(1);
   await context.close();
 });
+
+test('a goal, its link and its achieved status reach the other device and the server', async ({
+  browser,
+  request,
+}) => {
+  const { account, ctxA, a, ctxB, b } = await twoDevices(browser, request, 'goal');
+  await addHabit(a, 'Workout');
+  await a.goto('/goals/new');
+  await a.getByLabel('Goal', { exact: true }).fill('Get fit by March');
+  await a.getByLabel('Target').fill('48');
+  await a.getByRole('checkbox', { name: /Workout/ }).check();
+  await a.getByRole('button', { name: 'Create goal' }).click();
+  await expect(a.getByRole('heading', { name: 'Get fit by March' }).first()).toBeVisible();
+  await a.goto('/');
+  await row(a, 'Workout').click();
+  await expect(a.getByRole('status').filter({ hasText: '+1 → Get fit by March' })).toBeVisible();
+  await synced(a);
+  await a.goto('/goals');
+  await a.getByRole('link', { name: /Get fit by March/ }).click();
+  await a.getByRole('button', { name: 'Mark achieved' }).click();
+  await expect(a.getByText('Achieved', { exact: true }).first()).toBeVisible();
+  await synced(a);
+
+  const goals = await serverRows<{ name: string; status: string; achieved_on: string | null }>(
+    request,
+    account,
+    'goal',
+  );
+  expect(goals).toHaveLength(1);
+  expect(goals[0]).toMatchObject({ name: 'Get fit by March', status: 'achieved' });
+  expect(goals[0]!.achieved_on).not.toBeNull();
+  expect(await serverRows(request, account, 'habit_goal_link')).toHaveLength(1);
+  const events = await serverRows<{ kind: string }>(request, account, 'activity_event');
+  expect(events.filter((e) => e.kind === 'goal_achieved')).toHaveLength(1);
+
+  await open(b);
+  await b.goto('/goals');
+  await b.getByRole('button', { name: /^Achieved/ }).click();
+  await expect(b.getByRole('link', { name: /Get fit by March/ })).toBeVisible({ timeout: 20_000 });
+  await Promise.all([ctxA.close(), ctxB.close()]);
+});

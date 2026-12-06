@@ -38,7 +38,7 @@ test.describe('Today with no habits', () => {
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Add a habit' })).toBeVisible();
     await expect(page.getByText('arrives in a later update')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Set a goal first' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Set a goal first' })).toBeVisible();
     await expect(page).toHaveTitle('Today · GritHouse');
     await expectNoAxeViolations(page);
   });
@@ -50,7 +50,7 @@ test.describe('Habit editor', () => {
     await page.getByRole('link', { name: 'Add a habit' }).click();
     await expect(page).toHaveTitle('New habit · GritHouse');
     await expect(page.getByRole('heading', { level: 1, name: 'New habit' })).toBeVisible();
-    await expect(page.getByText('Counts towards')).toHaveCount(0);
+    await expect(page.getByText('Counts towards').filter({ visible: true })).toHaveCount(1);
     await page.getByLabel('Name').fill('Code for an hour');
     await page.getByRole('button', { name: 'indigo' }).click();
     await page.getByRole('button', { name: 'pen' }).click();
@@ -308,7 +308,7 @@ test.describe('Today with habits', () => {
     await expect(dialog.getByText('Help · Today')).toBeVisible();
     await expect(dialog.getByText('How do I mark a habit done?')).toBeVisible();
     await expect(dialog.getByText('I missed a day.')).toBeVisible();
-    await expect(dialog.getByText('What’s the line under a habit?')).toHaveCount(0);
+    await expect(dialog.getByText('What’s the line under a habit?')).toBeVisible();
   });
 
   test('Today and the editor fit at 320 px and at 200% text', async ({ page }) => {
@@ -382,7 +382,7 @@ test.describe('laptop layout @laptop', () => {
       .locator('.title-row')
       .evaluate((el) => getComputedStyle(el).borderBottomWidth);
     expect(rule).toBe('2px');
-    await expect(page.getByText('Counts towards')).toHaveCount(0);
+    await expect(page.getByText('Counts towards').filter({ visible: true })).toHaveCount(1);
 
     // The Primary follows the When field and isn't pinned to the bottom of the screen.
     const when = (await page.locator('#he-when-hint').boundingBox())!;
@@ -610,7 +610,7 @@ test.describe('All habits, archived and laptop', () => {
     await expect(link).toBeVisible();
     const [l, add] = await Promise.all([
       link.boundingBox(),
-      page.getByRole('link', { name: 'Add a habit' }).filter({ visible: true }).boundingBox(),
+      page.getByRole('link', { name: 'Set a goal first' }).filter({ visible: true }).boundingBox(),
     ]);
     expect(l!.x).toBeGreaterThanOrEqual(add!.x + add!.width);
     expect(l!.x - (add!.x + add!.width)).toBeLessThan(40);
@@ -803,7 +803,7 @@ test.describe('Tick toast', () => {
     await row(page, 'Stretch').click();
     const t = toast(page);
     await expect(t).toContainText('Stretch done');
-    await expect(t).toContainText('1 of 3 this week');
+    await expect(t).toContainText('Not counting towards a goal yet');
     await expect(t).not.toContainText('XP');
     const style = await t.locator('.toast').evaluate((el) => {
       const cs = getComputedStyle(el);
@@ -861,20 +861,19 @@ test.describe('Tick toast', () => {
     const hit = page.locator('.habit-meta .num.hit');
     await row(page, 'Walk').click();
     await expect(toast(page)).toContainText('Walk done');
-    await expect(toast(page)).toContainText('1 of 2 this week');
+    await expect(toast(page)).toContainText('Not counting towards a goal yet');
     await expect(hit).toHaveCount(0);
 
     await page.getByRole('button', { name: /^Sat 5 December/ }).click();
     await row(page, 'Walk').click();
     await expect(toast(page)).toContainText('Weekly target hit');
-    await expect(toast(page)).toContainText('Walk · 2 of 2 this week');
+    await expect(toast(page)).toContainText('Not counting towards a goal yet');
     await page.getByRole('button', { name: 'Back to today' }).click();
     await expect(page.locator('.habit-meta .num')).toHaveText('2 of 2 this week');
 
     await page.getByRole('button', { name: /^Fri 4 December/ }).click();
     await row(page, 'Walk').click();
-    await expect(toast(page)).toContainText('Walk done');
-    await expect(toast(page)).toContainText('3 of 2 this week');
+    await expect(toast(page)).toContainText('Walk done for Friday');
     await expect(toast(page)).not.toContainText('Weekly target hit');
     await expect(hit).toHaveCount(0);
   });

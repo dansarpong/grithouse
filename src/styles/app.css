@@ -1553,7 +1553,7 @@ button.pill {
   /* Close spans the first two rows: the flexible second row takes its extra height, so the line stays
      2px under the title. */
   grid-template-rows: auto 1fr auto;
-  column-gap: 12px;
+  column-gap: 10px;
   /* `.toast` sets a 12px gap on both axes; the rows touch, the line's own 2px is its only spacing. */
   row-gap: 0;
   align-items: start;
@@ -1589,6 +1589,7 @@ button.pill {
   grid-row: 3;
   justify-self: end;
   margin-top: 0;
+  padding: 0 10px;
 }
 .toast-icon {
   display: flex;

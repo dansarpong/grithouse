@@ -217,13 +217,37 @@ export async function restoreHabit(
   ctx: RecordContext,
   habitId: string,
 ): Promise<Habit | null> {
-  return db.transaction('rw', HABIT_TABLES(db), async () => {
+  return db.transaction('rw', [...HABIT_TABLES(db), db.checkin], async () => {
     const current = await db.habit.get(habitId);
     if (!current || !current.deleted_at) return null;
-    return writeRecord(db, ctx, 'habit', () => ({
+    const restored = await writeRecord(db, ctx, 'habit', () => ({
       record: setDeleted(ctx, current, null),
       fields: ['deleted_at'],
     }));
+    // The server may have purged the children with the habit (30 days on): send them again. Where it
+    // still has them, the insert is ignored, and its restore trigger makes them pullable instead.
+    const children = [
+      ...(await db.habit_schedule.where('habit_id').equals(habitId).toArray()),
+      ...(await db.checkin
+        .where('[habit_id+local_date]')
+        .between([habitId, ''], [habitId, '\uffff'])
+        .toArray()),
+    ];
+    const table = (c: (typeof children)[number]) => ('rule' in c ? 'habit_schedule' : 'checkin');
+    const at = new Date().toISOString();
+    await db.outbox.bulkAdd(
+      children.map((c) => ({
+        table: table(c) as 'habit_schedule' | 'checkin',
+        record_id: c.id,
+        op: 'put' as const,
+        fields: ['*'],
+        hlc: c.updated_hlc,
+        created_at: at,
+        attempts: 0,
+        last_error: null,
+      })),
+    );
+    return restored;
   });
 }
 

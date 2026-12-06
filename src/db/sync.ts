@@ -33,8 +33,17 @@ export interface PulledRow {
 }
 
 const TOMBSTONES_KEY = 'tombstone_seen';
+const PURGED_KEY = 'purged_habits';
+/** How long past its purge time a purged habit is remembered: the server's daily job may run late. */
+const PURGED_MARGIN_DAYS = 2;
 
 type SeenMap = Record<string, string>;
+
+/** Habits purged or skipped here, with the server time their tombstone was last seen. */
+async function readPurgedHabits(db: GritDb): Promise<SeenMap> {
+  const value = (await db.meta.get(PURGED_KEY))?.value;
+  return value && typeof value === 'object' ? (value as SeenMap) : {};
+}
 
 async function readSeen(db: GritDb): Promise<SeenMap> {
   const value = (await db.meta.get(TOMBSTONES_KEY))?.value;
@@ -245,13 +254,23 @@ export async function applyPulled(
       // Habits whose tombstone is past the cutoff and unknown here: their schedule versions and
       // check-ins, in this page or stored from an earlier one, are never kept (the purge removes them).
       const purged = new Set<string>();
+      // The same habits, kept in `meta` until the server's own purge has surely run: a child that
+      // arrives on a later pull (one newer than its tombstone) is swept at the next purge pass.
+      const gone = await readPurgedHabits(db);
+      let goneChanged = false;
       if (purgeBefore) {
         for (const { table, row: raw, ts } of rows) {
           if (table !== 'habit' || raw.deleted_at === null || raw.deleted_at === undefined)
             continue;
           if (!ts || canonicalTs(ts) >= purgeBefore) continue;
-          if (raw.user_id === ctx.userId && !(await db.habit.get(raw.id as string)))
+          if (raw.user_id === ctx.userId && !(await db.habit.get(raw.id as string))) {
             purged.add(raw.id as string);
+            const at = canonicalTs(ts);
+            if (at > (gone[raw.id as string] ?? '')) {
+              gone[raw.id as string] = at;
+              goneChanged = true;
+            }
+          }
         }
         for (const id of purged) {
           await db.habit_schedule.where('habit_id').equals(id).delete();
@@ -259,6 +278,13 @@ export async function applyPulled(
             .where('[habit_id+local_date]')
             .between([id, ''], [id, '\uffff'])
             .delete();
+        }
+      }
+      // A habit that comes back live (restored elsewhere) is no longer purged.
+      for (const { table, row: raw } of rows) {
+        if (table === 'habit' && raw.deleted_at == null && (raw.id as string) in gone) {
+          delete gone[raw.id as string];
+          goneChanged = true;
         }
       }
       for (const { table, row: raw, ts } of rows) {
@@ -322,6 +348,7 @@ export async function applyPulled(
         }
       }
       if (seenChanged) await db.meta.put({ key: TOMBSTONES_KEY, value: seen });
+      if (goneChanged) await db.meta.put({ key: PURGED_KEY, value: gone });
       if (result.applied > 0)
         await db.meta.put({ key: PULL_REV_KEY, value: Date.now() + Math.random() });
       await saveClock(db, ctx);
@@ -367,6 +394,8 @@ export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<numb
     db.tables.filter((t) => t.name in TABLE_KINDS || t.name === 'outbox' || t.name === 'meta'),
     async () => {
       const seen = await readSeen(db);
+      const gone = await readPurgedHabits(db);
+      let goneChanged = false;
       let changed = false;
       for (const [key, ts] of Object.entries(seen)) {
         const [table, id] = key.split(':') as [TableName, string];
@@ -379,6 +408,8 @@ export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<numb
         if (ts >= cutoff) continue;
         if ((await db.outbox.where('[table+record_id]').equals([table, id]).count()) > 0) continue;
         if (table === 'habit') {
+          gone[id] = ts;
+          goneChanged = true;
           await db.habit_schedule.where('habit_id').equals(id).delete();
           await db.checkin.where('[habit_id+local_date]').between([id, ''], [id, '￿']).delete();
         }
@@ -387,6 +418,27 @@ export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<numb
         changed = true;
         purged++;
       }
+      // Children of a purged habit that came in after it (newer than their tombstone) go too; a habit
+      // that is live again is forgotten, and so is one whose server purge is long done.
+      const forget = purgeCutoff(new Date(serverNow.getTime() - PURGED_MARGIN_DAYS * 86_400_000));
+      for (const [id, ts] of Object.entries(gone)) {
+        const habit = await db.habit.get(id);
+        if (habit && habit.deleted_at === null) {
+          delete gone[id];
+          goneChanged = true;
+        } else if (!habit) {
+          await db.habit_schedule.where('habit_id').equals(id).delete();
+          await db.checkin
+            .where('[habit_id+local_date]')
+            .between([id, ''], [id, '\uffff'])
+            .delete();
+          if (ts < forget) {
+            delete gone[id];
+            goneChanged = true;
+          }
+        }
+      }
+      if (goneChanged) await db.meta.put({ key: PURGED_KEY, value: gone });
       if (changed) await db.meta.put({ key: TOMBSTONES_KEY, value: seen });
       if (purged > 0) await db.meta.put({ key: PULL_REV_KEY, value: Date.now() + Math.random() });
     },

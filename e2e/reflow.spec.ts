@@ -286,7 +286,11 @@ for (const width of [412, 320]) {
     let title = await box(alert.locator('.toast-title'));
     let line = await box(alert.locator('.toast-line'));
     const action = await box(alert.getByRole('link', { name: 'Recently deleted' }));
+    const icon = await box(alert.locator('.toast-icon'));
     let t = await box(alert);
+    // The design's toastError: 10px between icon and text; the action's text 14px from the right edge.
+    expect(Math.abs(title.x - (icon.x + icon.width) - 10)).toBeLessThanOrEqual(1);
+    expect(Math.abs(t.x + t.width - (action.x + action.width) - 4)).toBeLessThanOrEqual(1);
     expect(Math.abs(line.y - (title.y + title.height) - 2)).toBeLessThanOrEqual(1);
     expect(Math.abs(action.y - (line.y + line.height))).toBeLessThanOrEqual(1);
     expect(action.height).toBeGreaterThanOrEqual(44);

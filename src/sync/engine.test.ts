@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAppendOnly,
   dayState,
@@ -726,6 +726,75 @@ describe('tombstones', () => {
     expect(await b.db.habit_schedule.count()).toBe(0);
   });
 
+  // Children are older than the tombstone, and behind every device's pull cursor.
+  const ageChildren = (server: FakeServer) => {
+    for (const table of ['checkin', 'habit_schedule'] as const)
+      for (const row of server.rows(table)) server.put(table, row, '2026-12-06T08:00:00.000000Z');
+  };
+
+  it('a restore after a purge elsewhere brings the habit back whole, before the server job runs', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const b = await device(server);
+    const habit = await deletedHabit(server, a);
+    ageChildren(server);
+    await sync(b);
+    server.baseMs += 31 * DAY;
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(0);
+    // B has not pulled since: its Restore is still on screen ("Last day").
+    const { restoreHabit } = await import('../db');
+    await restoreHabit(b.db, b.ctx, habit.id);
+    await sync(b, a);
+    expect(((await a.db.habit.get(habit.id)) as Habit).deleted_at).toBeNull();
+    expect(await a.db.checkin.count()).toBe(1);
+    expect(await a.db.habit_schedule.count()).toBe(1);
+    expect(await b.db.checkin.count()).toBe(1);
+  });
+
+  it('a restore after the server job has run rebuilds the habit with its children', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const b = await device(server);
+    const habit = await deletedHabit(server, a);
+    ageChildren(server);
+    await sync(b);
+    server.baseMs += 31 * DAY;
+    await sync(a);
+    server.purgeHabit(habit.id);
+    expect(server.rows('habit')).toHaveLength(0);
+    const { restoreHabit } = await import('../db');
+    await restoreHabit(b.db, b.ctx, habit.id);
+    await sync(b, a);
+    expect(server.rows('checkin')).toHaveLength(1);
+    expect(server.rows('habit_schedule')).toHaveLength(1);
+    expect(((await a.db.habit.get(habit.id)) as Habit).deleted_at).toBeNull();
+    expect(await a.db.checkin.count()).toBe(1);
+    expect(await a.db.habit_schedule.count()).toBe(1);
+    expect(await b.db.checkin.count()).toBe(1);
+  });
+
+  it('a child newer than its tombstone, arriving on a later pull, does not outlive the purged habit', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const habit = await deletedHabit(server, a);
+    server.baseMs += 31 * DAY;
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(0);
+    const [checkin] = server.rows('checkin');
+    server.put(
+      'checkin',
+      { ...checkin!, id: '0190eeee-0000-7000-8000-0000000000ff', habit_id: habit.id },
+      new Date(server.baseMs + 5_000).toISOString().replace('Z', '000Z'),
+    );
+    // The first pull still carries the tombstone with it; the second has only the child.
+    await sync(a);
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBeNull();
+    expect(await a.db.checkin.count()).toBe(0);
+    expect(await a.db.habit_schedule.count()).toBe(0);
+  });
+
   it('a pass that only pushes does not purge, even when the device clock has jumped ahead', async () => {
     const server = new FakeServer();
     let skew = 0;
@@ -938,16 +1007,18 @@ describe('tabs over a channel', () => {
     FakeChannel.all = [];
   });
 
-  it('a visible waiting tab repeats itself every poll, a hidden one does not', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const sent: { kind: string; visible?: boolean }[] = [];
+  describe('the follower heartbeat', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
+    afterEach(() => vi.useRealTimers());
     const never = { request: () => new Promise<void>(() => {}) };
-    const mk = async (state: string) => {
+    // A follower with its own channel and its own document: what it sent is returned.
+    const follower = async (state: string) => {
       vi.stubGlobal('document', {
         visibilityState: state,
         addEventListener() {},
         removeEventListener() {},
       });
+      const sent: { kind: string; visible?: boolean }[] = [];
       const db = createDb(`sync-${n++}`);
       dbs.push(db);
       const e = new SyncEngine({
@@ -965,21 +1036,21 @@ describe('tabs over a channel', () => {
       });
       engines.push(e);
       e.start();
-      return e;
-    };
-    try {
-      await mk('visible');
       sent.length = 0;
+      return { e, sent };
+    };
+
+    it('a visible waiting tab repeats that it is visible every poll', async () => {
+      const { sent } = await follower('visible');
       vi.advanceTimersByTime(3 * 60_000);
       expect(sent.filter((m) => m.kind === 'vis' && m.visible)).toHaveLength(3);
-      await mk('hidden');
-      sent.length = 0;
-      vi.advanceTimersByTime(3 * 60_000);
-      // Only the visible one speaks.
-      expect(sent.filter((m) => m.kind === 'vis' && !m.visible)).toHaveLength(0);
-    } finally {
-      vi.useRealTimers();
-    }
+    });
+
+    it('a hidden waiting tab sends no vis message at all', async () => {
+      const { sent } = await follower('hidden');
+      vi.advanceTimersByTime(5 * 60_000);
+      expect(sent.filter((m) => m.kind === 'vis')).toEqual([]);
+    });
   });
 
   it('announce, pagehide and the who round trip reach the leader', async () => {

@@ -34,6 +34,14 @@ export class FakeServer {
     return [...(this.tables.get(table)?.values() ?? [])];
   }
 
+  /** The daily purge job: the habit and its children go. */
+  purgeHabit(id: string): void {
+    this.tables.get('habit')?.delete(id);
+    for (const child of ['habit_schedule', 'checkin'] as const)
+      for (const [k, c] of this.tables.get(child) ?? [])
+        if (c.habit_id === id) this.tables.get(child)!.delete(k);
+  }
+
   /** The row as stored, or undefined. */
   get(table: TableName, id: string): Row | undefined {
     return this.tables.get(table)?.get(id);
@@ -118,8 +126,18 @@ export class FakeServer {
           row as unknown as MutableEnvelope,
           MERGE_SPECS[table as MutableTableName],
         );
-        if (merged !== (stored as unknown))
+        if (merged !== (stored as unknown)) {
           map.set(row.id, { ...(merged as unknown as Row), ts: this.nextTs() });
+          // The restore trigger: a habit coming back makes its append-only children pullable again.
+          if (
+            table === 'habit' &&
+            old.deleted_at &&
+            (merged as MutableEnvelope).deleted_at === null
+          )
+            for (const child of ['habit_schedule', 'checkin'] as const)
+              for (const c of this.tables.get(child)?.values() ?? [])
+                if (c.habit_id === row.id) c.ts = this.nextTs();
+        }
       }
     }
     return dropped;

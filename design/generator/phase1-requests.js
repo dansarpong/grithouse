@@ -6,7 +6,7 @@ const wideHead = (title, sub) => `<div style="display: flex; justify-content: sp
   ${h1(title, 48, 'letter-spacing: -0.04em;')}<span style="font-size: 14px; color: ${c('ink2')}; max-width: 560px; text-align: right; line-height: 1.45;">${sub}</span>
 </div>`;
 const slice = (n, title, inner, note) => `<div style="display: flex; flex-direction: column; gap: 10px; min-width: 0;">
-  <span style="${LABEL}"><span class="num" style="color: ${c('signal')};">${n}</span> · ${title}</span>
+  <span style="${LABEL}"><span class="num" style="color: ${c('ink')};">${n}</span> · ${title}</span>
   <div style="border: 1px solid ${c('rule')}; padding: 16px; display: flex; flex-direction: column; gap: 14px;">${inner}</div>
   ${note ? p(note, 'font-size: 13px;') : ''}
 </div>`;
@@ -28,7 +28,7 @@ const signInStates = {
     slice('03', 'Offline', `${emailFilled()}${alertBanner('cloudOff', 'You’re offline. Sign-in needs a connection: connect, then send again.', '')}${sendBtn}`, 'Shown when Send is tapped with no connection. The button stays active so a retry works the moment the phone is back online.'),
     slice('04', 'Too many requests', `${emailFilled()}${alertBanner('mail', 'Too many links asked for. You can send another in a minute.', '')}${btnDisabled('Send again in 0:45')}`, 'Server rate limit. The button counts down from the wait the server returns, then becomes “Email me a sign-in link” again. Dashed muted = waiting.'),
     slice('05', 'Couldn’t send', `${emailFilled()}${alertBanner('alert', 'We couldn’t send the link. Try again in a moment.', 'Try again')}${sendBtn}`, 'Any other server or network error. “Try again” repeats the same request.'),
-    slice('06', 'Pasted text isn’t a sign-in link', `${L.fieldError('Or paste the link here', 'https://mail.example.com/inbox', 'That isn’t a GritHouse sign-in link. Copy the whole link from the email.', { id: 'ss-paste' })}${L.btnPrimary('Sign in', { ic: 'arrowR' })}`, 'On Check your email. Checked when Sign in is tapped.'),
+    slice('06', 'Link opened in another browser', `${alertBanner('alert', 'This link only works where you asked for it. Go back there and type the 6-digit code from the email.', '')}${L.field('Email', '', { id: 'ss-other', type: 'email', placeholder: 'you@example.com' })}${sendBtn}`, 'On Sign in, when a link arrives in a browser that didn’t ask for it: another device, or Safari instead of the Home Screen app. The form below lets the user sign in here instead.'),
     slice('07', 'Link already used', `${alertBanner('mail', 'That link has already been used. Send a new one to sign in.', 'Send new')}${L.btnPrimary('Sign in', { ic: 'arrowR' })}`, 'Each link works once. “Send new” sends to the same address and shows Sending.'),
     slice('08', 'Link expired', `${alertBanner('mail', 'That sign-in link has expired. Links last 15 minutes.', 'Send new')}${L.btnPrimary('Sign in', { ic: 'arrowR' })}`, 'Also shown when an expired link is opened from the email: the app opens on Check your email with this banner.'),
     slice('09', 'For screen readers', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>Banners: <code>role="alert"</code>, announced once.</span><span>Field errors: <code>aria-invalid="true"</code> and <code>aria-describedby</code> pointing at the message.</span><span>Sending: <code>aria-busy="true"</code> on the button.</span><span>Countdown: announce only the start and the end, not every second.</span></div>`, ''),
@@ -56,7 +56,7 @@ const help = {
 const lapHelp = {
   file: 'L1-Help.dc.html', title: 'Help panel · laptop', w: 1280, h: 800, row: 5, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch; position: relative;">
-  ${L.sidebar('Today', [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']])}
+  ${L.sidebar('Today', [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']], { sync: 'savedDevice' })}
   <main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; opacity: 0.45;">
     <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('Sunday 6 December', `color: ${c('muted')};`)}${h1('Today', 56)}</div></div>
   </main>
@@ -85,7 +85,7 @@ const syncStates = {
     slice('M3+', 'Syncing', syncPanel('sync', 'Syncing', 'Copying your changes to your account. Keep using the app; nothing waits on this.', [['Sending', '2 changes'], ['Last synced', '2 min ago']]), ''),
     slice('M3+', 'Synced', syncPanel('cloud', 'Synced', 'This phone and your account match. Changes from your other devices show up here whenever this phone is online.', [['Last synced', 'Just now'], ['Signed in as', 'you@example.com']]), ''),
     slice('M3+', 'Offline · N waiting', syncPanel('cloudOff', 'Offline', 'Keep ticking as usual. Your changes are saved on this phone and will sync the next time it’s online. Nothing is lost.', [['Waiting to sync', '3 changes'], ['Last synced', 'Sat 5 Dec, 21:40']]), 'Information, not an error: ink only, no warning icon.'),
-    slice('', 'Rules', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>“Last synced” uses relative time under an hour (“Just now”, “2 min ago”), then “Sat 5 Dec, 21:40”.</span><span>Counts are changes, not records: a tick and its undo are 2.</span><span>“This device” names the device type and browser from the user agent.</span><span>Pill and sheet title always use the same words.</span></div>`, ''),
+    slice('', 'Rules', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>“Last synced” uses relative time under an hour (“Just now”, “2 min ago”), then “Sat 5 Dec, 21:40”.</span><span>Counts are changes, not records: a tick and its undo are 2.</span><span>“This device” names the device type and browser from the user agent.</span><span>Pill and sheet title always use the same words.</span><span>On a laptop, tablet or anything that isn’t a phone, “phone” becomes “device” in every string: “Saved on this device”, “This device and your account match”.</span></div>`, ''),
   ])}
 </div>`,
 };
@@ -134,7 +134,7 @@ const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Go
 const lapTodayEmpty = {
   file: 'L1-TodayEmpty.dc.html', title: 'Today · first run, laptop', w: 1280, h: 800, row: 6, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch;">
-  ${L.sidebar('Today', SIDE_P1)}
+  ${L.sidebar('Today', SIDE_P1, { sync: 'savedDevice' })}
   <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; display: flex; flex-wrap: wrap; gap: 40px; align-content: flex-start;">
     <div style="flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
       <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('Sunday 6 December', `color: ${c('muted')};`)}${h1('Today', 56)}</div>${L.helpBtnSimple()}</div>
@@ -147,7 +147,7 @@ const lapTodayEmpty = {
     </div>
     <aside style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px;">
       ${sectionHead('How it works')}
-      ${[['01', 'Add a habit with a “when”', '“After dinner” beats “sometime”.'], ['02', 'Link it to a goal', 'A goal with a finish line: “48 workouts by March”.'], ['03', 'Tick it', 'Each tick shows the goal move. Missed days never reset anything.']].map(([n, t, d], i) => `<div style="display: flex; gap: 14px; padding: 14px 0; ${i < 2 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><span class="num" style="font-size: 13px; font-weight: 700; color: ${c('signal')}; padding-top: 2px;">${n}</span><div style="display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 15px; font-weight: 700;">${t}</span><span style="font-size: 14px; line-height: 1.4; color: ${c('ink2')};">${d}</span></div></div>`).join('')}
+      ${[['01', 'Add a habit with a “when”', '“After dinner” beats “sometime”.'], ['02', 'Link it to a goal', 'A goal with a finish line: “48 workouts by March”.'], ['03', 'Tick it', 'Each tick shows the goal move. Missed days never reset anything.']].map(([n, t, d], i) => `<div style="display: flex; gap: 14px; padding: 14px 0; ${i < 2 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><span class="num" style="font-size: 13px; font-weight: 700; color: ${c('ink')}; padding-top: 2px;">${n}</span><div style="display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 15px; font-weight: 700;">${t}</span><span style="font-size: 14px; line-height: 1.4; color: ${c('ink2')};">${d}</span></div></div>`).join('')}
     </aside>
   </main>
 </div>`,
@@ -184,4 +184,71 @@ const notBuilt = {
 </div>`,
 };
 
-module.exports = [signInStates, help, lapHelp, syncStates, goalsEmpty, resultsEmpty, lapTodayEmpty, notBuilt];
+// ---------- #11 laptop sign-in ----------
+const lapHeader = `<header style="display: flex; justify-content: space-between; align-items: center; min-height: 64px; padding: 0 40px; border-bottom: 2px solid ${c('ink')};"><span style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em;">GritHouse</span>${L.helpBtnSimple()}</header>`;
+const lapSignedOut = (left, right, foot) => `<div style="display: flex; flex-direction: column; flex-grow: 1;">
+  ${lapHeader}
+  <main style="flex-grow: 1; display: flex; flex-wrap: wrap; align-content: center; align-items: flex-end; gap: 48px 80px; padding: 64px 40px;">
+    <div style="flex: 7 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">${left}</div>
+    <div style="flex: 5 1 320px; min-width: 0; max-width: 440px; display: flex; flex-direction: column; gap: 14px; border-top: 2px solid ${c('ink')}; padding-top: 20px;">${right}</div>
+  </main>
+  <footer style="display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid ${c('rule')}; padding: 16px 40px 24px;">${foot}</footer>
+</div>`;
+const lapSignIn = {
+  file: 'L1-SignIn.dc.html', title: 'Sign in · laptop', w: 1280, h: 800, row: 7, expand: true,
+  body: lapSignedOut(
+    `${h1('Habits that move your goals.', 72, 'letter-spacing: -0.045em; max-width: 680px;')}${p('Sign in with your email. No password to remember.', 'font-size: 17px;')}`,
+    `${L.field('Email', '', { id: 'lsi-email', type: 'email', placeholder: 'you@example.com', hint: 'Pasting is fine. Only your email is stored, no name.' })}${L.btnPrimary('Email me a sign-in link', { href: 'L1-CheckEmail.dc.html' })}`,
+    `${icon('shield', 18, 2)}${small('No ads, no trackers. Your data is never sold. Everything you log is saved on this device first and works offline.')}`),
+};
+const lapCheckEmail = {
+  file: 'L1-CheckEmail.dc.html', title: 'Check your email · laptop', w: 1280, h: 800, row: 7, expand: true,
+  body: lapSignedOut(
+    `<a href="L1-SignIn.dc.html" style="min-height: 44px; width: fit-content; margin-left: -6px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: inherit; text-decoration: none;">${icon('chevL', 20, 2)}Sign in</a>${icon('mail', 48, 2)}${h1('Check your email', 64, 'letter-spacing: -0.045em;')}${p('We sent a sign-in link and a 6-digit code to <b>you@example.com</b>. Tap the link on this device, or type the code here.', 'font-size: 17px; max-width: 560px;')}`,
+    `${L.codeField('', { id: 'lce-code' })}${L.btnPrimary('Sign in', { href: 'L1-TodayEmpty.dc.html' })}<div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;">${L.btnText('Send it again')}${L.btnText('Use a different email', { href: 'L1-SignIn.dc.html' })}</div>`,
+    `${small('The link and the code last 15 minutes and work once.')}`),
+};
+
+// ---------- #16 sign-in code ----------
+const busyBtn = (t) => `<button aria-busy="true" style="min-height: 52px; width: 100%; box-sizing: border-box; background: ${c('ink')}; color: ${c('inv')}; border: 2px solid ${c('ink')}; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 15px; font-weight: 700;"><span>${t}</span>${icon('sync', 18, 2.5)}</button>`;
+const signBtn = L.btnPrimary('Sign in', { ic: 'arrowR' });
+let codeN = 0;
+const code = (v, err) => L.codeField(v, { id: 'cs-' + (++codeN), err });
+const codeStates = {
+  file: 'P1-CodeStates.dc.html', title: 'Sign-in code: entry and errors', w: 1200, h: 1420, row: 8,
+  body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
+  ${wideHead('Sign-in code', 'Request #16. The email carries a link and a 6-digit code. The code is typed on Check your email (phone and laptop), on the device that asked. Field errors sit under the field; banners above the button, one at a time.')}
+  ${grid3([
+    slice('01', 'Code entered', `${code('482913')}${signBtn}`, 'Paste and one-time-code autofill both fill the field. Strip spaces and dashes as they arrive (“482 913” → 482913). Sign in only on tap or Enter, never automatically.'),
+    slice('02', 'Not all 6 digits', `${code('4829', 'Enter all 6 digits from the email.')}${signBtn}`, 'Checked when Sign in is tapped. Focus moves to the field.'),
+    slice('03', 'Wrong code', `${code('482931', 'That code doesn’t match. Use the code from the newest email.')}${signBtn}`, 'Sending a new email replaces the old code, so an older email’s code reads as wrong.'),
+    slice('04', 'Code expired', `${alertBanner('mail', 'That code has expired. Codes last 15 minutes.', 'Send new')}${code('482913')}${signBtn}`, '“Send new” sends to the same address and shows Sending.'),
+    slice('05', 'Code already used', `${alertBanner('mail', 'That code has already been used. Send a new one to sign in.', 'Send new')}${code('482913')}${signBtn}`, 'Also what the user meets if tapping the link in another browser used the code up.'),
+    slice('06', 'Too many tries', `${alertBanner('alert', 'Too many wrong codes. You can try again in a few minutes.', '')}${code('482931')}${btnDisabled('Try again in 4:52')}`, 'Counts down from the wait the server returns, then the button reads “Sign in” again. The field stays editable.'),
+    slice('07', 'Offline', `${alertBanner('cloudOff', 'You’re offline. Signing in needs a connection: connect, then try again.', '')}${code('482913')}${signBtn}`, 'The button stays active so a retry works the moment the device is back online.'),
+    slice('08', 'Signing in', `${code('482913')}${busyBtn('Signing in…')}`, 'On success, go to Today. Repeat taps are ignored while busy.'),
+    slice('09', 'Input and screen readers', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>One field, not six boxes: paste, autofill and screen readers all work.</span><span><code>inputmode="numeric"</code>, <code>autocomplete="one-time-code"</code>, label “6-digit code”.</span><span>28px bold tabular digits, 0.3em letter spacing.</span><span>Errors: <code>aria-invalid</code> plus <code>aria-describedby</code> on the message; banners <code>role="alert"</code>. Both clear when the field is edited.</span></div>`, ''),
+  ])}
+</div>`,
+};
+
+const signInEmail = {
+  file: 'P1-SignInEmail.dc.html', title: 'Sign-in email', w: 640, h: 760, row: 8,
+  body: `<div style="padding: 32px 40px; display: flex; flex-direction: column; gap: 16px; flex-grow: 1;">
+  <div class="num" style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; border-bottom: 1px solid ${c('rule')}; padding-bottom: 12px;"><span><span style="color: ${c('muted')};">From</span> GritHouse</span><span><span style="color: ${c('muted')};">Subject</span> <b>GritHouse sign-in code: 482913</b></span></div>
+  <div style="background: ${c('surface')}; border: 1px solid ${c('rule')}; padding: 32px; display: flex; flex-direction: column; gap: 20px;">
+    <span style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em; border-bottom: 2px solid ${c('ink')}; padding-bottom: 10px;">GritHouse</span>
+    <div style="display: flex; flex-direction: column; gap: 10px;">${h1('Sign in to GritHouse', 32)}${p('Tap the button on the device where you asked to sign in.', 'font-size: 15px;')}</div>
+    <a href="#" style="align-self: flex-start; min-height: 52px; padding: 0 32px; display: flex; align-items: center; background: ${c('ink')}; color: ${c('inv')}; font-size: 15px; font-weight: 700; text-decoration: none;">Sign in</a>
+    <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid ${c('rule')}; padding-top: 20px;">
+      ${label('Or type this code')}
+      <span class="num" style="font-size: 44px; font-weight: 800; letter-spacing: 0.12em; line-height: 1.1;">482913</span>
+      ${p('Type it on the Check your email screen. Use it when this email opened on a different device or browser.', 'font-size: 14px;')}
+    </div>
+    ${small('The link and the code last 15 minutes and work once. If you didn’t ask to sign in, ignore this email: nothing happens.', `border-top: 1px solid ${c('rule')}; padding-top: 16px;`)}
+    ${small('GritHouse · No ads, no trackers. Your data is never sold.')}
+  </div>
+</div>`,
+};
+
+module.exports = [signInStates, help, lapHelp, syncStates, goalsEmpty, resultsEmpty, lapTodayEmpty, notBuilt, lapSignIn, lapCheckEmail, codeStates, signInEmail];

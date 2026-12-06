@@ -18,6 +18,26 @@
 | Welcome back. Everything you built is still here. | You've been gone 12 days. Let's get back on track! |
 | That sign-in link has expired. Links last 15 minutes. · Send new | Error: invalid token |
 
+## Page titles
+Every screen sets `document.title` to "<Screen> · GritHouse" (WCAG 2.4.2), and sets it again when the screen changes. The help title uses the same screen name.
+
+| Screen | Title |
+|---|---|
+| Sign in | Sign in · GritHouse |
+| Check your email | Check your email · GritHouse |
+| Today (and its first run) | Today · GritHouse |
+| Past day | Thu 3 Dec · GritHouse |
+| Welcome back | Welcome back · GritHouse |
+| Goals | Goals · GritHouse |
+| Goal detail | <Goal name> · GritHouse |
+| New goal / editing | New goal · GritHouse / Edit goal · GritHouse |
+| New habit / editing | New habit · GritHouse / Edit habit · GritHouse |
+| Results (any week) | Results · GritHouse |
+| Settings | Settings · GritHouse |
+| Recently deleted | Recently deleted · GritHouse |
+
+Rules: nav destinations use their nav name (Results, not "Last week"); other screens use their H1; editors use their top-bar label. Sheets, the toast and the level-up screen don't change the title. Errors don't change it either: banners and field errors are announced on their own.
+
 ## Fixed strings
 - Today footnote: "Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets."
 - Sunday banner: "It's Sunday. Your week is ready to review." · action "Review"
@@ -27,6 +47,7 @@
 - Toast titles: "<Habit> done" / "Weekly target hit"; unlinked effect: "Not counting towards a goal yet"
 - Welcome back: "Welcome back." / "Nothing was reset. Your goals, XP and level are where you left them. This week starts fresh."
 - Offline pill: "Offline · N waiting"; saved: "Saved on this phone"
+- **"phone" or "device":** every string that says "this phone" (pill, sync sheet, errors) says "this device" on anything that isn't a phone: tablets and computers. "Saved on this device", "This device and your account match.", "Your data is safe on this device."
 - Sync notices: "Your freeze balance changed after syncing. One freeze spent on Tue was undone." · "“<Entry>” was edited on two devices. Both versions are kept."
 - Errors: "That sign-in link has expired. Links last 15 minutes." · "Export needs a connection. Your data is safe on this phone."
 - Sign-in (`P1-SignInStates`):
@@ -35,9 +56,23 @@
   - Offline: "You’re offline. Sign-in needs a connection: connect, then send again."
   - Rate limit: "Too many links asked for. You can send another in a minute." · button "Send again in 0:45"
   - Other failure: "We couldn’t send the link. Try again in a moment." · action "Try again"
-  - Not a link (field): "That isn’t a GritHouse sign-in link. Copy the whole link from the email."
+  - Link opened in a browser that didn't ask for it (banner on Sign in): "This link only works where you asked for it. Go back there and type the 6-digit code from the email."
   - Used: "That link has already been used. Send a new one to sign in." · action "Send new"
   - Expired: "That sign-in link has expired. Links last 15 minutes." · action "Send new"
+- Sign-in code (`P1-CodeStates`):
+  - Check your email: "We sent a sign-in link and a 6-digit code to <address>. Tap the link on this device, or type the code here." · footer "The link and the code last 15 minutes and work once."
+  - Field label "6-digit code" · hint "From the same email. Use it if the link opened somewhere else."
+  - Busy button: "Signing in…"
+  - Short (field): "Enter all 6 digits from the email."
+  - Wrong (field): "That code doesn’t match. Use the code from the newest email."
+  - Expired: "That code has expired. Codes last 15 minutes." · action "Send new"
+  - Used: "That code has already been used. Send a new one to sign in." · action "Send new"
+  - Too many tries: "Too many wrong codes. You can try again in a few minutes." · button "Try again in 4:52"
+  - Offline: "You’re offline. Signing in needs a connection: connect, then try again."
+- Sign-in email (`P1-SignInEmail`), from "GritHouse":
+  - Subject: "GritHouse sign-in code: <code>" (digits ungrouped, so phones can offer it as autofill)
+  - HTML: "Sign in to GritHouse" · "Tap the button on the device where you asked to sign in." · button "Sign in" · "Or type this code" · <code> · "Type it on the Check your email screen. Use it when this email opened on a different device or browser." · "The link and the code last 15 minutes and work once. If you didn’t ask to sign in, ignore this email: nothing happens." · "GritHouse · No ads, no trackers. Your data is never sold."
+  - Plain text: the same lines in the same order, with the link written out on its own line after "Tap this link on the device where you asked to sign in:".
 - Sync sheet (`P1-SyncStates`), title = pill text:
   - Saved on this phone, before sync (M1–M2): "Everything you log is saved on this device and works offline. Syncing with your other devices arrives in a later update." · fact "This device"
   - Saved on this phone: "Everything you log is saved here first, so it’s instant and works offline. It copies to your account in the background." · facts "Waiting to sync", "Last synced"

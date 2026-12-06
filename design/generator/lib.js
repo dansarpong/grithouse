@@ -94,6 +94,7 @@ const label = (t, extra = '') => `<span style="${LABEL} ${extra}">${t}</span>`;
 function syncPill(state = 'saved') {
   const map = {
     saved: ['device', 'Saved on this phone'],
+    savedDevice: ['device', 'Saved on this device'],
     synced: ['cloud', 'Synced'],
     syncing: ['sync', 'Syncing'],
     offline: ['cloudOff', 'Offline · 3 waiting'],
@@ -235,7 +236,7 @@ const NAV_P2 = [['Today', 'home', 'P2-Today.dc.html'], ['Goals', 'flag', 'P1-Goa
 function navPhone(active, items = NAV_P1) {
   const links = items.map(([t, ic, href]) => {
     const on = t === active;
-    return `<a href="${href}" ${on ? 'aria-current="page"' : ''} style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px; font-size: 11px; font-weight: ${on ? 700 : 500}; text-decoration: none; color: ${on ? c('ink') : c('muted')}; ${on ? `box-shadow: inset 0 3px 0 ${c('signal')};` : ''}">${icon(ic, 20, on ? 2.4 : 2)}${t}</a>`;
+    return `<a href="${href}" ${on ? 'aria-current="page"' : ''} style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px; font-size: 11px; font-weight: ${on ? 700 : 500}; text-decoration: none; color: ${on ? c('ink') : c('muted')}; ${on ? `box-shadow: inset 0 3px 0 ${c('ink')};` : ''}">${icon(ic, 20, on ? 2.4 : 2)}${t}</a>`;
   });
   return `<nav aria-label="Main" style="margin-top: auto; display: grid; grid-template-columns: repeat(${items.length}, minmax(0, 1fr)); border-top: 2px solid ${c('ink')}; background: ${c('paper')};">${links.join('')}</nav>`;
 }
@@ -306,9 +307,17 @@ function banner(ic, t, { action = '', href = '#', tone = 'plain' } = {}) {
 }
 // Not-built-yet note: replaces a main action whose feature ships in a later milestone.
 function pending(t) {
-  return `<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px dashed ${c('muted')}; color: ${c('ink2')};">${icon('calendar', 18, 2)}<span style="font-size: 14px; line-height: 1.4;">${t}</span></div>`;
+  return `<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px dashed ${c('muted')}; color: ${c('muted')};">${icon('calendar', 18, 2)}<span style="font-size: 14px; line-height: 1.4;">${t}</span></div>`;
 }
 // Inline field error (never red): icon + message under the field.
+function codeField(value, { id = 'code', err = '', hint = 'From the same email. Use it if the link opened somewhere else.' } = {}) {
+  const desc = err ? `${id}-err` : `${id}-hint`;
+  return `<div style="display: flex; flex-direction: column; gap: 6px;">
+    <label for="${id}" style="font-size: 13px; font-weight: 600;">6-digit code</label>
+    <input id="${id}" class="num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" value="${value}" placeholder="······" aria-describedby="${desc}" ${err ? 'aria-invalid="true"' : ''} style="min-height: 56px; box-sizing: border-box; border: ${err ? 3 : 2}px solid ${c('ink')}; background: ${c('surface')}; color: ${c('ink')}; padding: 0 ${err ? 13 : 14}px; font-size: 28px; font-weight: 700; letter-spacing: 0.3em; border-radius: 0;">
+    ${err ? `<span id="${id}-err" style="display: flex; gap: 6px; align-items: flex-start; font-size: 13px; font-weight: 600; line-height: 1.35;">${icon('alert', 16, 2, 'margin-top: 1px;')}${err}</span>` : `<span id="${id}-hint" style="font-size: 12px; color: ${c('muted')}; line-height: 1.35;">${hint}</span>`}
+  </div>`;
+}
 function fieldError(lbl, value, msg, { id, type = 'text' } = {}) {
   return `<div style="display: flex; flex-direction: column; gap: 6px;">
     <label for="${id}" style="font-size: 13px; font-weight: 600;">${lbl}</label>
@@ -331,7 +340,7 @@ function sheetScreen(title, body, { h = 844, behind = '', closeLabel = 'Close' }
 }
 
 // ---------- laptop sidebar ----------
-function sidebar(active, items) {
+function sidebar(active, items, { sync = 'synced' } = {}) {
   const links = items.map(([t, ic, href]) => {
     const on = t === active;
     return `<a href="${href}" ${on ? 'aria-current="page"' : ''} style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 14px; font-weight: ${on ? 700 : 500}; color: ${on ? c('inv') : c('ink')}; background: ${on ? c('ink') : 'transparent'};">${icon(ic, 18, 2)}${t}</a>`;
@@ -339,7 +348,7 @@ function sidebar(active, items) {
   return `<nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; min-width: 200px; box-sizing: border-box; border-right: 2px solid ${c('ink')}; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px;">
     <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 12px 16px; margin-bottom: 8px; border-bottom: 2px solid ${c('ink')};"><span style="font-size: 18px; font-weight: 800; letter-spacing: -0.02em;">GritHouse</span></div>
     ${links.join('')}
-    <div style="margin-top: auto; padding: 16px 12px 0; display: flex; flex-direction: column; gap: 10px;">${syncPill('synced')}</div>
+    <div style="margin-top: auto; padding: 16px 12px 0; display: flex; flex-direction: column; gap: 10px;">${syncPill(sync)}</div>
   </nav>`;
 }
 
@@ -395,6 +404,7 @@ function phone(inner, { nav = null, navItems = NAV_P1, gap = 16, pad = '0 20px 2
 }
 
 module.exports = {
+  codeField,
   FONT, THEMES, ACCENTS, c, icon, ICONS, LABEL, label, syncPill, helpBtnSimple, topBar, h1, h2, p, small, sectionHead, bar,
   checkBox, goalLine, unlinkedChip, habitRow, weekStrip, MOODS, moodRow, levelSubtle, levelFull, toast, NAV_P1, NAV_P2,
   navPhone, btnPrimary, btnSecondary, btnText, field, toggle, segmented, listRow, statusTag, ring, banner, sheetScreen,

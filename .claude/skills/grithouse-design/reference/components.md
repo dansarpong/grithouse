@@ -6,11 +6,11 @@ All drawn at real size on the **Components** board (`#artboard-Components`). Tok
 - 48px min height, `border-bottom: 2px solid ink`.
 - Left: context label (11px label style), or a 44×44 back chevron followed by the label of the screen it returns to.
 - Right, in this order: sync pill → (Phase 2) capture button → Help button.
-- Help: a 44×44 button holding a 24px circle (2px ink border) with a bold "?". Same place on every screen (WCAG 3.2.6). Opens the Help sheet (phone) or Help panel (laptop) below.
+- Help: a 44×44 button holding a 24px circle (2px ink border) with a bold "?". Same place on every screen (WCAG 3.2.6): the right end of the top bar on phone; on laptop the right end of the main column's title row when signed in (`L1-Today`) and the right end of the header when signed out (`L1-SignIn`). Opens the Help sheet (phone) or Help panel (laptop) below.
 - Capture (Phase 2): 44×44 ink square with a white +, `aria-label="Capture to inbox"`. Opens `P2-Capture`.
 
 ## Sync pill
-Icon (14px) + 12px muted text. Never animated beyond the sync icon rotating while syncing (none under reduced motion).
+Icon (14px) + 12px muted text. Never animated beyond the sync icon rotating while syncing (none under reduced motion). On anything that isn't a phone, "phone" reads "device": "Saved on this device". Use the same device-type check as the sync sheet's "This device" fact (`navigator.userAgentData.mobile`, else a mobile user-agent match); tablets and computers are "device".
 | State | Icon | Text |
 |---|---|---|
 | Saved locally, not yet synced | phone | Saved on this phone |
@@ -103,7 +103,12 @@ Button states (`P1-SignInStates`):
 ## Field
 Label (13/600) above; input 48px, 2px ink border, surface fill, 16px text (prevents iOS zoom), 0 radius; hint (12 muted) below. Pasting is always allowed. Textareas use the same frame.
 
-**Error:** the border thickens to 3px ink, `aria-invalid="true"`, and the hint is replaced by an 18px alert icon + 13/600 message linked with `aria-describedby`. Validate when the user submits, never while typing; move focus to the first invalid field; clear the error as soon as the field is edited. Never red.
+**Focus:** the global ring (below). On a field in error the ring sits 3px outside the 3px ink border with paper between, so focused-in-error reads as a double ink frame.
+
+**Error:** the border thickens to 3px ink, `aria-invalid="true"`, and the hint is replaced by a 16px alert icon + 13/600 message linked with `aria-describedby`. Validate when the user submits, never while typing; move focus to the first invalid field; clear the error as soon as the field is edited. Never red.
+
+## Code field
+The 6-digit sign-in code (`P1-CodeStates`). One input, never six boxes. Label "6-digit code"; 56px tall, 2px ink border (3px in error), surface fill, 28px/700 tabular digits with 0.3em letter spacing. `type="text" inputmode="numeric" autocomplete="one-time-code"`. Accept paste and autofill; strip spaces and dashes as they arrive and keep 6 digits. Hint: "From the same email. Use it if the link opened somewhere else." Errors as for Field. Submit on the Sign in button or Enter, never automatically when the sixth digit lands.
 
 ## Switch
 52×32, 2px ink border, square 24px knob. On = ink fill, knob right in inverse. `role="switch"` + `aria-checked`. Sits at the right of a row with a 15/600 label and a 13 muted description.
@@ -126,7 +131,16 @@ Equal columns sharing 2px ink borders, 44px (40 compact). Selected = ink fill. U
 Error banners have `role="alert"`, sit directly above the button they relate to, and replace each other (never stack). They clear when the user edits the form or taps the button again. Each says what happened and what to do, with at most one action link ("Try again", "Send new").
 
 ## Pending note
-The stand-in for a main action whose feature hasn't shipped: a 1px **dashed** muted box, 16px calendar icon + 14px muted text, "<Thing> arrives in a later update." Not focusable and not a button. Drawn on `P1-NotBuiltYet`.
+The stand-in for a main action whose feature hasn't shipped: a 1px **dashed** muted box, 12px/14px padding, 18px calendar icon + 14px text, icon and text both muted (5.8:1 on paper light, 7:1 dark), "<Thing> arrives in a later update." Not focusable and not a button. Drawn on `P1-NotBuiltYet`.
+
+## Focus ring
+3px **ink** outline, 3px offset, on every focusable element (`:focus-visible` in `tokens.css`). Never signal. On signal-filled surfaces (the level-up screen, marked `data-surface="signal"`) it is on-signal instead, because ink on the dark-theme signal is under 3:1. The ring is always separated from the element by a paper gap, so it shows at 3:1+ against both the paper and the element's own ink border.
+
+## Bottom nav
+Phone only. 60px row, 2px ink rule above, paper fill, equal columns: 20px icon over an 11px label. Current tab: ink label at 700, icon stroke 2.4, a 3px **ink** bar along its top edge (`inset box-shadow`), `aria-current="page"`. Other tabs: muted label at 500. Each tab is a 44px+ target.
+
+## Sidebar (laptop)
+220–260px, 2px ink rule on the right. Wordmark (18/800) over a 2px rule, then 44px nav items (18px icon + 14px label). Current item: ink fill, inverse text, `aria-current="page"`. The sync pill sits at the bottom.
 
 ## Bottom sheet
 Scrim (`--gh-scrim`) over the screen; sheet slides up with a 2px ink top edge, a 40×4 grab bar, title (22/700) + 44px close, then content with 16px gaps. `role="dialog" aria-modal="true"`. Esc and scrim tap close it.

@@ -29,14 +29,14 @@ const checkEmail = {
     <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 32px;">
       ${icon('mail', 40, 2)}
       ${h1('Check your email', 40)}
-      ${p('We sent a sign-in link to <b>you@example.com</b>. Open it on this device and you’re in.')}
+      ${p('We sent a sign-in link and a 6-digit code to <b>you@example.com</b>. Tap the link on this device, or type the code here.')}
     </div>
     <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 12px;">
-      ${L.field('Or paste the link here', '', { id: 'ce-link', placeholder: 'https://…', hint: 'Handy if the email opened on another device.' })}
+      ${L.codeField('', { id: 'ce-code' })}
       ${L.btnPrimary('Sign in', { href: 'P1-TodayEmpty.dc.html' })}
     </div>
     <div style="display: flex; justify-content: space-between; padding-top: 4px;">${L.btnText('Send it again')}${L.btnText('Use a different email', { href: 'P1-SignIn.dc.html' })}</div>
-    <div style="margin-top: auto;">${small('The link expires after 15 minutes. Nothing else to remember.')}</div>
+    <div style="margin-top: auto;">${small('The link and the code last 15 minutes and work once.')}</div>
   `, { pad: '0 20px 28px' }),
 };
 
@@ -372,7 +372,7 @@ const goalEditor = {
 // ---------------- Game, results, settings ----------------
 const levelUp = {
   file: 'P1-LevelUp.dc.html', title: 'Level up', w: 390, h: 844, row: 3,
-  body: `<div role="dialog" aria-modal="true" aria-label="Level 7 reached" style="flex-grow: 1; background: ${c('signal')}; color: ${c('onSignal')}; padding: 0 20px 28px; display: flex; flex-direction: column; gap: 16px;">
+  body: `<div role="dialog" aria-modal="true" aria-label="Level 7 reached" data-surface="signal" style="flex-grow: 1; background: ${c('signal')}; color: ${c('onSignal')}; padding: 0 20px 28px; display: flex; flex-direction: column; gap: 16px;">
     <div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 2px solid ${c('onSignal')};">${label('Level up')}<button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; border: 0; background: transparent; color: ${c('onSignal')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
     <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 40px;">
       <span class="num" style="font-size: 200px; font-weight: 800; letter-spacing: -0.06em; line-height: 0.8;">7</span>

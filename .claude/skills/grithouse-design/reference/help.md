@@ -1,74 +1,83 @@
 # Help text
 
-The Help button (top right on every screen) opens one component with per-screen text: the **Help sheet** on phone (`P1-Help`) and the **Help panel** on laptop (`L1-Help`). Specs are in `components.md`. This file is the text.
+The Help button opens one component with per-screen text: the **Help sheet** on phone (`P1-Help`) and the **Help panel** on laptop (`L1-Help`). Specs are in `components.md`. This file is the text.
 
 ## Rules
 
-- Title: "Help · <Screen>", using the screen's H1 ("Help · Today", "Help · Goals").
-- 2–4 questions per screen. Questions are what the user would ask, in their words. Answers are one or two short sentences, in the voice of `copy.md`.
+- Title: "Help · <Screen>". The screen name is the same one the page title uses (`copy.md` › Page titles), e.g. "Help · Results", not "Help · Last week".
+- Questions are what the user would ask, in their words. Answers are one or two short sentences, in the voice of `copy.md`.
 - Ship the text with the app (no network fetch), so help works offline.
-- **Leave out any answer about a feature that isn't built yet.** For example, before M5 the Settings help has no Game answer; before M3 there is no sync answer about other devices.
-- A screen not listed here uses **Any other screen**.
+- **Show only what is built.** Each answer is tagged _Needs:_ with the feature it describes. Show an answer only once that feature has shipped. Some answers have a clause in [brackets] with its own tag: drop the clause until that feature ships.
+- **Fewer than two answers left?** Add the **Any other screen** answers after them. A screen not listed here uses those answers alone.
 - Markup: `<dl>`, a `<dt>` (15/700) per question and a `<dd>` (14, ink2) per answer, 1px rule between pairs.
 
-## Sign in · P1-SignIn, P1-CheckEmail
+## Sign in · P1-SignIn, P1-CheckEmail, L1-SignIn, L1-CheckEmail
 
-- **Why is there no password?** GritHouse emails you a sign-in link instead. Tap it, or paste it on the Check your email screen.
-- **The email hasn't arrived.** Check your spam folder, then use “Send it again”. Each link lasts 15 minutes and works once.
-- **What do you store about me?** Only your email address. No name.
+- **Why is there no password?** GritHouse emails you a sign-in link and a 6-digit code instead. Tap the link, or type the code on the Check your email screen. _Needs: sign-in_
+- **I opened the link on another device.** The link only works where you asked for it. Come back here and type the 6-digit code from the same email. _Needs: sign-in_
+- **The email hasn't arrived.** Check your spam folder, then use “Send it again”. The link and the code last 15 minutes and work once. _Needs: sign-in_
+- **What do you store about me?** Only your email address. No name. _Needs: sign-in_
 
-## Today · P1-Today, P1-TodayEmpty, L1-Today
+## Today · P1-Today, P1-TodayEmpty, L1-Today, L1-TodayEmpty
 
-- **How do I mark a habit done?** Tap its box. A tick and the word “Done” appear. Tap again to undo.
-- **I missed a day.** Nothing resets. Tap the day in the week strip at the top to log it, up to 7 days back.
-- **What's the line under a habit?** The goal it counts towards and how far along that goal is. Each tick moves it.
-- **What does “3 of 4 this week” mean?** Ticks so far this week against the habit's weekly target. Weeks run Monday to Sunday.
-
-First run (no habits yet) uses only the first and third answers, plus:
-
-- **Where do I start?** Add one habit you already half-do and link it to a goal you care about.
+- **Where do I start?** Add one habit you already half-do and link it to a goal you care about. _Needs: habit editor._ Shown only while there are no habits.
+- **How do I mark a habit done?** Tap its box. A tick and the word “Done” appear. Tap again to undo. _Needs: check-ins_
+- **I missed a day.** Nothing resets. Tap the day in the week strip at the top to log it, up to 7 days back. _Needs: past-day logging_
+- **What's the line under a habit?** The goal it counts towards and how far along that goal is. Each tick moves it. _Needs: goal links_
+- **What does “3 of 4 this week” mean?** Ticks so far this week against the habit's weekly target. Weeks run Monday to Sunday. _Needs: check-ins_
 
 ## Past day · P1-PastDay
 
-- **How far back can I log?** Up to 7 days, using the week strip.
-- **Which habits are listed?** The ones scheduled that day, under the schedule you had then.
-- **Does a late tick count?** Yes. It counts in that day's week, and its goal moves.
+- **How far back can I log?** Up to 7 days, using the week strip. _Needs: past-day logging_
+- **Which habits are listed?** The ones scheduled that day, under the schedule you had then. _Needs: past-day logging_
+- **Does a late tick count?** Yes. It counts in that day's week[, and its goal moves _(Needs: goal links)_]. _Needs: past-day logging_
 
 ## Goals · P1-Goals, P1-GoalsEmpty, L1-Goals
 
-- **What's the difference between Total and Consistency?** Total: each tick adds 1, as in “Exercise 48 times by end of Feb”. Consistency: each week a habit hits its target counts 1, as in “4 sessions a week for 12 weeks”.
-- **How does a habit count towards a goal?** Link it, from the goal's “Link a habit” or the habit's “Link to goal”. Every tick of that habit then moves the goal.
-- **What are Achieved and Dropped?** Goals you've marked achieved or dropped. They're kept in those filters; nothing is deleted.
+- **What's the difference between Total and Consistency?** Total: each tick adds 1, as in “Exercise 48 times by end of Feb”. Consistency: each week a habit hits its target counts 1, as in “4 sessions a week for 12 weeks”. _Needs: goals_
+- **How does a habit count towards a goal?** Link it, from the goal's “Link a habit” or the habit's “Link to goal”. Every tick of that habit then moves the goal. _Needs: goal links_
+- **What are Achieved and Dropped?** Goals you've marked achieved or dropped. They're kept in those filters; nothing is deleted. _Needs: goals_
 
 ## Goal detail · P1-GoalDetail
 
-- **What's “Pace needed”?** How many a week you need from now on to reach the target by the end date.
-- **Why does an entry say “logged Fri”?** It was logged later, for that day, from the week strip.
+- **What's “Pace needed”?** How many a week you need from now on to reach the target by the end date. _Needs: goals_
+- **Why does an entry say “logged Fri”?** It was logged later, for that day, from the week strip. _Needs: past-day logging_
 
 ## Goal editor · P1-GoalEditor
 
-- **Total or Consistency?** Same answer as on Goals.
-- **Can I change it later?** Yes. Use “Edit goal” on the goal's page.
+- **Total or Consistency?** Same answer as on Goals. _Needs: goals_
+- **Can I change it later?** Yes. Use “Edit goal” on the goal's page. _Needs: goals_
 
 ## Habit editor · P1-HabitEditor
 
-- **Why does it ask “When will you do it?”** A clear “when”, like “after dinner”, makes a habit far more likely to happen. It's optional.
-- **Times a week or set days?** Times a week: any days, as long as the count is reached. Set days: only the days you pick.
-- **How do I remove a habit?** Archive it with “Archive habit” under Save. Its past check-ins are kept.
+- **Why does it ask “When will you do it?”** A clear “when”, like “after dinner”, makes a habit far more likely to happen. It's optional. _Needs: habit editor_
+- **Times a week or set days?** Times a week: any days, as long as the count is reached. Set days: only the days you pick. _Needs: habit editor_
+- **How do I remove a habit?** Archive it with “Archive habit” under Save. Its past check-ins are kept. _Needs: archive_
 
 ## Results · P1-Results, P1-ResultsEmpty
 
-- **What's a goal-consistent week?** It counts how many of your goal-linked habits hit their weekly target that week.
-- **What does “2 short” mean?** That habit was 2 check-ins under its weekly target. Missed days can still be logged up to 7 days back.
-- **When does a week end?** Sunday night. The review is ready on Sunday.
+- **What's a goal-consistent week?** It counts how many of your goal-linked habits hit their weekly target that week. _Needs: results_
+- **What does “2 short” mean?** That habit was 2 check-ins under its weekly target. [Missed days can still be logged up to 7 days back. _(Needs: past-day logging)_] _Needs: results_
+- **When does a week end?** Sunday night. The review is ready on Sunday. _Needs: results_
 
 ## Settings · P1-Settings
 
-- **What does Game change?** (M5+) Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message.
-- **What's Recently deleted?** (M3+) Things you delete stay there for 30 days, so you can restore them.
-- **What does Export give me?** (M6+) Everything you've logged, as JSON or CSV.
+- **What do you store about me?** Only your email address. No name. _Needs: sign-in_
+- **What does Game change?** Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message. _Needs: game_
+- **What's Recently deleted?** Things you delete stay there for 30 days, so you can restore them. _Needs: recently deleted_
+- **What does Export give me?** Everything you've logged, as JSON or CSV. _Needs: export_
 
 ## Any other screen
 
 - **Is my data safe offline?** Yes. Everything you log is saved on this device first and works offline.
-- **Does missing a day reset anything?** No. Nothing resets, and you can log up to 7 days back.
+- **Does missing a day reset anything?** No. Nothing resets[, and you can log up to 7 days back _(Needs: past-day logging)_].
+
+## What M1 shows
+
+So nobody has to work it out: in M1 (sign-in, empty screens, no habits or goals yet) Help shows:
+
+| Screen | Answers |
+|---|---|
+| Sign in, Check your email | Its four answers |
+| Today, Goals, Results | Any other screen: “Is my data safe offline?” and “Does missing a day reset anything? No. Nothing resets.” |
+| Settings | “What do you store about me?”, then the two Any other screen answers |

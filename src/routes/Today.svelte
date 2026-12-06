@@ -50,21 +50,38 @@
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(hitTimer));
 
-  function toggle(id: string) {
+  function notSaved(name: string, date: string, wasDone: boolean, kind: 'full' | 'other') {
+    const when = date === habits.today ? '' : ` for ${weekdayName(date)}`;
+    ui.showError(
+      wasDone ? `${name} is still marked done${when}` : `${name} wasn’t marked done${when}`,
+      kind === 'full'
+        ? 'This device is out of storage. Free up some space, then tap the box again.'
+        : 'That change wasn’t saved on this device. Tap the box to try again.',
+    );
+  }
+
+  async function toggle(id: string) {
     const row = rows.find((r) => r.habit.id === id);
     if (!row) return;
     const date = day;
-    habits.toggle(id, date);
+    const wasDone = row.done;
+    const name = row.habit.name;
+    const n = row.progress.done + 1;
+    const hit = n === row.progress.target;
     clearTimeout(hitTimer);
     hitId = null;
-    if (row.done) {
+    // Tapping the box again is the retry: a failure toast is done with.
+    if (ui.toast?.error) ui.dismissToast();
+    const result = await habits.toggle(id, date);
+    if (!result.ok) {
+      notSaved(name, date, wasDone, result.kind);
+      return;
+    }
+    if (wasDone) {
       // Unticking shows no toast, and the one for this habit's tick has nothing left to undo.
       ui.dismissToast();
       return;
     }
-    const n = row.progress.done + 1;
-    const hit = n === row.progress.target;
-    const name = row.habit.name;
     if (hit) {
       hitId = id;
       hitTimer = setTimeout(() => (hitId = null), TOAST_HOLD_MS);
@@ -75,8 +92,10 @@
         ? `${name} · ${n} of ${row.progress.target} this week`
         : `${n} of ${row.progress.target} this week`,
       () => {
-        habits.setDone(id, date, false);
         if (hitId === id) hitId = null;
+        void habits.setDone(id, date, false).then((r) => {
+          if (!r.ok) notSaved(name, date, true, r.kind);
+        });
       },
     );
   }
@@ -141,20 +160,22 @@
           </span>
         </div>
       </div>
-      <a
-        class="btn btn-primary btn-inline"
-        href="/habits/new"
-        onclick={(e) => router.click(e, '/habits/new')}
-      >
-        <span>Add a habit</span><Icon name="plus" stroke={2.5} />
-      </a>
-      {#if archivedCount > 0}
-        <div class="center-action">
-          <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
-            All habits · {archivedCount} archived
-          </a>
-        </div>
-      {/if}
+      <div class="empty-actions">
+        <a
+          class="btn btn-primary btn-inline"
+          href="/habits/new"
+          onclick={(e) => router.click(e, '/habits/new')}
+        >
+          <span>Add a habit</span><Icon name="plus" stroke={2.5} />
+        </a>
+        {#if archivedCount > 0}
+          <div class="center-action">
+            <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
+              All habits · {archivedCount} archived
+            </a>
+          </div>
+        {/if}
+      </div>
       <span class="tip phone-only">
         Tip: a habit with a “when” works better than one without. “After dinner” beats “sometime”.
       </span>

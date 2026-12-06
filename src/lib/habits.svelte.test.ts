@@ -58,16 +58,23 @@ describe('check-in writes', () => {
       }
     });
 
-    store.toggle(id, today);
+    const failed = store.toggle(id, today);
     expect(store.stateOf(id, today)).toBe('done');
-    await store.idle();
+    expect(await failed).toEqual({ ok: false, kind: 'other' });
     expect(store.stateOf(id, today)).toBe('not_done');
     expect(await db.checkin.count()).toBe(0);
 
-    store.toggle(id, today);
-    await store.idle();
+    expect(await store.toggle(id, today)).toEqual({ ok: true });
     expect(store.stateOf(id, today)).toBe('done');
     expect(await db.checkin.count()).toBe(1);
+  });
+
+  it('names storage full apart from any other failure', async () => {
+    const { db, store, id, today } = await withHabit();
+    db.checkin.hook('creating', () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(await store.toggle(id, today)).toEqual({ ok: false, kind: 'full' });
   });
 
   it('shows what another tab wrote when its own write was skipped', async () => {

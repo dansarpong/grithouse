@@ -75,6 +75,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 - XP chip: +15 (linked) or +10 (unlinked), plus 50 when the weekly target is hit in that tick (e.g. "+65 XP").
 - Unticking shows no toast.
 - **Not saved** (`P1-TickFailed`): when a tick or untick fails to save, the box returns to its previous state and the error toast replaces any toast. Same frame and position; an 18px alert icon, title (14/700) and a 13px line, a 44px close button; no Undo, no XP chip. `role="alert"`. It stays until closed, the box is tapped again, or another tick succeeds (whose normal toast replaces it). Never says "done" for a failed tick. Copy in `copy.md`.
+- **Any toast action that fails** (Undo on archive, and later on delete) uses the same not-saved toast. The title says the state that stuck ("<Habit> is still archived"); the line says why; and because the control that made the change is gone, it carries one action link to where the retry lives ("All habits"), 44px, underlined, before the close button (`P1-HabitEdgeStates`, slice 06).
 
 ## Level line (game on)
 Under the Today title. Row: "Level 6" (12/600) left, "1,240 / 1,500 XP" (12 muted) right; a 3px signal bar under it. Whole element links to game settings. Hidden when the game is off.

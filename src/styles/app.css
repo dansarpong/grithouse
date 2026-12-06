@@ -330,6 +330,14 @@ b,
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* No action: the icon stays left and the text wraps beside it, never under it. */
+.banner.plain {
+  flex-wrap: nowrap;
+}
+.banner.plain span {
+  flex: 1 1 0;
+  min-width: 0;
+}
 /* Past-day mode: icon, wrapping text and action stay on one row. */
 .banner.past {
   flex-wrap: nowrap;
@@ -1332,24 +1340,6 @@ button.pill {
   background: var(--gh-ink);
   color: var(--gh-inv);
 }
-/* Seven in a row; when a word no longer fits at large text, the row wraps (request #24). The
-   joined borders overlap by one border width on both axes. */
-.day-toggles {
-  --bw: 2px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(2.4rem, 1fr));
-  padding: 0 var(--bw) var(--bw) 0;
-}
-.day-toggles.invalid {
-  --bw: 3px;
-}
-.day-toggles button {
-  padding: 0;
-  min-width: 0;
-  border-width: var(--bw);
-  margin: 0 calc(-1 * var(--bw)) calc(-1 * var(--bw)) 0;
-  font-size: var(--gh-text-meta);
-}
 .stepper {
   display: flex;
   align-items: center;
@@ -1457,7 +1447,7 @@ button.pill {
   justify-content: center;
 }
 
-/* Tick toast: ink, 12 px from the sides, 16 px above the nav */
+/* Tick toast: ink, 12 px from the sides, 16 px above the nav; on a laptop fixed to the viewport */
 .toast-region {
   position: absolute;
   left: 12px;
@@ -1491,6 +1481,30 @@ button.pill {
 }
 .toast-line {
   font-size: var(--gh-text-meta);
+}
+.toast.error {
+  align-items: flex-start;
+  padding: 10px 4px 10px 14px;
+}
+.toast-icon {
+  display: flex;
+  margin-top: 1px;
+}
+.toast.error .toast-line {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.toast-close {
+  flex-shrink: 0;
+  width: var(--gh-target);
+  height: var(--gh-target);
+  margin-top: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--gh-inv);
 }
 .toast-undo {
   min-height: var(--gh-target);
@@ -1531,13 +1545,26 @@ button.pill {
   .editor-actions {
     margin-top: 0;
   }
+  .dock {
+    position: fixed;
+    left: 240px;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+  }
   .toast-region {
     left: 40px;
     right: auto;
+    bottom: 16px;
     width: min(480px, calc(100% - 80px));
   }
 }
 
+.empty-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 .center-action {
   display: flex;
   justify-content: center;
@@ -1564,10 +1591,14 @@ button.pill {
   flex-direction: column;
   gap: var(--gh-s4);
 }
-.data-error .topbar h1 {
+.data-error .topbar-left .label {
   font-size: 1.0625rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  text-transform: none;
+}
+.data-error-body .body {
+  font-size: 0.875rem;
 }
 .data-error-body {
   display: flex;
@@ -1586,5 +1617,15 @@ button.pill {
   }
   .center-action {
     max-width: 560px;
+  }
+  /* Laptop: the link sits in the buttons' row, left-aligned after them, wrapping with them. */
+  .empty-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+  .empty-actions .center-action {
+    max-width: none;
   }
 }

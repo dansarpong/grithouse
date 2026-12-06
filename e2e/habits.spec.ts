@@ -556,6 +556,65 @@ test.describe('All habits, archived and laptop', () => {
     await expect(page.locator('.habit-link')).toContainText('Archived');
   });
 
+  test('on a laptop the archived link sits in the buttons row, left-aligned after Add @laptop', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    await page.goto('/');
+    await addHabit(page, { name: 'Meditate', often: 'Daily' });
+    await page.goto(`/habits/${await idOf(page, 'Meditate')}`);
+    await page.getByRole('button', { name: 'Archive habit', exact: true }).click();
+    const link = page.getByRole('link', { name: 'All habits · 1 archived' });
+    await expect(link).toBeVisible();
+    const [l, add] = await Promise.all([
+      link.boundingBox(),
+      page.getByRole('link', { name: 'Add a habit' }).filter({ visible: true }).boundingBox(),
+    ]);
+    expect(l!.x).toBeGreaterThanOrEqual(add!.x + add!.width);
+    expect(l!.x - (add!.x + add!.width)).toBeLessThan(40);
+    expect(Math.abs(l!.y + l!.height / 2 - (add!.y + add!.height / 2))).toBeLessThan(8);
+  });
+
+  test('Unarchive with an invalid field shows the error and leaves the habit archived', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Meditate', often: 'Daily' });
+    const id = await idOf(page, 'Meditate');
+    await page.goto(`/habits/${id}`);
+    await page.getByRole('button', { name: 'Archive habit', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Start with one habit' })).toBeVisible();
+    await page.goto(`/habits/${id}`);
+    await expect(page.getByRole('button', { name: 'Unarchive habit' })).toBeVisible();
+    await page.getByLabel('Name').fill('');
+    await page.getByRole('button', { name: 'Unarchive habit' }).click();
+    await expect(page.getByLabel('Name')).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1, name: 'Edit habit' })).toBeVisible();
+    const [saved] = await readTable<{ archived: boolean }>(page, 'habit');
+    expect(saved!.archived).toBe(true);
+    await expect(toast(page)).toHaveCount(0);
+  });
+
+  test('laptop toasts are fixed to the viewport, 16 px from the bottom, on the list column @laptop', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await page.goto('/');
+    for (const name of ['One', 'Two', 'Three', 'Four', 'Five', 'Six'])
+      await addHabit(page, { name, often: 'Daily' });
+    await row(page, 'One').click();
+    await page.mouse.wheel(0, 2000);
+    await page.waitForTimeout(500);
+    const box = (await toast(page).locator('.toast').boundingBox())!;
+    expect(500 - (box.y + box.height)).toBeCloseTo(16, 0);
+    expect(box.width).toBeLessThanOrEqual(480);
+    const col = (await page.locator('.col-main').boundingBox())!;
+    expect(box.x).toBeCloseTo(col.x, 0);
+  });
+
   test('laptop All habits follows L1-Habits @laptop', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'laptop layout only');
     await page.goto('/');
@@ -585,6 +644,97 @@ test.describe('All habits, archived and laptop', () => {
     ).toBe('2px');
     await expect(page.locator('aside')).toHaveCount(0);
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('Tick not saved', () => {
+  const failCheckins = async (page: Page) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { failPut?: string | null };
+      for (const m of ['put', 'add'] as const) {
+        const orig = IDBObjectStore.prototype[m];
+        IDBObjectStore.prototype[m] = function (...args: Parameters<typeof orig>) {
+          if (this.name === 'checkin' && w.failPut) throw new DOMException('no', w.failPut);
+          return orig.apply(this, args);
+        };
+      }
+    });
+  };
+  const fail = (page: Page, name: string | null) =>
+    page.evaluate((n) => ((window as unknown as { failPut?: string | null }).failPut = n), name);
+  const FULL = 'This device is out of storage. Free up some space, then tap the box again.';
+  const OTHER = 'That change wasn’t saved on this device. Tap the box to try again.';
+
+  test('a tick that fails shows the error toast, keeps the box empty and clears on the retry', async ({
+    page,
+  }) => {
+    await failCheckins(page);
+    await page.goto('/');
+    await addHabit(page, { name: 'Workout', often: 'Times a week' });
+    await fail(page, 'QuotaExceededError');
+    await row(page, 'Workout').click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Workout wasn’t marked done');
+    await expect(alert).toContainText(FULL);
+    await expect(alert).not.toContainText('done today');
+    await expect(alert.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    await expect(alert.getByRole('button', { name: 'Close' })).toBeVisible();
+    const close = (await alert.getByRole('button', { name: 'Close' }).boundingBox())!;
+    expect(close.width).toBeGreaterThanOrEqual(44);
+    expect(close.height).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole('button', { name: /^Workout, not done today/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expectNoAxeViolations(page);
+
+    // No timeout.
+    await page.waitForTimeout(4600);
+    await expect(alert).toBeVisible();
+
+    // Tapping the box again is the retry: the error goes, and the success toast takes over.
+    await fail(page, null);
+    await row(page, 'Workout').click();
+    await expect(alert).toHaveCount(0);
+    await expect(toast(page)).toContainText('Workout done');
+    expect(await readTable(page, 'checkin')).toHaveLength(1);
+  });
+
+  test('an untick that fails says the habit is still marked done; Close dismisses it', async ({
+    page,
+  }) => {
+    await failCheckins(page);
+    await page.goto('/');
+    await addHabit(page, { name: 'Workout', often: 'Times a week' });
+    await row(page, 'Workout').click();
+    await expect(toast(page)).toContainText('Workout done');
+    await fail(page, 'InvalidStateError');
+    await row(page, 'Workout').click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Workout is still marked done');
+    await expect(alert).toContainText(OTHER);
+    await expect(page.getByRole('button', { name: /^Workout, done today/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await alert.getByRole('button', { name: 'Close' }).click();
+    await expect(alert).toHaveCount(0);
+  });
+
+  test('on a past day the title names the day', async ({ page }) => {
+    await failCheckins(page);
+    await page.clock.setFixedTime(new Date('2026-12-01T10:00:00Z'));
+    await page.goto('/');
+    await addHabit(page, { name: 'Code', often: 'Daily' });
+    await page.clock.setFixedTime(FIXED_NOW);
+    await page.reload();
+    await page
+      .getByRole('group', { name: 'This week' })
+      .getByRole('button', { name: /^Fri 4 December/ })
+      .click();
+    await fail(page, 'InvalidStateError');
+    await row(page, 'Code').click();
+    await expect(page.getByRole('alert')).toContainText('Code wasn’t marked done for Friday');
   });
 });
 
@@ -1064,6 +1214,33 @@ test.describe('Large text', () => {
     expect(tops.slice(0, 4).every((t) => t === tops[0])).toBe(true);
     expect(tops.slice(4).every((t) => t === tops[4])).toBe(true);
     expect(tops[4]).toBeGreaterThan(tops[0]!);
+  });
+
+  test('day toggles are exactly 4 + 3 below 21em at 320 px, at 100% and 200% text', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/habits/new');
+    await page.getByRole('button', { name: 'Set days' }).click();
+    for (const scale of ['100%', '200%']) {
+      await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
+      const tops = await page
+        .getByRole('group', { name: 'Days' })
+        .getByRole('button')
+        .evaluateAll((b) => b.map((x) => Math.round(x.getBoundingClientRect().top)));
+      const lines = [...new Set(tops)];
+      expect(lines, scale).toHaveLength(2);
+      expect(
+        tops.filter((t) => t === lines[0]),
+        scale,
+      ).toHaveLength(4);
+      expect(
+        tops.filter((t) => t === lines[1]),
+        scale,
+      ).toHaveLength(3);
+    }
   });
 
   test('the colour mark and the sync sheet icon sit on the first line of a wrapped text', async ({

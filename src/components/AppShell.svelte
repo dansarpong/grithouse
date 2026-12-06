@@ -51,6 +51,27 @@
   }
 </script>
 
+{#snippet titleRow()}
+  <div class="title-row" class:laptop-only={editor}>
+    <div class="head-left">
+      {#if back}
+        <a class="back-link laptop-only" href={back.to} onclick={goBack}>
+          <Icon name="back" size={20} />{back.label}
+        </a>
+      {/if}
+      {#if label}<span class="label muted">{label}</span>{/if}
+      {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
+      <h1 class="display" class:compact tabindex="-1">{title}</h1>
+    </div>
+    {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
+    {#if status}<span class="status num phone-only">{status}</span>{/if}
+    {#if action}<div class="title-action">{@render action()}</div>{/if}
+    <div class="head-right laptop-only">
+      {#if status}<span class="status num">{status}</span>{/if}<HelpButton />
+    </div>
+  </div>
+{/snippet}
+
 <div class="shell">
   <nav class="sidebar" aria-label="Main">
     <div class="sidebar-brand">GritHouse</div>
@@ -82,26 +103,11 @@
           {#if !editor}<SyncPill />{/if}<HelpButton />
         </div>
       </div>
+      <!-- An editor's title row spans the whole main area; elsewhere it heads the first column. -->
+      {#if editor}{@render titleRow()}{/if}
       <div class="cols" class:single={wide}>
         <div class="col-main">
-          <div class="title-row" class:laptop-only={editor}>
-            <div class="head-left">
-              {#if back}
-                <a class="back-link laptop-only" href={back.to} onclick={goBack}>
-                  <Icon name="back" size={20} />{back.label}
-                </a>
-              {/if}
-              {#if label}<span class="label muted">{label}</span>{/if}
-              {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
-              <h1 class="display" class:compact tabindex="-1">{title}</h1>
-            </div>
-            {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
-            {#if status}<span class="status num phone-only">{status}</span>{/if}
-            {#if action}<div class="title-action">{@render action()}</div>{/if}
-            <div class="head-right laptop-only">
-              {#if status}<span class="status num">{status}</span>{/if}<HelpButton />
-            </div>
-          </div>
+          {#if !editor}{@render titleRow()}{/if}
           {@render children?.()}
         </div>
         {#if aside}

@@ -12,7 +12,7 @@
   } from '../core';
   import { shortDate } from '../lib/dates';
   import { archivedAt, colourOf, HABIT_COLOURS, HABIT_ICONS, iconOf } from '../lib/habit-look';
-  import { habits } from '../lib/habits.svelte';
+  import { failureKind, habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
 
@@ -93,15 +93,6 @@
     };
   }
 
-  /** Storage full is named; any other local failure just says it failed. */
-  function failureOf(e: unknown): 'full' | 'other' {
-    const inner = (e as { inner?: { name?: string } } | null)?.inner;
-    return (e as Error | null)?.name === 'QuotaExceededError' ||
-      inner?.name === 'QuotaExceededError'
-      ? 'full'
-      : 'other';
-  }
-
   /** The week's count for the toast after a habit comes back. */
   function weekLine(id: string): string {
     const p = weeklyProgress(
@@ -132,7 +123,7 @@
       router.go('/');
     } catch (e) {
       // Nothing was saved and the form keeps every value: Save is the retry.
-      saveError = failureOf(e);
+      saveError = failureKind(e);
     } finally {
       saving = false;
     }
@@ -151,7 +142,7 @@
       });
       router.go('/');
     } catch (e) {
-      archiveError = failureOf(e);
+      archiveError = failureKind(e);
     } finally {
       saving = false;
     }
@@ -185,7 +176,7 @@
       }}
     >
       {#if archived}
-        <div class="banner">
+        <div class="banner plain">
           <Icon name="calendar" />
           <span>
             Archived{archivedDate ? ` on ${shortDate(archivedDate)}` : ''}. It’s off Today; its
@@ -317,7 +308,7 @@
       </div>
       <div class="editor-actions">
         {#if saveError}
-          <div class="banner fail-banner" role="alert">
+          <div class="banner plain fail-banner" role="alert">
             <Icon name="alert" />
             <span>
               {#if saveError === 'full'}
@@ -334,7 +325,7 @@
         </button>
         {#if editingId && !archived}
           {#if archiveError}
-            <div class="banner fail-banner" role="alert">
+            <div class="banner plain fail-banner" role="alert">
               <Icon name="alert" />
               <span>
                 {#if archiveError === 'full'}

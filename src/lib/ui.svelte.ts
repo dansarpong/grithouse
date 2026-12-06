@@ -6,6 +6,8 @@ export interface Toast {
   line: string;
   /** Present when the action can be taken back: the toast then offers Undo. */
   undo?: () => void;
+  /** A failure: alert icon and a close button, no Undo, no timeout. */
+  error?: boolean;
 }
 
 /** How long a toast holds before it goes (components.md, Tick toast). */
@@ -34,6 +36,12 @@ class Ui {
     clearTimeout(this.toastTimer);
     this.toast = { id: ++this.toastSeq, title, line, undo };
     this.toastTimer = setTimeout(() => this.dismissToast(), TOAST_HOLD_MS);
+  }
+
+  /** The error toast (P1-TickFailed): replaces any toast and stays until closed or replaced. */
+  showError(title: string, line: string): void {
+    clearTimeout(this.toastTimer);
+    this.toast = { id: ++this.toastSeq, title, line, error: true };
   }
 
   dismissToast(): void {

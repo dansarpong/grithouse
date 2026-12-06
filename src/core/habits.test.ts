@@ -159,8 +159,7 @@ describe('local date and timezone', () => {
     expect(localDateOf(new Date('2026-11-01T03:30:00Z'))).toBe('2026-10-31');
   });
 
-  it('keeps a stored check-in on its date whatever timezone the device moves to', () => {
-    env.TZ = 'Europe/London';
+  it('reads a check-in by its stored date, not by the timezone the device has now', () => {
     const events = [ev('2026-12-03', 'add', 'a')];
     env.TZ = 'Pacific/Auckland';
     expect(dayState(events, 'h1', '2026-12-03')).toBe('done');

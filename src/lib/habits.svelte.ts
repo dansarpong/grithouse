@@ -29,6 +29,16 @@ const dateNow = () => localDateOf(new Date());
  * A tap changes what the screen shows at once (from `pending`) and the write follows, so the UI
  * never waits on the database.
  */
+/** Why a tick didn't save: storage full is named, anything else just failed. */
+export type SetDoneResult = { ok: true } | { ok: false; kind: 'full' | 'other' };
+
+export function failureKind(e: unknown): 'full' | 'other' {
+  const inner = (e as { inner?: { name?: string } } | null)?.inner;
+  return (e as Error | null)?.name === 'QuotaExceededError' || inner?.name === 'QuotaExceededError'
+    ? 'full'
+    : 'other';
+}
+
 export class HabitsStore {
   ready = $state(false);
   habits = $state<Habit[]>([]);
@@ -63,7 +73,8 @@ export class HabitsStore {
     const refresh = () => {
       if (document.visibilityState === 'hidden') return;
       this.rollOver();
-      void this.reload();
+      // A failed read keeps what is on screen; the next visit tries again.
+      this.reload().catch(() => {});
     };
     document.addEventListener('visibilitychange', refresh);
     const timer = setInterval(() => this.rollOver(), 30_000);
@@ -125,39 +136,46 @@ export class HabitsStore {
     return dayState(this.checkins, habitId, date);
   }
 
-  toggle(habitId: string, date: LocalDate): void {
-    this.setDone(habitId, date, this.stateOf(habitId, date) !== 'done');
+  toggle(habitId: string, date: LocalDate): Promise<SetDoneResult> {
+    return this.setDone(habitId, date, this.stateOf(habitId, date) !== 'done');
   }
 
   /** Put a day in a state. Days outside the logging window are refused, never queued. */
-  setDone(habitId: string, date: LocalDate, done: boolean): void {
-    if (!this.db || !this.ctx || !canLogOn(date, this.today)) return;
+  async setDone(habitId: string, date: LocalDate, done: boolean): Promise<SetDoneResult> {
+    if (!this.db || !this.ctx || !canLogOn(date, this.today)) return { ok: true };
     const key = `${habitId}|${date}`;
     const n = ++this.seq;
     const today = this.today;
     this.pending.set(key, { done, n });
-    void this.enqueue(async (db, ctx) => {
+    const outcome = await this.enqueue(async (db, ctx): Promise<SetDoneResult> => {
       try {
         let written: Checkin | null = null;
+        let failed: SetDoneResult | null = null;
         try {
           written = await setCheckin(db, ctx, habitId, date, done, today);
-        } catch {
-          // Fall through: the box goes back to what is stored.
+        } catch (e) {
+          // The box goes back to what is stored.
+          failed = { ok: false, kind: failureKind(e) };
         }
+        if (this.db !== db) return failed ?? { ok: true };
         if (written) this.checkins.push(written);
         else {
           // Refused, or another tab already wrote that state: show what is stored.
           const stored = await loadDayCheckins(db, habitId, date);
+          if (this.db !== db) return failed ?? { ok: true };
           this.checkins = [
             ...this.checkins.filter((c) => c.habit_id !== habitId || c.local_date !== date),
             ...stored,
           ];
         }
         this.gen++;
+        return failed ?? { ok: true };
       } finally {
         if (this.pending.get(key)?.n === n) this.pending.delete(key);
       }
     });
+    // Skipped because the store closed or the account changed: nothing was written, nothing to say.
+    return outcome ?? { ok: true };
   }
 
   habit(id: string): Habit | undefined {
@@ -171,6 +189,7 @@ export class HabitsStore {
   async create(input: HabitInput): Promise<void> {
     await this.enqueue(async (db, ctx) => {
       const { habit, schedule } = await createHabit(db, ctx, input, this.today);
+      if (this.db !== db) return;
       this.habits = [...this.habits, habit];
       this.schedules = [...this.schedules, schedule];
       this.gen++;
@@ -180,7 +199,7 @@ export class HabitsStore {
   async update(id: string, input: HabitInput): Promise<void> {
     await this.enqueue(async (db, ctx) => {
       const res = await updateHabit(db, ctx, id, input, this.today);
-      if (!res) return;
+      if (!res || this.db !== db) return;
       this.habits = this.habits.map((h) => (h.id === id ? res.habit : h));
       if (res.schedule) this.schedules = [...this.schedules, res.schedule];
       this.gen++;
@@ -191,6 +210,7 @@ export class HabitsStore {
     return (
       (await this.enqueue(async (db, ctx) => {
         const habit = await setArchived(db, ctx, id, archived);
+        if (this.db !== db) return habit;
         if (habit) this.habits = this.habits.map((h) => (h.id === id ? habit : h));
         this.gen++;
         return habit;

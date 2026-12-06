@@ -103,7 +103,8 @@ html {
   font-family: var(--gh-font);
   background: var(--gh-paper);
   color: var(--gh-ink);
-  scroll-padding-bottom: calc(var(--gh-nav-h) + 16px); /* WCAG 2.4.11: nav never hides focus */
+  /* WCAG 2.4.11: neither the nav nor a showing toast hides focus */
+  scroll-padding-bottom: calc(var(--gh-nav-h) + 16px + var(--gh-toast-h, 0px));
 }
 .num,
 [data-num] {

@@ -1,8 +1,18 @@
-import migration from '../../supabase/migrations/20261206000000_init_schema.sql?raw';
 import { describe, expect, it } from 'vitest';
 import type { MutableEnvelope } from './envelope';
 import { MERGE_SPECS, mergeRecord, newestStamp, type MergeSpec } from './merge';
 import { TABLE_KINDS, type MutableTableName } from './types';
+
+// Later migrations replace a trigger (drop, create): the last one in file order wins.
+const migrations = import.meta.glob('../../supabase/migrations/*.sql', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+const migration = Object.keys(migrations)
+  .sort()
+  .map((k) => migrations[k])
+  .join('\n');
 
 const stamp = (ms: number, node = 'a') => `${ms.toString(16).padStart(12, '0')}-0000-${node}`;
 
@@ -205,10 +215,15 @@ describe('MERGE_SPECS against the database trigger', () => {
   });
 
   it.each(mutable)('%s merges with the trigger’s arguments', (table) => {
-    const m = new RegExp(
-      `create trigger ${table}_merge before update on public\\.${table}\\s+for each row execute function private\\.merge_mutable\\(([^)]*)\\)`,
-    ).exec(sql);
-    expect(m, `trigger for ${table}`).not.toBeNull();
+    const m = [
+      ...sql.matchAll(
+        new RegExp(
+          `create trigger ${table}_merge before update on public\\.${table}\\s+for each row execute function private\\.merge_mutable\\(([^)]*)\\)`,
+          'g',
+        ),
+      ),
+    ].at(-1);
+    expect(m, `trigger for ${table}`).toBeDefined();
     const args = [...(m![1] ?? '').matchAll(/'([^']*)'/g)].map((x) => x[1]!);
     const maps = (args[0] ?? '').split(',').filter(Boolean);
     const groups = (args[1] ?? '')

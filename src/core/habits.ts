@@ -109,7 +109,7 @@ export function isDue(versions: readonly ScheduleVersion[], date: LocalDate): bo
 
 export type DayState = 'done' | 'not_done';
 
-type CheckinEvent = Pick<
+export type CheckinEvent = Pick<
   Checkin,
   'id' | 'habit_id' | 'local_date' | 'action' | 'created_hlc' | 'deleted_at'
 >;

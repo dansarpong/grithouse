@@ -214,7 +214,7 @@
         {weekdayName(day)} is judged by the schedule you had on {weekdayName(day)}. You can log it
         until {dayWithMonth(lastLoggableDay(day))}.
       {:else}
-        Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets.
+        Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets.
       {/if}
     </span>
   {/if}

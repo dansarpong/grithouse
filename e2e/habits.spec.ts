@@ -937,7 +937,7 @@ test.describe('Logging window', () => {
     expect(c!.local_date).toBe('2026-11-30');
     await page.getByRole('button', { name: 'Back to today' }).click();
     await expect(
-      page.getByText('Missed a day? Tap it in the week strip to log it, up to 7 days back.', {
+      page.getByText('Missed a day? Tap it in the week strip to log it: any of the last 7 days.', {
         exact: false,
       }),
     ).toBeVisible();

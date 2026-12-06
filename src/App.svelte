@@ -7,12 +7,15 @@
   import HelpSheet from './components/HelpSheet.svelte';
   import SyncSheet from './components/SyncSheet.svelte';
   import { ui } from './lib/ui.svelte';
+  import { habits } from './lib/habits.svelte';
+  import { shortDate, fromLocalDate } from './lib/dates';
   import type { HelpScreen } from './lib/help';
   import { OTHER_BROWSER } from './lib/magic-link';
   import { isPendingFresh, readPendingSentAt } from './lib/pending-email';
   import { pageTitle, routeName, type ScreenName } from './lib/titles';
   import CheckEmail from './routes/CheckEmail.svelte';
   import Goals from './routes/Goals.svelte';
+  import HabitEditor from './routes/HabitEditor.svelte';
   import Results from './routes/Results.svelte';
   import Settings from './routes/Settings.svelte';
   import SignIn from './routes/SignIn.svelte';
@@ -69,7 +72,14 @@
   });
 
   // The screen name is the page title's and the help title's.
+  const pastDay = $derived(
+    auth.status === 'signed-in' &&
+      router.route === '/' &&
+      habits.ready &&
+      habits.selected !== habits.today,
+  );
   const name = $derived.by((): ScreenName => {
+    if (pastDay) return shortDate(fromLocalDate(habits.selected));
     if (auth.status === 'signed-in') return routeName(router.route);
     return checkEmailFor ? 'Check your email' : 'Sign in';
   });
@@ -80,7 +90,13 @@
   const help = $derived.by((): { screen: HelpScreen; title: string } => {
     const title = name;
     if (auth.status !== 'signed-in') return { screen: 'signin', title };
-    return { screen: router.route === '/settings' ? 'settings' : 'other', title };
+    const route = router.route;
+    if (route === '/settings') return { screen: 'settings', title };
+    if (route === '/habits/new' || router.habitId) return { screen: 'habit-editor', title };
+    if (route !== '/') return { screen: 'other', title };
+    if (pastDay) return { screen: 'past-day', title };
+    const noHabits = habits.ready && !habits.habits.some((h) => !h.archived);
+    return { screen: noHabits ? 'today-empty' : 'today', title };
   });
 
   onMount(() => {
@@ -94,17 +110,24 @@
   });
 
   // Local data opens as soon as we know whose it is, signed in on the network or not.
-  let db: GritDb | null = null;
   const userId = $derived(auth.identity?.id);
   $effect(() => {
     const id = userId;
     if (!id) return;
-    db = createDb(dbNameFor(id));
+    const db: GritDb = createDb(dbNameFor(id));
     const stop = status.start(db);
+    let stopHabits = () => {};
+    let closed = false;
+    void habits.open(db, id).then((s) => {
+      if (closed) s();
+      else stopHabits = s;
+    });
     return () => {
+      closed = true;
+      stopHabits();
+      habits.close();
       stop();
-      db?.close();
-      db = null;
+      db.close();
     };
   });
 </script>
@@ -116,6 +139,10 @@
     <Results />
   {:else if router.route === '/settings'}
     <Settings />
+  {:else if router.route === '/habits/new' || router.habitId}
+    {#if habits.ready}
+      {#key router.route}<HabitEditor />{/key}
+    {/if}
   {:else}
     <Today />
   {/if}

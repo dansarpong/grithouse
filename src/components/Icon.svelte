@@ -16,7 +16,17 @@
     | 'shield'
     | 'calendar'
     | 'alert'
-    | 'close';
+    | 'close'
+    | 'tick'
+    | 'minus'
+    | 'flag'
+    | 'book'
+    | 'pen'
+    | 'target'
+    | 'sun'
+    | 'moon'
+    | 'repeat'
+    | 'star';
 
   const PATHS: Record<IconName, string[]> = {
     phone: ['M7 3h10v18H7z', 'M11 18h2'],
@@ -39,6 +49,30 @@
     alert: ['M12 7v6M12 16.5v.5'],
     calendar: ['M4 6h16v15H4z', 'M4 10h16M8 3v4M16 3v4'],
     close: ['M6 6l12 12M18 6L6 18'],
+    tick: ['M4 12l5 5L20 6'],
+    minus: ['M5 12h14'],
+    flag: ['M5 21V4', 'M5 4h12l-2 4 2 4H5'],
+    book: [
+      'M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z',
+      'M20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z',
+    ],
+    pen: ['M4 20l4-1 11-11-3-3L5 16z', 'M14 6l3 3'],
+    target: ['M12 12h.01'],
+    sun: ['M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5'],
+    moon: ['M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'],
+    repeat: [
+      'M17 2l3 3-3 3',
+      'M4 11V9a4 4 0 0 1 4-4h12',
+      'M7 22l-3-3 3-3',
+      'M20 13v2a4 4 0 0 1-4 4H4',
+    ],
+    star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'],
+  };
+
+  const CIRCLES: Partial<Record<IconName, number[]>> = {
+    alert: [9],
+    target: [8, 4],
+    sun: [4],
   };
 
   let {
@@ -62,7 +96,7 @@
   style="flex-shrink: 0;"
   class={className}
 >
-  {#if name === 'alert'}<circle cx="12" cy="12" r="9"></circle>{/if}
+  {#each CIRCLES[name] ?? [] as r (r)}<circle cx="12" cy="12" {r}></circle>{/each}
   {#each PATHS[name] as d (d)}
     <path {d}></path>
   {/each}

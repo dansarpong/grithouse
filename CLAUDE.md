@@ -34,7 +34,7 @@ Mobile-first, local-first habit + goal tracker. The spec is `docs/plan.pdf` (mil
 
 - `pnpm dev` · `pnpm build` · `pnpm preview` (port 4173)
 - `pnpm lint` (ESLint + Prettier) · `pnpm format` · `pnpm typecheck` · `pnpm test` (Vitest)
-- `pnpm test:e2e` (Playwright + axe) · `pnpm test:e2e:auth` (adds the real-mail tests, needs `supabase start`). e2e serves two builds: code UI off (:4173, `phone`/`laptop` projects) and `VITE_EMAIL_CODE=1` (:4174, `phone-code`, files `e2e/email-code*.spec.ts`)
+- `pnpm test:e2e` (Playwright + axe) · `pnpm test:e2e:auth` (adds the real-mail tests, needs `supabase start`). e2e serves two builds: code UI off (:4173, `phone`/`laptop` projects; `laptop` runs only specs with `@laptop` in the title) and `VITE_EMAIL_CODE=1` (:4174, `phone-code`, files `e2e/email-code*.spec.ts`)
 - `pnpm build && pnpm budget` (size budgets) · `pnpm lhci` (Lighthouse CI warm and cold, set `CHROME_PATH`)
 - `supabase start` / `supabase stop` (Docker) · `pnpm db:test` (pgTAP tests)
 - Never print Supabase keys: read them from `supabase status -o env` inline into env vars.
@@ -59,3 +59,5 @@ Mobile-first, local-first habit + goal tracker. The spec is `docs/plan.pdf` (mil
 - Text sizes are rem so everything scales with the user's font size; the bottom nav grows a column to fit a word at 200% rather than breaking it.
 - `public/_headers` (CSP, HSTS) is applied to `vite preview` too, so e2e and Lighthouse run under it. New origins the app talks to must be added there.
 - `docs/design-requests.md` is skip-worktree: edit it locally, never stage it.
+- Habits (M2): a check-in's `local_date` is the device's local date when it was made, or the day picked in the week strip (`localDateOf`); a day's state is the latest add/remove by `created_hlc` (`dayState`). Editing a habit's schedule appends a `habit_schedule` row effective today (`updateHabit`); `scheduleInForce` judges each past day by the rule then, and a habit isn't due before its first version. Schedule, check-in and delete go through `src/db/habits.ts`; `src/lib/habits.svelte.ts` holds the in-memory view and shows a tap at once (`pending`) before the write lands. Goal fields, the tick toast and the unlinked chip are left out until goals ship.
+- `isMobile`-style layout tests that must also run on laptop carry `@laptop` in the title; untagged specs run on the phone project only.

@@ -15,6 +15,9 @@ async function fontSizes(page: Page, selectors: Record<string, string>) {
 
 async function expectGrowsAt200(page: Page, path: string, selectors: Record<string, string>) {
   await page.goto(path);
+  // Today fills in once the local data has loaded.
+  for (const selector of Object.values(selectors))
+    await page.locator(selector).first().waitFor({ state: 'attached' });
   const base = await fontSizes(page, selectors);
   await page.addStyleTag({ content: 'html { font-size: 200%; }' });
   const doubled = await fontSizes(page, selectors);

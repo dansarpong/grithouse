@@ -85,6 +85,7 @@ test.describe('signed out', () => {
     await page.goto('/#error=access_denied&error_code=otp_expired&error_description=expired');
     await expect(heading).toBeVisible();
     await page.getByRole('button', { name: 'Send it again' }).click();
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toBeVisible();
     await expect(heading).toBeVisible();
     await page.goto('/?error=access_denied&error_code=otp_expired');
     await expect(heading).toBeVisible();

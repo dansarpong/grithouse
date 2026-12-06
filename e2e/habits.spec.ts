@@ -531,6 +531,63 @@ test.describe('Today actions and All habits', () => {
   });
 });
 
+test.describe('All habits, archived and laptop', () => {
+  test('when every habit is archived, Today keeps its first-run content and links to All habits', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: /All habits/ })).toHaveCount(0);
+    await addHabit(page, { name: 'Meditate', often: 'Daily' });
+    await page.goto(`/habits/${await idOf(page, 'Meditate')}`);
+    await page.getByRole('button', { name: 'Archive habit', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Start with one habit you already half-do.' }),
+    ).toBeVisible();
+    const link = page.getByRole('link', { name: 'All habits · 1 archived' });
+    await expect(link).toBeVisible();
+    const [l, add] = await Promise.all([
+      link.boundingBox(),
+      page.getByRole('link', { name: 'Add a habit' }).boundingBox(),
+    ]);
+    expect(l!.y).toBeGreaterThan(add!.y + add!.height - 1);
+    await link.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible();
+    await expect(page.locator('.habit-link')).toHaveCount(1);
+    await expect(page.locator('.habit-link')).toContainText('Archived');
+  });
+
+  test('laptop All habits follows L1-Habits @laptop', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    await page.goto('/');
+    await addHabit(page, { name: 'Stretch', often: 'Daily' });
+    await page.goto('/habits');
+    const side = page.getByRole('navigation', { name: 'Main' });
+    await expect(side.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.back-link')).toHaveText('Today');
+    const h1 = page.getByRole('heading', { level: 1, name: 'Habits' });
+    expect(await h1.evaluate((el) => getComputedStyle(el).fontSize)).toBe('56px');
+    const add = page.getByRole('link', { name: 'Add a habit' });
+    const help = page.getByRole('button', { name: 'Help' }).filter({ visible: true });
+    const [a, hb, hp, list, row] = await Promise.all([
+      add.boundingBox(),
+      h1.boundingBox(),
+      help.boundingBox(),
+      page.locator('.habits-body').boundingBox(),
+      page.locator('.habit-link').boundingBox(),
+    ]);
+    expect(a!.x).toBeGreaterThan(hb!.x + hb!.width);
+    expect(hp!.x).toBeGreaterThan(a!.x);
+    expect(a!.width).toBe(44);
+    expect(list!.width).toBeLessThanOrEqual(720);
+    expect(row!.width).toBeLessThanOrEqual(720);
+    expect(
+      await page.locator('.title-row').evaluate((el) => getComputedStyle(el).borderBottomWidth),
+    ).toBe('2px');
+    await expect(page.locator('aside')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+});
+
 test.describe('Tick toast', () => {
   test('says what moved, with Undo that appends a remove @laptop', async ({ page, isMobile }) => {
     await page.goto('/');
@@ -738,28 +795,127 @@ test.describe('Editor validation', () => {
     await expect(page.getByLabel('When will you do it?')).toHaveAttribute('maxlength', '200');
   });
 
-  test('a save that fails leaves the form usable, and the next try goes through', async ({
+  test('a failed save shows a banner above Save, keeps the form and retries on the next tap', async ({
     page,
   }) => {
     await page.addInitScript(() => {
       const put = IDBObjectStore.prototype.put;
       IDBObjectStore.prototype.put = function (...args) {
-        if (this.name === 'habit' && (window as unknown as { failPut?: boolean }).failPut)
-          throw new DOMException('disk full', 'QuotaExceededError');
+        const w = window as unknown as { failPut?: string };
+        if (this.name === 'habit' && w.failPut) throw new DOMException('no', w.failPut);
         return put.apply(this, args);
       };
     });
+    const fail = (name: string | null) =>
+      page.evaluate((n) => ((window as unknown as { failPut?: string | null }).failPut = n), name);
     await page.goto('/habits/new');
     await page.getByLabel('Name').fill('Walk');
-    await page.evaluate(() => ((window as unknown as { failPut?: boolean }).failPut = true));
+    await page.getByLabel('When will you do it?').fill('After lunch');
+    await fail('QuotaExceededError');
     await page.getByRole('button', { name: 'Save habit' }).click();
-    await page.waitForTimeout(500);
-    await expect(page.getByRole('heading', { level: 1, name: 'New habit' })).toBeVisible();
+    const banner = page.getByRole('alert');
+    await expect(banner).toHaveText(
+      'This habit wasn’t saved: this device is out of storage. Free up some space, then tap Save again.',
+    );
+    await expect(banner.getByRole('button')).toHaveCount(0);
+    const [b, save] = await Promise.all([
+      banner.boundingBox(),
+      page.getByRole('button', { name: 'Save habit' }).boundingBox(),
+    ]);
+    expect(b!.y + b!.height).toBeLessThanOrEqual(save!.y + 1);
+    await expect(page.getByLabel('Name')).toHaveValue('Walk');
+    await expect(page.getByLabel('When will you do it?')).toHaveValue('After lunch');
     expect(await readTable(page, 'habit')).toHaveLength(0);
-    await page.evaluate(() => ((window as unknown as { failPut?: boolean }).failPut = false));
+    await expectNoAxeViolations(page);
+
+    await fail('InvalidStateError');
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(banner).toHaveText(
+      'This habit couldn’t be saved on this device. Tap Save to try again.',
+    );
+    await page.getByLabel('Name').fill('Walk far');
+    await expect(banner).toHaveCount(0);
+
+    await fail(null);
     await page.getByRole('button', { name: 'Save habit' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     expect(await readTable(page, 'habit')).toHaveLength(1);
+  });
+
+  test('a failed archive shows a banner above Archive habit and can be retried', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Walk', often: 'Daily' });
+    await page.goto(`/habits/${await idOf(page, 'Walk')}`);
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      const w = window as unknown as { failPut?: string | null };
+      w.failPut = 'QuotaExceededError';
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'habit' && w.failPut) throw new DOMException('no', w.failPut);
+        return put.apply(this, args);
+      };
+    });
+    await page.getByRole('button', { name: 'Archive habit', exact: true }).click();
+    const banner = page.getByRole('alert');
+    await expect(banner).toHaveText(
+      'This habit wasn’t archived: this device is out of storage. Free up some space, then try again.',
+    );
+    const [b, btn] = await Promise.all([
+      banner.boundingBox(),
+      page.getByRole('button', { name: 'Archive habit', exact: true }).boundingBox(),
+    ]);
+    expect(b!.y + b!.height).toBeLessThanOrEqual(btn!.y + 1);
+    await page.evaluate(() => {
+      (window as unknown as { failPut?: string | null }).failPut = 'InvalidStateError';
+    });
+    await page.getByRole('button', { name: 'Archive habit', exact: true }).click();
+    await expect(banner).toHaveText(
+      'This habit couldn’t be archived on this device. Tap Archive habit to try again.',
+    );
+    await page.evaluate(() => {
+      (window as unknown as { failPut?: string | null }).failPut = null;
+    });
+    await page.getByRole('button', { name: 'Archive habit', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect(toast(page)).toContainText('Walk archived');
+  });
+
+  test('when local data cannot open, a full-screen state offers Try again and keeps Help', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const open = indexedDB.open.bind(indexedDB);
+      if (sessionStorage.getItem('opened-once')) return;
+      sessionStorage.setItem('opened-once', '1');
+      indexedDB.open = (name: string, version?: number) => {
+        if (name.startsWith('grithouse-')) throw new DOMException('blocked', 'SecurityError');
+        return open(name, version);
+      };
+    });
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'GritHouse can’t open your data in this browser.',
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Nothing has been deleted. This happens in a private window, when the device is out of storage, when the browser blocks site data, or while GritHouse is updating in another tab.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Still stuck? Close other GritHouse tabs and windows, then try again.'),
+    ).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Help' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   });
 });
 
@@ -781,7 +937,7 @@ test.describe('Logging window', () => {
     expect(c!.local_date).toBe('2026-11-30');
     await page.getByRole('button', { name: 'Back to today' }).click();
     await expect(
-      page.getByText('Missed a day? Tap it in the week strip to log it, up to 6 days back.', {
+      page.getByText('Missed a day? Tap it in the week strip to log it, up to 7 days back.', {
         exact: false,
       }),
     ).toBeVisible();
@@ -887,6 +1043,27 @@ test.describe('Large text', () => {
         await expectNoHorizontalOverflow(page, `${width} px ${scale}`);
       }
     }
+  });
+
+  test('day toggles sit seven across when the row is 21em wide, otherwise four then three', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    const rows = async () =>
+      page
+        .getByRole('group', { name: 'Days' })
+        .getByRole('button')
+        .evaluateAll((b) => b.map((x) => Math.round(x.getBoundingClientRect().top)));
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto('/habits/new');
+    await page.getByRole('button', { name: 'Set days' }).click();
+    expect(new Set(await rows()).size).toBe(1);
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    const tops = await rows();
+    expect(tops.slice(0, 4).every((t) => t === tops[0])).toBe(true);
+    expect(tops.slice(4).every((t) => t === tops[4])).toBe(true);
+    expect(tops[4]).toBeGreaterThan(tops[0]!);
   });
 
   test('the colour mark and the sync sheet icon sit on the first line of a wrapped text', async ({

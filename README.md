@@ -27,7 +27,7 @@ pnpm dev                            # http://localhost:5173
 supabase stop                       # when you're done
 ```
 
-Sign-in sends one email with a magic link (PKCE flow, works in the browser that asked) and a 6-digit code (works on any device); locally it lands in Mailpit. Sign-ups are off, even locally: the e2e setup creates its test account with the admin API, and `supabase/config.jsonc` mirrors production. To sign in by hand locally, create a user first (Studio, or `POST /auth/v1/admin/users` with the service key).
+Sign-in sends one email with a magic link (PKCE flow, works only in the browser that asked); locally it lands in Mailpit, with a 6-digit code as well. The code UI on Check your email is built but off: production emails carry only the link until custom SMTP exists (see below). Build with `VITE_EMAIL_CODE=1` to turn it on. Sign-ups are off, even locally: the e2e setup creates its test account with the admin API, and `supabase/config.jsonc` mirrors production. To sign in by hand locally, create a user first (Studio, or `POST /auth/v1/admin/users` with the service key).
 
 ## Test
 
@@ -35,7 +35,7 @@ Sign-in sends one email with a magic link (PKCE flow, works in the browser that 
 pnpm lint            # ESLint + Prettier check
 pnpm typecheck       # svelte-check + tsc for config and e2e
 pnpm test            # Vitest: core and local schema
-pnpm test:e2e        # Playwright (builds and serves the app, under the same CSP as production)
+pnpm test:e2e        # Playwright (builds and serves the app twice, under the production CSP: code UI off on :4173, on with VITE_EMAIL_CODE=1 on :4174)
 pnpm test:e2e:auth   # the same plus real link and code sign-in; needs `supabase start`, reads the local keys itself
 pnpm db:test         # pgTAP tests against the local stack
 pnpm build && pnpm budget   # bundle budget (gzip): JS <= 150 KB, first load <= 350 KB; counts lazy chunks and sw.js
@@ -46,7 +46,7 @@ First time: `pnpm exec playwright install chromium`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pull requests (not for `.claude/`, `design/` or `docs/` changes): a `check` job (lint, typecheck, unit tests, build, budget), then an `integration` job against a local Supabase: pgTAP tests, e2e with axe (`pnpm test:e2e:auth`), then Lighthouse CI for a warm visit (3 runs) and a cold first visit (1 run, nothing has registered the service worker; pessimistic assertions): Performance 90+, Accessibility 100, Best Practices 95+. It uses the runner's Chrome. Playwright runs 2 workers in CI. Reports upload only on failure. Every action is pinned to a commit SHA.
+`.github/workflows/ci.yml` runs on pull requests (not for `.claude/`, `design/` or `docs/` changes): a `check` job (lint, typecheck, unit tests, build, budget), then an `integration` job against a local Supabase (started in the background while dependencies install): pgTAP tests, e2e with axe (`pnpm test:e2e:auth`), then Lighthouse CI for a warm visit (2 runs) and a cold first visit (1 run, nothing has registered the service worker; pessimistic assertions): Performance 90+, Accessibility 100, Best Practices 95+. It uses the runner's Chrome. Playwright runs 2 workers in CI. Reports upload only on failure. Every action is pinned to a commit SHA.
 
 ## Deploy
 
@@ -62,7 +62,7 @@ Migrations don't carry Auth settings. Set these in the dashboard, matching `supa
 - Confirm email is on.
 - Site URL is `https://grithouse.dansarpong.com`. The production redirect allow-list is `https://grithouse.dansarpong.com` only, with no localhost.
 - Magic-link and code lifetime is 15 minutes (900 seconds); the email rate limit is the 60 second default.
-- Authentication > Emails > Magic link: paste the subject (`GritHouse sign-in code: {{ .Token }}`) and the body from `supabase/templates/magic_link.html`. It must carry both `{{ .ConfirmationURL }}` and `{{ .Token }}`; the CLI applies the template only to the local stack.
+- Authentication > Emails > Magic link: the hosted template can only be edited once custom SMTP is set up; on Supabase's built-in sender (free tier) the email stays the default and carries the link only, which is why the code UI is off (`VITE_EMAIL_CODE` unset). With custom SMTP, paste the subject (`GritHouse sign-in code: {{ .Token }}`) and the body from `supabase/templates/magic_link.html` (it must carry both `{{ .ConfirmationURL }}` and `{{ .Token }}`; the CLI applies it only to the local stack), then build with `VITE_EMAIL_CODE=1`. The hosted email code is 8 digits today (`mailer_otp_length`), while the UI and `config.jsonc` expect 6: align the length (and `codeDigits`) before turning the code UI on.
 - Secure password change is on.
 - The owner account is created once by the lead (Authentication > Users > Add user, auto-confirmed). No one else can sign in.
 - `pg_cron` runs `purge_tombstones()` daily; the migration enables the extension.

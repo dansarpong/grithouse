@@ -1,0 +1,21 @@
+module.exports = {
+  foundations: { 0: 'Foundations · tokens, components, states' },
+  phase1: {
+    0: 'M1 · Sign in, empty start',
+    1: 'M2–M5 · Today and check-ins',
+    2: 'M2, M4 · Habits and goals',
+    3: 'M5–M6 · Game, results, settings',
+    4: 'Laptop · same app, wider',
+  },
+  phase2: {
+    0: 'M7–M10 · Today grows: tasks, areas, freezes',
+    1: 'M8 · Journal',
+    2: 'M9, M11–M13 · Reminders, more types, quests, lists',
+    3: 'M14 · Look and customisation',
+    4: 'Game set to Full · laptop in dark',
+  },
+  phase3: {
+    0: 'Sign-up and onboarding (under 2 minutes)',
+    1: 'Privacy, feedback, support, deletion',
+  },
+};

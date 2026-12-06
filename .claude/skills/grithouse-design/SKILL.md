@@ -1,0 +1,45 @@
+---
+name: grithouse-design
+description: GritHouse's design system and screen specs. Use before building or changing any GritHouse UI (screens, components, styles, copy, motion), and when a screen or state has no design yet so you can request one. Covers tokens, components, every Phase 1–3 screen, voice and accessibility rules.
+---
+
+# GritHouse design
+
+The design is decided. Build what is drawn and specified here; don't pick between alternatives or invent new looks. If something you need isn't covered, request it (see the end of this file) and build the rest meanwhile.
+
+**Design canvas** (source of truth, 53 boards on 4 pages): https://claude.ai/artifact/DVdWBVEd7nPGF7gPqbz2dS
+Link to a board: `…/DVdWBVEd7nPGF7gPqbz2dS#artboard-<Board>`, e.g. `#artboard-P1-Today`.
+For exact markup and values, read a board's source with the claude-artifacts `read_file` tool: slug `652cfc3e-4641-4935-b6eb-3307f157a36d`, path `project/<Board>.dc.html`. Colours there are written as `{{c.<token>}}` holes, which map 1:1 to `--gh-<token>` in `tokens.css`.
+
+## Files
+
+- `tokens.css`: every colour, type, space, line, target and motion token, with light/dark and the user-accent overrides. Import it; never hard-code a hex.
+- `reference/components.md`: each component's anatomy, sizes, states, aria and behaviour.
+- `reference/screens.md`: every screen by milestone, with its board, contents, rules and links.
+- `reference/copy.md`: voice rules and the exact strings to use.
+
+## The look in one paragraph
+
+Swiss grid: warm paper ground, black ink text, one signal colour (red #C8290F), square corners everywhere, 2px ink rules for structure and 1px rules between rows. System fonts only. Numbers are big, bold and tabular. Icons are inline 24-px-grid stroke SVGs with square caps (2px stroke). No images, gradients, shadows, emoji or mascots.
+
+## Rules that decide most questions
+
+1. **Goals are the hero.** Every linked habit row shows its goal line (`→ Goal name · 19/48` + 3px bar). An unlinked habit shows the dashed "Not counting towards anything" chip with **Link to goal**. Every tick raises a toast saying what it moved.
+2. **Forgiving.** No streak counters, no resets, no "missed" states in red. Progress reads "3 of 4 this week". Past days are loggable for 7 days via the week strip. Absence is greeted with Welcome back, not a warning.
+3. **Signal colour is scarce.** Use it only for progress moments: the level line, the bar of the row just ticked, a weekly target just hit, a 100% area ring, the selected day's mini bar, XP figures, the Sunday review banner, the level-up screen. Never for errors, misses, destructive actions or plain buttons. At most one or two signal marks per screen.
+4. **State never relies on colour.** Done = ink-filled box + tick + the word "Done". Selected = ink fill + `aria-pressed`. Errors = ink border + icon + words + a fix.
+5. **The game is quiet feedback, set by the user.** Settings › Game is Off, Subtle or Full; **Subtle is the default** and what every screen is drawn in. Subtle = a 3px level line under the Today title, an XP chip in the tick toast, and the level-up screen. Off removes the level line and XP chips; nothing else changes. Full (M14) swaps the line for the level card, shows XP on a row after its tick and puts the week's quest on Today. M5 ships a plain on/off switch (on = Subtle); M14 replaces it with the three options. All three are on the `States` board; Full is also on `P2-TodayFull`. XP is never shown going down.
+6. **Instant.** A tap updates the UI in under 100 ms from local state; sync status is a quiet pill in the top bar, never a spinner or a blocking banner.
+7. **Accessible as drawn.** 44×44 targets for check-ins, icon buttons, nav items and steppers. Real `<button>`, `<a href>`, `<input>`+`<label>`. Every reorder (drag) has up/down buttons. Help sits top-right on every screen. Works at 320 px wide and 200% text. Screen-reader name for a habit: "Exercise, done today, 3 of 4 this week". Reduced motion turns all motion into instant state changes.
+
+## Layout
+
+- **Phone (default, 320–767 px):** top bar (48px, 2px ink rule under it) → content in a single column with 20px gutters and 16px gaps → bottom nav (60px, 2px ink rule above it).
+  - Phase 1 nav: Today · Goals · Results · Settings.
+  - Phase 2 nav: Today · Goals · Tasks · Journal · More, plus an ink **+** (capture) button in the top bar.
+- **Laptop (≥ 1024 px):** left sidebar (220–260px, 2px ink rule on its right edge) + main area (40px padding). Main splits into a list column (3fr) and an aside (2fr) that wraps under the list below about 900px. See `L1-Today`, `L1-Goals` and `L2-Today`.
+- Tablet (768–1023 px) uses the phone layout with a max content width of 640px, centred.
+
+## Requesting a design
+
+When a screen, state or component you need isn't on the canvas or in these files, add a request to `docs/design-requests.md` using the template at the top of that file. The designer watches that file, adds boards to the canvas and updates this skill. Until then, build from the closest existing pattern and mark the spot with a `TODO(design-request #n)` comment.

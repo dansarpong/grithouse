@@ -1,0 +1,110 @@
+# Screens
+
+Every screen, grouped by milestone (M1–M14 from the plan, P3 = Phase 3). Each heading is the board name: open `https://claude.ai/artifact/DVdWBVEd7nPGF7gPqbz2dS#artboard-<Board>`. Phone boards are 390 wide; a board taller than 844 is a scrolling screen.
+
+Sample content on the boards (Workout, Get fit by March 19/48, and so on) is illustrative; real data replaces it. Copy that is not data is final.
+
+---
+
+## Page: Foundations
+
+- **Main**: principles, colour tokens, type scale, space, lines, targets, voice and motion. Mirrors `tokens.css`.
+- **Components**: every component at real size (see `components.md`).
+- **States**: the three Game settings (Off, Subtle default, Full) on the same Today slice; offline; sync notices; errors.
+
+---
+
+## Page: Phase 1 · Core
+
+### M1 · Sign in
+**P1-SignIn**: wordmark top bar; H1 "Habits that move your goals."; email field (hint: "Pasting is fine. Only your email is stored, no name."); Primary "Email me a sign-in link"; "or" divider; Secondary "Use a passkey"; privacy line pinned at the bottom. No password option.
+**P1-CheckEmail**: back to Sign in; mail icon; H1 "Check your email"; the address in bold; field "Or paste the link here" + Primary "Sign in"; text links "Send it again" and "Use a different email". Link lifetime: 15 minutes.
+**P1-TodayEmpty**: Today with no habits: H2 "Start with one habit you already half-do."; a dashed example row (not interactive, `aria-hidden`); Primary "Add a habit" → HabitEditor; Secondary "Set a goal first" → GoalEditor; tip about the "when" cue.
+
+### M2–M5 · Today
+**P1-Today** (interactive; press Play on the board): order from the top:
+1. Top bar (hub name, sync pill, help).
+2. Week strip (today selected).
+3. Date label + H1 "Today" (48) with "N of M done" on the right.
+4. Level line (game on).
+5. Sunday only: signal banner "It's Sunday. Your week is ready to review." → Review (Results).
+6. Mood scale "How's today?".
+7. Section head "Habits · N today" and the habit rows, in the order the user set (default: by "when" time).
+8. Footnote: "Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets."
+9. Bottom nav.
+Ticking runs the toast logic in `components.md`. Habits not scheduled today don't appear. A times-a-week habit is listed every day of its week; any day's tick counts towards the weekly target.
+
+**P1-TodayTick**: the moment after ticking a consistency habit that completes its weekly target: the row's count turns signal, its goal bar is signal, toast "Weekly target hit · Code for an hour → Ship GritHouse · 6/12 wks · +65 XP · Undo".
+**P1-PastDay**: tapping Thursday in the strip: that day is selected; banner "Logging for Thursday 3 Dec · Back to today"; H1 "Thursday" with "3 days ago"; section "Scheduled that day" lists the habits under that day's schedule (schedule in force then, plan sync rule 4); rows show "counted in this week"; footnote with the last date it can be logged. Mood isn't shown in past-day mode.
+**P1-MoodEnergy**: sheet after picking a mood: the saved value as an ink square + word; optional Energy segmented control (Drained, Low, Steady, Good, High); Primary "Done"; privacy line with lock icon.
+**P1-WelcomeBack**: shown once on the first open after 7+ days without a check-in. Label "12 days since your last check-in"; H1 "Welcome back."; "Nothing was reset…"; "Still here" list (top goals with counts, level and XP); Primary "Pick one habit for today" → Today; Secondary "Log days I missed" → past-day mode.
+
+### M2, M4 · Habits and goals
+**P1-HabitEditor**: back; Name; Icon (8 options, ink-filled when selected) and Colour (7 habit colours); How often segmented (Daily / Times a week / Set days) with a stepper for the count or 7 day toggles; "When will you do it?" field with hint; "Counts towards" checklist of goals + "+ New goal"; Primary "Save habit" pinned at the bottom. Editing an existing habit adds a text link "Archive habit" under Save.
+**P1-LinkGoal**: sheet from the unlinked chip: goal checklist with type and count; Primary "Link N goal(s)"; "+ New goal"; "Not now".
+**P1-Goals**: H1 "Goals" + ink + button; segmented filter Active / Achieved / Dropped with counts; goal blocks: name + status tag, meta line (type · end date · area), big count + unit, 4px bar, "Fed by …" or the "No habits feed this yet · Link a habit" prompt.
+**P1-GoalDetail**: back; status tag + area/type; H1 goal name; rule sentence ("Each workout adds 1. Ends …"); big count 72/800 over a 8px bar; three facts: To go, Weeks left, Pace needed; per-week column chart (last 8 weeks, dashed target line, this week in signal); "Fed by" rows; "What moved it" log, latest first, with "logged Fri" for back-dated ticks; Secondary "Edit goal" and "Mark achieved"; text link "Drop this goal".
+**P1-GoalEditor**: Name; How habits count segmented (Total / Consistency) with a two-cell explanation; Target; Starts / Ends; Area segmented; "Habits that feed it" checklist; Primary "Create goal". Note under the type: amount, streak and mixed arrive in Phase 2.
+
+### M5–M6 · Game, results, settings
+**P1-LevelUp**: see Level-up screen in `components.md`.
+**P1-Results**: H1 "Last week" with date range and prev/next week buttons; ink summary block "A goal-consistent week · 3 of 4 linked habits hit their weekly target" + what moved which goal; table Habit / Days / Target (Hit with tick, or "N short" in muted, never red); Mood row of 7 squares (logged = ink with the value, missing = dashed "–") + a one-line note; footer "Reviewed on Sunday · +25 XP" + Export link. The goal-consistent summary is the plan's main metric for the user.
+**P1-Settings**: Game (Game layer switch, Celebrations, Haptics); Your data (Sync status, Export everything as JSON or CSV, Recently deleted, Week starts on); Account (email, Sign out); privacy line + version.
+**P1-Deleted**: Recently deleted list with the days left and Restore buttons; restoring brings back check-ins and links.
+
+### Laptop
+**L1-Today**: sidebar (GritHouse, Today, Goals, Results, Settings, sync pill at the bottom) + main: list column (date, H1, help, week strip at max 520px, habit rows) and aside (Sunday banner, level line, mood, "Goals this week" goal lines).
+**L1-Goals**: master-detail: goal list on the left (selected = ink fill) and the full goal detail on the right.
+
+---
+
+## Page: Phase 2 · Daily use (M7–M14)
+
+Nav becomes Today · Goals · Tasks · Journal · More; the capture + joins the top bar.
+
+### M7–M10 · Today grows
+**P2-Today**: Phase 1 Today plus, in this default order: area rings row after the level line (M10); quantity habits use the stepper (M11); "Tasks due · N" section after habits (M7); freeze prompt when a recent day was missed and a freeze is available (M10); "Edit Today's sections" link at the end (M14).
+**P2-Capture**: drops from the top: textarea (18/600) prefilled with what was typed, chips Today / Tomorrow / High priority / Project…, Primary "Add to inbox". Two taps from anywhere: + then Add.
+**P2-Tasks**: segmented Inbox / Today / Upcoming / Projects; task rows; projects with done/total, bar and parent goal.
+**P2-Project**: parent goal link, H1, done/total + bar, Open and Done sections, "Add task".
+**P2-Area**: big ring + H1 area; one-line definition; contributing habits with this week's count and a bar; last 6 weeks as squares (current = ink).
+**P2-Freeze**: sheet: freezes left; what a freeze does (the day counts as covered for streak goals and the area score; nothing is marked done); Primary "Use 1 freeze"; text link "Log Friday as done instead". When an offline merge spends more freezes than the balance, the latest spends are reversed and a banner says so (States board).
+
+### M8 · Journal
+**P2-Journal**: H1 + new-entry button; lock line "Encrypted on this device before it syncs"; tag filters; entries (date label, title, 2-line excerpt, tags and mood).
+**P2-JournalEntry**: borderless title input with a 2px rule, body textarea (16/1.6), removable tag chips + "+ Tag", "+5 XP for today's entry", Delete. Saves on every pause; the status reads "Saved, encrypted".
+**P2-JournalLock**: first use: set a passphrase twice, warning box "If you forget it, your journal is lost.", required acknowledgement checkbox, Primary "Turn on journal".
+**P2-JournalConflict**: two versions: current (2px ink frame) and the other device's (dashed); Primary "Keep current", Secondary "Use the phone version", text "Keep both as separate entries".
+
+### M9, M11–M13
+**P2-Reminders**: iPhone Home Screen banner; per-habit rows (name, cue, time button, switch); "Sunday review nudge" switch (Sunday 19:00). Reminder text never mentions misses.
+**P2-GoalTypes**: the goal editor with all five types as a radio list (selected = ink fill) and, for Mixed, the weights list ("equal by default", editable %).
+**P2-Achievements**: 2-column grid; earned = 2px ink frame with the date; not yet = dashed with progress bar.
+**P2-Quests**: up to 3 weekly quests built from the user's own habits: title, XP in signal, part bars; completed quest = ink fill.
+**P2-Lists**: Reading / Ideas segmented; Now / Next / Finished; "Add book". Off by default (Appearance › Modules).
+
+### M14 · Look and customisation
+**P2-More**: Progress (Weekly results, Trends, Quests, Achievements), Lists (Reading, Ideas), Settings (Reminders, Today's sections, Appearance and names, Game, data and account).
+**P2-Customize**: reorder rows with grip + up/down buttons + show switch. Default order: Level, Area scores, Mood, Habits, Tasks due, Freezes, Reading (off).
+**P2-Appearance**: Theme (Light / Dark / Match phone, default Match phone); Accent (Red default, Blue, Green, Ink); Spacing (Comfy default, Compact: 8px row padding instead of 12, 12px gaps instead of 16); Game (Off / Subtle default / Full, with the one-line description); Names (hub, week start, section names, level names, mood scale, journal tags); Modules switches.
+**P2-Trends**: 12 weeks / 6 months / Year; column charts for weekly targets hit and check-ins per week (latest in signal); mood weekly-average line.
+**P2-TodayFull**: what Today becomes only when the user sets Game › Full: level card replaces the level line, the active quest card appears under it, XP shows on a row after its tick.
+**L2-Today**: laptop Today with all Phase 2 modules, drawn in dark theme.
+
+---
+
+## Page: Phase 3 · Others join
+
+**P3-SignUp**: H1 "Every habit, counted towards a goal."; email (only field); "I'm 18 or older" checkbox (required); Primary "Email me a sign-in link"; Secondary passkey; Sign in and Privacy notice links.
+Onboarding, 4 steps with a 4-segment progress bar, back chevron and help, never asking for anything twice (WCAG 3.3.7):
+- **P3-Onboard-Name**: hub name field + quick-pick chips.
+- **P3-Onboard-Preset**: radio list Minimal / Builder / Student, each with what it adds.
+- **P3-Onboard-Habits**: the preset's goal (editable) and its 2–3 habits with edit/remove; "+ Add a habit".
+- **P3-Onboard-Theme**: Light / Dark previews + "Match my phone" (default); Primary "Go to Today".
+**P3-Consent**: just-in-time sheet on the first mood tap (journal asks separately on first open): three plain promises, Primary "Yes, keep my mood", Secondary "Not now".
+**P3-Privacy**: consent switches (turning mood off deletes mood history), export, privacy notice, delete account; the 24-month inactivity rule.
+**P3-DeleteAccount**: what goes when (right away / within 35 days), "Export my data first", type DELETE, Primary "Delete my account", text "Keep my account".
+**P3-Feedback**: message, optional reply email, Primary "Send", and exactly what is stored.
+**P3-Support**: "GritHouse is free for everyone."; coffee box with Primary "Buy me a coffee" (opens the external page); links to feedback and privacy; version.
+
+The XP experiment (game on or off at random for new accounts) has no UI: it sets the Game layer default for the account.

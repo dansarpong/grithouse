@@ -1,0 +1,130 @@
+# Components
+
+All drawn at real size on the **Components** board (`#artboard-Components`). Tokens are from `tokens.css`; "ink" means `var(--gh-ink)` and so on.
+
+## Top bar
+- 48px min height, `border-bottom: 2px solid ink`.
+- Left: context label (11px label style), or a 44×44 back chevron followed by the label of the screen it returns to.
+- Right, in this order: sync pill → (Phase 2) capture button → Help button.
+- Help: a 44×44 button holding a 24px circle (2px ink border) with a bold "?". Same place on every screen (WCAG 3.2.6). Opens contextual help for the screen.
+- Capture (Phase 2): 44×44 ink square with a white +, `aria-label="Capture to inbox"`. Opens `P2-Capture`.
+
+## Sync pill
+Icon (14px) + 12px muted text. Never animated beyond the sync icon rotating while syncing (none under reduced motion).
+| State | Icon | Text |
+|---|---|---|
+| Saved locally, not yet synced | phone | Saved on this phone |
+| Syncing | sync | Syncing |
+| Up to date | cloud | Synced |
+| Offline with pending changes | cloud-off | Offline · N waiting |
+Tapping it opens a short sheet explaining the state. Offline is information, not an error.
+
+## Week strip (log past days)
+- 7 equal columns, 2px gap, Monday-first (follows the week-start setting), each a `<button>` ≥ 56px tall.
+- Cell: 10px weekday label, 15px bold date, a 22×3 mini bar (track + fill = share of that day's habits done).
+- Selected day: ink fill, inverse text, signal mini-bar fill, `aria-current="date"` on today.
+- Only today and the 6 days before are shown, so every visible day is loggable. Selecting a past day switches Today into past-day mode (see `P1-PastDay`).
+- aria-label: "Thu 3 December, 1 of 4 done".
+
+## Habit row
+Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row).
+1. **Control** (44×44): check-in box, or the quantity stepper for quantity habits.
+2. **Body**:
+   - Line 1: 8×8 habit-colour square + name (16/600) on the left; on the right "Done" (12/600, only when done) then "N of M this week" (12, muted, tabular).
+   - Line 2: the "when" cue (13, muted), if set.
+   - Line 3: one goal line per linked goal, or the unlinked chip.
+- When the tick completes the weekly target, "4 of 4 this week" turns signal and bold.
+- Screen-reader name on the control: "Workout, done today, 2 of 3 this week".
+
+### Check-in box
+- 44×44, `2px solid ink`, transparent. Done: ink fill + 20px tick in inverse, 3px stroke.
+- Tap toggles. Feedback in under 100 ms: fill + tick draw (`--gh-tick`), 10ms haptic if haptics are on, the goal bar grows (`--gh-bar-grow`), toast appears.
+- Past-day mode: same box; the label says "done on Thursday" instead of "done today".
+
+### Quantity stepper (M11)
+- Phone Today row: 44px-wide column, ink **+** button (40px) on top and "5/8" below. Laptop and detail: horizontal `[−] 5 / 8 [+]`, 44px buttons, 2px ink frame.
+- + adds one unit; long-press + opens a number field. Removing is − (or Undo on the toast).
+
+## Goal line
+- A link to the goal: arrow-right 12px + goal name (12, ink2, truncates) + count right-aligned (12/600 ink, "19/48", "5/12 wks").
+- 3px bar under it: track + fill. Fill is ink, or **signal on the row that was just ticked** until the toast closes.
+
+## Unlinked chip
+"Not counting towards anything" in a 1px dashed muted box (12px), then a ≥32px-tall **Link to goal** link with a link icon. Opens `P1-LinkGoal`.
+
+## Tick toast
+- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
+- Content: title (14/700) + effect line (13, tabular) + XP chip (1px inverse border; hidden when the game is off) + **Undo** (underlined, 44px target).
+- Effect line by case:
+  | Case | Title | Effect line |
+  |---|---|---|
+  | Total goal | Workout done | +1 → Get fit by March · 20/48 |
+  | Consistency, target now hit | Weekly target hit | Code for an hour → Ship GritHouse · 6/12 wks |
+  | Consistency, not hit yet | Read 20 pages done | 4 of 5 this week → Read 5 nights a week |
+  | Unlinked | Stretch, 10 min done | Not counting towards a goal yet |
+- XP chip: +15 (linked) or +10 (unlinked), plus 50 when the weekly target is hit in that tick (e.g. "+65 XP").
+- Unticking shows no toast.
+
+## Level line (game on)
+Under the Today title. Row: "Level 6" (12/600) left, "1,240 / 1,500 XP" (12 muted) right; a 3px signal bar under it. Whole element links to game settings. Hidden when the game is off.
+
+## Level card (Phase 2, Game › Full only)
+2px ink box: "LEVEL" label over a 36px signal number on the left; level name (15/700), "260 XP to Level 7", 6px signal bar and "1,240 / 1,500 XP · +45 today" on the right. Replaces the level line. See `P2-TodayFull`.
+
+## Level-up screen
+Full-screen dialog, signal ground, on-signal text: top bar with "LEVEL UP" and close, a 200px level number, the level name (28/800), one sentence saying where the XP came from, a full-width inverse button "Back to today" and a text link "Change game settings". Fades in over `--gh-level-up`; instant under reduced motion.
+
+## Mood scale
+Five equal square buttons in a row sharing 2px ink borders, ≥56px tall: number (17/800) over a word (11px): Rough, Low, Okay, Good, Great. Selected = ink fill, `aria-pressed="true"`; tap again to clear. Never faces or emoji. After a pick, `P1-MoodEnergy` offers optional energy (Drained, Low, Steady, Good, High) as a segmented control.
+
+## Area ring (M10)
+SVG ring, 60px on Today (112px on the area page), 6px stroke (10px large), track + fill, number centred (14/800), area name under it. Fill is ink; signal only at 100. `role="img"` with "Health 80% this week". The four rings sit in one 4-column row with 1px rules above and below, and link to `P2-Area`.
+
+## Buttons
+| Kind | Spec | Use |
+|---|---|---|
+| Primary | 52px, full width, ink fill, inverse 15/700 text, optional trailing 18px icon (space-between) | One per screen: the main action |
+| Secondary | 48px, 2px ink border, transparent, 15/600, optional leading icon | Other actions |
+| Text | 44px target, 14/600 ink, underlined | Tertiary ("Not now", "Send it again") |
+| Icon | 44×44, no border unless it is an ink square (capture, add) | Back, close, help, add |
+Destructive actions use the Primary style with explicit words ("Delete my account") and a typed confirmation. Never red.
+
+## Field
+Label (13/600) above; input 48px, 2px ink border, surface fill, 16px text (prevents iOS zoom), 0 radius; hint (12 muted) below. Pasting is always allowed. Textareas use the same frame.
+
+## Switch
+52×32, 2px ink border, square 24px knob. On = ink fill, knob right in inverse. `role="switch"` + `aria-checked`. Sits at the right of a row with a 15/600 label and a 13 muted description.
+
+## Segmented control
+Equal columns sharing 2px ink borders, 44px (40 compact). Selected = ink fill. Used for: How often, goal type, filters, theme, spacing, Game (M14).
+
+## Section head
+11px label left, optional count right (muted), `border-bottom: 2px solid ink`, 4px/6px padding. Starts every list.
+
+## List row
+≥52px link row: optional 20px icon, title (15/600) with optional subline (13 muted), optional right value (13 muted, tabular), chevron. 1px rule between rows.
+
+## Status tag (goals)
+11px/600 in a small box: Not started (muted outline), In progress (ink outline), Achieved (signal fill, on-signal text), Dropped (dashed muted outline).
+
+## Banner
+≥52px row, 2px ink border, 18px icon + 14px text + optional bold action link (44px target). Signal-filled variant only for the Sunday review ("It's Sunday. Your week is ready to review." → Review). Used for past-day mode, iPhone reminder note, sync notices, errors.
+
+## Bottom sheet
+Scrim (`--gh-scrim`) over the screen; sheet slides up with a 2px ink top edge, a 40×4 grab bar, title (22/700) + 44px close, then content with 16px gaps. `role="dialog" aria-modal="true"`. Esc and scrim tap close it.
+
+## Task row (M7)
+≥60px: a 44px target holding a 24px circle (2px ink; done = ink fill + tick), title (15/600, muted when done), subline (project or "Inbox" · due), and a "High" tag (1px ink outline) when high priority. Circle (not square) distinguishes tasks from habits.
+
+## Section reorder row (M14)
+Grip handle (drag) · name · up and down arrow buttons (44×44; disabled at the ends) · show/hide switch. Habits can't be hidden.
+
+## Motion summary
+| Moment | Duration | What happens |
+|---|---|---|
+| Tick | 120 ms | Box fills, tick draws, 10 ms haptic |
+| Goal bar | 240 ms | Fill grows to the new value |
+| Toast | 180 ms in, 4 s hold | Slides up above the nav |
+| Weekly target hit | 400 ms | "N of N this week" turns signal |
+| Level up | 600 ms | Full-screen card fades in |
+| Reduced motion | 0 ms | All instant; haptics have their own switch |

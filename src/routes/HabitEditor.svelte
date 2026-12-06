@@ -138,7 +138,15 @@
       const done = await habits.setArchived(id, true);
       if (!done) return;
       ui.showToast(`${done.name} archived`, 'Find it in All habits', () => {
-        void habits.setArchived(id, false);
+        habits.setArchived(id, false).catch((e) => {
+          ui.showError(
+            `${done.name} is still archived`,
+            failureKind(e) === 'full'
+              ? 'This device is out of storage. Free up some space, then unarchive it.'
+              : 'That change wasn’t saved on this device.',
+            { label: 'All habits', to: '/habits' },
+          );
+        });
       });
       router.go('/');
     } catch (e) {

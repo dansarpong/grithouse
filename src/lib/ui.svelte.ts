@@ -1,3 +1,5 @@
+import type { Route } from './router.svelte';
+
 export type Panel = 'help' | 'sync' | null;
 
 export interface Toast {
@@ -8,6 +10,8 @@ export interface Toast {
   undo?: () => void;
   /** A failure: alert icon and a close button, no Undo, no timeout. */
   error?: boolean;
+  /** An error toast's one link, for when the control that made the change is gone. */
+  action?: { label: string; to: Route };
 }
 
 /** How long a toast holds before it goes (components.md, Tick toast). */
@@ -39,9 +43,9 @@ class Ui {
   }
 
   /** The error toast (P1-TickFailed): replaces any toast and stays until closed or replaced. */
-  showError(title: string, line: string): void {
+  showError(title: string, line: string, action?: Toast['action']): void {
     clearTimeout(this.toastTimer);
-    this.toast = { id: ++this.toastSeq, title, line, error: true };
+    this.toast = { id: ++this.toastSeq, title, line, error: true, action };
   }
 
   dismissToast(): void {

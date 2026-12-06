@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
   import Icon from './Icon.svelte';
 
@@ -29,6 +30,19 @@
           <span class="toast-line num">{toast.line}</span>
         </div>
         {#if toast.error}
+          {#if toast.action}
+            {@const action = toast.action}
+            <a
+              class="toast-action"
+              href={action.to}
+              onclick={(e) => {
+                router.click(e, action.to);
+                ui.dismissToast();
+              }}
+            >
+              {action.label}
+            </a>
+          {/if}
           <button
             type="button"
             class="toast-close"

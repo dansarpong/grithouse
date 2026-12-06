@@ -480,6 +480,42 @@ test.describe('Today actions and All habits', () => {
     expect(saved!.archived).toBe(false);
   });
 
+  test('an Undo that cannot be saved says the habit is still archived and links to All habits', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        const w = window as unknown as { failPut?: string };
+        if (this.name === 'habit' && w.failPut) throw new DOMException('no', w.failPut);
+        return put.apply(this, args);
+      };
+    });
+    await page.goto('/');
+    await addHabit(page, { name: 'Meditate, 5 min', often: 'Daily' });
+    await page.goto(`/habits/${await idOf(page, 'Meditate, 5 min')}`);
+    await page.getByRole('button', { name: 'Archive habit', exact: true }).click();
+    await expect(toast(page)).toContainText('Meditate, 5 min archived');
+    await page.evaluate(() => {
+      (window as unknown as { failPut?: string }).failPut = 'QuotaExceededError';
+    });
+    await toast(page).getByRole('button', { name: 'Undo' }).click();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Meditate, 5 min is still archived');
+    await expect(alert).toContainText(
+      'This device is out of storage. Free up some space, then unarchive it.',
+    );
+    const link = alert.getByRole('link', { name: 'All habits' });
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.waitForTimeout(4600);
+    await expect(alert).toBeVisible();
+    await link.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible();
+    await expect(alert).toHaveCount(0);
+    const [saved] = await readTable<{ archived: boolean }>(page, 'habit');
+    expect(saved!.archived).toBe(true);
+  });
+
   test('Undo on the archive toast brings the habit back', async ({ page }) => {
     await page.goto('/');
     await addHabit(page, { name: 'Meditate', often: 'Daily' });

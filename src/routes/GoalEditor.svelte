@@ -1,0 +1,282 @@
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import AppShell from '../components/AppShell.svelte';
+  import FieldError from '../components/FieldError.svelte';
+  import Icon from '../components/Icon.svelte';
+  import { MAX_TARGET, MAX_UNIT, type GoalInput } from '../db';
+  import { scheduleText } from '../lib/habit-text';
+  import { failureKind, habits } from '../lib/habits.svelte';
+  import { router } from '../lib/router.svelte';
+  import { ui } from '../lib/ui.svelte';
+  import type { GoalType } from '../core';
+
+  const MAX_LENGTH = 200;
+  const editingId = router.goalEditing ? router.goalId : null;
+  const goal = editingId ? habits.goal(editingId) : undefined;
+  const candidates = habits.habits.filter((h) => !h.archived);
+
+  let name = $state(goal?.name ?? '');
+  let type = $state<Extract<GoalType, 'total' | 'consistency'>>(
+    goal?.type === 'consistency' ? 'consistency' : 'total',
+  );
+  let target = $state(goal ? String(goal.target) : '');
+  let starts = $state(goal?.starts_on ?? '');
+  let ends = $state(goal?.ends_on ?? '');
+  let unit = $state(goal?.unit ?? '');
+  let picked = $state<string[]>(
+    goal ? habits.habitsOfGoal(goal.id).map((h) => h.id) : ui.newGoalFor ? [ui.newGoalFor] : [],
+  );
+  let nameInvalid = $state(false);
+  let targetInvalid = $state(false);
+  let datesInvalid = $state(false);
+  let saving = $state(false);
+  let nameError = $state('');
+  let saveError = $state<'full' | 'other' | null>(null);
+  const locked = $derived(!!goal && habits.movesOf(goal.id).length > 0);
+  let nameInput: HTMLInputElement | undefined = $state();
+  let targetInput: HTMLInputElement | undefined = $state();
+  let endsInput: HTMLInputElement | undefined = $state();
+
+  onMount(() => {
+    ui.newGoalFor = null;
+    // Editing a goal that isn't there (an old link, or another account) goes back to Goals.
+    if (editingId && !goal) router.go('/goals');
+  });
+
+  const targetNumber = $derived(Number(target.trim()));
+  const NAME_EMPTY = 'Give the goal a name, like “Get fit by March”.';
+
+  /** Validate on save, never while typing; focus goes to the first field that needs fixing. */
+  async function valid(): Promise<boolean> {
+    const length = [...name.trim()].length;
+    nameInvalid = length === 0 || length > MAX_LENGTH;
+    nameError = length === 0 ? NAME_EMPTY : 'Keep the name to 200 characters.';
+    targetInvalid = !/^\d+$/.test(target.trim()) || targetNumber < 1 || targetNumber > MAX_TARGET;
+    datesInvalid = !!starts && !!ends && ends < starts;
+    if (!nameInvalid && !targetInvalid && !datesInvalid) return true;
+    await tick();
+    (nameInvalid ? nameInput : targetInvalid ? targetInput : endsInput)?.focus();
+    return false;
+  }
+
+  async function save(e: SubmitEvent) {
+    e.preventDefault();
+    if (saving) return;
+    saving = true;
+    saveError = null;
+    try {
+      if (!(await valid())) return;
+      const input: GoalInput = {
+        name: name.trim(),
+        type,
+        target: targetNumber,
+        starts_on: starts || null,
+        ends_on: ends || null,
+        unit: type === 'total' ? unit.trim() || null : null,
+      };
+      if (editingId) {
+        await habits.updateGoal(editingId, input, picked);
+        router.go(`/goals/${editingId}`);
+      } else {
+        const made = await habits.createGoal(input, picked);
+        router.go(made ? `/goals/${made.id}` : '/goals');
+      }
+    } catch (e) {
+      saveError = failureKind(e);
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+{#snippet habitsFeed()}
+  <div class="checklist">
+    <div class="section-head">
+      <span class="label">Habits that feed it</span><span class="label muted">optional</span>
+    </div>
+    {#each candidates as h (h.id)}
+      <label class="check-row tall">
+        <input type="checkbox" bind:group={picked} value={h.id} />
+        <span class="check-text">
+          <span class="check-name">{h.name}</span>
+          <span class="check-sub num">{scheduleText(habits.schedulesOf(h.id), habits.today)}</span>
+        </span>
+      </label>
+    {:else}
+      <div class="empty-note">
+        <span class="empty-note-title">No habits yet.</span>
+        <span class="empty-note-line">
+          Add one from Today, then link it here or from its editor.
+        </span>
+      </div>
+    {/each}
+    {#if candidates.length > 0}
+      <span class="tip">
+        A habit counts from the day you link it. Untick one and it stops counting from today; what
+        it already counted stays.
+      </span>
+    {/if}
+  </div>
+{/snippet}
+
+{#if !editingId || goal}
+  <AppShell
+    editor
+    aside={habitsFeed}
+    title={editingId ? 'Edit goal' : 'New goal'}
+    back={{ label: 'Goals', to: editingId ? `/goals/${editingId}` : '/goals' }}
+  >
+    <form class="editor-form page-body" novalidate onsubmit={save}>
+      <div class="field">
+        <label for="ge-name">Goal</label>
+        <input
+          id="ge-name"
+          type="text"
+          autocomplete="off"
+          aria-invalid={nameInvalid ? 'true' : undefined}
+          aria-describedby={nameInvalid ? 'ge-name-err' : undefined}
+          bind:value={name}
+          bind:this={nameInput}
+          oninput={() => (nameInvalid = false)}
+        />
+        {#if nameInvalid}<FieldError id="ge-name-err" text={nameError} />{/if}
+      </div>
+      <div class="field" style="gap: 10px;">
+        {#if locked}
+          <div class="field" style="gap: 6px;">
+            <span class="field-label">How habits count</span>
+            <div class="locked-type">
+              <Icon name="lock" size={16} stroke={2} />
+              <span>
+                <b>{type === 'total' ? 'Total' : 'Consistency'}</b>
+                <span class="num">
+                  {type === 'total'
+                    ? 'Each tick adds 1'
+                    : 'Each week a habit hits its target counts 1'}
+                </span>
+              </span>
+            </div>
+            <span class="hint">
+              Locked once something has counted. To count another way, start a new goal.
+            </span>
+          </div>
+        {:else}
+          <div class="field" style="gap: 6px;">
+            <span class="field-label">How habits count</span>
+            <div role="group" aria-label="How habits count" class="segmented two">
+              <button
+                type="button"
+                aria-pressed={type === 'total'}
+                onclick={() => (type = 'total')}
+              >
+                Total
+              </button>
+              <button
+                type="button"
+                aria-pressed={type === 'consistency'}
+                onclick={() => (type = 'consistency')}
+              >
+                Consistency
+              </button>
+            </div>
+          </div>
+          <div class="type-cells">
+            <div class:on={type === 'total'}>
+              <b>Total</b>
+              <span>Each tick adds 1. “Exercise 48 times by end of Feb.”</span>
+            </div>
+            <div class:on={type === 'consistency'}>
+              <b>Consistency</b>
+              <span>
+                Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”
+              </span>
+            </div>
+          </div>
+        {/if}
+      </div>
+      <div class="two-fields">
+        <div class="field">
+          <label for="ge-target">Target</label>
+          <input
+            id="ge-target"
+            class="num"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            aria-invalid={targetInvalid ? 'true' : undefined}
+            aria-describedby={`ge-target-hint${targetInvalid ? ' ge-target-err' : ''}`}
+            bind:value={target}
+            bind:this={targetInput}
+            oninput={() => (targetInvalid = false)}
+          />
+          {#if targetInvalid}
+            <FieldError id="ge-target-err" text="Enter a whole number from 1 to 1,000,000." />
+          {/if}
+          <span class="hint" id="ge-target-hint">
+            {type === 'total'
+              ? 'Ticks in total, from the habits that feed it.'
+              : 'Weeks in which a habit that feeds it hits its weekly target.'}
+          </span>
+        </div>
+        {#if type === 'total'}
+          <div class="field">
+            <label for="ge-unit">Unit</label>
+            <input
+              id="ge-unit"
+              type="text"
+              autocomplete="off"
+              maxlength={MAX_UNIT}
+              aria-describedby="ge-unit-hint"
+              bind:value={unit}
+            />
+            <span class="hint" id="ge-unit-hint">
+              What one tick is, like “workouts”. Empty: “ticks”.
+            </span>
+          </div>
+        {/if}
+      </div>
+      <div class="two-fields">
+        <div class="field">
+          <label for="ge-start">Starts</label>
+          <input id="ge-start" type="date" aria-describedby="ge-start-hint" bind:value={starts} />
+          <span class="hint" id="ge-start-hint">Optional. Empty: it counts from now.</span>
+        </div>
+        <div class="field">
+          <label for="ge-end">Ends</label>
+          <input
+            id="ge-end"
+            type="date"
+            aria-invalid={datesInvalid ? 'true' : undefined}
+            aria-describedby={`ge-end-hint${datesInvalid ? ' ge-end-err' : ''}`}
+            bind:value={ends}
+            bind:this={endsInput}
+            oninput={() => (datesInvalid = false)}
+          />
+          {#if datesInvalid}
+            <FieldError id="ge-end-err" text="The end can’t be before the start." />
+          {/if}
+          <span class="hint" id="ge-end-hint">Optional. Empty: no end date.</span>
+        </div>
+      </div>
+      <div class="counts-towards phone-only">{@render habitsFeed()}</div>
+      <div class="editor-actions">
+        {#if saveError}
+          <div class="banner plain fail-banner" role="alert">
+            <Icon name="alert" />
+            <span>
+              {#if saveError === 'full'}
+                This goal wasn’t saved: this device is out of storage. Free up some space, then tap
+                Save again.
+              {:else}
+                This goal couldn’t be saved on this device. Tap Save to try again.
+              {/if}
+            </span>
+          </div>
+        {/if}
+        <button class="btn btn-primary" type="submit" style="justify-content: center;">
+          <span>{editingId ? 'Save changes' : 'Create goal'}</span>
+        </button>
+      </div>
+    </form>
+  </AppShell>
+{/if}

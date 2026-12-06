@@ -1,6 +1,6 @@
 import type { Route } from './router.svelte';
 
-export type Panel = 'help' | 'sync' | null;
+export type Panel = 'help' | 'sync' | 'link' | null;
 
 export interface Toast {
   id: number;
@@ -28,6 +28,14 @@ class Ui {
   /** Opened from a button; focus goes back to it on close. */
   opener: HTMLElement | null = null;
   laptop = $state(false);
+  /** The habit the link sheet is for. */
+  linkHabit = $state<string | null>(null);
+  /** The goal the link-habits sheet is for. */
+  linkGoal = $state<string | null>(null);
+  /** The filter the goals list opens on (after deleting a goal it returns to Dropped). */
+  goalsFilter = $state<'active' | 'achieved' | 'dropped'>('active');
+  /** Set when "+ New goal" is chosen from a habit: the goal editor starts with that habit checked. */
+  newGoalFor: string | null = null;
 
   constructor() {
     if (typeof matchMedia === 'undefined') return;
@@ -66,6 +74,8 @@ class Ui {
 
   close(): void {
     this.panel = null;
+    this.linkHabit = null;
+    this.linkGoal = null;
     const opener = this.opener;
     this.opener = null;
     opener?.focus();

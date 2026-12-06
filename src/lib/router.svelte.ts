@@ -1,6 +1,8 @@
 export type Route =
   | '/'
   | '/goals'
+  | '/goals/new'
+  | `/goals/${string}`
   | '/results'
   | '/settings'
   | '/settings/deleted'
@@ -11,6 +13,7 @@ export type Route =
 const ROUTES: string[] = [
   '/',
   '/goals',
+  '/goals/new',
   '/results',
   '/settings',
   '/settings/deleted',
@@ -22,6 +25,7 @@ function current(): Route {
   const p = location.pathname.replace(/\/+$/, '') || '/';
   if (ROUTES.includes(p)) return p as Route;
   if (/^\/habits\/[^/]+$/.test(p)) return p as Route;
+  if (/^\/goals\/[^/]+(\/edit)?$/.test(p)) return p as Route;
   return '/';
 }
 
@@ -32,6 +36,16 @@ class Router {
   get habitId(): string | null {
     const m = /^\/habits\/([^/]+)$/.exec(this.route);
     return m && m[1] !== 'new' ? m[1]! : null;
+  }
+
+  /** The goal shown on its page (or selected on a laptop), when on one. */
+  get goalId(): string | null {
+    const m = /^\/goals\/([^/]+)(?:\/edit)?$/.exec(this.route);
+    return m && m[1] !== 'new' ? m[1]! : null;
+  }
+
+  get goalEditing(): boolean {
+    return /^\/goals\/[^/]+\/edit$/.test(this.route);
   }
 
   constructor() {

@@ -12,6 +12,9 @@
     type ScheduledHabit,
   } from '../core';
   import { dayWithMonth, fromLocalDate, longDate, shortDate, weekdayName } from '../lib/dates';
+  import GoalLine from '../components/GoalLine.svelte';
+  import { goalWindow, linkCovers } from '../core';
+  import { countText, tickEffect } from '../lib/goal-text';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
   import { TOAST_HOLD_MS, ui } from '../lib/ui.svelte';
@@ -42,11 +45,29 @@
         ),
       })),
   );
+  const goalsOf = (id: string) =>
+    habits
+      .goalsOfHabit(id)
+      .slice(0, 1)
+      .map(({ goal, progress }) => ({
+        id: goal.id,
+        name: goal.name,
+        text: countText(goal, progress.count),
+        pct: progress.pct,
+      }));
+  // Every open goal some habit feeds: "Goals this week" in the laptop aside.
+  const feeding = $derived(
+    habits.activeGoals.filter((g) =>
+      active.some((h) => habits.goalsOfHabit(h.id).some((x) => x.goal.id === g.id)),
+    ),
+  );
   const doneCount = $derived(rows.filter((r) => r.done).length);
   const ago = $derived(daysBetween(day, habits.today));
 
   // The weekly target "just hit" shows in signal for the length of the toast hold.
   let hitId = $state<string | null>(null);
+  // The goals the last tick moved: their bars show in signal for the same length of time.
+  let hotGoals = $state<string[]>([]);
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(hitTimer));
 
@@ -78,6 +99,14 @@
     const hit = n === row.progress.target;
     clearTimeout(hitTimer);
     hitId = null;
+    hotGoals = [];
+    const before = habits.goalsOfHabit(id).map((g) => [g.goal, g.progress.count] as const);
+    const counted = (goalId: string) => {
+      const g = habits.goalsOfHabit(id).find((x) => x.goal.id === goalId);
+      if (!g) return false;
+      const w = goalWindow(g.goal);
+      return linkCovers(g.link, date) && (!w.from || date >= w.from) && (!w.to || date <= w.to);
+    };
     // Tapping the same box again is the retry: its failure toast is done with.
     if (ui.toast?.error && ui.toast.key === `${id}|${date}`) ui.dismissToast();
     const result = await habits.toggle(id, date);
@@ -91,22 +120,32 @@
       if (!ui.toast?.error) ui.dismissToast();
       return;
     }
-    if (hit) {
-      hitId = id;
-      hitTimer = setTimeout(() => (hitId = null), TOAST_HOLD_MS);
-    }
-    ui.showToast(
-      hit ? 'Weekly target hit' : `${name} done`,
-      hit
-        ? `${name} · ${n} of ${row.progress.target} this week`
-        : `${n} of ${row.progress.target} this week`,
-      () => {
-        if (hitId === id) hitId = null;
-        void habits.setDone(id, date, false).then((r) => {
-          if (!r.ok) notSaved(id, name, date, true, r.kind);
-        });
-      },
+    const effect = tickEffect(
+      name,
+      { done: n, target: row.progress.target, hit },
+      before.map(([goal, count]) => ({
+        goal,
+        before: count,
+        after: habits.goalsOfHabit(id).find((g) => g.goal.id === goal.id)?.progress.count ?? count,
+        counts: counted(goal.id),
+      })),
+      date === habits.today ? undefined : weekdayName(date),
     );
+    if (hit || effect.hot.length) {
+      hitId = hit ? id : null;
+      hotGoals = effect.hot;
+      hitTimer = setTimeout(() => {
+        hitId = null;
+        hotGoals = [];
+      }, TOAST_HOLD_MS);
+    }
+    ui.showToast(effect.title, effect.line, () => {
+      if (hitId === id) hitId = null;
+      hotGoals = [];
+      void habits.setDone(id, date, false).then((r) => {
+        if (!r.ok) notSaved(id, name, date, true, r.kind);
+      });
+    });
   }
 
   const todayDate = $derived(fromLocalDate(habits.today));
@@ -140,6 +179,21 @@
   </div>
 {/snippet}
 
+{#snippet goalsThisWeek()}
+  <div class="section-head"><span class="label">Goals this week</span></div>
+  {#each feeding as g (g.id)}
+    <div class="aside-goal">
+      <GoalLine
+        id={g.id}
+        name={g.name}
+        text={countText(g, habits.progressOf(g).count)}
+        pct={habits.progressOf(g).pct}
+        hot={hotGoals.includes(g.id)}
+      />
+    </div>
+  {/each}
+{/snippet}
+
 <AppShell
   title={past && habits.ready ? weekdayName(day) : 'Today'}
   dateRight={empty ? shortDate(todayDate) : ''}
@@ -151,7 +205,7 @@
     : ''}
   status={habits.ready && rows.length ? `${doneCount} of ${rows.length} done` : ''}
   compact={past && habits.ready}
-  aside={empty ? howItWorks : undefined}
+  aside={empty ? howItWorks : feeding.length ? goalsThisWeek : undefined}
 >
   {#if empty}
     <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
@@ -176,6 +230,13 @@
           onclick={(e) => router.click(e, '/habits/new')}
         >
           <span>Add a habit</span><Icon name="plus" stroke={2.5} />
+        </a>
+        <a
+          class="btn btn-secondary btn-inline"
+          href="/goals/new"
+          onclick={(e) => router.click(e, '/goals/new')}
+        >
+          <span>Set a goal first</span>
         </a>
         {#if archivedCount > 0}
           <div class="center-action">
@@ -213,7 +274,13 @@
           when={past ? `on ${weekdayName(day)}` : 'today'}
           {past}
           justHit={hitId === r.habit.id && r.done}
+          goals={goalsOf(r.habit.id)}
+          hotGoal={hotGoals}
           ontoggle={() => toggle(r.habit.id)}
+          onlink={(opener) => {
+            ui.linkHabit = r.habit.id;
+            ui.toggle('link', opener);
+          }}
         />
       {:else}
         <div class="empty-day">

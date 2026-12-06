@@ -18,9 +18,11 @@
     back,
     editor = false,
     wide = false,
+    split = false,
     children,
     aside,
     action,
+    lead,
   }: {
     title: string;
     dateRight?: string;
@@ -41,10 +43,14 @@
     editor?: boolean;
     /** One column, no aside: the list fills the main area. */
     wide?: boolean;
+    /** A list column beside a detail pane (Goals on a laptop). */
+    split?: boolean;
     children?: Snippet;
     aside?: Snippet;
     /** A control at the end of the title row, before Help on a laptop. */
     action?: Snippet;
+    /** Content above the title (a goal's status tag). */
+    lead?: Snippet;
   } = $props();
 
   function goBack(e: MouseEvent) {
@@ -64,13 +70,15 @@
       {/if}
       {#if label}<span class="label muted">{label}</span>{/if}
       {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
+      {#if lead}{@render lead()}{/if}
       <h1 class="display" class:compact class:sub tabindex="-1">{title}</h1>
     </div>
     {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
     {#if status}<span class="status num phone-only">{status}</span>{/if}
     {#if action}<div class="title-action">{@render action()}</div>{/if}
     <div class="head-right laptop-only">
-      {#if status}<span class="status num">{status}</span>{/if}<HelpButton />
+      {#if status}<span class="status num">{status}</span>{/if}{#if !(split && aside)}<HelpButton
+        />{/if}
     </div>
   </div>
 {/snippet}
@@ -110,7 +118,7 @@
       </div>
       <!-- An editor's title row spans the whole main area; elsewhere it heads the first column. -->
       {#if editor}{@render titleRow()}{/if}
-      <div class="cols" class:single={wide}>
+      <div class="cols" class:single={wide} class:split>
         <div class="col-main">
           {#if !editor}{@render titleRow()}{/if}
           {@render children?.()}

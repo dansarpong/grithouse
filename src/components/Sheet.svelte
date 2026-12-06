@@ -7,8 +7,16 @@
     title,
     icon,
     closeLabel = 'Close',
+    modal = false,
     children,
-  }: { title: string; icon?: IconName; closeLabel?: string; children: Snippet } = $props();
+  }: {
+    title: string;
+    icon?: IconName;
+    closeLabel?: string;
+    /** On a laptop the panel is modal too: scrim and trapped focus (the link panel). */
+    modal?: boolean;
+    children: Snippet;
+  } = $props();
 
   let dialog: HTMLElement | undefined = $state();
 
@@ -17,7 +25,7 @@
   });
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.key !== 'Tab' || ui.laptop || !dialog) return;
+    if (e.key !== 'Tab' || (ui.laptop && !modal) || !dialog) return;
     const items = [
       ...dialog.querySelectorAll<HTMLElement>('button, a[href], input, [tabindex="0"]'),
     ];
@@ -39,13 +47,13 @@
     if (e.key === 'Escape') ui.close();
   }}
 />
-{#if !ui.laptop}
-  <div class="scrim" role="presentation" onclick={() => ui.close()}></div>
+{#if !ui.laptop || modal}
+  <div class="scrim" class:modal role="presentation" onclick={() => ui.close()}></div>
 {/if}
 <div
   class="sheet"
   role="dialog"
-  aria-modal={ui.laptop ? 'false' : 'true'}
+  aria-modal={ui.laptop && !modal ? 'false' : 'true'}
   aria-label={title}
   tabindex="-1"
   bind:this={dialog}

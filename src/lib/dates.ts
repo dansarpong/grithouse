@@ -45,3 +45,29 @@ export function stripName(date: string): string {
     .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })
     .replace(',', '');
 }
+
+/** "28 Feb 2027": a goal's dates in lists. */
+export function mediumDate(date: string): string {
+  return fromLocalDate(date).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** "Sunday 28 February 2027": a goal's end date in the rule sentence. */
+export function fullDate(date: string): string {
+  return fromLocalDate(date)
+    .toLocaleDateString('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+    .replace(',', '');
+}
+
+/** "12 Oct": a chart label. */
+export function dayMonth(date: string): string {
+  return fromLocalDate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}

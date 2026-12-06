@@ -6,15 +6,51 @@
   import { daysLeftText } from '../lib/deleted-text';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { ui } from '../lib/ui.svelte';
-  import type { Habit } from '../core';
+  import type { Goal, Habit } from '../core';
 
   let container: HTMLElement | undefined = $state();
 
   // Days left count from when the server saw the delete, to the server's now: a wrong phone clock
   // changes neither, and the purge uses the same two times.
   const now = $derived(new Date(Date.now() + habits.serverOffset));
-  const when = (h: Habit) =>
-    `Habit · deleted ${shortDate(new Date(h.deleted_at!))} · ${daysLeftText(habits.deletedSeen[`habit:${h.id}`] ?? null, now)}`;
+  type Row = { kind: 'habit'; item: Habit } | { kind: 'goal'; item: Goal };
+  const rows = $derived<Row[]>(
+    [
+      ...habits.deleted.map((item): Row => ({ kind: 'habit', item })),
+      ...habits.deletedGoals.map((item): Row => ({ kind: 'goal', item })),
+    ].sort((a, b) => (a.item.deleted_at! < b.item.deleted_at! ? 1 : -1)),
+  );
+  const when = (r: Row) =>
+    `${r.kind === 'habit' ? 'Habit' : 'Goal'} · deleted ${shortDate(new Date(r.item.deleted_at!))} · ${daysLeftText(habits.deletedSeen[`${r.kind}:${r.item.id}`] ?? null, now)}`;
+
+  async function restoreGoal(g: Goal) {
+    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
+    const at = buttons.findIndex((b) => b.dataset.id === g.id);
+    try {
+      const done = await habits.restoreGoal(g.id);
+      if (!done) {
+        ui.showError(`${g.name} can’t be restored`, 'Its 30 days ran out, so it’s gone for good.');
+        await refocus(at);
+        return;
+      }
+      ui.showToast(
+        `${done.name} restored`,
+        done.status === 'dropped'
+          ? 'Back in Goals, dropped'
+          : done.status === 'achieved'
+            ? 'Back in Goals, achieved'
+            : 'Back in Goals',
+      );
+      await refocus(at);
+    } catch (e) {
+      ui.showError(
+        `${g.name} is still deleted`,
+        failureKind(e) === 'full'
+          ? 'This device is out of storage. Free up some space, then tap Restore again.'
+          : 'That change wasn’t saved on this device. Tap Restore to try again.',
+      );
+    }
+  }
 
   // The row is gone: focus goes to the next Restore, or the heading when none is left.
   async function refocus(at: number) {
@@ -62,7 +98,7 @@
     style="display: flex; flex-direction: column; gap: 16px;"
     bind:this={container}
   >
-    {#if habits.deleted.length === 0}
+    {#if rows.length === 0}
       <div class="empty-note">
         <span class="empty-note-title">Nothing deleted.</span>
         <span class="empty-note-line">
@@ -74,24 +110,26 @@
         Deleted items stay here for 30 days, on every device, then they’re gone for good.
       </p>
       <div class="deleted-list">
-        {#each habits.deleted as h (h.id)}
+        {#each rows as r (r.kind + r.item.id)}
           <div class="deleted-row">
             <div class="deleted-text">
-              <span class="deleted-name">{h.name}</span>
-              <span class="deleted-sub num">{when(h)}</span>
+              <span class="deleted-name">{r.item.name}</span>
+              <span class="deleted-sub num">{when(r)}</span>
             </div>
             <button
               type="button"
               class="btn btn-secondary restore"
-              data-id={h.id}
-              onclick={() => restore(h)}
+              data-id={r.item.id}
+              onclick={() => (r.kind === 'habit' ? restore(r.item) : restoreGoal(r.item))}
             >
               <Icon name="restore" size={18} /><span>Restore</span>
             </button>
           </div>
         {/each}
       </div>
-      <span class="tip">Restoring brings back its check-ins and schedule too.</span>
+      <span class="tip">
+        Restoring brings it back exactly as it was, with its history and links.
+      </span>
     {/if}
   </div>
 </AppShell>

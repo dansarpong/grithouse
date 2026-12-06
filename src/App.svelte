@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import { auth } from './lib/auth.svelte';
+  import { focusNewScreen } from './lib/focus';
+  import { preloadScreens } from './lib/preload';
+  import Lazy from './components/Lazy.svelte';
   import { router } from './lib/router.svelte';
   import { status } from './lib/status.svelte';
   import { createDb, dbNameFor, loadRecordContext, type GritDb } from './db';
@@ -18,10 +21,6 @@
   import { isPendingFresh, readPendingSentAt } from './lib/pending-email';
   import { pageTitle, routeName, type ScreenName } from './lib/titles';
   import CheckEmail from './routes/CheckEmail.svelte';
-  import Goals from './routes/Goals.svelte';
-  import HabitEditor from './routes/HabitEditor.svelte';
-  import Deleted from './routes/Deleted.svelte';
-  import Habits from './routes/Habits.svelte';
   import Results from './routes/Results.svelte';
   import Settings from './routes/Settings.svelte';
   import SignIn from './routes/SignIn.svelte';
@@ -76,13 +75,7 @@
       firstScreen = false;
       return;
     }
-    void tick().then(() => {
-      // The phone and laptop layouts each carry an h1; the hidden one can't take focus.
-      const visible = [...document.querySelectorAll<HTMLElement>('h1')].find(
-        (h) => h.getClientRects().length > 0,
-      );
-      visible?.focus();
-    });
+    void tick().then(focusNewScreen);
   });
 
   // The screen name is the page title's and the help title's.
@@ -94,7 +87,11 @@
   );
   const name = $derived.by((): ScreenName => {
     if (pastDay) return shortDate(fromLocalDate(habits.selected));
-    if (auth.status === 'signed-in') return routeName(router.route);
+    if (auth.status === 'signed-in') {
+      const goal = router.goalId && !router.goalEditing ? habits.goal(router.goalId) : undefined;
+      if (router.goalId && !router.goalEditing && habits.ready && !goal) return 'Goal not found';
+      return goal ? goal.name : routeName(router.route);
+    }
     return checkEmailFor ? 'Check your email' : 'Sign in';
   });
   $effect(() => {
@@ -108,6 +105,11 @@
     if (route === '/settings') return { screen: 'settings', title };
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/habits/new' || router.habitId) return { screen: 'habit-editor', title };
+    if (route === '/goals/new' || router.goalEditing) return { screen: 'goal-editor', title };
+    if (route.startsWith('/goals')) {
+      const none = habits.ready && habits.goals.length === 0;
+      return { screen: router.goalId ? 'goal-detail' : none ? 'goals-empty' : 'goals', title };
+    }
     if (route !== '/') return { screen: 'other', title };
     if (pastDay) return { screen: 'past-day', title };
     const noHabits = habits.ready && !habits.habits.some((h) => !h.archived);
@@ -116,6 +118,10 @@
 
   onMount(() => {
     void auth.init();
+  });
+
+  $effect(() => {
+    if (auth.status === 'signed-in' && habits.ready) preloadScreens();
   });
 
   $effect(() => {
@@ -178,19 +184,25 @@
 {#if auth.status === 'signed-in' && dataError}
   <DataError />
 {:else if auth.status === 'signed-in'}
-  {#if router.route === '/goals'}
-    <Goals />
+  {#if router.route === '/goals/new' || router.goalEditing}
+    {#if habits.ready}
+      {#key router.route}
+        <Lazy load={() => import('./routes/GoalEditor.svelte')} />
+      {/key}
+    {/if}
+  {:else if router.route.startsWith('/goals')}
+    <Lazy load={() => import('./routes/Goals.svelte')} />
   {:else if router.route === '/results'}
     <Results />
   {:else if router.route === '/settings'}
     <Settings />
   {:else if router.route === '/settings/deleted'}
-    {#if habits.ready}<Deleted />{/if}
+    {#if habits.ready}<Lazy load={() => import('./routes/Deleted.svelte')} />{/if}
   {:else if router.route === '/habits'}
-    {#if habits.ready}<Habits />{/if}
+    {#if habits.ready}<Lazy load={() => import('./routes/Habits.svelte')} />{/if}
   {:else if router.route === '/habits/new' || router.habitId}
     {#if habits.ready}
-      {#key router.route}<HabitEditor />{/key}
+      {#key router.route}<Lazy load={() => import('./routes/HabitEditor.svelte')} />{/key}
     {/if}
   {:else}
     <Today />
@@ -214,4 +226,6 @@
   <HelpSheet screen={help.screen} title={help.title} />
 {:else if ui.panel === 'sync'}
   <SyncSheet />
+{:else if ui.panel === 'link'}
+  <Lazy load={() => import('./components/LinkSheet.svelte')} />
 {/if}

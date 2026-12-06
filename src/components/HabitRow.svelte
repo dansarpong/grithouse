@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Habit, WeekProgress } from '../core';
+  import { markColour } from '../lib/habit-look';
   import Icon from './Icon.svelte';
 
   let {
@@ -39,7 +40,7 @@
   <div class="habit-body">
     <div class="habit-line">
       <span class="habit-name">
-        <span class="swatch" aria-hidden="true" style:background={`var(--gh-habit-${habit.color})`}
+        <span class="swatch" aria-hidden="true" style:background={markColour(habit.color)}
         ></span>{habit.name}
       </span>
       <span class="habit-meta">

@@ -13,6 +13,7 @@
     | 'plus'
     | 'mail'
     | 'back'
+    | 'chevron-right'
     | 'shield'
     | 'calendar'
     | 'alert'
@@ -45,6 +46,7 @@
     plus: ['M12 5v14M5 12h14'],
     mail: ['M3 5h18v14H3z', 'M3 6l9 7 9-7'],
     back: ['M15 6l-6 6 6 6'],
+    'chevron-right': ['M9 6l6 6-6 6'],
     shield: ['M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z'],
     alert: ['M12 7v6M12 16.5v.5'],
     calendar: ['M4 6h16v15H4z', 'M4 10h16M8 3v4M16 3v4'],

@@ -16,6 +16,7 @@
   import CheckEmail from './routes/CheckEmail.svelte';
   import Goals from './routes/Goals.svelte';
   import HabitEditor from './routes/HabitEditor.svelte';
+  import Habits from './routes/Habits.svelte';
   import Results from './routes/Results.svelte';
   import Settings from './routes/Settings.svelte';
   import SignIn from './routes/SignIn.svelte';
@@ -68,7 +69,13 @@
       firstScreen = false;
       return;
     }
-    void tick().then(() => document.querySelector<HTMLElement>('h1')?.focus());
+    void tick().then(() => {
+      // The phone and laptop layouts each carry an h1; the hidden one can't take focus.
+      const visible = [...document.querySelectorAll<HTMLElement>('h1')].find(
+        (h) => h.getClientRects().length > 0,
+      );
+      visible?.focus();
+    });
   });
 
   // The screen name is the page title's and the help title's.
@@ -92,6 +99,7 @@
     if (auth.status !== 'signed-in') return { screen: 'signin', title };
     const route = router.route;
     if (route === '/settings') return { screen: 'settings', title };
+    if (route === '/habits') return { screen: 'habits', title };
     if (route === '/habits/new' || router.habitId) return { screen: 'habit-editor', title };
     if (route !== '/') return { screen: 'other', title };
     if (pastDay) return { screen: 'past-day', title };
@@ -118,10 +126,16 @@
     const stop = status.start(db);
     let stopHabits = () => {};
     let closed = false;
-    void habits.open(db, id).then((s) => {
-      if (closed) s();
-      else stopHabits = s;
-    });
+    void habits
+      .open(db, id)
+      .then((s) => {
+        if (closed) s();
+        else stopHabits = s;
+      })
+      .catch(() => {
+        // The local data couldn't be opened. No error screen is designed (request #25), so the
+        // app stays on its shell; the next load tries again.
+      });
     return () => {
       closed = true;
       stopHabits();
@@ -139,6 +153,8 @@
     <Results />
   {:else if router.route === '/settings'}
     <Settings />
+  {:else if router.route === '/habits'}
+    {#if habits.ready}<Habits />{/if}
   {:else if router.route === '/habits/new' || router.habitId}
     {#if habits.ready}
       {#key router.route}<HabitEditor />{/key}

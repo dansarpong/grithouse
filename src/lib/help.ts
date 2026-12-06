@@ -6,7 +6,14 @@ export interface HelpEntry {
 }
 
 export type HelpScreen =
-  'signin' | 'settings' | 'today' | 'today-empty' | 'past-day' | 'habit-editor' | 'other';
+  | 'signin'
+  | 'settings'
+  | 'today'
+  | 'today-empty'
+  | 'past-day'
+  | 'habit-editor'
+  | 'habits'
+  | 'other';
 
 const STORED: HelpEntry = {
   q: 'What do you store about me?',
@@ -58,7 +65,7 @@ const OTHER: HelpEntry[] = [
   },
   {
     q: 'Does missing a day reset anything?',
-    a: 'No. Nothing resets, and you can log up to 7 days back.',
+    a: 'No. Nothing resets, and you can log up to 6 days back.',
   },
 ];
 
@@ -69,13 +76,18 @@ const TODAY: HelpEntry[] = [
   },
   {
     q: 'I missed a day.',
-    a: 'Nothing resets. Tap the day in the week strip at the top to log it, up to 7 days back.',
+    a: 'Nothing resets. Tap the day in the week strip at the top to log it, up to 6 days back.',
   },
   {
     q: 'What does “3 of 4 this week” mean?',
     a: 'Ticks so far this week against the habit’s weekly target. Weeks run Monday to Sunday.',
   },
 ];
+
+const CHANGE_HABIT: HelpEntry = {
+  q: 'How do I change or archive a habit?',
+  a: 'Open All habits at the end of the list and pick the habit.',
+};
 
 const TODAY_EMPTY: HelpEntry[] = [
   {
@@ -86,7 +98,7 @@ const TODAY_EMPTY: HelpEntry[] = [
 ];
 
 const PAST_DAY: HelpEntry[] = [
-  { q: 'How far back can I log?', a: 'Up to 7 days, using the week strip.' },
+  { q: 'How far back can I log?', a: 'Up to 6 days, using the week strip.' },
   {
     q: 'Which habits are listed?',
     a: 'The ones scheduled that day, under the schedule you had then.',
@@ -109,6 +121,17 @@ const HABIT_EDITOR: HelpEntry[] = [
   },
 ];
 
+const HABITS: HelpEntry[] = [
+  {
+    q: 'What does archiving do?',
+    a: 'It takes a habit off Today and the week strip. Its check-ins are kept.',
+  },
+  {
+    q: 'How do I bring a habit back?',
+    a: 'Open it under Archived and use “Unarchive habit”.',
+  },
+];
+
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen): HelpEntry[] {
@@ -118,13 +141,15 @@ export function helpEntries(screen: HelpScreen): HelpEntry[] {
     case 'settings':
       return [STORED, ...OTHER];
     case 'today':
-      return TODAY;
+      return [...TODAY, CHANGE_HABIT];
     case 'today-empty':
       return TODAY_EMPTY;
     case 'past-day':
       return PAST_DAY;
     case 'habit-editor':
       return HABIT_EDITOR;
+    case 'habits':
+      return HABITS;
     default:
       return OTHER;
   }

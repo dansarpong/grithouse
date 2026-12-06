@@ -1,6 +1,7 @@
-export type Route = '/' | '/goals' | '/results' | '/settings' | '/habits/new' | `/habits/${string}`;
+export type Route =
+  '/' | '/goals' | '/results' | '/settings' | '/habits' | '/habits/new' | `/habits/${string}`;
 
-const ROUTES: string[] = ['/', '/goals', '/results', '/settings', '/habits/new'];
+const ROUTES: string[] = ['/', '/goals', '/results', '/settings', '/habits', '/habits/new'];
 
 function current(): Route {
   const p = location.pathname.replace(/\/+$/, '') || '/';
@@ -22,6 +23,13 @@ class Router {
     addEventListener('popstate', () => {
       this.route = current();
     });
+  }
+
+  /** A link's click: client-side unless the user asked for a new tab or window. */
+  click(e: MouseEvent, path: Route): void {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    this.go(path);
   }
 
   go(path: Route): void {

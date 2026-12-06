@@ -8,12 +8,14 @@
     daysBetween,
     isDue,
     lastLoggableDay,
+    MAX_BACKFILL_DAYS,
     weeklyProgress,
     type ScheduledHabit,
   } from '../core';
   import { dayWithMonth, fromLocalDate, longDate, shortDate, weekdayName } from '../lib/dates';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
+  import { TOAST_HOLD_MS, ui } from '../lib/ui.svelte';
 
   const active = $derived(habits.habits.filter((h) => !h.archived));
   const scheduled = $derived<ScheduledHabit[]>(
@@ -30,26 +32,53 @@
       .map((r) => ({
         habit: r.habit,
         done: habits.stateOf(r.habit.id, day) === 'done',
-        progress: weeklyProgress(r.schedules, habits.checkins, r.habit.id, day, habits.weekStart),
+        progress: weeklyProgress(
+          r.schedules,
+          habits.checkins,
+          r.habit.id,
+          day,
+          habits.weekStart,
+          habits.today,
+        ),
       })),
   );
   const doneCount = $derived(rows.filter((r) => r.done).length);
   const ago = $derived(daysBetween(day, habits.today));
 
-  // The weekly target "just hit" shows in signal for the length of the toast hold (4 s).
+  // The weekly target "just hit" shows in signal for the length of the toast hold.
   let hitId = $state<string | null>(null);
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(hitTimer));
 
   function toggle(id: string) {
     const row = rows.find((r) => r.habit.id === id);
-    habits.toggle(id, day);
+    if (!row) return;
+    const date = day;
+    habits.toggle(id, date);
     clearTimeout(hitTimer);
     hitId = null;
-    if (row && !row.done && row.progress.done + 1 >= row.progress.target) {
-      hitId = id;
-      hitTimer = setTimeout(() => (hitId = null), 4000);
+    if (row.done) {
+      // Unticking shows no toast, and the one for this habit's tick has nothing left to undo.
+      ui.dismissToast();
+      return;
     }
+    const n = row.progress.done + 1;
+    const hit = n === row.progress.target;
+    const name = row.habit.name;
+    if (hit) {
+      hitId = id;
+      hitTimer = setTimeout(() => (hitId = null), TOAST_HOLD_MS);
+    }
+    ui.showToast(
+      hit ? 'Weekly target hit' : `${name} done`,
+      hit
+        ? `${name} · ${n} of ${row.progress.target} this week`
+        : `${n} of ${row.progress.target} this week`,
+      () => {
+        habits.setDone(id, date, false);
+        if (hitId === id) hitId = null;
+      },
+    );
   }
 
   const todayDate = $derived(fromLocalDate(habits.today));
@@ -113,14 +142,11 @@
         </div>
       </div>
       <a
-        class="btn btn-primary"
+        class="btn btn-primary btn-inline"
         href="/habits/new"
-        onclick={(e) => {
-          e.preventDefault();
-          router.go('/habits/new');
-        }}
+        onclick={(e) => router.click(e, '/habits/new')}
       >
-        <span>Add a habit</span><Icon name="arrow-right" stroke={2.5} />
+        <span>Add a habit</span><Icon name="plus" stroke={2.5} />
       </a>
       <span class="tip phone-only">
         Tip: a habit with a “when” works better than one without. “After dinner” beats “sometime”.
@@ -129,7 +155,7 @@
   {:else if habits.ready}
     <div class="strip-wrap"><WeekStrip {scheduled} /></div>
     {#if past}
-      <div class="banner">
+      <div class="banner past">
         <Icon name="calendar" />
         <span>Logging for <b>{dayWithMonth(day)}</b></span>
         <button type="button" onclick={() => (habits.selected = habits.today)}>
@@ -152,14 +178,37 @@
           justHit={hitId === r.habit.id && r.done}
           ontoggle={() => toggle(r.habit.id)}
         />
+      {:else}
+        <div class="empty-day">
+          {#if past}
+            <span class="a">Nothing was scheduled on {weekdayName(day)}.</span>
+            <span class="b">
+              Habits count only on their set days, and only from the day they were added.
+            </span>
+          {:else}
+            <span class="a">Nothing due today.</span>
+            <span class="b">Your habits are set for other days.</span>
+          {/if}
+        </div>
       {/each}
     </div>
+    {#if !past}
+      <div class="habit-actions">
+        <a class="btn-text" href="/habits/new" onclick={(e) => router.click(e, '/habits/new')}>
+          + Add a habit
+        </a>
+        <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
+          All habits
+        </a>
+      </div>
+    {/if}
     <span class="tip foot">
       {#if past}
         {weekdayName(day)} is judged by the schedule you had on {weekdayName(day)}. You can log it
         until {dayWithMonth(lastLoggableDay(day))}.
       {:else}
-        Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets.
+        Missed a day? Tap it in the week strip to log it, up to {MAX_BACKFILL_DAYS} days back. Nothing
+        resets.
       {/if}
     </span>
   {/if}

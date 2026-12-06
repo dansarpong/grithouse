@@ -327,13 +327,31 @@ b,
   font-size: 0.875rem;
   font-weight: 700;
   color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Past-day mode: icon, wrapping text and action stay on one row. */
+.banner.past {
+  flex-wrap: nowrap;
+  order: -1;
+}
+.banner.past span {
+  min-width: 0;
+}
+.banner.past button {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
 }
 
-/* Bottom nav */
-.bottom-nav {
+/* Bottom nav, and the dock that holds it with the toast above it */
+.dock {
   position: sticky;
   bottom: 0;
   margin-top: auto;
+  z-index: 5;
+}
+.bottom-nav {
   display: grid;
   /* Equal columns until a label needs more: at 200% text a column grows to fit its word. */
   grid-template-columns: repeat(4, minmax(min-content, 1fr));
@@ -814,8 +832,12 @@ b,
 }
 .sheet-title {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
+}
+/* The icon centres on the title's first line, however large the text. */
+.sheet-title svg {
+  margin-top: calc((1.15 * var(--gh-text-title2) - 22px) / 2);
 }
 .close {
   width: var(--gh-target);
@@ -1134,7 +1156,7 @@ button.pill {
   font-weight: 600;
   line-height: 1.25;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1143,6 +1165,10 @@ button.pill {
   width: 8px;
   height: 8px;
   flex-shrink: 0;
+}
+/* The mark sits on the first line of a name that wraps. */
+.habit-name .swatch {
+  margin-top: calc((1.25em - 8px) / 2);
 }
 .habit-meta {
   display: flex;
@@ -1174,24 +1200,21 @@ button.pill {
 }
 
 /* Habit editor */
-.editor {
-  width: 100%;
-  max-width: 640px;
-  margin: 0 auto;
-  min-height: 100dvh;
-  padding: 0 var(--gh-gutter) var(--gh-s5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--gh-s4);
+.topbar h1 {
+  margin: 0;
+}
+/* On a phone the Primary sits at the bottom of the screen: the form fills the height. */
+@media (max-width: 1023px) {
+  .editor-page .cols,
+  .editor-page .col-main {
+    flex: 1;
+  }
 }
 .editor-form {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: var(--gh-s4);
-}
-.editor .topbar h1 {
-  margin: 0;
 }
 .editor-actions {
   margin-top: auto;
@@ -1274,17 +1297,23 @@ button.pill {
   background: var(--gh-ink);
   color: var(--gh-inv);
 }
+/* Seven in a row; when a word no longer fits at large text, the row wraps (request #24). The
+   joined borders overlap by one border width on both axes. */
 .day-toggles {
+  --bw: 2px;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(2.4rem, 1fr));
+  padding: 0 var(--bw) var(--bw) 0;
+}
+.day-toggles.invalid {
+  --bw: 3px;
 }
 .day-toggles button {
   padding: 0;
   min-width: 0;
+  border-width: var(--bw);
+  margin: 0 calc(-1 * var(--bw)) calc(-1 * var(--bw)) 0;
   font-size: var(--gh-text-meta);
-}
-.day-toggles button + button {
-  margin-left: -2px;
 }
 .stepper {
   display: flex;
@@ -1321,5 +1350,155 @@ button.pill {
     align-self: center;
     padding-bottom: 0;
     font-size: var(--gh-text-body);
+  }
+}
+
+/* Today's end-of-list actions and the days with nothing to list */
+.habit-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.empty-day {
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: var(--gh-rule-list);
+}
+.empty-day .a {
+  font-size: var(--gh-text-row);
+  font-weight: 600;
+}
+.empty-day .b {
+  font-size: 0.875rem;
+  color: var(--gh-muted);
+  line-height: 1.4;
+}
+
+/* All habits */
+.habit-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 0;
+  text-decoration: none;
+  color: var(--gh-ink);
+  border-bottom: var(--gh-rule-list);
+}
+.habit-link:last-child {
+  border-bottom: 0;
+}
+.habit-link-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.habit-link-name {
+  font-size: var(--gh-text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.habit-link-sub {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+  overflow-wrap: anywhere;
+}
+.title-action {
+  align-self: flex-end;
+  margin-left: auto;
+}
+.add-btn {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Tick toast: ink, 12 px from the sides, 16 px above the nav */
+.toast-region {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 16px);
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 8px 6px 8px 14px;
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+  animation: toast-in var(--gh-toast-in) var(--gh-ease);
+}
+.toast-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.toast-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.toast-line {
+  font-size: var(--gh-text-meta);
+}
+.toast-undo {
+  min-height: var(--gh-target);
+  min-width: 56px;
+  border: 0;
+  background: transparent;
+  color: var(--gh-inv);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.title-row.laptop-only {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .title-row.laptop-only {
+    display: flex;
+  }
+  .banner.past {
+    order: 0;
+  }
+  .title-row .display.compact {
+    font-size: 3.5rem;
+  }
+  .btn-inline {
+    width: fit-content;
+    align-self: flex-start;
+  }
+  .editor-actions {
+    margin-top: 0;
+  }
+  .toast-region {
+    left: 40px;
+    right: auto;
+    width: min(480px, calc(100% - 80px));
   }
 }

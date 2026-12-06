@@ -1,8 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { router, type Route } from '../lib/router.svelte';
   import HelpButton from './HelpButton.svelte';
+  import Icon from './Icon.svelte';
   import Nav from './Nav.svelte';
   import SyncPill from './SyncPill.svelte';
+  import Toast from './Toast.svelte';
 
   let {
     title,
@@ -11,8 +14,11 @@
     label = '',
     status = '',
     compact = false,
+    back,
+    editor = false,
     children,
     aside,
+    action,
   }: {
     title: string;
     dateRight?: string;
@@ -22,9 +28,24 @@
     status?: string;
     /** The smaller H1 of a past day. */
     compact?: boolean;
+    /** The screen this one returns to: a chevron in the phone top bar, "‹ Today" over the laptop H1. */
+    back?: { label: string; to: Route };
+    /**
+     * An editor: on a phone the title is the top bar's label (no sync pill, no bottom nav); on a
+     * laptop it is the H1 of the title row.
+     */
+    editor?: boolean;
     children?: Snippet;
     aside?: Snippet;
+    /** A control at the end of the title row, before Help on a laptop. */
+    action?: Snippet;
   } = $props();
+
+  function goBack(e: MouseEvent) {
+    if (!back || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    router.go(back.to);
+  }
 </script>
 
 <div class="shell">
@@ -34,21 +55,46 @@
     <div class="sidebar-foot"><SyncPill /></div>
   </nav>
   <div class="shell-main">
-    <main class="page">
+    <main class="page" class:editor-page={editor}>
       <div class="topbar">
-        <div class="topbar-left"><span class="label">GritHouse</span></div>
-        <div class="topbar-right"><SyncPill /><HelpButton /></div>
+        <div class="topbar-left">
+          {#if back}
+            <a
+              class="help"
+              href={back.to}
+              aria-label="Back"
+              style="margin: 0 0 0 -12px;"
+              onclick={goBack}
+            >
+              <Icon name="back" size={24} />
+            </a>
+          {/if}
+          {#if editor}
+            <h1 class="label" tabindex="-1">{title}</h1>
+          {:else}
+            <span class="label">{back ? back.label : 'GritHouse'}</span>
+          {/if}
+        </div>
+        <div class="topbar-right">
+          {#if !editor}<SyncPill />{/if}<HelpButton />
+        </div>
       </div>
       <div class="cols">
         <div class="col-main">
-          <div class="title-row">
+          <div class="title-row" class:laptop-only={editor}>
             <div class="head-left">
+              {#if back}
+                <a class="back-link laptop-only" href={back.to} onclick={goBack}>
+                  <Icon name="back" size={20} />{back.label}
+                </a>
+              {/if}
               {#if label}<span class="label muted">{label}</span>{/if}
               {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
               <h1 class="display" class:compact tabindex="-1">{title}</h1>
             </div>
             {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
             {#if status}<span class="status num phone-only">{status}</span>{/if}
+            {#if action}<div class="title-action">{@render action()}</div>{/if}
             <div class="head-right laptop-only">
               {#if status}<span class="status num">{status}</span>{/if}<HelpButton />
             </div>
@@ -62,6 +108,11 @@
         {/if}
       </div>
     </main>
-    <nav class="bottom-nav" aria-label="Main"><Nav variant="bottom" /></nav>
+    <div class="dock">
+      <Toast />
+      {#if !editor}
+        <nav class="bottom-nav" aria-label="Main"><Nav variant="bottom" /></nav>
+      {/if}
+    </div>
   </div>
 </div>

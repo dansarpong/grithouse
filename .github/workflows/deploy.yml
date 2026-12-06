@@ -138,16 +138,20 @@ jobs:
           asset="$(grep -oE 'assets/index-[^"]+\.js' dist/index.html | head -1)"
           test -n "$asset"
           headers="$RUNNER_TEMP/smoke-headers"
+          live_sw="$RUNNER_TEMP/smoke-sw.js"
           for i in $(seq 12); do
-            rm -f "$headers"
+            rm -f "$headers" "$live_sw"
             home="$(curl --connect-timeout 5 --max-time 10 -s -o /dev/null -D "$headers" -w '%{http_code}' "$base/" || true)"
             challenge=no
             grep -qi '^cf-mitigated: *challenge' "$headers" 2>/dev/null && challenge=yes
             js="$(curl --connect-timeout 5 --max-time 10 -s -o /dev/null -w '%{http_code} %{content_type}' "$base/$asset" || true)"
-            echo "attempt $i: / answered $home (challenge: $challenge), $asset answered $js"
+            sw="$(curl --connect-timeout 5 --max-time 10 -s -o "$live_sw" -w '%{http_code} %{content_type}' "$base/sw.js" || true)"
+            same=no
+            cmp -s "$live_sw" dist/sw.js && same=yes
+            echo "attempt $i: / answered $home (challenge: $challenge), $asset answered $js, /sw.js answered $sw (same bytes as dist: $same)"
             reachable=no
             if [ "$home" = 200 ] || { [ "$home" = 403 ] && [ "$challenge" = yes ]; }; then reachable=yes; fi
-            if [ "$reachable" = yes ] && [[ "$js" == "200 "*javascript* ]]; then exit 0; fi
+            if [ "$reachable" = yes ] && [[ "$js" == "200 "*javascript* ]] && [[ "$sw" == "200 "*javascript* ]] && [ "$same" = yes ]; then exit 0; fi
             sleep 10
           done
           echo "the new build is not live after 12 attempts"

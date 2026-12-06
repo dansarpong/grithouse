@@ -110,8 +110,12 @@ html {
   font-variant-numeric: tabular-nums;
 }
 :focus-visible {
-  outline: 3px solid var(--gh-signal);
+  outline: 3px solid var(--gh-ink);
   outline-offset: 3px;
+}
+/* Signal-filled surfaces (level-up screen): ink on dark-theme signal is under 3:1. */
+[data-surface='signal'] :focus-visible {
+  outline-color: var(--gh-on-signal);
 }
 * {
   border-radius: 0;

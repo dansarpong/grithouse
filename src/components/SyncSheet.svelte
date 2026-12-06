@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { deviceLabel } from '../lib/device-label';
+  import { deviceLabel, isPhone } from '../lib/device-label';
   import Sheet from './Sheet.svelte';
 
   // M1 and M2 have one state: everything is saved on the device and syncing comes later.
-  const device = deviceLabel(navigator.userAgent);
+  const phone = isPhone();
+  const device = deviceLabel(navigator.userAgent, phone);
 </script>
 
-<Sheet title="Saved on this phone" icon="phone">
+<Sheet title={`Saved on this ${phone ? 'phone' : 'device'}`} icon="phone">
   <p class="body">
     Everything you log is saved on this device and works offline. Syncing with your other devices
     arrives in a later update.

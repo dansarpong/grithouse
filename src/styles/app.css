@@ -125,7 +125,7 @@ b,
   gap: 2px;
 }
 .wordmark {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -209,7 +209,7 @@ b,
   text-wrap: pretty;
 }
 .date-small {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--gh-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -224,7 +224,7 @@ b,
   text-decoration: none;
   color: var(--gh-ink);
   background: transparent;
-  font-size: 15px;
+  font-size: 0.9375rem;
   padding: 0 16px;
 }
 .btn-primary {
@@ -249,7 +249,7 @@ b,
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--gh-ink);
   text-decoration: underline;
@@ -272,8 +272,21 @@ b,
   background: var(--gh-surface);
   color: var(--gh-ink);
   padding: 0 12px;
-  font-size: 16px;
+  font-size: 1rem;
   border-radius: 0;
+}
+.field input.code {
+  min-height: 56px;
+  padding: 0 14px;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+.field input.code[aria-invalid='true'] {
+  padding: 0 13px;
+}
+.field input.code::placeholder {
+  letter-spacing: 0.3em;
 }
 .field .hint {
   font-size: var(--gh-text-small);
@@ -292,7 +305,7 @@ b,
 }
 .banner span {
   flex-grow: 1;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -301,7 +314,7 @@ b,
   padding: 0 8px;
   border: 0;
   background: transparent;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: inherit;
 }
@@ -312,14 +325,13 @@ b,
   bottom: 0;
   margin-top: auto;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Equal columns until a label needs more: at 200% text a column grows to fit its word. */
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
   border-top: var(--gh-rule-strong);
   background: var(--gh-paper);
 }
 .bottom-nav a {
-  min-width: 0;
   text-align: center;
-  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -334,7 +346,7 @@ b,
 .bottom-nav a[aria-current='page'] {
   font-weight: 700;
   color: var(--gh-ink);
-  box-shadow: inset 0 3px 0 var(--gh-signal);
+  box-shadow: inset 0 3px 0 var(--gh-ink);
 }
 
 /* Sidebar */
@@ -356,7 +368,7 @@ b,
   padding: 0 12px 16px;
   margin-bottom: 8px;
   border-bottom: var(--gh-rule-strong);
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -367,7 +379,7 @@ b,
   min-height: var(--gh-target);
   padding: 0 12px;
   text-decoration: none;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--gh-ink);
 }
@@ -406,6 +418,9 @@ b,
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.example-body .when {
+  font-size: var(--gh-text-meta);
 }
 .example-body .row-title {
   font-size: var(--gh-text-row);
@@ -460,7 +475,7 @@ b,
   flex-direction: column;
 }
 .list-row .row-title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 .list-row .row-sub {
@@ -492,6 +507,32 @@ b,
   flex-direction: column;
   gap: 14px;
   padding-top: 16px;
+}
+.auth-cols,
+.auth-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+}
+.signin-h1 {
+  font-size: 2.75rem;
+}
+.auth-side .auth-form {
+  padding-top: 12px;
+  gap: 12px;
+}
+.back-link {
+  min-height: var(--gh-target);
+  width: fit-content;
+  margin-left: -6px;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.auth-foot {
+  margin-top: auto;
 }
 .privacy {
   margin-top: auto;
@@ -554,7 +595,7 @@ b,
     flex-wrap: wrap;
   }
   .title-row .display {
-    font-size: 56px;
+    font-size: 3.5rem;
   }
   /* Room for the label line even when a screen has none, so Help sits in one place on every screen. */
   .head-left {
@@ -588,6 +629,85 @@ b,
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+}
+
+/* Signed-out screens on a laptop (L1-SignIn, L1-CheckEmail): a 64px header, the headline on
+   the left and the form on the right under a 2px rule, the footer line across the bottom. */
+@media (min-width: 1024px) {
+  .auth {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+  }
+  .auth .topbar {
+    min-height: 64px;
+    padding: 0 40px;
+  }
+  .auth .wordmark {
+    font-size: 1.25rem;
+  }
+  .auth-cols {
+    flex: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: flex-end;
+    gap: 48px 80px;
+    padding: 64px 40px;
+  }
+  .auth-intro,
+  .auth-intro.tight {
+    flex: 7 1 420px;
+    min-width: 0;
+    padding-top: 0;
+    gap: 16px;
+  }
+  .auth-intro .title1 {
+    font-size: 4rem;
+    letter-spacing: -0.045em;
+  }
+  .auth-intro .signin-h1 {
+    font-size: 4.5rem;
+    max-width: 680px;
+  }
+  .auth-intro .body {
+    font-size: 1.0625rem;
+    max-width: 560px;
+  }
+  .auth-intro .mail-icon {
+    width: 48px;
+    height: 48px;
+  }
+  .auth-intro .back-link {
+    display: inline-flex;
+  }
+  .auth-form,
+  .auth-side {
+    flex: 5 1 320px;
+    min-width: 0;
+    max-width: 440px;
+    border-top: var(--gh-rule-strong);
+    padding-top: 20px;
+    gap: 14px;
+  }
+  .auth-side .auth-form {
+    flex: none;
+    border-top: 0;
+    padding: 0;
+    gap: 14px;
+  }
+  .privacy,
+  .auth-foot {
+    margin-top: 0;
+    border-top: var(--gh-rule-list);
+    padding: 16px 40px 24px;
+  }
+  .auth-foot .tip {
+    margin: 0;
+    font-size: var(--gh-text-meta);
+    line-height: 1.4;
   }
 }
 
@@ -631,8 +751,8 @@ b,
   gap: 10px;
   padding: 12px 14px;
   border: var(--gh-rule-pending);
-  color: var(--gh-ink2);
-  font-size: 14px;
+  color: var(--gh-muted);
+  font-size: 0.875rem;
   line-height: 1.4;
 }
 .pending-note svg {
@@ -714,12 +834,12 @@ b,
   border-bottom: 0;
 }
 .faq dt {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
 }
 .faq dd {
   margin: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.45;
   color: var(--gh-ink2);
 }
@@ -733,7 +853,7 @@ b,
   gap: 12px;
   padding: 10px 0;
   border-bottom: var(--gh-rule-list);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 .fact:last-child {
@@ -747,7 +867,7 @@ b,
   text-align: right;
 }
 .sheet .body {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 button.pill {
@@ -781,17 +901,17 @@ button.pill {
 .how-step .n {
   font-size: var(--gh-text-meta);
   font-weight: 700;
-  color: var(--gh-signal);
+  color: var(--gh-ink);
   padding-top: 2px;
   font-variant-numeric: tabular-nums;
 }
 .how-step b {
-  font-size: 15px;
+  font-size: 0.9375rem;
   display: block;
   margin-bottom: 4px;
 }
 .how-step span.t {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.4;
   color: var(--gh-ink2);
 }

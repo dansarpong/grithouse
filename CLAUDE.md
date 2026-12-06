@@ -4,7 +4,7 @@ Mobile-first, local-first habit + goal tracker. The spec is `docs/plan.pdf` (mil
 
 ## Decided
 
-- **Stack:** Svelte 5 + Vite SPA/PWA (service worker, works offline) · IndexedDB via Dexie on device · custom push/pull sync implementing the plan's conflict rules · Supabase (Postgres + RLS + email-link auth, PKCE, sign-ups off) · Cloudflare Worker with static assets.
+- **Stack:** Svelte 5 + Vite SPA/PWA (service worker, works offline) · IndexedDB via Dexie on device · custom push/pull sync implementing the plan's conflict rules · Supabase (Postgres + RLS + email auth: PKCE link plus 6-digit code, sign-ups off) · Cloudflare Worker with static assets.
 - **Live URL:** https://grithouse.dansarpong.com (DNS on Cloudflare).
 - **Budgets (enforced in CI):** Today JS ≤ 150 KB compressed, first load ≤ 350 KB, Lighthouse Today Perf 90+ / A11y 100 / BP 95+, system fonts only.
 
@@ -34,7 +34,7 @@ Mobile-first, local-first habit + goal tracker. The spec is `docs/plan.pdf` (mil
 
 - `pnpm dev` · `pnpm build` · `pnpm preview` (port 4173)
 - `pnpm lint` (ESLint + Prettier) · `pnpm format` · `pnpm typecheck` · `pnpm test` (Vitest)
-- `pnpm test:e2e` (Playwright + axe) · `pnpm test:e2e:auth` (adds the magic-link test, needs `supabase start`)
+- `pnpm test:e2e` (Playwright + axe) · `pnpm test:e2e:auth` (adds the real-mail link and code tests, needs `supabase start`)
 - `pnpm build && pnpm budget` (size budgets) · `pnpm lhci` (Lighthouse CI warm and cold, set `CHROME_PATH`)
 - `supabase start` / `supabase stop` (Docker) · `pnpm db:test` (pgTAP tests)
 - Never print Supabase keys: read them from `supabase status -o env` inline into env vars.
@@ -47,11 +47,14 @@ Mobile-first, local-first habit + goal tracker. The spec is `docs/plan.pdf` (mil
 - Supabase CLI 3.x writes `supabase/config.jsonc`, not `config.toml`.
 - Deploy is a Cloudflare Worker with static assets (`wrangler.jsonc`), not Pages.
 - The repo is SHA-256, which `actions/checkout` can't fetch: workflows check out with `git init --object-format=sha256` and a token fetch.
-- Mutable tables (have `field_hlc`) merge in a `BEFORE UPDATE` trigger: newer stamp wins per field, a set `deleted_at` beats a concurrent edit (restore needs a newer `deleted_at` stamp), `updated_hlc` never drops. `prefs` and `weights` merge per key: stamp `prefs.theme` via `updateRecord(..., { maps: MAP_FIELDS.user_settings })`. Fields written together (journal `body`+`enc`, `status`+`completed_on`) share one stamp.
-- Append-only tables take no UPDATE or DELETE: `setDeleted` is typed to mutable records, and a parent's tombstone hides its rows. M3 pushes them with `insert ... on conflict do nothing` (ignore-duplicates). `activity_event` is unique on (user, kind, ref_id): XP from tasks, journal, Sunday review and achieved goals comes from these and never shrinks.
-- `user_settings.id` is the user id, so every device writes one row.
-- Write through `writeRecord`/`appendRecord`: the stamp is made inside the transaction after reading the stored clock, so tabs share one clock. `receive` rejects stamps over a day ahead (`HlcDriftError`); sync must surface it.
+- Mutable tables (have `field_hlc`) merge in a `BEFORE UPDATE` trigger: newer stamp wins per field, a set `deleted_at` beats a concurrent edit only when its stamp is newer than the last `deleted_at` stamp (a re-sent old delete can't undo a restore), `updated_hlc` and `device_id` move only when a field actually merged and never drop. Every value in `field_hlc` must be a valid stamp (`private.is_hlc`, same future bound); `field_hlc` is capped at 32 KB, enough for the 8 KB `goal.weights` cap with a stamp per habit. `prefs` and `weights` merge per key: stamp `prefs.theme` via `updateRecord(..., { maps: MAP_FIELDS.user_settings })`. Fields written together (journal `body`+`enc`, `status`+`completed_on`) share one stamp.
+- Append-only tables take no UPDATE or DELETE: `setDeleted` is typed to mutable records, and a parent's tombstone hides its rows. M3 pushes them with `insert ... on conflict do nothing` (ignore-duplicates). `activity_event` is unique on (user, kind, ref_id): XP from tasks, journal (ref_id is the entry id), Sunday review, achieved goals, quests and achievements comes from these and never shrinks. M3 must push them with exactly `insert ... on conflict do nothing` (no conflict target): two devices record the same source under different ids, and only a target-less clause absorbs the unique violation (`activity.test.sql`).
+- `user_settings.id` is the user id, so every device writes one row. Build the first row with `createSettings(userId, deviceId)`: its defaults carry the minimum HLC, so a fresh device never overwrites an edit made elsewhere.
+- Write through `writeRecord`/`appendRecord`: the stamp is made inside the transaction after reading the stored clock, so tabs share one clock. `receive` rejects stamps over 3 days ahead of the wall clock (`HlcDriftError`), and stored clock state beyond that is clamped on load. The server refuses stamps over 1 day ahead (SQLSTATE 23514), so the client bound is never lower. M3: a 23514 on an HLC means re-stamp and push again, never retry the same stamp; skip or clamp rows that raise `HlcDriftError` instead of failing the whole pull.
 - Table grants are explicit (`select, insert[, update]` for `authenticated`, nothing for `anon`, no delete or truncate); a new table is closed until it gets grants and policies.
-- Tombstones are purged 30 days after the server last saw them by a daily pg_cron job (`purge_tombstones`).
+- Tombstones are purged 30 days after the server last saw them by a daily pg_cron job (`private.purge_tombstones`, not SECURITY DEFINER: the job runs as the table owner). Helper functions live in the `private` schema, which the API doesn't expose; a new check or trigger function goes there with an explicit grant.
+- Sign-in mail: `supabase/templates/magic_link.html` (link and `{{ .Token }}` code) is referenced from `config.jsonc`, which applies it locally only; the hosted project needs the same subject and body pasted into Authentication > Emails > Magic link. GoTrue answers a wrong, used and expired code alike (`otp_expired`), so "expired" is told from "wrong" by the age of the email this device sent.
+- Sign-in sends are limited per address on the client (60 s, like `max_frequency`), so a known address (429) and an unknown one look the same. Email validation follows GoTrue (`isValidEmail`).
+- Text sizes are rem so everything scales with the user's font size; the bottom nav grows a column to fit a word at 200% rather than breaking it.
 - `public/_headers` (CSP, HSTS) is applied to `vite preview` too, so e2e and Lighthouse run under it. New origins the app talks to must be added there.
 - `docs/design-requests.md` is skip-worktree: edit it locally, never stage it.

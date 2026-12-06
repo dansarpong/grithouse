@@ -17,7 +17,7 @@
       <span class="example-box"></span>
       <div class="example-body">
         <span class="row-title">Read 20 pages</span>
-        <span style="font-size: 13px;">In bed, before lights out</span>
+        <span class="when">In bed, before lights out</span>
         <span class="goal-line">
           <Icon name="arrow-right" size={12} stroke={2.5} />Read 12 books in 2027 · 0/12
         </span>

@@ -27,6 +27,29 @@ async function expectNoHorizontalOverflow(page: Page, label = '') {
   expect(wide, label).toEqual([]);
 }
 
+/** Computed font sizes in px of the first match of each selector. */
+async function fontSizes(page: Page, selectors: Record<string, string>) {
+  return page.evaluate((map) => {
+    const out: Record<string, number> = {};
+    for (const [name, selector] of Object.entries(map)) {
+      const el = [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length);
+      out[name] = el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+    }
+    return out;
+  }, selectors);
+}
+
+async function expectGrowsAt200(page: Page, path: string, selectors: Record<string, string>) {
+  await page.goto(path);
+  const base = await fontSizes(page, selectors);
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  const doubled = await fontSizes(page, selectors);
+  for (const name of Object.keys(selectors)) {
+    expect(base[name], `${name} exists`).toBeGreaterThan(0);
+    expect(doubled[name], `${name} at 200%`).toBeCloseTo(base[name]! * 2, 0);
+  }
+}
+
 test.describe('signed out', () => {
   test('shows the sign-in screen as designed, no password and no name', async ({ page }) => {
     await page.goto('/');
@@ -37,6 +60,7 @@ test.describe('signed out', () => {
     await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
     await expect(page.getByText('No ads, no trackers. Your data is never sold.')).toBeVisible();
     await expect(page.locator('input[type=password]')).toHaveCount(0);
+    await expect(page).toHaveTitle('Sign in · GritHouse');
     await expectNoAxeViolations(page);
   });
 
@@ -47,10 +71,12 @@ test.describe('signed out', () => {
     await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
     await expect(page.getByText(USER.email)).toBeVisible();
-    await expect(page.getByLabel('Or paste the link here')).toBeVisible();
+    await expect(page.getByLabel('6-digit code')).toBeVisible();
+    await expect(page).toHaveTitle('Check your email · GritHouse');
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Use a different email' }).click();
     await expect(page.getByLabel('Email')).toBeVisible();
+    await expect(page).toHaveTitle('Sign in · GritHouse');
   });
 
   test('an expired link shows the designed expiry message', async ({ page }) => {
@@ -80,7 +106,7 @@ test.describe('signed out', () => {
     const heading = page.getByRole('heading', { level: 1, name: 'Check your email' });
     await page.goto('/#error=access_denied&error_code=otp_expired&error_description=expired');
     await expect(heading).toBeVisible();
-    await page.getByLabel('Or paste the link here').fill('https://');
+    await page.getByLabel('6-digit code').fill('12');
     await expect(heading).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await page.getByRole('button', { name: 'Send it again' }).click();
@@ -122,7 +148,7 @@ test.describe('signed out', () => {
   test('sign-in screens do not overflow at 320 px or at 200% text', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
-    const long = `${'a-very-long-address-'.repeat(4)}@example-domain-with-a-long-name.test`;
+    const long = `${'a-very-long-address-'.repeat(3)}x@example-domain-with-a-long-name.test`;
     for (const scale of ['100%', '200%']) {
       await page.goto('/');
       await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
@@ -155,9 +181,122 @@ test.describe('signed out', () => {
     ).toBeVisible();
     await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByLabel('Email')).toBeFocused();
+    const ring = await page.getByLabel('Email').evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        ring: style.outlineColor,
+        width: style.outlineWidth,
+        offset: style.outlineOffset,
+        ink: getComputedStyle(document.documentElement).getPropertyValue('--gh-ink').trim(),
+      };
+    });
+    expect(ring.width).toBe('3px');
+    expect(ring.offset).toBe('3px');
+    expect(ring.ring).toBe('rgb(17, 17, 17)');
     await expectNoAxeViolations(page);
     await page.getByLabel('Email').fill('you@example.');
     await expect(page.getByText('Enter a full email address')).toHaveCount(0);
+  });
+
+  test('refuses addresses the server would refuse, without sending anything', async ({ page }) => {
+    let calls = 0;
+    await page.route('**/auth/v1/otp**', (route) => {
+      calls += 1;
+      return route.fulfill({ status: 200, json: {} });
+    });
+    await page.goto('/');
+    for (const bad of [
+      'me..you@example.com',
+      'me.@example.com',
+      'mé@example.com',
+      'me@example.com.',
+    ]) {
+      await page.getByLabel('Email').fill(bad);
+      await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+      await expect(
+        page.getByText('Enter a full email address, like name@example.com.'),
+      ).toBeVisible();
+      await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
+    }
+    expect(calls).toBe(0);
+  });
+
+  test('asking twice for one address waits on the client, as the server would', async ({
+    page,
+  }) => {
+    let calls = 0;
+    await page.route('**/auth/v1/otp**', (route) => {
+      calls += 1;
+      return route.fulfill({ status: 200, json: {} });
+    });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(USER.email);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+    await page.getByRole('button', { name: 'Send it again' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      /Too many links asked for. You can send another in a minute./,
+    );
+    expect(calls).toBe(1);
+  });
+
+  test('sign-in text scales with the font size: H1, input, hint and button label', async ({
+    page,
+  }) => {
+    await expectGrowsAt200(page, '/', {
+      h1: 'h1',
+      input: '.field input',
+      hint: '.hint',
+      button: '.btn-primary span',
+      lead: '.auth-intro .body',
+    });
+  });
+
+  test('laptop sign-in and Check your email follow L1-SignIn and L1-CheckEmail', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
+    await page.goto('/');
+    const header = page.locator('.auth .topbar');
+    expect((await header.boundingBox())!.height).toBeGreaterThanOrEqual(64);
+    await expect(header.getByText('GritHouse', { exact: true })).toBeVisible();
+    const h1 = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+    const form = (await page.locator('.auth-form').boundingBox())!;
+    const help = (await page.getByRole('button', { name: 'Help' }).boundingBox())!;
+    expect(h1.x).toBeLessThan(form.x);
+    expect(h1.width).toBeGreaterThan(form.width);
+    expect(help.x + help.width).toBeGreaterThan(1280 - 60);
+    expect(form.x + form.width).toBeLessThanOrEqual(1280 - 40);
+    expect(
+      await page.getByRole('heading', { level: 1 }).evaluate((el) => getComputedStyle(el).fontSize),
+    ).toBe('72px');
+    await expectNoAxeViolations(page);
+
+    await page.getByLabel('Email').fill(USER.email);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+    expect(
+      await page.getByRole('heading', { level: 1 }).evaluate((el) => getComputedStyle(el).fontSize),
+    ).toBe('64px');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send it again' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Sign in' }).click();
+    await expect(page.getByLabel('Email')).toBeVisible();
+  });
+
+  test('every screen sets its page title', async ({ page }) => {
+    await seedSession(page);
+    await page.goto('/');
+    const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
+    await expect(page).toHaveTitle('Today · GritHouse');
+    for (const name of ['Goals', 'Results', 'Settings']) {
+      await nav.getByRole('link', { name }).click();
+      await expect(page).toHaveTitle(`${name} · GritHouse`);
+    }
   });
 
   test('says so when sending while offline', async ({ page, context }) => {
@@ -215,18 +354,166 @@ test.describe('signed out', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   });
 
-  test('rejects pasted text that is not a sign-in link', async ({ page }) => {
+  async function openCheckEmail(page: Page) {
     await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
     await page.goto('/');
     await page.getByLabel('Email').fill(USER.email);
     await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-    await page.getByLabel('Or paste the link here').fill('https://mail.example.com/inbox');
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+  }
+
+  test('the code field is one numeric one-time-code input that keeps only digits', async ({
+    page,
+  }) => {
+    await openCheckEmail(page);
     await expect(
-      page.getByText('That isn’t a GritHouse sign-in link. Copy the whole link from the email.'),
+      page.getByText('We sent a sign-in link and a 6-digit code to', { exact: false }),
     ).toBeVisible();
-    await expect(page.getByLabel('Or paste the link here')).toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      page.getByText('The link and the code last 15 minutes and work once.'),
+    ).toBeVisible();
+    const field = page.getByLabel('6-digit code');
+    await expect(field).toHaveAttribute('inputmode', 'numeric');
+    await expect(field).toHaveAttribute('autocomplete', 'one-time-code');
+    await expect(field).toHaveAttribute('maxlength', '7');
+    await expect(
+      page.getByText('From the same email. Use it if the link opened somewhere else.'),
+    ).toBeVisible();
+    await field.fill('482 913');
+    await expect(field).toHaveValue('482913');
+    await field.fill('482-913-55');
+    await expect(field).toHaveValue('482913');
+    await expect(page.getByLabel('Or paste the link here')).toHaveCount(0);
     await expectNoAxeViolations(page);
+  });
+
+  test('fewer than six digits shows the field error and sends nothing', async ({ page }) => {
+    let verifies = 0;
+    await page.route('**/auth/v1/verify**', (route) => {
+      verifies += 1;
+      return route.fulfill({ status: 200, json: {} });
+    });
+    await openCheckEmail(page);
+    await page.getByLabel('6-digit code').fill('4829');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByText('Enter all 6 digits from the email.')).toBeVisible();
+    await expect(page.getByLabel('6-digit code')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('6-digit code')).toBeFocused();
+    await expectNoAxeViolations(page);
+    await page.getByLabel('6-digit code').fill('48291');
+    await expect(page.getByText('Enter all 6 digits from the email.')).toHaveCount(0);
+    expect(verifies).toBe(0);
+  });
+
+  test('a code the server refuses shows the wrong-code field error', async ({ page }) => {
+    await page.route('**/auth/v1/verify**', (route) =>
+      route.fulfill({
+        status: 403,
+        json: { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' },
+      }),
+    );
+    await openCheckEmail(page);
+    await page.getByLabel('6-digit code').fill('482931');
+    await page.getByLabel('6-digit code').press('Enter');
+    await expect(
+      page.getByText('That code doesn’t match. Use the code from the newest email.'),
+    ).toBeVisible();
+    await expect(page.getByLabel('6-digit code')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('6-digit code')).toBeFocused();
+    await expectNoAxeViolations(page);
+  });
+
+  test('a code from an old email shows the expired banner with Send new', async ({ page }) => {
+    await page.route('**/auth/v1/verify**', (route) =>
+      route.fulfill({
+        status: 403,
+        json: { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' },
+      }),
+    );
+    await openCheckEmail(page);
+    await page.evaluate(() =>
+      localStorage.setItem('gh.pending-sent-at', String(Date.now() - 16 * 60 * 1000)),
+    );
+    await page.getByLabel('6-digit code').fill('482913');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      /That code has expired. Codes last 15 minutes./,
+    );
+    await expect(page.getByRole('button', { name: 'Send new' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('too many wrong codes shows a banner and a waiting button', async ({ page }) => {
+    await page.route('**/auth/v1/verify**', (route) =>
+      route.fulfill({
+        status: 429,
+        json: { code: 429, error_code: 'over_request_rate_limit', msg: 'Too many requests' },
+      }),
+    );
+    await openCheckEmail(page);
+    await page.getByLabel('6-digit code').fill('482913');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      /Too many wrong codes. You can try again in a few minutes./,
+    );
+    await expect(page.getByRole('button', { name: /Try again in 4:5\d/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await expect(page.getByLabel('6-digit code')).toBeEditable();
+    await expectNoAxeViolations(page);
+  });
+
+  test('says so when the code is sent while offline, and keeps the button active', async ({
+    page,
+    context,
+  }) => {
+    await openCheckEmail(page);
+    await page.getByLabel('6-digit code').fill('482913');
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      /You’re offline. Signing in needs a connection: connect, then try again./,
+    );
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+    await expectNoAxeViolations(page);
+    await context.setOffline(false);
+  });
+
+  test('shows Signing in… while the code is being checked', async ({ page }) => {
+    await page.route('**/auth/v1/verify**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.fulfill({ status: 403, json: { error_code: 'otp_expired', msg: 'no' } });
+    });
+    await openCheckEmail(page);
+    await page.getByLabel('6-digit code').fill('482913');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Signing in…' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+  });
+
+  test('a link opened where it was not asked for lands on Sign in with the designed banner', async ({
+    page,
+  }) => {
+    await page.route('**/auth/v1/token**', (route) =>
+      route.fulfill({
+        status: 400,
+        json: { code: 400, error_code: 'flow_state_not_found', msg: 'invalid flow state' },
+      }),
+    );
+    await page.goto('/?code=11111111-2222-3333-4444-555555555555');
+    await expect(page.getByRole('alert')).toHaveText(
+      /This link only works where you asked for it. Go back there and type the 6-digit code from the email./,
+    );
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Habits that move your goals.' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await expectNoAxeViolations(page);
+    await page.getByLabel('Email').fill('x');
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
   test('Help opens a sheet with sign-in answers, and Esc returns focus', async ({ page }) => {
@@ -235,7 +522,12 @@ test.describe('signed out', () => {
     await help.click();
     const dialog = page.getByRole('dialog', { name: 'Help · Sign in' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Why is there no password?')).toBeVisible();
+    await expect(dialog.locator('dt')).toHaveText([
+      'Why is there no password?',
+      'I opened the link on another device.',
+      'The email hasn’t arrived.',
+      'What do you store about me?',
+    ]);
     await expect(
       dialog.getByText('Works offline. The text changes with the screen you opened it from.'),
     ).toBeVisible();
@@ -261,17 +553,24 @@ test.describe('signed in', () => {
     expect(problems).toEqual([]);
   });
 
-  test('Help and the sync pill open their sheets', async ({ page }) => {
+  test('Help and the sync pill open their sheets', async ({ page, isMobile }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
     const help = page.getByRole('dialog', { name: 'Help · Today' });
-    await expect(help.getByText('Where do I start?')).toBeVisible();
+    await expect(help.locator('dt')).toHaveText([
+      'Is my data safe offline?',
+      'Does missing a day reset anything?',
+    ]);
+    await expect(help.getByText('No. Nothing resets.', { exact: true })).toBeVisible();
+    await expect(help.getByText('7 days')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await help.getByRole('button', { name: /^Close/ }).click();
     await expect(help).toBeHidden();
 
     await page.getByTestId('sync-pill').filter({ visible: true }).click();
-    const sync = page.getByRole('dialog', { name: 'Saved on this phone' });
+    const sync = page.getByRole('dialog', {
+      name: `Saved on this ${isMobile ? 'phone' : 'device'}`,
+    });
     await expect(
       sync.getByText('Syncing with your other devices arrives in a later update.', {
         exact: false,
@@ -281,6 +580,76 @@ test.describe('signed in', () => {
     await expectNoAxeViolations(page);
     await page.keyboard.press('Escape');
     await expect(sync).toBeHidden();
+  });
+
+  test('Settings help starts with what is stored about the user', async ({ page }) => {
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const help = page.getByRole('dialog', { name: 'Help · Settings' });
+    await expect(help.locator('dt')).toHaveText([
+      'What do you store about me?',
+      'Is my data safe offline?',
+      'Does missing a day reset anything?',
+    ]);
+    await expectNoAxeViolations(page);
+  });
+
+  test('the active tab and the step numbers are ink, never signal', async ({ page, isMobile }) => {
+    await page.goto('/');
+    const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
+    const current = nav.getByRole('link', { name: 'Today' });
+    if (isMobile) {
+      const shadow = await current.evaluate((el) => getComputedStyle(el).boxShadow);
+      expect(shadow).toContain('rgb(17, 17, 17)');
+      expect(shadow).not.toContain('rgb(200, 41, 15)');
+    } else {
+      const color = await page
+        .locator('.how-step .n')
+        .first()
+        .evaluate((el) => getComputedStyle(el).color);
+      expect(color).toBe('rgb(17, 17, 17)');
+    }
+  });
+
+  test('the pending note is an 18px icon and muted text', async ({ page }) => {
+    await page.goto('/');
+    const note = page.locator('.pending-note');
+    const look = await note.evaluate((el) => {
+      const svg = el.querySelector('svg')!.getBoundingClientRect();
+      return {
+        w: svg.width,
+        h: svg.height,
+        text: getComputedStyle(el.querySelector('span')!).color,
+        icon: getComputedStyle(el.querySelector('svg')!).color,
+      };
+    });
+    expect([look.w, look.h]).toEqual([18, 18]);
+    expect(look.text).toBe('rgb(94, 94, 94)');
+    expect(look.icon).toBe('rgb(94, 94, 94)');
+  });
+
+  test('text scales with the font size: buttons, inputs, dates, rows and notes at 200%', async ({
+    page,
+    isMobile,
+  }) => {
+    // The screen title is capped by the viewport width so it never overflows, but it still grows.
+    await page.goto('/');
+    const h1 = await fontSizes(page, { h1: 'h1' });
+    expect(h1.h1).toBeGreaterThan(0);
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    expect((await fontSizes(page, { h1: 'h1' })).h1).toBeGreaterThan(h1.h1!);
+    await expectGrowsAt200(page, '/', {
+      example: '.example-body .row-title',
+      exampleWhen: '.example-body .when',
+      exampleGoal: '.example-body .goal-line',
+      note: '.pending-note span',
+      ...(isMobile ? { date: '.date-small' } : {}),
+    });
+    await expectGrowsAt200(page, '/settings', {
+      rowTitle: '.list-row .row-title',
+      rowSub: '.list-row .row-sub',
+    });
+    await expectGrowsAt200(page, '/results', { secondary: '.btn-secondary span' });
   });
 
   test('unbuilt features are left out, not greyed out', async ({ page }) => {
@@ -368,6 +737,34 @@ test.describe('signed in', () => {
     }
   });
 
+  test('bottom nav labels never break inside a word at 320 px and 200% text', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    const lines = await page.locator('.bottom-nav a').evaluateAll((links) =>
+      links.map((a) => {
+        const text = [...a.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const box = a.getBoundingClientRect();
+        const rects = [...range.getClientRects()];
+        return {
+          label: text.textContent,
+          lines: new Set(rects.map((r) => Math.round(r.top))).size,
+          inside: rects.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5),
+        };
+      }),
+    );
+    expect(lines).toEqual(
+      ['Today', 'Goals', 'Results', 'Settings'].map((label) => ({ label, lines: 1, inside: true })),
+    );
+    await expectNoHorizontalOverflow(page, 'nav at 200%');
+  });
+
   test('the laptop Help button stays in the same place on every screen', async ({
     page,
     isMobile,
@@ -443,6 +840,7 @@ test.describe('offline', () => {
   test('stays signed in, with local data, when the session cannot be refreshed offline', async ({
     page,
     context,
+    isMobile,
   }) => {
     await seedSession(page);
     await page.goto('/');
@@ -457,7 +855,7 @@ test.describe('offline', () => {
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     await expect(page.getByTestId('sync-pill').filter({ visible: true })).toHaveText(
-      'Saved on this phone',
+      isMobile ? 'Saved on this phone' : 'Saved on this device',
     );
     await context.setOffline(false);
   });

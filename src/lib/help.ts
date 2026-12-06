@@ -3,37 +3,32 @@ export interface HelpEntry {
   a: string;
 }
 
-export type HelpScreen = 'signin' | 'today-first-run' | 'other';
+export type HelpScreen = 'signin' | 'settings' | 'other';
+
+const STORED: HelpEntry = {
+  q: 'What do you store about me?',
+  a: 'Only your email address. No name.',
+};
 
 const SIGN_IN: HelpEntry[] = [
   {
     q: 'Why is there no password?',
-    a: 'GritHouse emails you a sign-in link instead. Tap it, or paste it on the Check your email screen.',
+    a: 'GritHouse emails you a sign-in link and a 6-digit code instead. Tap the link, or type the code on the Check your email screen.',
+  },
+  {
+    q: 'I opened the link on another device.',
+    a: 'The link only works where you asked for it. Come back here and type the 6-digit code from the same email.',
   },
   {
     q: 'The email hasn’t arrived.',
-    a: 'Check your spam folder, then use “Send it again”. Each link lasts 15 minutes and works once.',
+    a: 'Check your spam folder, then use “Send it again”. The link and the code last 15 minutes and work once.',
   },
-  { q: 'What do you store about me?', a: 'Only your email address. No name.' },
+  STORED,
 ];
 
-const TODAY_FIRST_RUN: HelpEntry[] = [
-  {
-    q: 'How do I mark a habit done?',
-    a: 'Tap its box. A tick and the word “Done” appear. Tap again to undo.',
-  },
-  {
-    q: 'What’s the line under a habit?',
-    a: 'The goal it counts towards and how far along that goal is. Each tick moves it.',
-  },
-  {
-    q: 'Where do I start?',
-    a: 'Add one habit you already half-do and link it to a goal you care about.',
-  },
-];
-
-// Answers about features that aren't built yet are left out, so Goals, Results and Settings
-// use this until their own answers apply.
+// Each answer is shown only once its feature has shipped (reference/help.md, "What M1 shows"):
+// until habits, goals and results exist, Today, Goals and Results use these two, and Settings
+// puts the stored-data answer first.
 const OTHER: HelpEntry[] = [
   {
     q: 'Is my data safe offline?',
@@ -41,12 +36,12 @@ const OTHER: HelpEntry[] = [
   },
   {
     q: 'Does missing a day reset anything?',
-    a: 'No. Nothing resets, and you can log up to 7 days back.',
+    a: 'No. Nothing resets.',
   },
 ];
 
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen): HelpEntry[] {
-  return screen === 'signin' ? SIGN_IN : screen === 'today-first-run' ? TODAY_FIRST_RUN : OTHER;
+  return screen === 'signin' ? SIGN_IN : screen === 'settings' ? [STORED, ...OTHER] : OTHER;
 }

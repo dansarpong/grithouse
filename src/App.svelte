@@ -8,6 +8,8 @@
   import SyncSheet from './components/SyncSheet.svelte';
   import { ui } from './lib/ui.svelte';
   import type { HelpScreen } from './lib/help';
+  import { OTHER_BROWSER } from './lib/magic-link';
+  import { pageTitle, routeName, type ScreenName } from './lib/titles';
   import CheckEmail from './routes/CheckEmail.svelte';
   import Goals from './routes/Goals.svelte';
   import Results from './routes/Results.svelte';
@@ -21,7 +23,13 @@
   // A failed link lands back here: if we know where it was sent, reopen Check your email with the
   // banner. Latched in sentTo so typing, Send it again or the banner's Send new never drops it.
   $effect(() => {
-    if (auth.linkError && auth.pendingEmail && untrack(() => !sentTo)) sentTo = auth.pendingEmail;
+    if (
+      auth.linkError &&
+      auth.linkError !== OTHER_BROWSER &&
+      auth.pendingEmail &&
+      untrack(() => !sentTo)
+    )
+      sentTo = auth.pendingEmail;
   });
 
   // Move focus to the new screen's h1 when the screen changes (not on first load).
@@ -44,18 +52,19 @@
     void tick().then(() => document.querySelector<HTMLElement>('h1')?.focus());
   });
 
+  // The screen name is the page title's and the help title's.
+  const name = $derived.by((): ScreenName => {
+    if (auth.status === 'signed-in') return routeName(router.route);
+    return checkEmailFor ? 'Check your email' : 'Sign in';
+  });
+  $effect(() => {
+    if (screen !== 'loading') document.title = pageTitle(name);
+  });
+
   const help = $derived.by((): { screen: HelpScreen; title: string } => {
-    if (auth.status !== 'signed-in') return { screen: 'signin', title: 'Sign in' };
-    switch (router.route) {
-      case '/goals':
-        return { screen: 'other', title: 'Goals' };
-      case '/results':
-        return { screen: 'other', title: 'Results' };
-      case '/settings':
-        return { screen: 'other', title: 'Settings' };
-      default:
-        return { screen: 'today-first-run', title: 'Today' };
-    }
+    const title = name;
+    if (auth.status !== 'signed-in') return { screen: 'signin', title };
+    return { screen: router.route === '/settings' ? 'settings' : 'other', title };
   });
 
   onMount(() => {

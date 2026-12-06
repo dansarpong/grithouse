@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { isPhone } from '../lib/device-label';
   import { status } from '../lib/status.svelte';
   import { ui } from '../lib/ui.svelte';
   import Icon from './Icon.svelte';
 
+  const device = isPhone() ? 'phone' : 'device';
   const view = $derived(
     {
-      'saved-locally': { icon: 'phone', text: 'Saved on this phone' },
+      'saved-locally': { icon: 'phone', text: `Saved on this ${device}` },
       syncing: { icon: 'sync', text: 'Syncing' },
       synced: { icon: 'cloud', text: 'Synced' },
       offline: { icon: 'cloud-off', text: `Offline · ${status.waiting} waiting` },

@@ -1,0 +1,127 @@
+/* GritHouse design tokens. Copy into the app's global stylesheet as-is.
+   Values match the design canvas exactly. Radius is 0 everywhere. */
+
+:root {
+  /* Colour: light (default) */
+  --gh-paper: #f4f2ee; /* page ground */
+  --gh-surface: #fbfaf7; /* inputs, raised fields */
+  --gh-ink: #111111; /* text, 2px rules, done boxes, primary buttons */
+  --gh-ink2: #3d3d3d; /* body copy */
+  --gh-muted: #5e5e5e; /* labels, meta (5.8:1 on paper) */
+  --gh-rule: #c9c5bd; /* 1px list dividers; never a control edge */
+  --gh-track: #dad7d0; /* empty part of bars and rings */
+  --gh-inv: #f4f2ee; /* text on ink fills */
+  --gh-signal: #c8290f; /* progress moments only (4.95:1 on paper) */
+  --gh-on-signal: #ffffff;
+  --gh-scrim: rgba(17, 17, 17, 0.48);
+
+  /* Habit colours (identification mark, 8x8 square) */
+  --gh-habit-clay: #b5532f;
+  --gh-habit-indigo: #3a4fa8;
+  --gh-habit-plum: #7a3a78;
+  --gh-habit-slate: #5e6b78;
+  --gh-habit-moss: #4f7a2e;
+  --gh-habit-teal: #1f7a7a;
+  --gh-habit-ochre: #a87a12;
+
+  /* Type: system fonts only (plan perf budget) */
+  --gh-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --gh-text-display: 3rem; /* 48 / 800 / -0.03em / 1.0  - Today, Goals */
+  --gh-text-title1: 2.5rem; /* 40 / 800 / -0.03em / 1.02 */
+  --gh-text-title2: 1.375rem; /* 22 / 700 / -0.02em / 1.15 */
+  --gh-text-row: 1rem; /* 16 / 600 - habit and list row titles */
+  --gh-text-body: 0.9375rem; /* 15 / 400 / 1.45 */
+  --gh-text-meta: 0.8125rem; /* 13 */
+  --gh-text-small: 0.75rem; /* 12 - counts, goal lines */
+  --gh-text-label: 0.6875rem; /* 11 / 600 / +0.12em / uppercase */
+
+  /* Space: 4px base */
+  --gh-s1: 4px;
+  --gh-s2: 8px;
+  --gh-s3: 12px;
+  --gh-s4: 16px;
+  --gh-s5: 20px;
+  --gh-s6: 24px;
+  --gh-s8: 32px;
+  --gh-s10: 40px;
+  --gh-gutter: 20px; /* phone; laptop main area uses 40px */
+
+  /* Lines and targets */
+  --gh-rule-strong: 2px solid var(--gh-ink);
+  --gh-rule-list: 1px solid var(--gh-rule);
+  --gh-rule-pending: 1px dashed var(--gh-muted);
+  --gh-target: 44px; /* check-ins, icon buttons, nav items */
+  --gh-nav-h: 60px;
+
+  /* Motion */
+  --gh-tick: 120ms;
+  --gh-toast-in: 180ms;
+  --gh-bar-grow: 240ms;
+  --gh-level-up: 600ms;
+  --gh-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Dark: applied by Settings › Appearance (M14) or "Match phone". */
+:root[data-theme='dark'] {
+  --gh-paper: #141412;
+  --gh-surface: #1e1e1c;
+  --gh-ink: #edebe6;
+  --gh-ink2: #cfccc6;
+  --gh-muted: #a3a09a;
+  --gh-rule: #3a3936;
+  --gh-track: #2e2d2a;
+  --gh-inv: #141412;
+  --gh-signal: #ff6a4d;
+  --gh-on-signal: #141412;
+  --gh-scrim: rgba(0, 0, 0, 0.62);
+}
+
+/* User accent (M14, Appearance). Red is the default above; these replace it. */
+:root[data-accent='blue'] {
+  --gh-signal: #1f4fd8;
+}
+:root[data-accent='green'] {
+  --gh-signal: #0e7c5a;
+}
+:root[data-accent='ink'] {
+  --gh-signal: #111111;
+  --gh-on-signal: #f4f2ee;
+}
+:root[data-theme='dark'][data-accent='blue'] {
+  --gh-signal: #7c9cff;
+}
+:root[data-theme='dark'][data-accent='green'] {
+  --gh-signal: #3fc79a;
+}
+:root[data-theme='dark'][data-accent='ink'] {
+  --gh-signal: #edebe6;
+  --gh-on-signal: #141412;
+}
+
+/* Base */
+html {
+  font-family: var(--gh-font);
+  background: var(--gh-paper);
+  color: var(--gh-ink);
+  scroll-padding-bottom: calc(var(--gh-nav-h) + 16px); /* WCAG 2.4.11: nav never hides focus */
+}
+.num,
+[data-num] {
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: 3px solid var(--gh-signal);
+  outline-offset: 3px;
+}
+* {
+  border-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --gh-tick: 0ms;
+    --gh-toast-in: 0ms;
+    --gh-bar-grow: 0ms;
+    --gh-level-up: 0ms;
+  }
+}

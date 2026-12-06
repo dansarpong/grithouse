@@ -1,0 +1,124 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import AlertBanner from '../components/AlertBanner.svelte';
+  import FieldError from '../components/FieldError.svelte';
+  import HelpButton from '../components/HelpButton.svelte';
+  import Icon from '../components/Icon.svelte';
+  import { auth } from '../lib/auth.svelte';
+  import { LinkSender } from '../lib/link-sender.svelte';
+  import { formatWait, isValidEmail } from '../lib/send-link';
+
+  let { onsent }: { onsent: (email: string) => void } = $props();
+
+  const sender = new LinkSender();
+  onDestroy(() => sender.destroy());
+
+  let email = $state('');
+  let invalid = $state(false);
+  let input: HTMLInputElement | undefined = $state();
+
+  async function send() {
+    if (!isValidEmail(email)) {
+      invalid = true;
+      input?.focus();
+      return;
+    }
+    if (await sender.send(email.trim())) onsent(email.trim());
+  }
+
+  function submit(e: SubmitEvent) {
+    e.preventDefault();
+    void send();
+  }
+
+  function sendNew() {
+    if (isValidEmail(email)) void send();
+    else input?.focus();
+  }
+
+  function edited() {
+    invalid = false;
+    sender.clearBanner();
+    if (auth.linkError) auth.linkError = null;
+  }
+
+  const banner = $derived(auth.linkError && !sender.banner ? 'expired' : sender.banner);
+</script>
+
+<main class="auth">
+  <div class="topbar">
+    <span class="wordmark">GritHouse</span>
+    <HelpButton />
+  </div>
+  <div class="auth-intro">
+    <h1 class="title1" style="font-size: 44px;">Habits that move your goals.</h1>
+    <p class="body">Sign in with your email. No password to remember.</p>
+  </div>
+  <form class="auth-form" novalidate onsubmit={submit}>
+    <div class="field">
+      <label for="si-email">Email</label>
+      <input
+        id="si-email"
+        type="email"
+        name="email"
+        autocomplete="email"
+        placeholder="you@example.com"
+        aria-invalid={invalid ? 'true' : undefined}
+        aria-describedby={invalid ? 'si-email-err' : 'si-email-hint'}
+        bind:value={email}
+        bind:this={input}
+        oninput={edited}
+      />
+      {#if invalid}
+        <FieldError id="si-email-err" text="Enter a full email address, like name@example.com." />
+      {:else}
+        <span class="hint" id="si-email-hint">
+          Pasting is fine. Only your email is stored, no name.
+        </span>
+      {/if}
+    </div>
+    {#if banner === 'offline'}
+      <AlertBanner
+        icon="cloud-off"
+        text="You’re offline. Sign-in needs a connection: connect, then send again."
+      />
+    {:else if banner === 'rate'}
+      <AlertBanner icon="mail" text="Too many links asked for. You can send another in a minute." />
+    {:else if banner === 'failed'}
+      <AlertBanner
+        icon="alert"
+        text="We couldn’t send the link. Try again in a moment."
+        action="Try again"
+        onaction={send}
+      />
+    {:else if banner === 'expired'}
+      <AlertBanner
+        icon="mail"
+        text="That sign-in link has expired. Links last 15 minutes."
+        action="Send new"
+        onaction={sendNew}
+      />
+    {/if}
+    {#if sender.waiting}
+      <button class="btn btn-waiting" type="button" aria-disabled="true">
+        <span>Send again in {formatWait(sender.waitLeft)}</span>
+      </button>
+    {:else}
+      <button class="btn btn-primary" type="submit" aria-busy={sender.sending}>
+        {#if sender.sending}
+          <span>Sending link…</span><Icon name="sync" class="spin" />
+        {:else}
+          <span>Email me a sign-in link</span><Icon name="arrow-right" stroke={2.5} />
+        {/if}
+      </button>
+    {/if}
+    <span class="sr-only" role="status">{sender.waitEnded ? 'Email me a sign-in link' : ''}</span>
+  </form>
+  <div class="privacy">
+    <Icon name="shield" />
+    <span>
+      No ads, no trackers. Your data is never sold. Everything you log is saved on this device first
+      and works offline.
+    </span>
+  </div>
+</main>

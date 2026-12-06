@@ -1,0 +1,91 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { auth } from './lib/auth.svelte';
+  import { router } from './lib/router.svelte';
+  import { status } from './lib/status.svelte';
+  import { createDb, dbNameFor, type GritDb } from './db';
+  import HelpSheet from './components/HelpSheet.svelte';
+  import SyncSheet from './components/SyncSheet.svelte';
+  import { ui } from './lib/ui.svelte';
+  import type { HelpScreen } from './lib/help';
+  import CheckEmail from './routes/CheckEmail.svelte';
+  import Goals from './routes/Goals.svelte';
+  import Results from './routes/Results.svelte';
+  import Settings from './routes/Settings.svelte';
+  import SignIn from './routes/SignIn.svelte';
+  import Today from './routes/Today.svelte';
+
+  let sentTo = $state<string | null>(null);
+
+  // A failed link lands back here: if we know where it was sent, reopen Check your email with the banner.
+  const checkEmailFor = $derived(sentTo ?? (auth.linkError ? auth.pendingEmail : null));
+
+  const help = $derived.by((): { screen: HelpScreen; title: string } => {
+    if (auth.status !== 'signed-in') return { screen: 'signin', title: 'Sign in' };
+    switch (router.route) {
+      case '/goals':
+        return { screen: 'other', title: 'Goals' };
+      case '/results':
+        return { screen: 'other', title: 'Results' };
+      case '/settings':
+        return { screen: 'other', title: 'Settings' };
+      default:
+        return { screen: 'today-first-run', title: 'Today' };
+    }
+  });
+
+  onMount(() => {
+    void auth.init();
+  });
+
+  $effect(() => {
+    void router.route;
+    void auth.status;
+    ui.panel = null;
+  });
+
+  // Local data opens as soon as we know whose it is, signed in on the network or not.
+  let db: GritDb | null = null;
+  const userId = $derived(auth.identity?.id);
+  $effect(() => {
+    const id = userId;
+    if (!id) return;
+    db = createDb(dbNameFor(id));
+    const stop = status.start(db);
+    return () => {
+      stop();
+      db?.close();
+      db = null;
+    };
+  });
+</script>
+
+{#if auth.status === 'signed-in'}
+  {#if router.route === '/goals'}
+    <Goals />
+  {:else if router.route === '/results'}
+    <Results />
+  {:else if router.route === '/settings'}
+    <Settings />
+  {:else}
+    <Today />
+  {/if}
+{:else if auth.status === 'signed-out'}
+  {#if checkEmailFor}
+    <CheckEmail
+      email={checkEmailFor}
+      onback={() => {
+        sentTo = null;
+        auth.linkError = null;
+      }}
+    />
+  {:else}
+    <SignIn onsent={(email) => (sentTo = email)} />
+  {/if}
+{/if}
+
+{#if ui.panel === 'help'}
+  <HelpSheet screen={help.screen} title={help.title} />
+{:else if ui.panel === 'sync'}
+  <SyncSheet />
+{/if}

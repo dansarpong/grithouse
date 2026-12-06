@@ -305,6 +305,7 @@ b,
 
 /* Banner */
 .banner {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1040,7 +1041,7 @@ button.pill {
   gap: 3px;
 }
 .strip .wd {
-  font-size: 0.625rem;
+  font-size: min(0.625rem, 3.4vw);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;

@@ -253,6 +253,9 @@ function btnSecondary(t, { href = null, ic = null, full = true, extra = '' } = {
   const st = `min-height: 48px; ${full ? 'width: 100%;' : ''} box-sizing: border-box; background: transparent; color: ${c('ink')}; border: 2px solid ${c('ink')}; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; text-decoration: none; font-size: 15px; font-weight: 600; ${extra}`;
   return href ? `<a href="${href}" style="${st}">${inner}</a>` : `<button style="${st}">${inner}</button>`;
 }
+function habitActions({ add = 'P1-HabitEditor.dc.html', all = 'P1-Habits.dc.html' } = {}) {
+  return `<div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;">${btnText('+ Add a habit', { href: add })}${btnText('All habits', { href: all })}</div>`;
+}
 function textWait(t) {
   return `<button aria-disabled="true" class="num" style="min-height: 44px; border: 0; background: transparent; padding: 0; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; color: ${c('muted')}; text-decoration: none;">${t}</button>`;
 }
@@ -408,6 +411,7 @@ function phone(inner, { nav = null, navItems = NAV_P1, gap = 16, pad = '0 20px 2
 }
 
 module.exports = {
+  habitActions,
   codeField,
   textWait,
   FONT, THEMES, ACCENTS, c, icon, ICONS, LABEL, label, syncPill, helpBtnSimple, topBar, h1, h2, p, small, sectionHead, bar,

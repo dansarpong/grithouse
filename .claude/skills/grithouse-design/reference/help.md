@@ -27,6 +27,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 - **I missed a day.** Nothing resets. Tap the day in the week strip at the top to log it, up to 7 days back. _Needs: past-day logging_
 - **What's the line under a habit?** The goal it counts towards and how far along that goal is. Each tick moves it. _Needs: goal links_
 - **What does “3 of 4 this week” mean?** Ticks so far this week against the habit's weekly target. Weeks run Monday to Sunday. _Needs: check-ins_
+- **How do I change or archive a habit?** Open All habits at the end of the list and pick the habit. _Needs: habit editor_
 
 ## Past day · P1-PastDay
 
@@ -55,6 +56,11 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 - **Why does it ask “When will you do it?”** A clear “when”, like “after dinner”, makes a habit far more likely to happen. It's optional. _Needs: habit editor_
 - **Times a week or set days?** Times a week: any days, as long as the count is reached. Set days: only the days you pick. _Needs: habit editor_
 - **How do I remove a habit?** Archive it with “Archive habit” under Save. Its past check-ins are kept. _Needs: archive_
+
+## Habits · P1-Habits
+
+- **What does archiving do?** It takes a habit off Today and the week strip. Its check-ins are kept. _Needs: archive_
+- **How do I bring a habit back?** Open it under Archived and use “Unarchive habit”. _Needs: archive_
 
 ## Results · P1-Results, P1-ResultsEmpty
 

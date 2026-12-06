@@ -35,6 +35,7 @@ Every screen sets `document.title` to "<Screen> · GritHouse" (WCAG 2.4.2), and 
 | Results (any week) | Results · GritHouse |
 | Settings | Settings · GritHouse |
 | Recently deleted | Recently deleted · GritHouse |
+| All habits | Habits · GritHouse |
 
 Rules: nav destinations use their nav name (Results, not "Last week"); other screens use their H1; editors use their top-bar label. Sheets, the toast and the level-up screen don't change the title. Errors don't change it either: banners and field errors are announced on their own.
 
@@ -93,6 +94,14 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Empty screens: Goals "No goals yet" / "A goal gives your habits somewhere to go." · Results "Nothing to count yet."
 - Pending note: "<Thing> arrives in a later update." ("Adding habits…", "Creating goals…"). Never a milestone name or a date.
 - Privacy line: "No ads, no trackers. Your data is never sold." Settings footer: "No ads, no trackers, data never sold. GritHouse <version>"
+- Habits (`P1-Habits`, `P1-HabitEditorStates`, `P1-TodayM2`):
+  - Today actions: "+ Add a habit" · "All habits"
+  - How often captions: Daily "Every day of the week counts." · Times a week "Any N days count." · Set days "Only the days you pick count." Editing adds " Changes apply from today; past weeks keep the schedule they had."
+  - Errors: name "Give the habit a name, like “Read 20 pages”." · days "Pick at least one day, or choose Daily."
+  - Editing: top bar "Edit habit" · "Save changes" · "Archive habit"
+  - Archived: "Archived on <Wed 2 Dec>. It’s off Today; its check-ins are kept." · "Unarchive habit" · "Delete habit" · list subline "Archived <Wed 2 Dec> · check-ins kept"
+  - All habits footnote: "Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring it back."
+  - Empty days: "Nothing due today." / "Your habits are set for other days." · "Nothing was scheduled on <Thursday>." / "Habits count only on their set days, and only from the day they were added."
 - Mood words: Rough, Low, Okay, Good, Great. Energy: Drained, Low, Steady, Good, High.
 - Level names (default, editable in M14): Starter (1–2), Regular (3–4), Steady (5–6), Consistent (7–9), Seasoned (10+).
 - Reminder pattern: "<Habit>: <cue>." e.g. "Workout: after work, 6 pm." Sunday: "Your week is ready to review."

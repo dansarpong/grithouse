@@ -40,7 +40,7 @@ Sample content on the boards (Workout, Get fit by March 19/48, and so on) is ill
 4. Level line (game on).
 5. Sunday only: signal banner "It's Sunday. Your week is ready to review." → Review (Results).
 6. Mood scale "How's today?".
-7. Section head "Habits · N today" and the habit rows, in the order the user set (default: by "when" time).
+7. Section head "Habits · N today" and the habit rows, in the order the user set (default: by "when" time). Then a row of two Text actions: "+ Add a habit" (→ HabitEditor) and "All habits" (→ P1-Habits). Rows themselves are only a tick target. On a day with nothing due: "Nothing due today." / "Your habits are set for other days." (`P1-TodayM2`).
 8. Footnote: "Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets."
 9. Bottom nav.
 Ticking runs the toast logic in `components.md`. Habits not scheduled today don't appear. A times-a-week habit is listed every day of its week; any day's tick counts towards the weekly target.
@@ -51,11 +51,16 @@ Ticking runs the toast logic in `components.md`. Habits not scheduled today don'
 **P1-WelcomeBack**: shown once on the first open after 7+ days without a check-in. Label "12 days since your last check-in"; H1 "Welcome back."; "Nothing was reset…"; "Still here" list (top goals with counts, level and XP); Primary "Pick one habit for today" → Today; Secondary "Log days I missed" → past-day mode.
 
 ### M2, M4 · Habits and goals
-**P1-HabitEditor**: back; Name; Icon (8 options, ink-filled when selected) and Colour (7 habit colours); How often segmented (Daily / Times a week / Set days) with a stepper for the count or 7 day toggles; "When will you do it?" field with hint; "Counts towards" checklist of goals + "+ New goal"; Primary "Save habit" pinned at the bottom. Editing an existing habit adds a text link "Archive habit" under Save.
+**P1-HabitEditor**: back; Name; Icon (8 options, ink-filled when selected) and Colour (7 habit colours); How often segmented (Daily / Times a week / Set days) with a stepper for the count (Times a week) or 7 day toggles (Set days, Mon–Fri on by default), and a caption saying what counts; "When will you do it?" field with hint; "Counts towards" checklist of goals + "+ New goal"; Primary "Save habit" pinned at the bottom. Editing: top bar "Edit habit", Primary "Save changes", text link "Archive habit" under it, and the caption gains the past-weeks sentence. All states, errors and the archived view are on `P1-HabitEditorStates`.
 **P1-LinkGoal**: sheet from the unlinked chip: goal checklist with type and count; Primary "Link N goal(s)"; "+ New goal"; "Not now".
 **P1-Goals**: H1 "Goals" + ink + button; segmented filter Active / Achieved / Dropped with counts; goal blocks: name + status tag, meta line (type · end date · area), big count + unit, 4px bar, "Fed by …" or the "No habits feed this yet · Link a habit" prompt.
 **P1-GoalDetail**: back; status tag + area/type; H1 goal name; rule sentence ("Each workout adds 1. Ends …"); big count 72/800 over a 8px bar; three facts: To go, Weeks left, Pace needed; per-week column chart (last 8 weeks, dashed target line, this week in signal); "Fed by" rows; "What moved it" log, latest first, with "logged Fri" for back-dated ticks; Secondary "Edit goal" and "Mark achieved"; text link "Drop this goal".
 **P1-GoalEditor**: Name; How habits count segmented (Total / Consistency) with a two-cell explanation; Target; Starts / Ends; Area segmented; "Habits that feed it" checklist; Primary "Create goal". Note under the type: amount, streak and mixed arrive in Phase 2.
+
+### M2 · All habits, editor states, Today before goals (design requests #19–#23)
+**P1-Habits**: "All habits", from Today. Back to Today; H1 "Habits" + ink + button (→ HabitEditor); "Active · N" rows (colour mark, name, "<schedule> · <cue>", chevron → editor); "Archived · N" rows ("Archived Wed 2 Dec · check-ins kept" → the archived editor); footnote. Bottom nav: Today current.
+**P1-HabitEditorStates**: Daily, Set days and Times a week captions; no days picked and empty name errors; the editing foot with "Archive habit"; an archived habit (banner, Primary "Unarchive habit", "Delete habit" once Recently deleted ships); archive, unarchive and delete toasts.
+**P1-TodayM2**: the end-of-list actions; the tick and target-hit toasts before goals exist; nothing due today; a past day with nothing scheduled.
 
 ### M5–M6 · Game, results, settings
 **P1-LevelUp**: see Level-up screen in `components.md`.
@@ -68,6 +73,8 @@ Ticking runs the toast logic in `components.md`. Habits not scheduled today don'
 **L1-Goals**: master-detail: goal list on the left (selected = ink fill) and the full goal detail on the right.
 **L1-TodayEmpty**: laptop first run: the P1-TodayEmpty content in the list column (buttons side by side, not full width) and an aside "How it works" with three numbered steps.
 **L1-Help**: see M1 above.
+**L1-HabitEditor**: sidebar (Today current) + main: "‹ Today" link over H1 "New habit" (56) and Help, 2px rule; form column (max 560px: Name, Icon and colour, How often, When, Primary "Save habit") and an aside with "Counts towards". The aside wraps under below about 900px.
+**L1-PastDay**: L1-Today's layout in past-day mode: header ("3 days ago", H1 "Thursday", "1 of 4 done", Help), the week strip with that day selected, the past-day banner, "Scheduled that day" rows and the footnote. The aside keeps only "Goals this week"; mood, level and the Sunday banner belong to today.
 **L1-SignIn** / **L1-CheckEmail**: signed out, no sidebar. A 64px header (wordmark left, Help right, 2px ink rule), then two columns: the H1 at 72px (64px on Check your email) with its line on the left (7fr), and on the right (5fr, max 440px, under a 2px ink rule, bottom-aligned with the text) the form on Sign in, or the browser note and the two text links on Check your email. The phone's footer line (privacy, or the link lifetime) runs full width at the bottom over a 1px rule. Check your email puts a 44px "‹ Sign in" link above the mail icon. Below about 900px the columns stack. Same copy as the phone boards. The M1 laptop boards (`L1-TodayEmpty`, `L1-Help`) show the pill as "Saved on this device"; `L1-Today` and `L1-Goals` show "Synced" because they're drawn after sync ships.
 
 ---

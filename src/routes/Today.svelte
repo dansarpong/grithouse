@@ -55,8 +55,48 @@
   const todayDate = $derived(fromLocalDate(habits.today));
 </script>
 
-{#if empty}
-  <AppShell title="Today" dateRight={shortDate(todayDate)} dateLabel={longDate(todayDate)}>
+{#snippet howItWorks()}
+  <div class="section-head"><span class="label">How it works</span></div>
+  <div class="how">
+    <div class="how-step">
+      <span class="n">01</span>
+      <div>
+        <b>Add a habit with a “when”</b><span class="t">“After dinner” beats “sometime”.</span>
+      </div>
+    </div>
+    <div class="how-step">
+      <span class="n">02</span>
+      <div>
+        <b>Link it to a goal</b><span class="t">
+          A goal with a finish line: “48 workouts by March”.
+        </span>
+      </div>
+    </div>
+    <div class="how-step">
+      <span class="n">03</span>
+      <div>
+        <b>Tick it</b><span class="t">
+          Each tick shows the goal move. Missed days never reset anything.
+        </span>
+      </div>
+    </div>
+  </div>
+{/snippet}
+
+<AppShell
+  title={past && habits.ready ? weekdayName(day) : 'Today'}
+  dateRight={empty ? shortDate(todayDate) : ''}
+  dateLabel={empty ? longDate(todayDate) : ''}
+  label={habits.ready && !empty
+    ? past
+      ? `${ago} ${ago === 1 ? 'day' : 'days'} ago`
+      : longDate(todayDate)
+    : ''}
+  status={habits.ready && rows.length ? `${doneCount} of ${rows.length} done` : ''}
+  compact={past && habits.ready}
+  aside={empty ? howItWorks : undefined}
+>
+  {#if empty}
     <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
       <div class="empty">
         <h2 class="title2">Start with one habit you already half-do.</h2>
@@ -86,41 +126,7 @@
         Tip: a habit with a “when” works better than one without. “After dinner” beats “sometime”.
       </span>
     </div>
-    {#snippet aside()}
-      <div class="section-head"><span class="label">How it works</span></div>
-      <div class="how">
-        <div class="how-step">
-          <span class="n">01</span>
-          <div>
-            <b>Add a habit with a “when”</b><span class="t">“After dinner” beats “sometime”.</span>
-          </div>
-        </div>
-        <div class="how-step">
-          <span class="n">02</span>
-          <div>
-            <b>Link it to a goal</b><span class="t">
-              A goal with a finish line: “48 workouts by March”.
-            </span>
-          </div>
-        </div>
-        <div class="how-step">
-          <span class="n">03</span>
-          <div>
-            <b>Tick it</b><span class="t">
-              Each tick shows the goal move. Missed days never reset anything.
-            </span>
-          </div>
-        </div>
-      </div>
-    {/snippet}
-  </AppShell>
-{:else if habits.ready}
-  <AppShell
-    title={past ? weekdayName(day) : 'Today'}
-    label={past ? `${ago} ${ago === 1 ? 'day' : 'days'} ago` : longDate(todayDate)}
-    status={rows.length ? `${doneCount} of ${rows.length} done` : ''}
-    compact={past}
-  >
+  {:else if habits.ready}
     <div class="strip-wrap"><WeekStrip {scheduled} /></div>
     {#if past}
       <div class="banner">
@@ -156,7 +162,5 @@
         Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets.
       {/if}
     </span>
-  </AppShell>
-{:else}
-  <AppShell title="Today" />
-{/if}
+  {/if}
+</AppShell>

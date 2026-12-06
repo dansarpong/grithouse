@@ -149,7 +149,7 @@ const habitTpl = `<sc-for list="{{habits}}" as="h" hint-placeholder-count="5">
 </sc-for>`;
 
 const today = {
-  file: 'P1-Today.dc.html', title: 'Today', w: 390, h: 1180, row: 1, interactive: true,
+  file: 'P1-Today.dc.html', title: 'Today', w: 390, h: 1240, row: 1, interactive: true,
   state: `{ done: ${JSON.stringify(Object.fromEntries(HABITS.map((h) => [h.id, !!h.done])))}, mood: -1, last: null }`,
   js: todayJs,
   body: phone(`
@@ -171,6 +171,7 @@ const today = {
       ${sectionHead('Habits', '5 today')}
       ${habitTpl}
     </div>
+    ${L.habitActions()}
     ${small('Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets.')}
     <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div role="status" style="position: absolute; left: 12px; right: 12px; bottom: 76px; display: flex; align-items: center; gap: 10px; background: ${c('ink')}; color: ${c('inv')}; padding: 8px 6px 8px 14px; min-height: 56px; box-sizing: border-box;">
       <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 700;">{{toastTitle}}</span><span class="num" style="font-size: 13px;">{{toastLine}}</span></div>
@@ -262,7 +263,7 @@ const habitEditor = {
     <div style="display: flex; flex-direction: column; gap: 10px;">
       ${L.segmented(['Daily', 'Times a week', 'Set days'], 1, { lbl: 'How often' })}
       <div style="display: flex; align-items: center; justify-content: space-between; border: 2px solid ${c('ink')}; padding-left: 12px;"><span class="num" style="font-size: 15px; font-weight: 600;">4 times a week</span><div style="display: flex;"><button aria-label="Fewer" style="width: 44px; height: 44px; border: 0; border-left: 2px solid ${c('ink')}; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('minus', 18, 2.5)}</button><button aria-label="More" style="width: 44px; height: 44px; border: 0; border-left: 2px solid ${c('ink')}; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('plus', 18, 2.5)}</button></div></div>
-      ${small('Any 4 days count. Changes apply from today; past weeks keep the schedule they had.')}
+      ${small('Any 4 days count.')}
     </div>
     ${L.field('When will you do it?', 'After dinner, at the desk', { id: 'he-when', placeholder: 'After I… / At… / When…', hint: 'Optional. A clear “when” makes a habit far more likely to happen.' })}
     <div style="display: flex; flex-direction: column;">
@@ -467,6 +468,7 @@ const lapToday = {
       <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px; gap: 16px; flex-wrap: wrap;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('Sunday 6 December', `color: ${c('muted')};`)}${h1('Today', 56)}</div><div style="display: flex; align-items: center; gap: 16px;"><span class="num" style="font-size: 15px; font-weight: 600;">2 of 5 done</span>${L.helpBtnSimple()}</div></div>
       <div style="max-width: 520px;">${L.weekStrip(6)}</div>
       <div style="display: flex; flex-direction: column;">${sectionHead('Habits', '5 today')}${habitList()}</div>
+      ${L.habitActions({ add: 'L1-HabitEditor.dc.html' })}
     </div>
     <aside style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 28px;">
       ${L.banner('chart', 'It’s Sunday. Your week is ready to review.', { action: 'Review', href: 'P1-Results.dc.html', tone: 'signal' })}
@@ -503,4 +505,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'));
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'));

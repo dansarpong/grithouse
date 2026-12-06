@@ -7,7 +7,7 @@ description: GritHouse's design system and screen specs. Use before building or 
 
 The design is decided. Build what is drawn and specified here; don't pick between alternatives or invent new looks. If a screen, state or component you need isn't covered, request it (see the end of this file) and don't build that UI until the request is Done.
 
-**Design canvas** (source of truth, 66 boards on 4 pages): https://claude.ai/artifact/DVdWBVEd7nPGF7gPqbz2dS
+**Design canvas** (source of truth, 71 boards on 4 pages): https://claude.ai/artifact/DVdWBVEd7nPGF7gPqbz2dS
 Link to a board: `…/DVdWBVEd7nPGF7gPqbz2dS#artboard-<Board>`, e.g. `#artboard-P1-Today`.
 For exact markup and values, read a board's source with the claude-artifacts `read_file` tool: slug `652cfc3e-4641-4935-b6eb-3307f157a36d`, path `project/<Board>.dc.html`. Colours there are written as `{{c.<token>}}` holes, which map 1:1 to `--gh-<token>` in `tokens.css`.
 

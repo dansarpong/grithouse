@@ -451,9 +451,9 @@ const deleted = {
     ${h1('Recently deleted', 40)}
     ${p('Deleted items stay here for 30 days, on every device, then they’re gone for good.', 'font-size: 14px;')}
     <div style="display: flex; flex-direction: column;">
-      ${[['Meditate, 5 min', 'Habit · deleted Thu 3 Dec', '27 days left'], ['Run a half marathon', 'Goal · deleted Sun 22 Nov', '16 days left']].map(([n, s, r], i) => `<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i < 1 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><div style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span class="num" style="font-size: 12px; color: ${c('muted')};">${s} · ${r}</span></div>${L.btnSecondary('Restore', { full: false, ic: 'restore', extra: 'min-height: 44px;' })}</div>`).join('')}
+      ${[['Meditate, 5 min', 'Habit · deleted Thu 3 Dec', '27 days left'], ['Run 5k', 'Habit · deleted Sun 8 Nov', '1 day left']].map(([n, s, r], i) => `<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i < 1 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><div style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span class="num" style="font-size: 12px; color: ${c('muted')};">${s} · ${r}</span></div>${L.btnSecondary('Restore', { full: false, ic: 'restore', extra: 'min-height: 44px;' })}</div>`).join('')}
     </div>
-    ${small('Restoring brings back its check-ins and links too.')}
+    ${small('Restoring brings back its check-ins and schedule too.')}
   `, { nav: 'Settings' }),
 };
 

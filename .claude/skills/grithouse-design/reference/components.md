@@ -3,7 +3,7 @@
 All drawn at real size on the **Components** board (`#artboard-Components`). Tokens are from `tokens.css`; "ink" means `var(--gh-ink)` and so on.
 
 ## Reflow at large text
-One rule for every line that pairs text with a trailing control: the top bar, toasts, banners with an action, rows with a button. **While the line is at least 18em wide it stays on one line; below that, the control moves under the text** (`P1-ReflowStates`). Use an em-based container query on the line itself, like the day toggles (21em), so it follows text size, not screen width. At 100% text on a 390px phone, and on every laptop, everything stays on one line; at 320px with 100% text only the top bar takes two.
+One rule for every line that pairs text with a trailing control: the top bar, toasts, banners with an action, rows with a button. **When the line's content box gets too narrow, the control moves under the text: the top bar below 18em, toasts, banners and rows below 15.5em** (`P1-ReflowStates`). Use an em-based container query on the line itself, like the day toggles (21em), so it follows text size, not screen width. At 100% text on a 390px phone, and on every laptop, everything stays on one line; at 320px with 100% text only the top bar takes two (a banner's content there is 16em, a row's 17.5em).
 - Only text grows. Icons, borders and 44px targets keep their px size.
 - Never clip, truncate, abbreviate or ellipsise, and never break inside a word (no `word-break`, no hyphenation). "Undo" stays "Undo".
 - Each component below says where its control goes.
@@ -84,10 +84,10 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 
   Before goals ship there's no goal line, no unlinked chip and no "Unlinked" line: the toast still says what moved, which is the week's count. Other toasts use the same frame without the XP chip: archive ("<Habit> archived" / "Find it in All habits" + Undo), unarchive ("<Habit> is back on Today" / its week count), delete ("<Habit> deleted" / "Restore it from Recently deleted within 30 days" + Undo).
 - XP chip: +15 (linked) or +10 (unlinked), plus 50 when the weekly target is hit in that tick (e.g. "+65 XP").
-- Large text (Reflow): the title and line take the full width and Undo, or the action link, drops to a line under them, right-aligned. On a not-saved toast the close button stays top-right beside the title, and the line under the title runs the full width. The XP chip, when shown, sits before Undo on that line. The toast grows upwards from its place above the nav.
+- Large text (Reflow): the title and line take the full width and Undo drops to a line under them, right-aligned. On a not-saved toast the close button stays top-right beside the title, and the line under the title runs the full width. The XP chip, when shown, sits before Undo on that line. The toast grows upwards from its place above the nav.
 - Unticking shows no toast.
 - **Not saved** (`P1-TickFailed`): when a tick or untick fails to save, the box returns to its previous state and the error toast replaces any toast. Same frame and position; an 18px alert icon, title (14/700) and a 13px line, a 44px close button; no Undo, no XP chip. `role="alert"`. It stays until closed, the box is tapped again, or another tick succeeds (whose normal toast replaces it). Never says "done" for a failed tick. Copy in `copy.md`.
-- **Any toast action that fails** (Undo on archive, and later on delete) uses the same not-saved toast. The title says the state that stuck ("<Habit> is still archived"); the line says why; and because the control that made the change is gone, it carries one action link to where the retry lives ("All habits"), 44px, underlined, before the close button (`P1-HabitEdgeStates`, slice 06).
+- **Any toast action that fails** (Undo on archive, and later on delete) uses the same not-saved toast. The title says the state that stuck ("<Habit> is still archived"); the line says why; and because the control that made the change is gone, it carries one action link to where the retry lives ("All habits", "Recently deleted"), 44px, underlined. **The action link always sits on its own line under the text, right-aligned, at every width and text size**; the close button stays top-right beside the title. Only the short Undo ever sits beside the text (`P1-HabitEdgeStates` and `P1-DeletedStates`, slice 06).
 
 ## Level line (game on)
 Under the Today title. Row: "Level 6" (12/600) left, "1,240 / 1,500 XP" (12 muted) right; a 3px signal bar under it. Whole element links to game settings. Hidden when the game is off.
@@ -144,7 +144,7 @@ Equal columns sharing 2px ink borders, 44px (40 compact). Selected = ink fill. U
 ## List row
 ≥52px link row: optional 20px icon, title (15/600) with optional subline (13 muted), optional right value (13 muted, tabular), chevron. 1px rule between rows.
 
-A row that ends in a button (Restore on Recently deleted) follows Reflow: below 18em the name and meta take the full width and the button sits under them, left-aligned, at its content width.
+A row that ends in a button (Restore on Recently deleted) follows Reflow: below 15.5em the name and meta take the full width and the button sits under them, left-aligned, at its content width.
 
 ## Status tag (goals)
 11px/600 in a small box: Not started (muted outline), In progress (ink outline), Achieved (signal fill, on-signal text), Dropped (dashed muted outline).

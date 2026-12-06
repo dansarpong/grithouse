@@ -93,6 +93,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Offline, nothing waiting: "This device is offline. Anything you log is saved here and syncs the next time it’s online." (never synced: "Your account will copy here the next time this device is online.")
   - Signed out with changes waiting (Sign in banner): "You were signed out. N changes are saved on this device and will sync after you sign in as <address>."
 - Recently deleted (`P1-DeletedStates`):
+  - Footnote (phone and laptop): "Restoring brings back its check-ins and schedule too." Once goal links ship: "Restoring brings back its check-ins, schedule and goal links too."
   - Empty: "Nothing deleted." / "Deleted items stay here for 30 days, on every device, then they’re gone for good."
   - Days: "N days left" · "1 day left" · "Last day"
   - Restored toast: "<Habit> restored" / "Back on Today" or "Back in All habits, archived" (no Undo)
@@ -104,7 +105,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Saved on this phone, before sync (M1–M2): "Everything you log is saved on this device and works offline. Syncing with your other devices arrives in a later update." · fact "This device"
   - Saved on this phone: "Everything you log is saved here first, so it’s instant and works offline. It copies to your account in the background." · facts "Waiting to sync", "Last synced"
   - Syncing: "Copying your changes to your account. Keep using the app; nothing waits on this." · facts "Sending", "Last synced"
-  - Synced: "This phone and your account match. Changes from your other devices show up here whenever this phone is online." · facts "Last synced", "Signed in as"
+  - Synced: "This phone and your account match. Changes from your other devices show up within a few minutes while GritHouse is open, and as soon as you open it." · facts "Last synced", "Signed in as"
   - Offline: "Keep ticking as usual. Your changes are saved on this phone and will sync the next time it’s online. Nothing is lost." · facts "Waiting to sync", "Last synced"
   - "Last synced": "Just now", "N min ago" under an hour, then "Sat 5 Dec, 21:40". Counts are changes ("2 changes").
 - Empty screens: Goals "No goals yet" / "A goal gives your habits somewhere to go." · Results "Nothing to count yet."

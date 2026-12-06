@@ -1,5 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
 import {
+  canLogOn,
   dayState,
   localDateOf,
   type Checkin,
@@ -11,6 +12,7 @@ import {
 } from '../core';
 import {
   createHabit,
+  loadDayCheckins,
   loadHabitData,
   loadRecordContext,
   setArchived,
@@ -20,18 +22,20 @@ import {
   type HabitInput,
 } from '../db';
 
+const dateNow = () => localDateOf(new Date());
+
 /**
  * Today's habits, schedules and recent check-ins, held in memory and written through to IndexedDB.
  * A tap changes what the screen shows at once (from `pending`) and the write follows, so the UI
  * never waits on the database.
  */
-class HabitsStore {
+export class HabitsStore {
   ready = $state(false);
   habits = $state<Habit[]>([]);
   schedules = $state<HabitSchedule[]>([]);
   checkins = $state<Checkin[]>([]);
   weekStart = $state<IsoWeekday>(1);
-  today = $state<LocalDate>(localDateOf(new Date()));
+  today = $state<LocalDate>(dateNow());
   /** The day Today is showing: today, or a past day picked in the week strip. */
   selected = $state<LocalDate>(this.today);
 
@@ -39,8 +43,12 @@ class HabitsStore {
   private ctx: RecordContext | null = null;
   private userId = '';
   private pending = new SvelteMap<string, { done: boolean; n: number }>();
+  /** Every queued write, one after another. Always resolves: a failed write must not stop the next. */
   private writes: Promise<unknown> = Promise.resolve();
   private seq = 0;
+  /** Bumped when a write is queued and when one lands, so a read that began earlier is dropped. */
+  private gen = 0;
+  private reloadSeq = 0;
 
   async open(db: GritDb, userId: string): Promise<() => void> {
     this.close();
@@ -73,26 +81,41 @@ class HabitsStore {
     this.schedules = [];
     this.checkins = [];
     this.pending.clear();
+    this.writes = Promise.resolve();
+    this.gen++;
   }
 
   /** Past midnight: today moves on, and a view that was on today follows it. */
   rollOver(): void {
-    const now = localDateOf(new Date());
+    const now = dateNow();
     if (now === this.today) return;
-    if (this.selected === this.today) this.selected = now;
+    const followed = this.selected === this.today;
     this.today = now;
+    if (followed || !canLogOn(this.selected, now)) this.selected = now;
   }
 
   async reload(): Promise<void> {
     const db = this.db;
     if (!db) return;
-    await this.writes;
-    const data = await loadHabitData(db, this.userId, this.today);
-    if (this.db !== db) return;
-    this.habits = data.habits;
-    this.schedules = data.schedules;
-    this.checkins = data.checkins;
-    this.weekStart = data.weekStart;
+    const mine = ++this.reloadSeq;
+    // A write queued while the read runs makes it stale: read again, and give up if it keeps moving.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await this.writes;
+      const gen = this.gen;
+      const data = await loadHabitData(db, this.userId, this.today);
+      if (this.db !== db || mine !== this.reloadSeq) return;
+      if (gen !== this.gen) continue;
+      this.habits = data.habits;
+      this.schedules = data.schedules;
+      this.checkins = data.checkins;
+      this.weekStart = data.weekStart;
+      return;
+    }
+  }
+
+  /** Resolves once every write queued so far has finished, failed or not. */
+  idle(): Promise<unknown> {
+    return this.writes;
   }
 
   /** The state the screen shows: a tap in flight counts as already done. */
@@ -103,17 +126,34 @@ class HabitsStore {
   }
 
   toggle(habitId: string, date: LocalDate): void {
+    this.setDone(habitId, date, this.stateOf(habitId, date) !== 'done');
+  }
+
+  /** Put a day in a state. Days outside the logging window are refused, never queued. */
+  setDone(habitId: string, date: LocalDate, done: boolean): void {
+    if (!this.db || !this.ctx || !canLogOn(date, this.today)) return;
     const key = `${habitId}|${date}`;
-    const done = this.stateOf(habitId, date) !== 'done';
     const n = ++this.seq;
+    const today = this.today;
     this.pending.set(key, { done, n });
-    this.writes = this.writes.then(async () => {
-      const db = this.db;
-      const ctx = this.ctx;
+    void this.enqueue(async (db, ctx) => {
       try {
-        if (!db || !ctx) return;
-        const event = await setCheckin(db, ctx, habitId, date, done);
-        if (event && this.db === db) this.checkins.push(event);
+        let written: Checkin | null = null;
+        try {
+          written = await setCheckin(db, ctx, habitId, date, done, today);
+        } catch {
+          // Fall through: the box goes back to what is stored.
+        }
+        if (written) this.checkins.push(written);
+        else {
+          // Refused, or another tab already wrote that state: show what is stored.
+          const stored = await loadDayCheckins(db, habitId, date);
+          this.checkins = [
+            ...this.checkins.filter((c) => c.habit_id !== habitId || c.local_date !== date),
+            ...stored,
+          ];
+        }
+        this.gen++;
       } finally {
         if (this.pending.get(key)?.n === n) this.pending.delete(key);
       }
@@ -129,27 +169,54 @@ class HabitsStore {
   }
 
   async create(input: HabitInput): Promise<void> {
-    if (!this.db || !this.ctx) return;
-    await this.writes;
-    const { habit, schedule } = await createHabit(this.db, this.ctx, input, this.today);
-    this.habits = [...this.habits, habit];
-    this.schedules = [...this.schedules, schedule];
+    await this.enqueue(async (db, ctx) => {
+      const { habit, schedule } = await createHabit(db, ctx, input, this.today);
+      this.habits = [...this.habits, habit];
+      this.schedules = [...this.schedules, schedule];
+      this.gen++;
+    }, true);
   }
 
   async update(id: string, input: HabitInput): Promise<void> {
-    if (!this.db || !this.ctx) return;
-    await this.writes;
-    const res = await updateHabit(this.db, this.ctx, id, input, this.today);
-    if (!res) return;
-    this.habits = this.habits.map((h) => (h.id === id ? res.habit : h));
-    if (res.schedule) this.schedules = [...this.schedules, res.schedule];
+    await this.enqueue(async (db, ctx) => {
+      const res = await updateHabit(db, ctx, id, input, this.today);
+      if (!res) return;
+      this.habits = this.habits.map((h) => (h.id === id ? res.habit : h));
+      if (res.schedule) this.schedules = [...this.schedules, res.schedule];
+      this.gen++;
+    }, true);
   }
 
-  async archive(id: string): Promise<void> {
-    if (!this.db || !this.ctx) return;
-    await this.writes;
-    const habit = await setArchived(this.db, this.ctx, id, true);
-    if (habit) this.habits = this.habits.map((h) => (h.id === id ? habit : h));
+  async setArchived(id: string, archived: boolean): Promise<Habit | null> {
+    return (
+      (await this.enqueue(async (db, ctx) => {
+        const habit = await setArchived(db, ctx, id, archived);
+        if (habit) this.habits = this.habits.map((h) => (h.id === id ? habit : h));
+        this.gen++;
+        return habit;
+      }, true)) ?? null
+    );
+  }
+
+  /**
+   * Run a write after the ones queued before it. db and ctx are captured now: a job that finds
+   * them changed (signed out, another account) is skipped. The queue itself never rejects; with
+   * `rethrow`, the caller still sees the failure.
+   */
+  private enqueue<T>(
+    job: (db: GritDb, ctx: RecordContext) => Promise<T>,
+    rethrow = false,
+  ): Promise<T | undefined> {
+    const db = this.db;
+    const ctx = this.ctx;
+    if (!db || !ctx) return Promise.resolve(undefined);
+    this.gen++;
+    const run = this.writes.then(async () => {
+      if (this.db !== db || this.ctx !== ctx) return undefined;
+      return job(db, ctx);
+    });
+    this.writes = run.catch(() => undefined);
+    return rethrow ? run : run.catch(() => undefined);
   }
 }
 

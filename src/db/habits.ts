@@ -1,8 +1,11 @@
 import {
   addDays,
+  canLogOn,
   createAppendOnly,
   createRecord,
   dayState,
+  HlcDriftError,
+  maxHlc,
   sameRule,
   scheduleInForce,
   setDeleted,
@@ -42,16 +45,21 @@ export async function loadHabitData(
   userId: string,
   today: LocalDate,
 ): Promise<HabitData> {
-  const [habits, schedules, checkins, settings] = await Promise.all([
-    db.habit.filter((h) => !h.deleted_at).toArray(),
-    db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
-    db.checkin
-      .where('local_date')
-      .aboveOrEqual(addDays(today, -LOAD_DAYS_BACK))
-      .filter((c) => !c.deleted_at)
-      .toArray(),
-    db.user_settings.get(settingsId(userId)),
-  ]);
+  const [habits, schedules, checkins, settings] = await db.transaction(
+    'r',
+    [db.habit, db.habit_schedule, db.checkin, db.user_settings],
+    () =>
+      Promise.all([
+        db.habit.filter((h) => !h.deleted_at).toArray(),
+        db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
+        db.checkin
+          .where('local_date')
+          .aboveOrEqual(addDays(today, -LOAD_DAYS_BACK))
+          .filter((c) => !c.deleted_at)
+          .toArray(),
+        db.user_settings.get(settingsId(userId)),
+      ]),
+  );
   const live = new Set(habits.map((h) => h.id));
   return {
     habits: habits.sort((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : 1)),
@@ -59,6 +67,36 @@ export async function loadHabitData(
     checkins: checkins.filter((c) => live.has(c.habit_id)),
     weekStart: settings && !settings.deleted_at ? settings.week_start : 1,
   };
+}
+
+/** The most characters a name or cue holds: the database's `char_length` counts code points. */
+export const MAX_TEXT_LENGTH = 200;
+
+const codePoints = (text: string) => [...text].length;
+
+/** Mirrors the database checks, so a bad write fails here rather than stalling the sync queue. */
+function assertValid(input: HabitInput): void {
+  if (codePoints(input.name) > MAX_TEXT_LENGTH) throw new RangeError('The name is too long');
+  if (input.when_cue !== null && codePoints(input.when_cue) > MAX_TEXT_LENGTH)
+    throw new RangeError('The cue is too long');
+  const { rule, times_per_week: n, days } = input.schedule;
+  if (rule === 'set_days') {
+    if (!days || days.length === 0) throw new RangeError('Set days needs at least one day');
+    if (days.some((d) => !Number.isInteger(d) || d < 1 || d > 7))
+      throw new RangeError('Days run from 1 to 7');
+  }
+  if (rule === 'times_per_week' && (!Number.isInteger(n) || n! < 1 || n! > 7))
+    throw new RangeError('Times a week runs from 1 to 7');
+}
+
+/** The stored, live events of one habit on one day: what the box should show. */
+export async function loadDayCheckins(
+  db: GritDb,
+  habitId: string,
+  date: LocalDate,
+): Promise<Checkin[]> {
+  const events = await db.checkin.where('[habit_id+local_date]').equals([habitId, date]).toArray();
+  return events.filter((c) => !c.deleted_at);
 }
 
 const scheduleBody = (habitId: string, today: LocalDate, s: ScheduleInput) => ({
@@ -79,6 +117,7 @@ export async function createHabit(
   input: HabitInput,
   today: LocalDate,
 ): Promise<{ habit: Habit; schedule: HabitSchedule }> {
+  assertValid(input);
   return db.transaction('rw', HABIT_TABLES(db), async () => {
     const last = await db.habit.orderBy('sort_order').last();
     const habit = await writeRecord(db, ctx, 'habit', () => {
@@ -115,6 +154,7 @@ export async function updateHabit(
   input: HabitInput,
   today: LocalDate,
 ): Promise<{ habit: Habit; schedule: HabitSchedule | null } | null> {
+  assertValid(input);
   return db.transaction('rw', HABIT_TABLES(db), async () => {
     const current = await db.habit.get(habitId);
     if (!current || current.deleted_at) return null;
@@ -174,7 +214,7 @@ export async function deleteHabit(
 /**
  * Add or remove a yes/no check-in for a day. A new event is appended only when it changes the
  * day's state, so a double tap or a replay never piles up events. Returns null when nothing
- * was written.
+ * was written. Only today and the 6 days before it can be logged (`canLogOn`).
  */
 export async function setCheckin(
   db: GritDb,
@@ -182,20 +222,35 @@ export async function setCheckin(
   habitId: string,
   date: LocalDate,
   done: boolean,
+  today: LocalDate,
 ): Promise<Checkin | null> {
+  if (!canLogOn(date, today)) throw new RangeError(`${date} can't be logged on ${today}`);
   return db.transaction('rw', db.checkin, db.outbox, db.meta, async () => {
     const existing = await db.checkin
       .where('[habit_id+local_date]')
       .equals([habitId, date])
       .toArray();
     if ((dayState(existing, habitId, date) === 'done') === done) return null;
-    return appendRecord(db, ctx, 'checkin', () =>
-      createAppendOnly<Checkin>(ctx, {
+    return appendRecord(db, ctx, 'checkin', () => {
+      // An event another device made may carry a later stamp than this clock has seen; this
+      // one must sort after it, or the tap would not change the day.
+      const latest = existing.reduce<string | null>(
+        (top, e) => (top === null ? e.created_hlc : maxHlc(top, e.created_hlc)),
+        null,
+      );
+      if (latest) {
+        try {
+          ctx.clock.receive(latest);
+        } catch (e) {
+          if (!(e instanceof HlcDriftError)) throw e;
+        }
+      }
+      return createAppendOnly<Checkin>(ctx, {
         habit_id: habitId,
         local_date: date,
         value: 1,
         action: done ? 'add' : 'remove',
-      }),
-    );
+      });
+    });
   });
 }

@@ -1,6 +1,14 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { dayState, isDue, scheduleInForce, weeklyProgress } from '../core';
+import {
+  createSettings,
+  dayState,
+  formatHlc,
+  isDue,
+  scheduleInForce,
+  weeklyProgress,
+  type IsoWeekday,
+} from '../core';
 import {
   createDb,
   createHabit,
@@ -13,6 +21,7 @@ import {
   type HabitInput,
 } from '.';
 
+const TODAY = '2026-12-06';
 const USER = '0190aaaa-0000-7000-8000-0000000000aa';
 let n = 0;
 const dbs: ReturnType<typeof createDb>[] = [];
@@ -96,7 +105,7 @@ describe('habits', () => {
   it('archives and restores, and deletes with a tombstone that hides its check-ins', async () => {
     const { db, ctx } = await setup();
     const { habit } = await createHabit(db, ctx, daily, '2026-12-01');
-    await setCheckin(db, ctx, habit.id, '2026-12-03', true);
+    await setCheckin(db, ctx, habit.id, '2026-12-03', true, TODAY);
     expect((await setArchived(db, ctx, habit.id, true))?.archived).toBe(true);
     expect((await setArchived(db, ctx, habit.id, false))?.archived).toBe(false);
     const gone = await deleteHabit(db, ctx, habit.id);
@@ -119,9 +128,9 @@ describe('check-ins', () => {
     const { db, ctx } = await setup();
     const { habit, schedule } = await createHabit(db, ctx, daily, '2026-12-01');
     const day = '2026-12-05';
-    await setCheckin(db, ctx, habit.id, day, true);
-    await setCheckin(db, ctx, habit.id, day, false);
-    await setCheckin(db, ctx, habit.id, day, true);
+    await setCheckin(db, ctx, habit.id, day, true, TODAY);
+    await setCheckin(db, ctx, habit.id, day, false, TODAY);
+    await setCheckin(db, ctx, habit.id, day, true, TODAY);
     const events = await db.checkin.toArray();
     expect(events.map((e) => e.action)).toEqual(['add', 'remove', 'add']);
     expect(dayState(events, habit.id, day)).toBe('done');
@@ -131,9 +140,9 @@ describe('check-ins', () => {
   it('writes nothing when the day is already in that state', async () => {
     const { db, ctx } = await setup();
     const { habit } = await createHabit(db, ctx, daily, '2026-12-01');
-    expect(await setCheckin(db, ctx, habit.id, '2026-12-05', false)).toBeNull();
-    await setCheckin(db, ctx, habit.id, '2026-12-05', true);
-    expect(await setCheckin(db, ctx, habit.id, '2026-12-05', true)).toBeNull();
+    expect(await setCheckin(db, ctx, habit.id, '2026-12-05', false, TODAY)).toBeNull();
+    await setCheckin(db, ctx, habit.id, '2026-12-05', true, TODAY);
+    expect(await setCheckin(db, ctx, habit.id, '2026-12-05', true, TODAY)).toBeNull();
     expect(await db.checkin.count()).toBe(1);
   });
 
@@ -141,7 +150,7 @@ describe('check-ins', () => {
     const { db, ctx } = await setup();
     const { habit } = await createHabit(db, ctx, daily, '2026-12-01');
     const before = await db.outbox.count();
-    const c = await setCheckin(db, ctx, habit.id, '2026-12-02', true);
+    const c = await setCheckin(db, ctx, habit.id, '2026-12-02', true, TODAY);
     expect(c).toMatchObject({ local_date: '2026-12-02', value: 1, action: 'add' });
     expect(await db.outbox.count()).toBe(before + 1);
   });
@@ -149,9 +158,97 @@ describe('check-ins', () => {
   it('loads only recent check-ins and reads the week start from settings', async () => {
     const { db, ctx } = await setup();
     const { habit } = await createHabit(db, ctx, daily, '2026-10-01');
-    await setCheckin(db, ctx, habit.id, '2026-10-02', true);
-    await setCheckin(db, ctx, habit.id, '2026-12-05', true);
-    expect((await loadHabitData(db, USER, '2026-12-06')).checkins).toHaveLength(1);
-    expect((await loadHabitData(db, USER, '2026-12-06')).weekStart).toBe(1);
+    await setCheckin(db, ctx, habit.id, '2026-10-02', true, '2026-10-02');
+    await setCheckin(db, ctx, habit.id, '2026-12-05', true, TODAY);
+    const before = await loadHabitData(db, USER, TODAY);
+    expect(before.checkins).toHaveLength(1);
+    expect(before.weekStart).toBe(1);
+    await db.user_settings.put({ ...createSettings(USER, ctx.deviceId), week_start: 7 });
+    expect((await loadHabitData(db, USER, TODAY)).weekStart).toBe(7);
+  });
+
+  it('refuses days outside today and the 6 days before it', async () => {
+    const { db, ctx } = await setup();
+    const { habit } = await createHabit(db, ctx, daily, '2026-11-01');
+    await expect(setCheckin(db, ctx, habit.id, '2026-11-30', true, TODAY)).resolves.toMatchObject({
+      local_date: '2026-11-30',
+    });
+    await expect(setCheckin(db, ctx, habit.id, '2026-11-29', true, TODAY)).rejects.toThrow(
+      RangeError,
+    );
+    await expect(setCheckin(db, ctx, habit.id, '2026-12-07', true, TODAY)).rejects.toThrow(
+      RangeError,
+    );
+    expect(await db.checkin.count()).toBe(1);
+  });
+
+  it('lets a tap win over a later stamp from another device', async () => {
+    const { db, ctx } = await setup();
+    const { habit } = await createHabit(db, ctx, daily, '2026-12-01');
+    const day = '2026-12-05';
+    const ahead = formatHlc({ physical: Date.now() + 60 * 60 * 1000, counter: 0, node: 'remote' });
+    await db.checkin.add({
+      id: 'remote-event',
+      user_id: USER,
+      habit_id: habit.id,
+      local_date: day,
+      value: 1,
+      action: 'add',
+      created_hlc: ahead,
+      updated_hlc: ahead,
+      device_id: 'remote',
+      deleted_at: null,
+    });
+    expect(await setCheckin(db, ctx, habit.id, day, true, TODAY)).toBeNull();
+    const removed = await setCheckin(db, ctx, habit.id, day, false, TODAY);
+    expect(removed!.created_hlc > ahead).toBe(true);
+    expect(dayState(await db.checkin.toArray(), habit.id, day)).toBe('not_done');
+  });
+});
+
+describe('input checks', () => {
+  it('mirrors the database checks on the schedule', async () => {
+    const { db, ctx } = await setup();
+    const make = (schedule: HabitInput['schedule']) =>
+      createHabit(db, ctx, { ...daily, schedule }, TODAY);
+    await expect(make({ rule: 'set_days', times_per_week: null, days: [] })).rejects.toThrow(
+      RangeError,
+    );
+    await expect(make({ rule: 'set_days', times_per_week: null, days: null })).rejects.toThrow(
+      RangeError,
+    );
+    await expect(
+      make({ rule: 'set_days', times_per_week: null, days: [8 as IsoWeekday] }),
+    ).rejects.toThrow(RangeError);
+    await expect(make({ rule: 'times_per_week', times_per_week: 0, days: null })).rejects.toThrow(
+      RangeError,
+    );
+    await expect(make({ rule: 'times_per_week', times_per_week: 8, days: null })).rejects.toThrow(
+      RangeError,
+    );
+    await expect(
+      make({ rule: 'times_per_week', times_per_week: null, days: null }),
+    ).rejects.toThrow(RangeError);
+    expect(await db.habit.count()).toBe(0);
+    await expect(
+      make({ rule: 'times_per_week', times_per_week: 7, days: null }),
+    ).resolves.toBeTruthy();
+  });
+
+  it('holds a name and a cue to 200 code points on create and update', async () => {
+    const { db, ctx } = await setup();
+    const emoji = '\u{1F600}';
+    const ok = emoji.repeat(200);
+    const { habit } = await createHabit(db, ctx, { ...daily, name: ok, when_cue: ok }, TODAY);
+    await expect(createHabit(db, ctx, { ...daily, name: ok + 'a' }, TODAY)).rejects.toThrow(
+      RangeError,
+    );
+    await expect(
+      updateHabit(db, ctx, habit.id, { ...daily, when_cue: ok + 'a' }, TODAY),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      updateHabit(db, ctx, habit.id, { ...daily, name: ok }, TODAY),
+    ).resolves.toBeTruthy();
+    expect(await db.habit.count()).toBe(1);
   });
 });

@@ -2,9 +2,9 @@
 
 Mobile-first, local-first habit and goal tracker. Svelte 5 + Vite SPA/PWA, IndexedDB (Dexie) on the device, Supabase (Postgres, RLS, email-link auth), served from Cloudflare at https://grithouse.dansarpong.com. The spec is `docs/plan.pdf`; project rules are in `CLAUDE.md`.
 
-Status: **M3 (sync)**: your data now syncs between devices and survives offline edits (see the sync model below), and a deleted habit waits in Settings > Recently deleted for 30 days with a Restore. The pill and its sheet show the real state. M2 below still applies.
+Status: **M4 (goals)**: Total and Consistency goals with linking, a progress line under each habit on Today, the tick toast's effect, a goal page (progress, weeks grid or per-week chart, what moved it), achieve, drop, reopen and delete (with Restore in Settings > Recently deleted), and the Link sheet. No XP yet. M3 below still applies. **M3 (sync)**: your data now syncs between devices and survives offline edits (see the sync model below), and a deleted habit waits in Settings > Recently deleted for 30 days with a Restore. The pill and its sheet show the real state. M2 below still applies.
 
-M2 (habits and Today): on top of the M1 skeleton (app shell, email sign-in, offline-capable PWA, full data model and schema, CI and deploy), you can create, edit, archive and unarchive habits (name, icon, colour, daily / N times a week / set days, optional "When will you do it?" cue), list them on All habits, and tick them off on Today, today or the 6 days before it from the week strip, with a toast that says what moved and Undo. Everything is saved on the device first; goals arrive in M4, so they are not shown yet. Delete is on an archived habit. A tick (or an archive Undo) that can't be saved shows a toast that stays until closed, with the box back as it was. Failed saves and archives show a banner above the retry control, and a database that can't open shows a full-screen "Try again" state.
+M2 (habits and Today): on top of the M1 skeleton (app shell, email sign-in, offline-capable PWA, full data model and schema, CI and deploy), you can create, edit, archive and unarchive habits (name, icon, colour, daily / N times a week / set days, optional "When will you do it?" cue), list them on All habits, and tick them off on Today, today or the 6 days before it from the week strip, with a toast that says what moved and Undo. Everything is saved on the device first. Delete is on an archived habit. A tick (or an archive Undo) that can't be saved shows a toast that stays until closed, with the box back as it was. Failed saves and archives show a banner above the retry control, and a database that can't open shows a full-screen "Try again" state.
 
 ## Layout
 
@@ -41,7 +41,7 @@ pnpm test            # Vitest: core and local schema
 pnpm test:e2e        # Playwright (builds and serves the app twice, under the production CSP: code UI off on :4173, on with VITE_EMAIL_CODE=1 on :4174). The `phone` project runs every spec; the `laptop` project runs only specs tagged `@laptop` in their title (layout, nav, axe per screen)
 pnpm test:e2e:auth   # the same plus real link and code sign-in; needs `supabase start`, reads the local keys itself
 pnpm db:test         # pgTAP tests against the local stack
-pnpm build && pnpm budget   # bundle budget (gzip): JS <= 150 KB, first load <= 350 KB; counts lazy chunks and sw.js
+pnpm build && pnpm budget   # bundle budget (gzip): JS <= 150 KB, first load <= 350 KB; counts the entry chunk and sw.js as JavaScript; lazy route chunks count in the first-load total
 pnpm lhci            # Lighthouse CI on the built app, warm then cold first visit (needs Chrome: set CHROME_PATH)
 ```
 

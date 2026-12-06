@@ -24,7 +24,9 @@ export const MAX_DRIFT_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
  * How far ahead of the wall clock this device's own clock state may sit once loaded or
- * adopted: under the server's 1 day bound, so a local stamp is never refused for it.
+ * adopted: under the server's 1 day bound, so a local stamp is never refused for it. This trades
+ * a rare ordering miss (a stamp received from a peer 12 to 24 hours ahead can be undercut after a
+ * restart) for never being locked out of sync.
  */
 export const MAX_LOCAL_AHEAD_MS = 12 * 60 * 60 * 1000;
 

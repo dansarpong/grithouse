@@ -16,24 +16,35 @@
   const when = (h: Habit) =>
     `Habit · deleted ${shortDate(new Date(h.deleted_at!))} · ${daysLeftText(habits.deletedSeen[`habit:${h.id}`] ?? null, now)}`;
 
+  // The row is gone: focus goes to the next Restore, or the heading when none is left.
+  async function refocus(at: number) {
+    await tick();
+    const next = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
+    (next[Math.min(at, next.length - 1)] ?? document.querySelector<HTMLElement>('h1'))?.focus();
+  }
+
   async function restore(h: Habit) {
     const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
     const at = buttons.findIndex((b) => b.dataset.id === h.id);
     try {
       const done = await habits.restore(h.id);
       if (!done) {
-        // Gone already (purged elsewhere or here): drop the row; no state is designed to say so.
+        // Already purged (P1-DeletedStates slice 08): the row leaves, and nothing can bring it back.
         await habits.reload();
+        // Another tab may have restored it first: then the row just leaves.
+        if (!habits.habits.some((x) => x.id === h.id))
+          ui.showError(
+            `${h.name} can’t be restored`,
+            'Its 30 days ran out, so it’s gone for good.',
+          );
+        await refocus(at);
         return;
       }
       ui.showToast(
         `${done.name} restored`,
         done.archived ? 'Back in All habits, archived' : 'Back on Today',
       );
-      // The row is gone: focus goes to the next Restore, or the heading when none is left.
-      await tick();
-      const next = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
-      (next[Math.min(at, next.length - 1)] ?? document.querySelector<HTMLElement>('h1'))?.focus();
+      await refocus(at);
     } catch (e) {
       ui.showError(
         `${h.name} is still deleted`,

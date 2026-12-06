@@ -292,6 +292,42 @@ test('a Restore that cannot be saved says the habit is still deleted and Restore
   await expect(toast(page)).toContainText('Meditate restored');
 });
 
+test('Restore on a habit that was purged meanwhile says its 30 days ran out and drops the row', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await addHabit(page, 'Meditate');
+  await archive(page, 'Meditate');
+  const id = await idOf(page, 'Meditate');
+  await page.goto(`/habits/${id}`);
+  await page.getByRole('button', { name: 'Delete habit' }).click();
+  await expect(toast(page)).toContainText('Meditate deleted');
+  await page.goto('/settings/deleted');
+  await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible();
+  // The purge ran in another tab, say.
+  await page.evaluate(
+    ({ id, user }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(`grithouse-${user}`);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('habit', 'readwrite');
+          tx.objectStore('habit').delete(id);
+          tx.oncomplete = () => (db.close(), resolve());
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    { id, user: '0190aaaa-0000-7000-8000-0000000000aa' },
+  );
+  await page.getByRole('button', { name: 'Restore' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Meditate can’t be restored');
+  await expect(alert).toContainText('Its 30 days ran out, so it’s gone for good.');
+  await expect(alert.getByRole('link')).toHaveCount(0);
+  await expect(page.getByText('Nothing deleted.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Recently deleted' })).toBeFocused();
+});
+
 test('Settings shows None when nothing is deleted', async ({ page }) => {
   await page.goto('/settings');
   const row = page.getByRole('link', { name: /Recently deleted/ });

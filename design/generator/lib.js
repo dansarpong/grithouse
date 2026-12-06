@@ -29,6 +29,7 @@ const THEME_JS = `
 
 const ICONS = {
   check: '<path d="M4 12l5 5L20 6"></path>',
+  alert: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path>',
   plus: '<path d="M12 5v14M5 12h14"></path>',
   minus: '<path d="M5 12h14"></path>',
   arrowR: '<path d="M5 12h14M13 6l6 6-6 6"></path>',
@@ -303,6 +304,19 @@ function banner(ic, t, { action = '', href = '#', tone = 'plain' } = {}) {
   const st = tone === 'signal' ? `background: ${c('signal')}; color: ${c('onSignal')}; border: 2px solid ${c('signal')};` : `border: 2px solid ${c('ink')}; color: ${c('ink')};`;
   return `<div style="display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; min-height: 52px; box-sizing: border-box; ${st}">${icon(ic, 18, 2)}<span style="flex-grow: 1; font-size: 14px; font-weight: 500; line-height: 1.35;">${t}</span>${action ? `<a href="${href}" style="min-height: 44px; display: flex; align-items: center; padding: 0 8px; font-size: 14px; font-weight: 700; color: inherit;">${action}</a>` : ''}</div>`;
 }
+// Not-built-yet note: replaces a main action whose feature ships in a later milestone.
+function pending(t) {
+  return `<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px dashed ${c('muted')}; color: ${c('ink2')};">${icon('calendar', 18, 2)}<span style="font-size: 14px; line-height: 1.4;">${t}</span></div>`;
+}
+// Inline field error (never red): icon + message under the field.
+function fieldError(lbl, value, msg, { id, type = 'text' } = {}) {
+  return `<div style="display: flex; flex-direction: column; gap: 6px;">
+    <label for="${id}" style="font-size: 13px; font-weight: 600;">${lbl}</label>
+    <input id="${id}" type="${type}" value="${value}" aria-invalid="true" aria-describedby="${id}-err" style="min-height: 48px; box-sizing: border-box; border: 3px solid ${c('ink')}; background: ${c('surface')}; color: ${c('ink')}; padding: 0 11px; font-size: 16px; border-radius: 0;">
+    <span id="${id}-err" style="display: flex; gap: 6px; align-items: flex-start; font-size: 13px; font-weight: 600; line-height: 1.35;">${icon('alert', 16, 2, 'margin-top: 1px;')}${msg}</span>
+  </div>`;
+}
+
 // A dimmed screen with a bottom sheet.
 function sheetScreen(title, body, { h = 844, behind = '', closeLabel = 'Close' } = {}) {
   return `<div style="position: relative; flex-grow: 1; display: flex; flex-direction: column;">
@@ -384,5 +398,5 @@ module.exports = {
   FONT, THEMES, ACCENTS, c, icon, ICONS, LABEL, label, syncPill, helpBtnSimple, topBar, h1, h2, p, small, sectionHead, bar,
   checkBox, goalLine, unlinkedChip, habitRow, weekStrip, MOODS, moodRow, levelSubtle, levelFull, toast, NAV_P1, NAV_P2,
   navPhone, btnPrimary, btnSecondary, btnText, field, toggle, segmented, listRow, statusTag, ring, banner, sheetScreen,
-  sidebar, wrap, phone,
+  sidebar, wrap, phone, pending, fieldError,
 };

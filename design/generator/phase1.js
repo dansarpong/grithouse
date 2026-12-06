@@ -17,8 +17,6 @@ const signIn = {
     <div style="display: flex; flex-direction: column; gap: 14px; padding-top: 16px;">
       ${L.field('Email', '', { id: 'si-email', type: 'email', placeholder: 'you@example.com', hint: 'Pasting is fine. Only your email is stored, no name.' })}
       ${L.btnPrimary('Email me a sign-in link', { href: 'P1-CheckEmail.dc.html' })}
-      <div style="display: flex; align-items: center; gap: 12px; color: ${c('muted')}; font-size: 13px;"><span style="flex-grow: 1; height: 1px; background: ${c('rule')};"></span>or<span style="flex-grow: 1; height: 1px; background: ${c('rule')};"></span></div>
-      ${L.btnSecondary('Use a passkey', { ic: 'key' })}
     </div>
     <div style="margin-top: auto; display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid ${c('rule')}; padding-top: 14px;">${icon('shield', 18, 2)}${small('No ads, no trackers. Your data is never sold. Everything you log is saved on this device first and works offline.')}</div>
   `, { pad: '0 20px 28px' }),
@@ -508,4 +506,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals];
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'));

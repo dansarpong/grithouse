@@ -17,9 +17,17 @@ Sample content on the boards (Workout, Get fit by March 19/48, and so on) is ill
 ## Page: Phase 1 · Core
 
 ### M1 · Sign in
-**P1-SignIn**: wordmark top bar; H1 "Habits that move your goals."; email field (hint: "Pasting is fine. Only your email is stored, no name."); Primary "Email me a sign-in link"; "or" divider; Secondary "Use a passkey"; privacy line pinned at the bottom. No password option.
+**P1-SignIn**: wordmark top bar; H1 "Habits that move your goals."; email field (hint: "Pasting is fine. Only your email is stored, no name."); Primary "Email me a sign-in link"; privacy line pinned at the bottom. Email link only: no password, no passkey. Passkey sign-in returns when a backend supports it, drawn as on `P3-SignUp` (an "or" divider, then Secondary "Use a passkey" under the Primary).
 **P1-CheckEmail**: back to Sign in; mail icon; H1 "Check your email"; the address in bold; field "Or paste the link here" + Primary "Sign in"; text links "Send it again" and "Use a different email". Link lifetime: 15 minutes.
-**P1-TodayEmpty**: Today with no habits: H2 "Start with one habit you already half-do."; a dashed example row (not interactive, `aria-hidden`); Primary "Add a habit" → HabitEditor; Secondary "Set a goal first" → GoalEditor; tip about the "when" cue.
+**P1-TodayEmpty**: Today with no habits: H2 "Start with one habit you already half-do."; a dashed example row (not interactive, `aria-hidden`); Primary "Add a habit" → HabitEditor; Secondary "Set a goal first" → GoalEditor; tip about the "when" cue. Before the editors ship, the two buttons are replaced by the pending note (`P1-NotBuiltYet`).
+
+### M1 · Sign-in states, help, sync, empty screens (design requests #1–#8)
+**P1-SignInStates**: every waiting and error state for P1-SignIn and P1-CheckEmail: Sending, invalid email, offline, too many requests (waiting button with countdown), couldn't send, pasted text isn't a sign-in link, link already used, link expired, and the screen-reader rules. Strings in `copy.md`.
+**P1-Help** / **L1-Help**: the Help sheet (phone) and panel (laptop), shown for Today. Text for every screen in `help.md`.
+**P1-SyncStates**: the sync sheet in each pill state, plus the M1–M2 state before sync exists.
+**P1-GoalsEmpty**: Goals with no goals: label "No goals yet", H2 "A goal gives your habits somewhere to go.", one line on finish lines, a dashed example goal (`aria-hidden`), Primary "Create a goal" → GoalEditor.
+**P1-ResultsEmpty**: Results with no check-ins: this week's date label, H1 "Results", H2 "Nothing to count yet.", what the screen will show, a dashed skeleton table (`aria-hidden`), Secondary "Go to Today". Nothing reads as a miss.
+**P1-NotBuiltYet**: the not-built rule (SKILL rule 8): Today and Goals with the pending note in place of their buttons, Settings in M1 (Account and the footer only), and which Settings rows arrive in which milestone.
 
 ### M2–M5 · Today
 **P1-Today** (interactive; press Play on the board): order from the top:
@@ -49,12 +57,14 @@ Ticking runs the toast logic in `components.md`. Habits not scheduled today don'
 ### M5–M6 · Game, results, settings
 **P1-LevelUp**: see Level-up screen in `components.md`.
 **P1-Results**: H1 "Last week" with date range and prev/next week buttons; ink summary block "A goal-consistent week · 3 of 4 linked habits hit their weekly target" + what moved which goal; table Habit / Days / Target (Hit with tick, or "N short" in muted, never red); Mood row of 7 squares (logged = ink with the value, missing = dashed "–") + a one-line note; footer "Reviewed on Sunday · +25 XP" + Export link. The goal-consistent summary is the plan's main metric for the user.
-**P1-Settings**: Game (Game layer switch, Celebrations, Haptics); Your data (Sync status, Export everything as JSON or CSV, Recently deleted, Week starts on); Account (email, Sign out); privacy line + version.
+**P1-Settings**: Game (Game layer switch, Celebrations, Haptics); Your data (Sync status, Export everything as JSON or CSV, Recently deleted, Week starts on); Account (email, Sign out); privacy line + version. Rows appear as their features ship: M1 Account; M3 Sync and Recently deleted; M5 Game; M6 Export and Week starts on. A section with no rows yet is left out (`P1-NotBuiltYet`).
 **P1-Deleted**: Recently deleted list with the days left and Restore buttons; restoring brings back check-ins and links.
 
 ### Laptop
 **L1-Today**: sidebar (GritHouse, Today, Goals, Results, Settings, sync pill at the bottom) + main: list column (date, H1, help, week strip at max 520px, habit rows) and aside (Sunday banner, level line, mood, "Goals this week" goal lines).
 **L1-Goals**: master-detail: goal list on the left (selected = ink fill) and the full goal detail on the right.
+**L1-TodayEmpty**: laptop first run: the P1-TodayEmpty content in the list column (buttons side by side, not full width) and an aside "How it works" with three numbered steps.
+**L1-Help**: see M1 above.
 
 ---
 

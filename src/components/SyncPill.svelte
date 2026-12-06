@@ -4,14 +4,15 @@
   import { ui } from '../lib/ui.svelte';
   import Icon from './Icon.svelte';
 
-  const device = isPhone() ? 'phone' : 'device';
+  const phone = isPhone();
+  const device = phone ? 'phone' : 'device';
   const view = $derived(
     {
-      'saved-locally': { icon: 'phone', text: `Saved on this ${device}` },
+      'saved-locally': { icon: phone ? 'phone' : 'laptop', text: `Saved on this ${device}` },
       syncing: { icon: 'sync', text: 'Syncing' },
       synced: { icon: 'cloud', text: 'Synced' },
       offline: { icon: 'cloud-off', text: `Offline · ${status.waiting} waiting` },
-    }[status.state] as { icon: 'phone' | 'sync' | 'cloud' | 'cloud-off'; text: string },
+    }[status.state] as { icon: 'phone' | 'laptop' | 'sync' | 'cloud' | 'cloud-off'; text: string },
   );
 </script>
 

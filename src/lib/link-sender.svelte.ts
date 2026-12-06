@@ -12,6 +12,8 @@ export class LinkSender {
   waitLeft = $state(0);
   /** Set to the normal label when a wait ends, for screen readers. */
   waitEnded = $state(false);
+  /** A link went out from this screen: Check your email says "New link sent" until the next action. */
+  sentAgain = $state(false);
   private timer: ReturnType<typeof setInterval> | undefined;
 
   get waiting(): boolean {
@@ -20,6 +22,7 @@ export class LinkSender {
 
   clearBanner(): void {
     this.invalid = false;
+    this.sentAgain = false;
     if (this.banner !== 'rate') this.banner = null;
   }
 
@@ -28,6 +31,7 @@ export class LinkSender {
     if (this.sending || this.waiting) return false;
     this.banner = null;
     this.invalid = false;
+    this.sentAgain = false;
     this.waitEnded = false;
     this.sending = true;
     const result = await auth.sendLink(email);
@@ -40,6 +44,11 @@ export class LinkSender {
     this.banner = result.kind;
     if (result.kind === 'rate') this.startWait(result.waitSeconds || DEFAULT_WAIT_SECONDS);
     return false;
+  }
+
+  /** Wait out the per-address limit without a banner (Send it again counts down). */
+  hold(seconds: number): void {
+    if (seconds > 0) this.startWait(seconds);
   }
 
   private startWait(seconds: number): void {

@@ -181,6 +181,12 @@ b,
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+/* The date drops below the title when there is no room; the title never breaks inside a word. */
+.title-row .display {
+  overflow-wrap: normal;
 }
 .display {
   font-size: clamp(2rem, 15vw, var(--gh-text-display));
@@ -275,18 +281,21 @@ b,
   font-size: 1rem;
   border-radius: 0;
 }
+.field:has(input.code) {
+  container-type: inline-size;
+}
 .field input.code {
   min-height: 56px;
   padding: 0 14px;
   font-size: 1.75rem;
   font-weight: 700;
-  letter-spacing: 0.3em;
+  letter-spacing: min(0.3em, max(0px, calc((100cqw - 66px - 3.72em) / 6)));
 }
 .field input.code[aria-invalid='true'] {
   padding: 0 13px;
 }
 .field input.code::placeholder {
-  letter-spacing: 0.3em;
+  letter-spacing: min(0.3em, max(0px, calc((100cqw - 66px - 3.72em) / 6)));
 }
 .field .hint {
   font-size: var(--gh-text-small);
@@ -970,4 +979,41 @@ button.pill {
     border-bottom: var(--gh-rule-strong);
     padding-bottom: 10px;
   }
+}
+
+/* Check your email, link-only: the browser note, the "New link sent" status and the waiting text link. */
+.note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-top: 1px solid var(--gh-rule);
+  border-bottom: 1px solid var(--gh-rule);
+  padding: 14px 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.note svg,
+.sent-line svg {
+  flex-shrink: 0;
+}
+.note span {
+  overflow-wrap: anywhere;
+}
+.sent-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.sent-line:not(:has(svg)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.wait-text {
+  color: var(--gh-muted);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
 }

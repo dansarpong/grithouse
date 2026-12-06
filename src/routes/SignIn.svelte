@@ -5,6 +5,7 @@
   import HelpButton from '../components/HelpButton.svelte';
   import Icon from '../components/Icon.svelte';
   import { auth } from '../lib/auth.svelte';
+  import { EMAIL_CODE } from '../lib/flags';
   import { LinkSender } from '../lib/link-sender.svelte';
   import { OTHER_BROWSER } from '../lib/magic-link';
   import { formatWait, isValidEmail } from '../lib/send-link';
@@ -14,7 +15,8 @@
   const sender = new LinkSender();
   onDestroy(() => sender.destroy());
 
-  let email = $state('');
+  // A stored address (an email older than 15 minutes, or a link opened elsewhere) is filled in.
+  let email = $state(auth.pendingEmail ?? '');
   let invalid = $state(false);
   let input: HTMLInputElement | undefined = $state();
 
@@ -107,7 +109,9 @@
       {:else if banner === 'other-browser'}
         <AlertBanner
           icon="alert"
-          text="This link only works where you asked for it. Go back there and type the 6-digit code from the email."
+          text={EMAIL_CODE
+            ? 'This link only works where you asked for it. Go back there and type the 6-digit code from the email.'
+            : 'That link only works in the browser where you asked for it, and it’s now used up. Send a new link from here to sign in on this device.'}
         />
       {:else if banner === 'expired'}
         <AlertBanner

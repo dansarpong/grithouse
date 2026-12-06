@@ -52,9 +52,12 @@ export class CodeEntry {
       case 'expired':
         this.banner = 'expired';
         break;
-      default:
+      case 'wrong':
         this.error = 'wrong';
         return 'field-error';
+      default:
+        // 'failed': copy.md has no failure state for code entry, so nothing is claimed about the code.
+        break;
     }
     return 'done';
   }

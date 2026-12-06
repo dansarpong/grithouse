@@ -9,12 +9,12 @@ export interface OtpErrorLike {
 
 export const DEFAULT_WAIT_SECONDS = 60;
 
-const LOCAL_PART = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/;
+const LOCAL_PART = /^[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+(\.[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+)*$/u;
 const DOMAIN_LABEL = /^[\p{L}\p{N}]([\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?$/u;
 
 /**
  * The shape GoTrue accepts, so a malformed address gets the field error instead of a
- * "sent" screen: one @, an ASCII local part of at most 64 characters with no leading,
+ * "sent" screen: one @, a local part of letters, digits and the usual symbols, at most 64 characters with no leading,
  * trailing or doubled dots, a dotted domain, and 254 characters in all.
  */
 export function isValidEmail(value: string): boolean {
@@ -34,8 +34,8 @@ export function isValidEmail(value: string): boolean {
 
 /**
  * Sign-ups are closed, so asking for a link for an address with no account is refused
- * by the server. The screen must not tell the two cases apart, or it would reveal
- * which addresses have an account, so this counts as sent.
+ * by the server. This browser's UI counts that as sent, so the screen doesn't tell the two
+ * cases apart (the raw API still does).
  */
 export function isSilentDecline(error: OtpErrorLike): boolean {
   return (

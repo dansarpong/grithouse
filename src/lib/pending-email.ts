@@ -32,3 +32,11 @@ export function clearPendingEmail(storage: Pick<Storage, 'removeItem'> = localSt
   storage.removeItem(KEY);
   storage.removeItem(SENT_KEY);
 }
+
+/** Links and codes last 15 minutes. */
+export const PENDING_LIFETIME_MS = 15 * 60 * 1000;
+
+/** True while the pending email is young enough for its link to still work. */
+export function isPendingFresh(sentAt: number | null, now: number = Date.now()): boolean {
+  return sentAt !== null && now - sentAt >= 0 && now - sentAt < PENDING_LIFETIME_MS;
+}

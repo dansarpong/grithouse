@@ -9,6 +9,7 @@
   import { ui } from './lib/ui.svelte';
   import type { HelpScreen } from './lib/help';
   import { OTHER_BROWSER } from './lib/magic-link';
+  import { isPendingFresh, readPendingSentAt } from './lib/pending-email';
   import { pageTitle, routeName, type ScreenName } from './lib/titles';
   import CheckEmail from './routes/CheckEmail.svelte';
   import Goals from './routes/Goals.svelte';
@@ -28,6 +29,21 @@
       auth.linkError !== OTHER_BROWSER &&
       auth.pendingEmail &&
       untrack(() => !sentTo)
+    )
+      sentTo = auth.pendingEmail;
+  });
+
+  // Reloading or relaunching on Check your email reopens it from the stored address while the
+  // link is under 15 minutes old.
+  let reopenChecked = false;
+  $effect(() => {
+    if (auth.status !== 'signed-out' || reopenChecked) return;
+    reopenChecked = true;
+    if (
+      auth.pendingEmail &&
+      auth.linkError !== OTHER_BROWSER &&
+      untrack(() => !sentTo) &&
+      isPendingFresh(readPendingSentAt())
     )
       sentTo = auth.pendingEmail;
   });
@@ -108,6 +124,7 @@
     <CheckEmail
       email={checkEmailFor}
       onback={() => {
+        auth.forgetPendingEmail();
         sentTo = null;
         auth.linkError = null;
       }}

@@ -21,7 +21,8 @@ function read(storage: Store, now: number): Record<string, number> {
 /**
  * Seconds before another link may be asked for this address, 0 when it may. The server
  * answers 429 only for an address with an account, so waiting on the client for every
- * address keeps known and unknown addresses looking the same.
+ * address keeps known and unknown addresses looking the same in this browser's UI only
+ * (the raw API differs).
  */
 export function secondsUntilNextSend(
   email: string,

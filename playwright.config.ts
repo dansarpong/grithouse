@@ -1,6 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const port = 4173;
+// A second build with the code sign-in UI on, for e2e/email-code.spec.ts.
+const codePort = 4174;
+
+const env = {
+  VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321',
+  VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY ?? 'e2e-placeholder-key',
+};
 
 export default defineConfig({
   testDir: './e2e',
@@ -16,20 +23,32 @@ export default defineConfig({
     channel: process.env.CI ? 'chrome' : undefined,
   },
   projects: [
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'phone', testIgnore: /email-code/, use: { ...devices['Pixel 7'] } },
     {
       name: 'laptop',
+      testIgnore: /email-code/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
-  ],
-  webServer: {
-    command: 'pnpm build && pnpm preview',
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    env: {
-      VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321',
-      VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY ?? 'e2e-placeholder-key',
+    {
+      name: 'phone-code',
+      testMatch: /email-code/,
+      use: { ...devices['Pixel 7'], baseURL: `http://localhost:${codePort}` },
     },
-  },
+  ],
+  webServer: [
+    {
+      command: 'pnpm build && pnpm preview',
+      url: `http://localhost:${port}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env,
+    },
+    {
+      command: `pnpm exec vite build --outDir dist-code && pnpm exec vite preview --outDir dist-code --port ${codePort} --strictPort --bypass-lock`,
+      url: `http://localhost:${codePort}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: { ...env, VITE_EMAIL_CODE: '1' },
+    },
+  ],
 });

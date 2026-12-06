@@ -12,7 +12,7 @@ describe('email validation', () => {
     expect(isValidEmail('')).toBe(false);
   });
 
-  it('follows GoTrue: no leading, trailing or doubled dots, ASCII local part, length limits', () => {
+  it('follows GoTrue: no leading, trailing or doubled dots, length limits', () => {
     for (const bad of [
       '.me@example.com',
       'me.@example.com',
@@ -20,8 +20,8 @@ describe('email validation', () => {
       'me@example..com',
       'me@.example.com',
       'me@example.com.',
-      'mé@example.com',
       'a@b@example.com',
+      'me you@example.com',
       'me@-example.com',
       'me@example.123',
       `${'a'.repeat(65)}@example.com`,
@@ -34,6 +34,8 @@ describe('email validation', () => {
       `${'a'.repeat(64)}@example.com`,
       "o'brien@example.org",
       'me@bücher.de',
+      'mé@example.com',
+      'jürgen.müller@example.de',
     ]) {
       expect(isValidEmail(good), good).toBe(true);
     }

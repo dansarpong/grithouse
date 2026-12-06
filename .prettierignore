@@ -10,3 +10,4 @@ supabase/.branches
 playwright-report
 test-results
 .lighthouseci-cold
+dist-code

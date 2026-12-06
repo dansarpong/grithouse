@@ -7,6 +7,7 @@ export default ts.config(
   {
     ignores: [
       'dist',
+      'dist-code',
       'coverage',
       '.claude',
       'design',

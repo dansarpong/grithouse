@@ -14,3 +14,4 @@ supabase/.temp/
 .lighthouseci/
 dev-dist/
 .lighthouseci-cold/
+dist-code/

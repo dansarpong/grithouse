@@ -1,6 +1,7 @@
 <script lang="ts">
   export type IconName =
     | 'phone'
+    | 'laptop'
     | 'sync'
     | 'cloud'
     | 'cloud-off'
@@ -19,6 +20,7 @@
 
   const PATHS: Record<IconName, string[]> = {
     phone: ['M7 3h10v18H7z', 'M11 18h2'],
+    laptop: ['M5 5h14v10H5z', 'M2 19h20'],
     sync: ['M20 11a8 8 0 0 0-14-4L4 9', 'M4 4v5h5', 'M4 13a8 8 0 0 0 14 4l2-2', 'M20 20v-5h-5'],
     cloud: ['M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z'],
     'cloud-off': ['M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z', 'M4 4l16 16'],

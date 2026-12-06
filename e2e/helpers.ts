@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
 
 export const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 export const USER = { id: '0190aaaa-0000-7000-8000-0000000000aa', email: 'me@example.test' };
@@ -32,4 +33,29 @@ export async function seedSession(page: Page, { withSession = true } = {}) {
     },
     { key, user: USER, withSession },
   );
+}
+
+export async function expectNoAxeViolations(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+}
+
+export async function expectNoHorizontalOverflow(page: Page, label = '') {
+  const wide = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const out: string[] = [];
+    // One pixel is sub-pixel rounding of a fractional layout width, not overflow.
+    if (document.documentElement.scrollWidth <= width + 1) return out;
+    for (const el of document.querySelectorAll('body *')) {
+      const box = el.getBoundingClientRect();
+      const spills =
+        el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible';
+      if (box.width && (box.right > width + 0.5 || spills))
+        out.push(`${el.tagName}.${el.className}`);
+    }
+    return out.length ? out.slice(-4) : ['(sub-pixel)'];
+  });
+  expect(wide, label).toEqual([]);
 }

@@ -1,31 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { seedSession, USER } from './helpers';
-
-async function expectNoAxeViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
-}
-
-async function expectNoHorizontalOverflow(page: Page, label = '') {
-  const wide = await page.evaluate(() => {
-    const width = document.documentElement.clientWidth;
-    const out: string[] = [];
-    // One pixel is sub-pixel rounding of a fractional layout width, not overflow.
-    if (document.documentElement.scrollWidth <= width + 1) return out;
-    for (const el of document.querySelectorAll('body *')) {
-      const box = el.getBoundingClientRect();
-      const spills =
-        el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible';
-      if (box.width && (box.right > width + 0.5 || spills))
-        out.push(`${el.tagName}.${el.className}`);
-    }
-    return out.length ? out.slice(-4) : ['(sub-pixel)'];
-  });
-  expect(wide, label).toEqual([]);
-}
+import { expectNoAxeViolations, expectNoHorizontalOverflow, seedSession, USER } from './helpers';
 
 /** Computed font sizes in px of the first match of each selector. */
 async function fontSizes(page: Page, selectors: Record<string, string>) {
@@ -70,8 +44,9 @@ test.describe('signed out', () => {
     await page.getByLabel('Email').fill(USER.email);
     await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
-    await expect(page.getByText(USER.email)).toBeVisible();
-    await expect(page.getByLabel('6-digit code')).toBeVisible();
+    await expect(page.getByLabel('6-digit code')).toHaveCount(0);
+    await expect(page.getByText(/code/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toBeVisible();
     await expect(page).toHaveTitle('Check your email · GritHouse');
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Use a different email' }).click();
@@ -100,15 +75,12 @@ test.describe('signed out', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   });
 
-  test('Check your email stays up after typing, Send it again and Send new', async ({ page }) => {
+  test('Check your email stays up after Send it again and Send new', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('gh.pending-email', 'me@example.test'));
     await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
     const heading = page.getByRole('heading', { level: 1, name: 'Check your email' });
     await page.goto('/#error=access_denied&error_code=otp_expired&error_description=expired');
     await expect(heading).toBeVisible();
-    await page.getByLabel('6-digit code').fill('12');
-    await expect(heading).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
     await page.getByRole('button', { name: 'Send it again' }).click();
     await expect(heading).toBeVisible();
     await page.goto('/?error=access_denied&error_code=otp_expired');
@@ -157,7 +129,7 @@ test.describe('signed out', () => {
       await page.getByRole('button', { name: /sign-in link|Sending/ }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      await page.getByRole('button', { name: 'Send it again' }).click();
+      await expect(page.getByRole('button', { name: /Send again in 0:/ })).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await page.evaluate(() => localStorage.clear());
     }
@@ -208,7 +180,7 @@ test.describe('signed out', () => {
     for (const bad of [
       'me..you@example.com',
       'me.@example.com',
-      'mé@example.com',
+      'me you@example.com',
       'me@example.com.',
     ]) {
       await page.getByLabel('Email').fill(bad);
@@ -233,9 +205,9 @@ test.describe('signed out', () => {
     await page.getByLabel('Email').fill(USER.email);
     await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
-    await page.getByRole('button', { name: 'Send it again' }).click();
-    await expect(page.getByRole('alert')).toHaveText(
-      /Too many links asked for. You can send another in a minute./,
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
     );
     expect(calls).toBe(1);
   });
@@ -282,7 +254,7 @@ test.describe('signed out', () => {
     ).toBe('64px');
     await expect(page.getByRole('button', { name: 'Back' })).toBeHidden();
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Send it again' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByRole('link', { name: 'Sign in' }).click();
     await expect(page.getByLabel('Email')).toBeVisible();
@@ -354,147 +326,7 @@ test.describe('signed out', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   });
 
-  async function openCheckEmail(page: Page) {
-    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
-    await page.goto('/');
-    await page.getByLabel('Email').fill(USER.email);
-    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
-  }
-
-  test('the code field is one numeric one-time-code input that keeps only digits', async ({
-    page,
-  }) => {
-    await openCheckEmail(page);
-    await expect(
-      page.getByText('We sent a sign-in link and a 6-digit code to', { exact: false }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('The link and the code last 15 minutes and work once.'),
-    ).toBeVisible();
-    const field = page.getByLabel('6-digit code');
-    await expect(field).toHaveAttribute('inputmode', 'numeric');
-    await expect(field).toHaveAttribute('autocomplete', 'one-time-code');
-    await expect(field).toHaveAttribute('maxlength', '7');
-    await expect(
-      page.getByText('From the same email. Use it if the link opened somewhere else.'),
-    ).toBeVisible();
-    await field.fill('482 913');
-    await expect(field).toHaveValue('482913');
-    await field.fill('482-913-55');
-    await expect(field).toHaveValue('482913');
-    await expect(page.getByLabel('Or paste the link here')).toHaveCount(0);
-    await expectNoAxeViolations(page);
-  });
-
-  test('fewer than six digits shows the field error and sends nothing', async ({ page }) => {
-    let verifies = 0;
-    await page.route('**/auth/v1/verify**', (route) => {
-      verifies += 1;
-      return route.fulfill({ status: 200, json: {} });
-    });
-    await openCheckEmail(page);
-    await page.getByLabel('6-digit code').fill('4829');
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByText('Enter all 6 digits from the email.')).toBeVisible();
-    await expect(page.getByLabel('6-digit code')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByLabel('6-digit code')).toBeFocused();
-    await expectNoAxeViolations(page);
-    await page.getByLabel('6-digit code').fill('48291');
-    await expect(page.getByText('Enter all 6 digits from the email.')).toHaveCount(0);
-    expect(verifies).toBe(0);
-  });
-
-  test('a code the server refuses shows the wrong-code field error', async ({ page }) => {
-    await page.route('**/auth/v1/verify**', (route) =>
-      route.fulfill({
-        status: 403,
-        json: { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' },
-      }),
-    );
-    await openCheckEmail(page);
-    await page.getByLabel('6-digit code').fill('482931');
-    await page.getByLabel('6-digit code').press('Enter');
-    await expect(
-      page.getByText('That code doesn’t match. Use the code from the newest email.'),
-    ).toBeVisible();
-    await expect(page.getByLabel('6-digit code')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByLabel('6-digit code')).toBeFocused();
-    await expectNoAxeViolations(page);
-  });
-
-  test('a code from an old email shows the expired banner with Send new', async ({ page }) => {
-    await page.route('**/auth/v1/verify**', (route) =>
-      route.fulfill({
-        status: 403,
-        json: { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' },
-      }),
-    );
-    await openCheckEmail(page);
-    await page.evaluate(() =>
-      localStorage.setItem('gh.pending-sent-at', String(Date.now() - 16 * 60 * 1000)),
-    );
-    await page.getByLabel('6-digit code').fill('482913');
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('alert')).toHaveText(
-      /That code has expired. Codes last 15 minutes./,
-    );
-    await expect(page.getByRole('button', { name: 'Send new' })).toBeVisible();
-    await expectNoAxeViolations(page);
-  });
-
-  test('too many wrong codes shows a banner and a waiting button', async ({ page }) => {
-    await page.route('**/auth/v1/verify**', (route) =>
-      route.fulfill({
-        status: 429,
-        json: { code: 429, error_code: 'over_request_rate_limit', msg: 'Too many requests' },
-      }),
-    );
-    await openCheckEmail(page);
-    await page.getByLabel('6-digit code').fill('482913');
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('alert')).toHaveText(
-      /Too many wrong codes. You can try again in a few minutes./,
-    );
-    await expect(page.getByRole('button', { name: /Try again in 4:5\d/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    await expect(page.getByLabel('6-digit code')).toBeEditable();
-    await expectNoAxeViolations(page);
-  });
-
-  test('says so when the code is sent while offline, and keeps the button active', async ({
-    page,
-    context,
-  }) => {
-    await openCheckEmail(page);
-    await page.getByLabel('6-digit code').fill('482913');
-    await context.setOffline(true);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('alert')).toHaveText(
-      /You’re offline. Signing in needs a connection: connect, then try again./,
-    );
-    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
-    await expectNoAxeViolations(page);
-    await context.setOffline(false);
-  });
-
-  test('shows Signing in… while the code is being checked', async ({ page }) => {
-    await page.route('**/auth/v1/verify**', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      await route.fulfill({ status: 403, json: { error_code: 'otp_expired', msg: 'no' } });
-    });
-    await openCheckEmail(page);
-    await page.getByLabel('6-digit code').fill('482913');
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Signing in…' })).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-  });
-
-  test('a link opened where it was not asked for lands on Sign in with the designed banner', async ({
+  test('the link opened where it was not asked for lands on Sign in with the link-only banner', async ({
     page,
   }) => {
     await page.route('**/auth/v1/token**', (route) =>
@@ -504,16 +336,139 @@ test.describe('signed out', () => {
       }),
     );
     await page.goto('/?code=11111111-2222-3333-4444-555555555555');
-    await expect(page.getByRole('alert')).toHaveText(
-      /This link only works where you asked for it. Go back there and type the 6-digit code from the email./,
-    );
     await expect(
       page.getByRole('heading', { level: 1, name: 'Habits that move your goals.' }),
     ).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText(
+      /That link only works in the browser where you asked for it, and it’s now used up. Send a new link from here to sign in on this device./,
+    );
+    await expect(page.getByRole('alert')).not.toContainText('code');
     await expect(page).toHaveURL(/\/$/);
     await expectNoAxeViolations(page);
-    await page.getByLabel('Email').fill('x');
+  });
+
+  test('Check your email is link-only: lead, browser note, links and footer', async ({ page }) => {
+    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
+    await page.goto('/');
+    await page.getByLabel('Email').fill(USER.email);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+    await expect(
+      page.getByText(
+        `We sent a sign-in link to ${USER.email}. Open the email on this device and tap the link.`,
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'The link only works in this browser, where you asked for it. Opened anywhere else, it’s used up and you’ll need a new one.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('The link lasts 15 minutes and works once.')).toBeVisible();
+    await expect(page.locator('main input')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Use a different email' })).toBeVisible();
+    // Just sent: Send it again waits out the one-a-minute limit.
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await expectNoAxeViolations(page);
+  });
+
+  test('Send it again says the new link is the only one that works, and waits again', async ({
+    page,
+  }) => {
+    let calls = 0;
+    await page.route('**/auth/v1/otp**', (route) => {
+      calls += 1;
+      return route.fulfill({ status: 200, json: {} });
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem('gh.pending-email', 'me@example.test');
+      localStorage.setItem('gh.pending-sent-at', String(Date.now()));
+    });
+    await page.goto('/#error=access_denied&error_code=otp_expired&error_description=expired');
+    await page.getByRole('button', { name: 'Send new' }).click();
+    await expect(page.getByRole('status')).toHaveText('New link sent. Only the newest link works.');
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toBeVisible();
+    expect(calls).toBe(1);
     await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('offline on Check your email says sending needs a connection', async ({ page, context }) => {
+    await page.addInitScript(() => localStorage.setItem('gh.pending-email', 'me@example.test'));
+    await page.goto('/#error=access_denied&error_code=otp_expired&error_description=expired');
+    await expect(page.getByRole('button', { name: 'Send new' })).toBeVisible();
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Send new' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      /You’re offline. Sending a new link needs a connection: connect, then try again./,
+    );
+    await context.setOffline(false);
+  });
+
+  test('reloading on Check your email reopens it while the email is under 15 minutes old', async ({
+    page,
+  }) => {
+    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
+    await page.goto('/');
+    await page.getByLabel('Email').fill(USER.email);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    const heading = page.getByRole('heading', { level: 1, name: 'Check your email' });
+    await expect(heading).toBeVisible();
+    await page.reload();
+    await expect(heading).toBeVisible();
+    await expect(page).toHaveTitle('Check your email · GritHouse');
+    await page.evaluate(() =>
+      localStorage.setItem('gh.pending-sent-at', String(Date.now() - 16 * 60 * 1000)),
+    );
+    await page.reload();
+    await expect(page.getByLabel('Email')).toHaveValue(USER.email);
+    await expect(heading).toHaveCount(0);
+  });
+
+  test('going back from Check your email forgets the address, so a reload stays on Sign in', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'the phone back button');
+    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
+    await page.goto('/');
+    await page.getByLabel('Email').fill(USER.email);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.reload();
+    await expect(page.getByLabel('Email')).toBeVisible();
+  });
+
+  test('a second send to one address within 60 s shows the waiting button and sends nothing', async ({
+    page,
+  }) => {
+    let calls = 0;
+    await page.route('**/auth/v1/otp**', (route) => {
+      calls += 1;
+      return route.fulfill({ status: 200, json: {} });
+    });
+    await page.goto('/');
+    await page.getByLabel('Email').fill(USER.email);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+    await page.getByRole('button', { name: 'Use a different email' }).click();
+    await page.getByLabel('Email').fill(USER.email);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(calls).toBe(1);
+  });
+
+  test('an address with letters beyond ASCII before the @ is accepted', async ({ page }) => {
+    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
+    await page.goto('/');
+    await page.getByLabel('Email').fill('jürgen@example.test');
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   });
 
   test('Help opens a sheet with sign-in answers, and Esc returns focus', async ({ page }) => {
@@ -528,6 +483,7 @@ test.describe('signed out', () => {
       'The email hasn’t arrived.',
       'What do you store about me?',
     ]);
+    await expect(dialog.getByText(/code/i)).toHaveCount(0);
     await expect(
       dialog.getByText('Works offline. The text changes with the screen you opened it from.'),
     ).toBeVisible();
@@ -609,6 +565,15 @@ test.describe('signed in', () => {
         .evaluate((el) => getComputedStyle(el).color);
       expect(color).toBe('rgb(17, 17, 17)');
     }
+  });
+
+  test('the sync pill uses a laptop icon off a phone and a phone icon on one', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('/');
+    const path = await page.getByTestId('sync-pill').locator('svg path').first().getAttribute('d');
+    expect(path).toBe(isMobile ? 'M7 3h10v18H7z' : 'M5 5h14v10H5z');
   });
 
   test('the pending note is an 18px icon and muted text', async ({ page }) => {
@@ -734,6 +699,26 @@ test.describe('signed in', () => {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expectNoHorizontalOverflow(page, `${scale} ${path}`);
       }
+    }
+  });
+
+  test('the Today title never breaks inside a word at 320 px and 200% text', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const scale of ['100%', '200%']) {
+      await page.goto('/');
+      await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
+      const h1 = page.getByRole('heading', { level: 1, name: 'Today' });
+      const lines = await h1.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      });
+      expect(lines, scale).toBe(1);
+      await expectNoHorizontalOverflow(page, scale);
     }
   });
 

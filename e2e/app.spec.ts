@@ -522,7 +522,7 @@ test.describe('signed in', () => {
     await seedSession(page);
   });
 
-  test('loads without console errors or exceptions', async ({ page }) => {
+  test('loads without console errors or exceptions @laptop', async ({ page }) => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
@@ -579,7 +579,10 @@ test.describe('signed in', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('the active tab and the step numbers are ink, never signal', async ({ page, isMobile }) => {
+  test('the active tab and the step numbers are ink, never signal @laptop', async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
     const current = nav.getByRole('link', { name: 'Today' });

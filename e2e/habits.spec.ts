@@ -127,7 +127,7 @@ test.describe('Habit editor', () => {
     await page.getByLabel('Name').fill('Evening walk');
     await page.getByRole('button', { name: 'Times a week' }).click();
     await page.getByRole('button', { name: 'Fewer' }).click();
-    await page.getByRole('button', { name: 'Save habit' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     await expect(page.getByText('Evening walk')).toBeVisible();
     await expect(page.getByText('0 of 2 this week')).toBeVisible();
@@ -244,9 +244,7 @@ test.describe('Today with habits', () => {
     await context.setOffline(false);
   });
 
-  test('the strip logs a past day, up to 7 days back, in past-day mode @laptop', async ({
-    page,
-  }) => {
+  test('the strip logs a past day in past-day mode @laptop', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-01T10:00:00Z'));
     await page.goto('/');
     await addHabit(page, { name: 'Code', often: 'Daily', cue: 'At the desk' });
@@ -270,7 +268,7 @@ test.describe('Today with habits', () => {
     await expect(page.getByText('counted in this week')).toBeVisible();
     await expect(
       page.getByText(
-        'Friday is judged by the schedule you had on Friday. You can log it until Friday 11 Dec.',
+        'Friday is judged by the schedule you had on Friday. You can log it until Thursday 10 Dec.',
       ),
     ).toBeVisible();
     await expect(page.getByLabel('How’s today?')).toHaveCount(0);
@@ -286,7 +284,7 @@ test.describe('Today with habits', () => {
     await page.getByRole('button', { name: 'Back to today' }).click();
     await expect(page).toHaveTitle('Today · GritHouse');
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-    await expect(page.getByText('1 of 6 this week')).toBeVisible();
+    await expect(page.locator('.habit-meta .num')).toHaveText('1 of 6 this week');
   });
 
   test('a habit made today is not listed on days before it existed', async ({ page }) => {
@@ -354,10 +352,573 @@ test.describe('laptop layout @laptop', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('the habit editor opens without the sidebar and passes axe', async ({ page, isMobile }) => {
+  test('the habit editor follows L1-HabitEditor', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'laptop layout only');
     await page.goto('/habits/new');
-    await expect(page.getByRole('heading', { level: 1, name: 'New habit' })).toBeVisible();
+    const side = page.getByRole('navigation', { name: 'Main' });
+    await expect(side).toBeVisible();
+    await expect(side.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+    const h1 = page.getByRole('heading', { level: 1, name: 'New habit' });
+    await expect(h1).toBeVisible();
+    expect(await h1.evaluate((el) => getComputedStyle(el).fontSize)).toBe('56px');
+    const links = page.locator('.back-link');
+    await expect(links).toHaveText('Today');
+    const [bl, hb, help, form] = await Promise.all([
+      links.boundingBox(),
+      h1.boundingBox(),
+      page.getByRole('button', { name: 'Help' }).filter({ visible: true }).boundingBox(),
+      page.locator('.editor-form').boundingBox(),
+    ]);
+    expect(bl!.y + bl!.height).toBeLessThanOrEqual(hb!.y + 1);
+    expect(help!.x).toBeGreaterThan(hb!.x + hb!.width);
+    expect(help!.y).toBeGreaterThanOrEqual(bl!.y);
+    expect(form!.width).toBeLessThanOrEqual(560);
+    const rule = await page
+      .locator('.title-row')
+      .evaluate((el) => getComputedStyle(el).borderBottomWidth);
+    expect(rule).toBe('2px');
+    await expect(page.getByText('Counts towards')).toHaveCount(0);
+
+    // The Primary follows the When field and isn't pinned to the bottom of the screen.
+    const when = (await page.locator('#he-when-hint').boundingBox())!;
+    const save = (await page.getByRole('button', { name: 'Save habit' }).boundingBox())!;
+    expect(save.y).toBeGreaterThan(when.y);
+    expect(save.y - (when.y + when.height)).toBeLessThan(40);
+    expect(save.width).toBeGreaterThan(300);
     await expectNoAxeViolations(page);
+
+    await page.getByLabel('Name').fill('Walk');
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    const [habit] = await readTable<{ id: string }>(page, 'habit');
+    await page.goto(`/habits/${habit!.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Edit habit' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Archive habit' })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+});
+
+const toast = (page: Page) => page.getByRole('status').filter({ hasText: /\S/ });
+const idOf = async (page: Page, name: string) =>
+  (await readTable<{ id: string; name: string }>(page, 'habit')).find((h) => h.name === name)!.id;
+
+test.describe('Today actions and All habits', () => {
+  test('Today ends its list with Add a habit and All habits, and All habits lists them @laptop', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Stretch', often: 'Daily', cue: 'After coffee' });
+    await addHabit(page, { name: 'Run', often: 'Times a week' });
+    const actions = page.locator('.habit-actions');
+    await expect(actions.getByRole('link')).toHaveText(['+ Add a habit', 'All habits']);
+    const lastRow = (await page.locator('.habit-row').last().boundingBox())!;
+    const first = (await actions.getByRole('link').first().boundingBox())!;
+    expect(first.y).toBeGreaterThan(lastRow.y + lastRow.height - 1);
+    expect(first.height).toBeGreaterThanOrEqual(44);
+
+    await actions.getByRole('link', { name: 'All habits' }).click();
+    await expect(page).toHaveTitle('Habits · GritHouse');
+    await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeFocused();
+    await expect(page.getByText('Active', { exact: true })).toBeVisible();
+    await expect(page.locator('.habit-link')).toHaveCount(2);
+    await expect(page.locator('.habit-link').first()).toContainText('Daily · After coffee');
+    await expect(page.locator('.habit-link').last()).toContainText('3 times a week');
+    await expect(page.getByText('Archived', { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByText(
+        'Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring it back.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', {
+        name: 'Today',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('link', { name: 'Add a habit' }).filter({ visible: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'New habit' })).toBeVisible();
+    await page.getByRole('link', { name: 'Back' }).or(page.locator('.back-link')).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  });
+
+  test('archiving shows a toast with Undo; the habit is listed as archived and can be unarchived', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Meditate', often: 'Daily' });
+    await page.goto(`/habits/${await idOf(page, 'Meditate')}`);
+    await page.getByRole('button', { name: 'Archive habit' }).click();
+    const t = toast(page);
+    await expect(t).toContainText('Meditate archived');
+    await expect(t).toContainText('Find it in All habits');
+    await expect(t.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect(t).toBeHidden({ timeout: 7000 });
+
+    await page.goto('/habits');
+    await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+    const archived = page.locator('.habit-link').filter({ hasText: 'Archived' });
+    await expect(archived).toContainText('Archived Sun 6 Dec · check-ins kept');
+    await archived.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Edit habit' })).toBeVisible();
+    await expect(
+      page.getByText('Archived on Sun 6 Dec. It’s off Today; its check-ins are kept.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Delete habit' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Archive habit', exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Unarchive habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect(toast(page)).toContainText('Meditate is back on Today');
+    await expect(toast(page)).toContainText('0 of 1 this week');
+    await expect(toast(page).getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    await expect(row(page, 'Meditate')).toBeVisible();
+    const [saved] = await readTable<{ archived: boolean }>(page, 'habit');
+    expect(saved!.archived).toBe(false);
+  });
+
+  test('Undo on the archive toast brings the habit back', async ({ page }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Meditate', often: 'Daily' });
+    await addHabit(page, { name: 'Walk', often: 'Daily' });
+    await page.goto(`/habits/${await idOf(page, 'Meditate')}`);
+    await page.getByRole('button', { name: 'Archive habit' }).click();
+    await expect(row(page, 'Meditate')).toHaveCount(0);
+    await toast(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(row(page, 'Meditate')).toBeVisible();
+    await expect(toast(page)).toBeHidden();
+  });
+
+  test('a day with nothing due says so and still offers the actions', async ({ page }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Lift', often: 'Set days' });
+    // Today is Sunday; Mon to Fri are on by default, so nothing is due.
+    await expect(page.getByText('Nothing due today.')).toBeVisible();
+    await expect(page.getByText('Your habits are set for other days.')).toBeVisible();
+    await expect(page.getByText('0 today')).toBeVisible();
+    await expect(page.locator('.habit-actions').getByRole('link')).toHaveText([
+      '+ Add a habit',
+      'All habits',
+    ]);
+    await expect(page.locator('.dashed, .example-row')).toHaveCount(0);
+    await page.getByRole('button', { name: /^Thu 3 December/ }).click();
+    await expect(page.getByText('Nothing was scheduled on Thursday.')).toBeVisible();
+    await expect(
+      page.getByText('Habits count only on their set days, and only from the day they were added.'),
+    ).toBeVisible();
+    await expect(page.getByText('Scheduled that day')).toBeVisible();
+    await expect(page.locator('.habit-actions')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('the empty state button ends in a plus and is as wide as its content on a laptop @laptop', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('/');
+    const btn = page.getByRole('link', { name: 'Add a habit' });
+    await expect(btn.locator('svg path')).toHaveAttribute('d', 'M12 5v14M5 12h14');
+    const box = (await btn.boundingBox())!;
+    const text = (await page.getByRole('heading', { level: 2 }).boundingBox())!;
+    if (isMobile) expect(box.width).toBeGreaterThan(300);
+    else {
+      expect(box.width).toBeLessThan(260);
+      expect(Math.abs(box.x - text.x)).toBeLessThan(2);
+    }
+  });
+});
+
+test.describe('Tick toast', () => {
+  test('says what moved, with Undo that appends a remove @laptop', async ({ page, isMobile }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Stretch', often: 'Times a week' });
+    await row(page, 'Stretch').click();
+    const t = toast(page);
+    await expect(t).toContainText('Stretch done');
+    await expect(t).toContainText('1 of 3 this week');
+    await expect(t).not.toContainText('XP');
+    const style = await t.locator('.toast').evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, h: el.getBoundingClientRect().height };
+    });
+    expect(style.bg).toBe('rgb(17, 17, 17)');
+    expect(style.h).toBeGreaterThanOrEqual(56);
+    await page.waitForTimeout(400);
+    if (isMobile) {
+      const vp = page.viewportSize()!;
+      const box = (await t.locator('.toast').boundingBox())!;
+      const nav = (await page.locator('.bottom-nav').boundingBox())!;
+      expect(box.x).toBeCloseTo(12, 0);
+      expect(vp.width - (box.x + box.width)).toBeCloseTo(12, 0);
+      expect(nav.y - (box.y + box.height)).toBeCloseTo(16, 0);
+    }
+    await expectNoAxeViolations(page);
+
+    await t.getByRole('button', { name: 'Undo' }).click();
+    await expect(t).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Stretch, not done today, 0 of 3 this week' }),
+    ).toBeVisible();
+    await expect.poll(async () => (await readTable(page, 'checkin')).length).toBe(2);
+    const events = await readTable<{ action: string }>(page, 'checkin');
+    expect(events.map((e) => e.action).sort()).toEqual(['add', 'remove']);
+  });
+
+  test('unticking shows no toast, and the toast goes after 4 s', async ({ page }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Stretch', often: 'Times a week' });
+    await row(page, 'Stretch').click();
+    await expect(toast(page)).toContainText('Stretch done');
+    await expect(toast(page)).toBeHidden({ timeout: 7000 });
+    await row(page, 'Stretch').click();
+    await page.waitForTimeout(400);
+    await expect(toast(page)).toHaveCount(0);
+  });
+
+  test('the target-hit toast and signal count fire only on the tick that reaches it', async ({
+    page,
+  }) => {
+    // Made on Monday, so the days before today belong to its week.
+    await page.clock.setFixedTime(new Date('2026-11-30T10:00:00Z'));
+    await page.goto('/');
+    await addHabit(page, { name: 'Walk', often: 'Times a week' });
+    await page.clock.setFixedTime(FIXED_NOW);
+    await page.reload();
+    const id = await idOf(page, 'Walk');
+    await page.goto(`/habits/${id}`);
+    await page.getByRole('button', { name: 'Fewer' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('0 of 2 this week')).toBeVisible();
+
+    const hit = page.locator('.habit-meta .num.hit');
+    await row(page, 'Walk').click();
+    await expect(toast(page)).toContainText('Walk done');
+    await expect(toast(page)).toContainText('1 of 2 this week');
+    await expect(hit).toHaveCount(0);
+
+    await page.getByRole('button', { name: /^Sat 5 December/ }).click();
+    await row(page, 'Walk').click();
+    await expect(toast(page)).toContainText('Weekly target hit');
+    await expect(toast(page)).toContainText('Walk · 2 of 2 this week');
+    await page.getByRole('button', { name: 'Back to today' }).click();
+    await expect(page.locator('.habit-meta .num')).toHaveText('2 of 2 this week');
+
+    await page.getByRole('button', { name: /^Fri 4 December/ }).click();
+    await row(page, 'Walk').click();
+    await expect(toast(page)).toContainText('Walk done');
+    await expect(toast(page)).toContainText('3 of 2 this week');
+    await expect(toast(page)).not.toContainText('Weekly target hit');
+    await expect(hit).toHaveCount(0);
+  });
+
+  test('the count turns signal on the tick that hits the target', async ({ page }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Walk', often: 'Times a week' });
+    await page.goto(`/habits/${await idOf(page, 'Walk')}`);
+    for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Fewer' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await row(page, 'Walk').click();
+    await expect(page.locator('.habit-meta .num.hit')).toHaveText('1 of 1 this week');
+    const color = await page
+      .locator('.habit-meta .num.hit')
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(color).toBe('rgb(200, 41, 15)');
+  });
+});
+
+test.describe('Editor validation', () => {
+  test('an empty name shows the designed error and links it to the field', async ({ page }) => {
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('   ');
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    const name = page.getByLabel('Name');
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await expect(name).toBeFocused();
+    const err = page.locator('#he-name-err');
+    await expect(err).toHaveText('Give the habit a name, like “Read 20 pages”.');
+    await expect(err.locator('svg')).toBeVisible();
+    await expect(name).toHaveAttribute('aria-describedby', 'he-name-err');
+    expect(await name.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('3px');
+    await expectNoAxeViolations(page);
+    await name.fill('Read');
+    await expect(err).toHaveCount(0);
+    expect(await readTable(page, 'habit')).toHaveLength(0);
+  });
+
+  test('set days with no days blocks Save, thickens the border and focuses the group', async ({
+    page,
+  }) => {
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Lift');
+    await page.getByRole('button', { name: 'Set days' }).click();
+    const days = page.getByRole('group', { name: 'Days' });
+    for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'])
+      await days.getByRole('button', { name: d }).click();
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.locator('#he-days-err')).toHaveText(
+      'Pick at least one day, or choose Daily.',
+    );
+    await expect(days).toBeFocused();
+    await expect(days).toHaveAttribute('aria-describedby', 'he-days-err');
+    expect(
+      await days
+        .getByRole('button')
+        .first()
+        .evaluate((el) => getComputedStyle(el).borderTopWidth),
+    ).toBe('3px');
+    await expectNoAxeViolations(page);
+    expect(await readTable(page, 'habit')).toHaveLength(0);
+    await days.getByRole('button', { name: 'Saturday' }).click();
+    await expect(page.locator('#he-days-err')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    const [schedule] = await readTable<Record<string, unknown>>(page, 'habit_schedule');
+    expect(schedule).toMatchObject({ rule: 'set_days', days: [6] });
+  });
+
+  test('both errors show at once and focus goes to the name', async ({ page }) => {
+    await page.goto('/habits/new');
+    await page.getByRole('button', { name: 'Set days' }).click();
+    for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'])
+      await page.getByRole('button', { name: d }).click();
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.locator('#he-name-err')).toBeVisible();
+    await expect(page.locator('#he-days-err')).toBeVisible();
+    await expect(page.getByLabel('Name')).toBeFocused();
+  });
+
+  test('captions say what counts, and only an existing habit adds the past-weeks sentence', async ({
+    page,
+  }) => {
+    const past = 'Changes apply from today; past weeks keep the schedule they had.';
+    await page.goto('/habits/new');
+    const caption = page.locator('.hint').filter({ hasText: /count/ });
+    await expect(caption).toHaveText('Every day of the week counts.');
+    await page.getByRole('button', { name: 'Times a week' }).click();
+    await expect(caption).toHaveText('Any 3 days count.');
+    await page.getByRole('button', { name: 'Set days' }).click();
+    await expect(caption).toHaveText('Only the days you pick count.');
+    await expect(page.getByText(past)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save habit' })).toBeVisible();
+
+    await page.getByLabel('Name').fill('Walk');
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await page.goto(`/habits/${await idOf(page, 'Walk')}`);
+    await expect(page.locator('.hint').filter({ hasText: past })).toHaveText(
+      `Only the days you pick count. ${past}`,
+    );
+    await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
+    await page.getByRole('button', { name: 'Daily' }).click();
+    await expect(page.locator('.hint').filter({ hasText: past })).toHaveText(
+      `Every day of the week counts. ${past}`,
+    );
+  });
+
+  test('day toggles are named by the full day, and name and cue stop at 200 characters', async ({
+    page,
+  }) => {
+    await page.goto('/habits/new');
+    await page.getByRole('button', { name: 'Set days' }).click();
+    const days = page.getByRole('group', { name: 'Days' });
+    await expect(days.getByRole('button')).toHaveText([
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ]);
+    for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+      await expect(days.getByRole('button', { name: d, exact: true })).toBeVisible();
+    await expect(page.getByLabel('Name')).toHaveAttribute('maxlength', '200');
+    await expect(page.getByLabel('When will you do it?')).toHaveAttribute('maxlength', '200');
+  });
+
+  test('a save that fails leaves the form usable, and the next try goes through', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'habit' && (window as unknown as { failPut?: boolean }).failPut)
+          throw new DOMException('disk full', 'QuotaExceededError');
+        return put.apply(this, args);
+      };
+    });
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Walk');
+    await page.evaluate(() => ((window as unknown as { failPut?: boolean }).failPut = true));
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('heading', { level: 1, name: 'New habit' })).toBeVisible();
+    expect(await readTable(page, 'habit')).toHaveLength(0);
+    await page.evaluate(() => ((window as unknown as { failPut?: boolean }).failPut = false));
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    expect(await readTable(page, 'habit')).toHaveLength(1);
+  });
+});
+
+test.describe('Logging window', () => {
+  test('6 days back can be logged and 7 days back is not offered', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-20T10:00:00Z'));
+    await page.goto('/');
+    await addHabit(page, { name: 'Code', often: 'Daily' });
+    await page.clock.setFixedTime(FIXED_NOW);
+    await page.reload();
+    const strip = page.getByRole('group', { name: 'This week' });
+    await expect(strip.getByRole('button')).toHaveCount(7);
+    await expect(strip.getByRole('button', { name: /^Sun 29 November/ })).toHaveCount(0);
+    await strip.getByRole('button', { name: /^Mon 30 November/ }).click();
+    await expect(page.getByText('You can log it until Sunday 6 Dec.')).toBeVisible();
+    await page.getByRole('button', { name: /^Code, not done on Monday/ }).click();
+    await expect.poll(async () => (await readTable(page, 'checkin')).length).toBe(1);
+    const [c] = await readTable<{ local_date: string }>(page, 'checkin');
+    expect(c!.local_date).toBe('2026-11-30');
+    await page.getByRole('button', { name: 'Back to today' }).click();
+    await expect(
+      page.getByText('Missed a day? Tap it in the week strip to log it, up to 6 days back.', {
+        exact: false,
+      }),
+    ).toBeVisible();
+  });
+});
+
+test.describe('Past day layout', () => {
+  test('on a phone: strip, banner, then the label and title; the action is underlined', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.goto('/');
+    await addHabit(page, { name: 'Code', often: 'Daily' });
+    await page.getByRole('button', { name: /^Thu 3 December/ }).click();
+    const [strip, banner, label, h1] = await Promise.all([
+      page.getByRole('group', { name: 'This week' }).boundingBox(),
+      page.locator('.banner.past').boundingBox(),
+      page.getByText('3 days ago').boundingBox(),
+      page.getByRole('heading', { level: 1, name: 'Thursday' }).boundingBox(),
+    ]);
+    expect(banner!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height - 1);
+    expect(label!.y).toBeGreaterThanOrEqual(banner!.y + banner!.height - 1);
+    expect(h1!.y).toBeGreaterThan(label!.y);
+    expect(banner!.height).toBeGreaterThanOrEqual(52);
+    const back = page.getByRole('button', { name: 'Back to today' });
+    expect(await back.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('underline');
+  });
+
+  test('the banner keeps icon, text and action in one row at 320 px and 200% text', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await addHabit(page, { name: 'Code', often: 'Daily' });
+    await page.getByRole('button', { name: /^Thu 3 December/ }).click();
+    for (const scale of ['100%', '200%']) {
+      await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
+      const rects = await page.locator('.banner.past').evaluate((el) => {
+        const r = (e: Element) => e.getBoundingClientRect();
+        const b = r(el);
+        return {
+          bannerTop: b.top,
+          bannerBottom: b.bottom,
+          icon: r(el.querySelector('svg')!),
+          text: r(el.querySelector('span')!),
+          action: r(el.querySelector('button')!),
+        };
+      });
+      expect(rects.text.left, scale).toBeGreaterThanOrEqual(rects.icon.right - 1);
+      expect(rects.action.left, scale).toBeGreaterThanOrEqual(rects.text.right - 1);
+      expect(rects.action.top, scale).toBeLessThan(rects.text.bottom);
+      expect(rects.bannerBottom - rects.bannerTop, scale).toBeGreaterThanOrEqual(52);
+      await expectNoHorizontalOverflow(page, scale);
+    }
+  });
+
+  test('the laptop title is 56 px @laptop', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    await page.goto('/');
+    await addHabit(page, { name: 'Code', often: 'Daily' });
+    await page.getByRole('button', { name: /^Thu 3 December/ }).click();
+    const h1 = page.getByRole('heading', { level: 1, name: 'Thursday' });
+    expect(await h1.evaluate((el) => getComputedStyle(el).fontSize)).toBe('56px');
+    const [title, strip, banner] = await Promise.all([
+      h1.boundingBox(),
+      page.getByRole('group', { name: 'This week' }).boundingBox(),
+      page.locator('.banner.past').boundingBox(),
+    ]);
+    expect(strip!.y).toBeGreaterThan(title!.y);
+    expect(banner!.y).toBeGreaterThan(strip!.y);
+  });
+});
+
+test.describe('Large text', () => {
+  test('day toggles keep their full words in 44 px cells at 390 and 320 px at 200% text', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto('/habits/new');
+      await page.getByRole('button', { name: 'Set days' }).click();
+      for (const scale of ['100%', '200%']) {
+        await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
+        const days = page.getByRole('group', { name: 'Days' }).getByRole('button');
+        await expect(days).toHaveCount(7);
+        const cells = await days.evaluateAll((buttons) =>
+          buttons.map((b) => ({
+            fits: b.scrollWidth <= b.clientWidth,
+            h: b.getBoundingClientRect().height,
+            text: b.textContent,
+          })),
+        );
+        for (const c of cells) {
+          expect(c.fits, `${c.text} at ${width} px, ${scale}`).toBe(true);
+          expect(c.h).toBeGreaterThanOrEqual(44);
+        }
+        expect(cells.map((c) => c.text)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+        await expectNoHorizontalOverflow(page, `${width} px ${scale}`);
+      }
+    }
+  });
+
+  test('the colour mark and the sync sheet icon sit on the first line of a wrapped text', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await addHabit(page, {
+      name: 'A habit with a rather long name that has to wrap onto lines',
+      often: 'Daily',
+    });
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    const mark = await page.locator('.habit-name').evaluate((el) => {
+      const swatch = el.querySelector('.swatch')!.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(el).lineHeight);
+      return { centre: swatch.top + swatch.height / 2 - el.getBoundingClientRect().top, line };
+    });
+    expect(mark.centre).toBeLessThanOrEqual(mark.line);
+
+    await page.getByTestId('sync-pill').filter({ visible: true }).click();
+    const sheet = await page.getByRole('dialog').evaluate((el) => {
+      const icon = el.querySelector('.sheet-title svg')!.getBoundingClientRect();
+      const title = el.querySelector('.sheet-title h2')!;
+      const box = title.getBoundingClientRect();
+      return {
+        centre: icon.top + icon.height / 2 - box.top,
+        line: parseFloat(getComputedStyle(title).lineHeight),
+      };
+    });
+    expect(sheet.centre).toBeLessThanOrEqual(sheet.line);
+    expect(sheet.centre).toBeGreaterThan(0);
   });
 });

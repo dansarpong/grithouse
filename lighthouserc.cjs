@@ -7,6 +7,7 @@ module.exports = {
       startServerReadyPattern: 'Local',
       url: ['http://localhost:4173/'],
       numberOfRuns: 3,
+      chromeFlags: '--no-sandbox --headless=new',
       puppeteerScript: './scripts/lhci-seed.cjs',
       settings: { disableStorageReset: true },
     },

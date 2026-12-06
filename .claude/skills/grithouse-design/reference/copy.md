@@ -100,6 +100,10 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Errors: name "Give the habit a name, like “Read 20 pages”." · days "Pick at least one day, or choose Daily."
   - Editing: top bar "Edit habit" · "Save changes" · "Archive habit"
   - Archived: "Archived on <Wed 2 Dec>. It’s off Today; its check-ins are kept." · "Unarchive habit" · "Delete habit" · list subline "Archived <Wed 2 Dec> · check-ins kept"
+  - Every habit archived (Today first run): Text action "All habits · N archived"
+  - Save failed, storage full: "This habit wasn’t saved: this device is out of storage. Free up some space, then tap Save again." · other: "This habit couldn’t be saved on this device. Tap Save to try again."
+  - Archive failed, storage full: "This habit wasn’t archived: this device is out of storage. Free up some space, then try again." · other: "This habit couldn’t be archived on this device. Tap Archive habit to try again."
+  - Local data can't open: "GritHouse can’t open your data in this browser." / "Nothing has been deleted. This happens in a private window, when the device is out of storage, when the browser blocks site data, or while GritHouse is updating in another tab." · "Try again" · "Still stuck? Close other GritHouse tabs and windows, then try again."
   - All habits footnote: "Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring it back."
   - Empty days: "Nothing due today." / "Your habits are set for other days." · "Nothing was scheduled on <Thursday>." / "Habits count only on their set days, and only from the day they were added."
 - Mood words: Rough, Low, Okay, Good, Great. Energy: Drained, Low, Steady, Good, High.

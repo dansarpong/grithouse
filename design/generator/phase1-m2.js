@@ -154,4 +154,38 @@ const lapPastDay = {
 </div>`,
 };
 
-module.exports = [habits, editorStates, todayM2, lapEditor, lapPastDay];
+// ---------- #25a laptop all habits ----------
+const lapHabits = {
+  file: 'L1-Habits.dc.html', title: 'All habits · laptop', w: 1280, h: 800, row: 9, expand: true,
+  body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch;">
+  ${L.sidebar('Today', SIDE_P1)}
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; display: flex; flex-direction: column; gap: 24px;">
+    ${lapHead(backLink('Today', 'L1-Today.dc.html'), 'Habits', `<a href="L1-HabitEditor.dc.html" aria-label="Add a habit" style="width: 44px; height: 44px; background: ${c('ink')}; color: ${c('inv')}; display: flex; align-items: center; justify-content: center;">${icon('plus', 22, 2.5)}</a>`)}
+    <div style="max-width: 720px; display: flex; flex-direction: column; gap: 24px;">
+      <div style="display: flex; flex-direction: column;">${sectionHead('Active', String(HABITS.length))}${HABITS.map((h, i) => habitLink(h.name, h.color, `${SCHEDULE[h.id]} · ${h.cue}`, i === HABITS.length - 1)).join('')}</div>
+      <div style="display: flex; flex-direction: column;">${sectionHead('Archived', '1')}${habitLink('Meditate, 5 min', HC.teal, 'Archived Wed 2 Dec · check-ins kept', true)}</div>
+      ${small('Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring it back.')}
+    </div>
+  </main>
+</div>`,
+};
+
+// ---------- #24, #25b, #26 edge states ----------
+const bigToggles = `<div style="width: 280px; border: 1px dashed ${c('rule')}; padding: 0; box-sizing: content-box;"><div role="group" aria-label="Days" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid ${c('ink')}; border-left: 2px solid ${c('ink')};">${DAYS.map(([s, l], i) => `<button aria-pressed="${i < 5}" aria-label="${l}" style="min-height: 52px; border: 0; border-right: 2px solid ${c('ink')}; border-bottom: 2px solid ${c('ink')}; background: ${i < 5 ? c('ink') : 'transparent'}; color: ${i < 5 ? c('inv') : c('ink')}; font-size: 26px; font-weight: 600; padding: 0;">${s}</button>`).join('')}</div></div>`;
+const failBanner = (t) => L.banner('alert', t);
+const edgeStates = {
+  file: 'P1-HabitEdgeStates.dc.html', title: 'Habits: failures, all archived, 200% text', w: 1200, h: 1260, row: 9,
+  body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
+  ${wideHead('Habit edge states', 'Requests #24, #25, #26. A failed save keeps everything the user typed and says why. If the on-device data can’t open, say so and offer one retry.')}
+  ${grid3([
+    slice('01', 'Today, every habit archived', `${h2('Start with one habit you already half-do.')}${p('Link it to a goal you care about. Every tick then shows that goal move.', 'font-size: 14px;')}${L.btnPrimary('Add a habit', { ic: 'plus' })}${L.btnSecondary('Set a goal first')}<div style="display: flex; justify-content: center;">${L.btnText('All habits · 1 archived', { href: 'P1-Habits.dc.html' })}</div>`, 'P1-TodayEmpty unchanged, plus this Text action under the buttons, only when archived habits exist. Same on L1-TodayEmpty, after the two buttons.'),
+    slice('02', 'Save failed · storage full', `${failBanner('This habit wasn’t saved: this device is out of storage. Free up some space, then tap Save again.')}${L.btnPrimary('Save habit', { ic: null })}`, 'The banner sits above Save, the control that retries. Every field keeps its value. role="alert".'),
+    slice('03', 'Save or archive failed · other', `${failBanner('This habit couldn’t be saved on this device. Tap Save to try again.')}${L.btnPrimary('Save habit', { ic: null })}${failBanner('This habit couldn’t be archived on this device. Tap Archive habit to try again.')}<div style="display: flex; justify-content: center;">${L.btnText('Archive habit')}</div>`, 'Archive failures sit above “Archive habit”. A storage-full archive uses: “This habit wasn’t archived: this device is out of storage. Free up some space, then try again.”'),
+    slice('04', 'Local data can’t open', `<div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 2px solid ${c('ink')};"><span style="font-size: 17px; font-weight: 800; letter-spacing: -0.02em;">GritHouse</span>${L.helpBtnSimple()}</div>${icon('alert', 32, 2)}${h2('GritHouse can’t open your data in this browser.')}${p('Nothing has been deleted. This happens in a private window, when the device is out of storage, when the browser blocks site data, or while GritHouse is updating in another tab.', 'font-size: 14px;')}${L.btnPrimary('Try again', { ic: null })}${small('Still stuck? Close other GritHouse tabs and windows, then try again.')}`, 'Replaces the whole screen; no bottom nav, no sidebar. “Try again” reopens the database (a reload). Help stays.'),
+    slice('05', 'Day toggles at 200% text', `${bigToggles}${small('Full words, 44px+ cells, borders still joined. Monday to Thursday, then Friday to Sunday.')}`, 'Seven across while the row is at least 21em wide; below that, 4 columns (an em-based container query, so it follows text size). Never 3 + 3 + 1, never a scroll.'),
+    slice('', 'Rules', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>Storage-full errors name the cause; every other local failure says it failed and how to retry.</span><span>Never clear the form after a failed save.</span><span>Offline is never one of these errors: writes go to the device first.</span></div>`, ''),
+  ])}
+</div>`,
+};
+
+module.exports = [habits, editorStates, todayM2, lapEditor, lapPastDay, lapHabits, edgeStates];

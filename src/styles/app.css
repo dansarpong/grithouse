@@ -519,6 +519,64 @@ b,
   font-size: var(--gh-text-meta);
   color: var(--gh-muted);
 }
+.list-row .row-right {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+  text-align: right;
+}
+
+/* Recently deleted */
+.deleted-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.deleted-empty-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.deleted-empty-line {
+  font-size: 0.875rem;
+  color: var(--gh-muted);
+  line-height: 1.4;
+}
+.deleted-list {
+  display: flex;
+  flex-direction: column;
+}
+.deleted-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.deleted-row:last-child {
+  border-bottom: 0;
+}
+.deleted-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.deleted-name {
+  font-size: var(--gh-text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.deleted-sub {
+  font-size: 0.75rem;
+  color: var(--gh-muted);
+}
+.deleted-row .btn {
+  width: auto;
+  min-height: var(--gh-target);
+  flex-shrink: 0;
+}
 
 .auth {
   padding: 0 var(--gh-gutter) 28px;

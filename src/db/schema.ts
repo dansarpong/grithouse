@@ -20,6 +20,21 @@ export interface OutboxEntry {
   last_error: string | null;
 }
 
+/**
+ * A change the server refuses for good (a value its checks reject). Sync sets it aside here, so
+ * it never blocks the rest or retries forever; the row itself stays in its table on the device.
+ * A later edit of the same record is pushed again and clears the entry once it is accepted.
+ */
+export interface QuarantineEntry {
+  seq?: number;
+  table: TableName;
+  record_id: string;
+  /** Postgres error code the server answered with. */
+  code: string | null;
+  message: string;
+  at: string;
+}
+
 /** Device-local key/value: device id, HLC state, pull cursors. Never synced. */
 export interface MetaEntry {
   key: string;
@@ -31,6 +46,7 @@ type Tables = { [K in TableName]: EntityTable<EntityMap[K], 'id'> };
 export type GritDb = Dexie &
   Tables & {
     outbox: EntityTable<OutboxEntry, 'seq'>;
+    quarantine: EntityTable<QuarantineEntry, 'seq'>;
     meta: EntityTable<MetaEntry, 'key'>;
   };
 
@@ -60,9 +76,18 @@ export const SCHEMA_V1: Record<TableName | 'outbox' | 'meta', string> = {
   meta: 'key',
 };
 
+/** Version 2 (M3) adds the quarantine table; every other store is unchanged. */
+export const SCHEMA_V2_ADDED = { quarantine: '++seq, [table+record_id]' } as const;
+
+export const SCHEMA: Record<TableName | 'outbox' | 'meta' | 'quarantine', string> = {
+  ...SCHEMA_V1,
+  ...SCHEMA_V2_ADDED,
+};
+
 export function createDb(name: string): GritDb {
   const db = new Dexie(name) as GritDb;
   db.version(1).stores(SCHEMA_V1);
+  db.version(2).stores(SCHEMA_V2_ADDED);
   return db;
 }
 

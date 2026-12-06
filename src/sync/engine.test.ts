@@ -1,0 +1,605 @@
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { dayState, formatHlc, type Checkin, type Habit } from '../core';
+import {
+  createDb,
+  createHabit,
+  deleteHabit,
+  loadRecordContext,
+  setArchived,
+  setCheckin,
+  updateHabit,
+  type GritDb,
+  type HabitInput,
+} from '../db';
+import { PULL_PAGE, SyncEngine } from './engine';
+import { FakeRemote, FakeServer } from './fake-remote';
+
+const USER = '0190aaaa-0000-7000-8000-0000000000aa';
+const OTHER = '0190bbbb-0000-7000-8000-0000000000bb';
+const TODAY = '2026-12-06';
+let n = 0;
+const dbs: GritDb[] = [];
+const engines: SyncEngine[] = [];
+afterEach(async () => {
+  for (const e of engines.splice(0)) await e.stop();
+  for (const d of dbs.splice(0)) {
+    d.close();
+    await d.delete();
+  }
+});
+
+const input: HabitInput = {
+  name: 'Workout',
+  icon: 'flag',
+  color: 'clay',
+  when_cue: null,
+  schedule: { rule: 'daily', times_per_week: null, days: null },
+};
+
+async function device(server: FakeServer, user: string | null = USER) {
+  const db = createDb(`sync-${n++}`);
+  dbs.push(db);
+  const ctx = await loadRecordContext(db, user ?? USER);
+  const remote = new FakeRemote(server, user);
+  const engine = new SyncEngine({
+    db,
+    ctx,
+    remote,
+    locks: null,
+    channel: null,
+    pollMs: 60_000,
+    online: () => true,
+  });
+  engines.push(engine);
+  return { db, ctx, remote, engine };
+}
+
+type Device = Awaited<ReturnType<typeof device>>;
+
+const sync = async (...ds: Device[]) => {
+  for (const d of ds) await d.engine.syncNow({ pull: true });
+};
+
+describe('push and pull', () => {
+  it('a new device pulls everything, across pages', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    for (let i = 0; i < PULL_PAGE + 80; i++)
+      await setCheckin(
+        a.db,
+        a.ctx,
+        habit.id,
+        '2026-12-0' + (1 + (i % 6)),
+        i % 2 === 0,
+        '2026-12-06',
+      ).catch(() => null);
+    await sync(a);
+    const checkins = server.rows('checkin').length;
+    expect(checkins).toBeGreaterThan(0);
+
+    // Bulk rows straight into the server, enough for a second page.
+    for (let i = 0; i < PULL_PAGE + 80; i++)
+      server.put(
+        'mood_checkin',
+        {
+          id: `0190cccc-0000-7000-8000-${String(i).padStart(12, '0')}`,
+          user_id: USER,
+          created_hlc: formatHlc({ physical: Date.now(), counter: i, node: 'x' }),
+          updated_hlc: formatHlc({ physical: Date.now(), counter: i, node: 'x' }),
+          device_id: 'x',
+          deleted_at: null,
+          local_date: TODAY,
+          mood: 3,
+          energy: null,
+        },
+        `2026-12-06T10:30:00.${String(i + 1).padStart(6, '0')}Z`,
+      );
+    const b = await device(server);
+    await sync(b);
+    expect(await b.db.habit.count()).toBe(1);
+    expect(await b.db.mood_checkin.count()).toBe(PULL_PAGE + 80);
+    expect(await b.db.checkin.count()).toBe(checkins);
+    expect(server.pulls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('empties the outbox and counts nothing waiting once pushed', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await createHabit(a.db, a.ctx, input, TODAY);
+    expect(await a.db.outbox.count()).toBe(2);
+    await sync(a);
+    expect(await a.db.outbox.count()).toBe(0);
+    expect(a.engine.snapshot).toMatchObject({ failure: null, quarantined: 0 });
+    expect(a.engine.snapshot.lastSyncedAt).not.toBeNull();
+    expect(server.rows('habit')).toHaveLength(1);
+    expect(server.rows('habit_schedule')).toHaveLength(1);
+  });
+
+  it('sends repeated edits of one record as one row', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    await updateHabit(a.db, a.ctx, habit.id, { ...input, name: 'Run' }, TODAY);
+    await updateHabit(a.db, a.ctx, habit.id, { ...input, name: 'Swim' }, TODAY);
+    await sync(a);
+    expect(server.pushes.filter((p) => p.table === 'habit')).toEqual([{ table: 'habit', rows: 1 }]);
+    expect(server.get('habit', habit.id)?.name).toBe('Swim');
+  });
+});
+
+describe('two devices editing offline converge', () => {
+  async function pair() {
+    const server = new FakeServer();
+    const a = await device(server);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    await sync(a);
+    const b = await device(server);
+    await sync(b);
+    return { server, a, b, id: habit.id };
+  }
+
+  it('a tick on one and an untick on the other: the later event decides, on both', async () => {
+    const { a, b, id } = await pair();
+    await setCheckin(a.db, a.ctx, id, TODAY, true, TODAY);
+    await sync(a, b);
+    // Offline on both: B unticks, then A (later) ticks again... first make both see "done".
+    await setCheckin(b.db, b.ctx, id, TODAY, false, TODAY);
+    const early = await b.db.checkin.toArray();
+    expect(early.some((c: Checkin) => c.action === 'remove')).toBe(true);
+    await sync(b, a, b);
+    const day = async (d: Device) => dayState(await d.db.checkin.toArray(), id, TODAY);
+    expect(await day(a)).toBe('not_done');
+    expect(await day(b)).toBe('not_done');
+
+    // Concurrent: A ticks while B (not having synced) also ticks and unticks.
+    await setCheckin(a.db, a.ctx, id, TODAY, true, TODAY);
+    await setCheckin(b.db, b.ctx, id, '2026-12-05', true, TODAY);
+    await setCheckin(b.db, b.ctx, id, '2026-12-05', false, TODAY);
+    await sync(a, b, a);
+    for (const d of [a, b]) {
+      expect(await day(d)).toBe('done');
+      expect(dayState(await d.db.checkin.toArray(), id, '2026-12-05')).toBe('not_done');
+    }
+    const ids = async (d: Device) =>
+      (await d.db.checkin.toArray()).map((c: Checkin) => c.id).sort();
+    expect(await ids(a)).toEqual(await ids(b));
+  });
+
+  it('a field edit against a delete: the delete wins and the edit survives with it', async () => {
+    const { a, b, id, server } = await pair();
+    await updateHabit(a.db, a.ctx, id, { ...input, name: 'Run' }, TODAY);
+    await deleteHabit(b.db, b.ctx, id);
+    await sync(a, b, a);
+    for (const d of [a, b]) {
+      const h = (await d.db.habit.get(id)) as Habit;
+      expect(h.deleted_at).not.toBeNull();
+      expect(h.name).toBe('Run');
+    }
+    expect(server.get('habit', id)?.deleted_at).not.toBeNull();
+  });
+
+  it('an archive against a rename: both survive', async () => {
+    const { a, b, id } = await pair();
+    await setArchived(a.db, a.ctx, id, true);
+    await updateHabit(b.db, b.ctx, id, { ...input, name: 'Run' }, TODAY);
+    await sync(a, b, a);
+    for (const d of [a, b]) {
+      const h = (await d.db.habit.get(id)) as Habit;
+      expect(h).toMatchObject({ archived: true, name: 'Run' });
+    }
+  });
+
+  it('a rename against a recolour: last writer per field, not per record', async () => {
+    const { a, b, id } = await pair();
+    await updateHabit(a.db, a.ctx, id, { ...input, name: 'Run' }, TODAY);
+    await updateHabit(b.db, b.ctx, id, { ...input, color: 'sage' }, TODAY);
+    await sync(a, b, a);
+    for (const d of [a, b])
+      expect(await d.db.habit.get(id)).toMatchObject({ name: 'Run', color: 'sage' });
+  });
+
+  it('a restore after a delete wins over the delete, and both devices agree', async () => {
+    const { a, b, id } = await pair();
+    await deleteHabit(a.db, a.ctx, id);
+    await sync(a, b);
+    const { restoreHabit } = await import('../db');
+    await restoreHabit(b.db, b.ctx, id);
+    await sync(b, a);
+    for (const d of [a, b]) expect(((await d.db.habit.get(id)) as Habit).deleted_at).toBeNull();
+  });
+
+  it('a device whose clock is wrong still orders by stamp, not by time', async () => {
+    const { a, b, id } = await pair();
+    await updateHabit(a.db, a.ctx, id, { ...input, name: 'Run' }, TODAY);
+    await sync(a, b);
+    // B's wall clock is a day behind, but it has seen A's stamp, so its edit orders after.
+    const behind = Date.now;
+    Date.now = () => behind() - 86_400_000;
+    try {
+      await updateHabit(b.db, b.ctx, id, { ...input, name: 'Swim' }, TODAY);
+    } finally {
+      Date.now = behind;
+    }
+    await sync(b, a);
+    for (const d of [a, b]) expect(((await d.db.habit.get(id)) as Habit).name).toBe('Swim');
+  });
+});
+
+describe('poison rows', () => {
+  it('quarantines a refused row, keeps pushing the rest, and never retries it as it stands', async () => {
+    const server = new FakeServer();
+    server.poison = (table, row) => table === 'habit' && row.name === 'BAD';
+    const a = await device(server);
+    const good = await createHabit(a.db, a.ctx, { ...input, name: 'Good' }, TODAY);
+    const bad = await createHabit(a.db, a.ctx, { ...input, name: 'BAD' }, TODAY);
+    const good2 = await createHabit(a.db, a.ctx, { ...input, name: 'Good 2' }, TODAY);
+    await sync(a);
+    expect(server.get('habit', good.habit.id)).toBeDefined();
+    expect(server.get('habit', good2.habit.id)).toBeDefined();
+    expect(server.get('habit', bad.habit.id)).toBeUndefined();
+    expect(server.rows('habit_schedule')).toHaveLength(3);
+    expect(await a.db.outbox.count()).toBe(0);
+    expect(await a.db.quarantine.count()).toBe(1);
+    expect((await a.db.quarantine.toArray())[0]).toMatchObject({
+      table: 'habit',
+      record_id: bad.habit.id,
+      code: '23514',
+    });
+    expect(a.engine.snapshot).toMatchObject({ quarantined: 1, failure: null });
+    expect(await a.db.habit.get(bad.habit.id)).toBeDefined();
+
+    const pushesBefore = server.pushes.length;
+    await sync(a);
+    expect(server.pushes.length).toBe(pushesBefore);
+
+    // Editing the record queues it again; once the server takes it, the quarantine clears.
+    await updateHabit(a.db, a.ctx, bad.habit.id, { ...input, name: 'Fixed' }, TODAY);
+    await sync(a);
+    expect(server.get('habit', bad.habit.id)?.name).toBe('Fixed');
+    expect(await a.db.quarantine.count()).toBe(0);
+    expect(a.engine.snapshot.quarantined).toBe(0);
+  });
+
+  it('isolates the bad row of a large batch in a logarithmic number of requests', async () => {
+    const server = new FakeServer();
+    server.poison = (_t, row) => row.name === 'BAD';
+    const a = await device(server);
+    for (let i = 0; i < 40; i++)
+      await createHabit(a.db, a.ctx, { ...input, name: i === 17 ? 'BAD' : `H${i}` }, TODAY);
+    await sync(a);
+    expect(server.rows('habit')).toHaveLength(39);
+    expect(await a.db.quarantine.count()).toBe(1);
+    expect(server.pushes.filter((p) => p.table === 'habit').length).toBeLessThanOrEqual(14);
+  });
+});
+
+describe('stamps the server refuses', () => {
+  it('re-stamps and pushes again, never the same stamp', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    const future = formatHlc({
+      physical: Date.now() + 3 * 86_400_000,
+      counter: 0,
+      node: a.ctx.deviceId,
+    });
+    const row = (await a.db.habit.get(habit.id)) as Habit;
+    await a.db.habit.put({
+      ...row,
+      updated_hlc: future,
+      field_hlc: { ...row.field_hlc, name: future },
+    });
+    await sync(a);
+    const stored = server.get('habit', habit.id);
+    expect(stored).toBeDefined();
+    expect(stored?.updated_hlc).not.toBe(future);
+    expect((stored?.field_hlc as Record<string, string>).name).not.toBe(future);
+    expect(await a.db.outbox.count()).toBe(0);
+    expect(await a.db.quarantine.count()).toBe(0);
+    // The first request was refused; the second carried new stamps and went through.
+    expect(server.pushes.filter((p) => p.table === 'habit')).toHaveLength(2);
+  });
+});
+
+describe('failures', () => {
+  it('a refused token is refreshed once and the request retried', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await createHabit(a.db, a.ctx, input, TODAY);
+    a.remote.expired = true;
+    await sync(a);
+    expect(a.remote.refreshes).toBe(1);
+    expect(server.rows('habit')).toHaveLength(1);
+    expect(a.engine.snapshot.failure).toBeNull();
+  });
+
+  it('a session that cannot be refreshed keeps every change and reports it', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await createHabit(a.db, a.ctx, input, TODAY);
+    a.remote.expired = true;
+    a.remote.refreshResult = 'expired';
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBe('auth');
+    expect(await a.db.outbox.count()).toBe(2);
+    expect(server.rows('habit')).toHaveLength(0);
+    // Signing back in makes the same outbox go through.
+    a.remote.expired = false;
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBeNull();
+    expect(server.rows('habit')).toHaveLength(1);
+  });
+
+  it('offline while refreshing is a network failure, not a lost session', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await createHabit(a.db, a.ctx, input, TODAY);
+    a.remote.expired = true;
+    a.remote.refreshResult = 'network';
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBe('network');
+    expect(await a.db.outbox.count()).toBe(2);
+  });
+
+  it('a network failure keeps the outbox, then the next pass delivers it', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await createHabit(a.db, a.ctx, input, TODAY);
+    server.failNext = { status: 0, times: 1 };
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBe('network');
+    expect(await a.db.outbox.count()).toBe(2);
+    expect((await a.db.outbox.toArray())[0]?.attempts).toBe(1);
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBeNull();
+    expect(await a.db.outbox.count()).toBe(0);
+  });
+
+  it('a 503 is retried later, never quarantined', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await createHabit(a.db, a.ctx, input, TODAY);
+    server.failNext = { status: 503, times: 1 };
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBe('transient');
+    expect(await a.db.quarantine.count()).toBe(0);
+    expect(await a.db.outbox.count()).toBe(2);
+  });
+
+  it('does not push under another account', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    await createHabit(a.db, a.ctx, input, TODAY);
+    a.remote.user = OTHER;
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBe('account');
+    expect(server.pushes).toHaveLength(0);
+    expect(await a.db.outbox.count()).toBe(2);
+  });
+
+  it('rows of another account are never stored', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const row = {
+      id: '0190dddd-0000-7000-8000-000000000001',
+      user_id: OTHER,
+      created_hlc: formatHlc({ physical: Date.now(), counter: 0, node: 'x' }),
+      updated_hlc: formatHlc({ physical: Date.now(), counter: 0, node: 'x' }),
+      device_id: 'x',
+      deleted_at: null,
+      local_date: TODAY,
+      mood: 3,
+      energy: null,
+    };
+    // A server bug that returned it: the engine's own filter has to hold.
+    const real = server.pull.bind(server);
+    server.pull = (user, after, limit) => {
+      const page = real(user, after, limit);
+      page.rows.push({ table: 'mood_checkin', ts: '2026-12-06T10:59:00.000000Z', row });
+      return page;
+    };
+    await sync(a);
+    expect(await a.db.mood_checkin.count()).toBe(0);
+  });
+});
+
+describe('the pull cursor', () => {
+  it('reads a row that committed after a later-stamped one was already pulled', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    server.put(
+      'mood_checkin',
+      moodRow('0190eeee-0000-7000-8000-000000000001'),
+      '2026-12-06T10:00:10.000000Z',
+    );
+    await sync(a);
+    expect(await a.db.mood_checkin.count()).toBe(1);
+    // Its transaction began earlier (smaller stamp) but committed just now.
+    server.put(
+      'mood_checkin',
+      moodRow('0190eeee-0000-7000-8000-000000000002'),
+      '2026-12-06T10:00:05.000000Z',
+    );
+    await sync(a);
+    expect(await a.db.mood_checkin.count()).toBe(2);
+  });
+
+  it('starts each pull inside the overlap, not from the beginning', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    server.put(
+      'mood_checkin',
+      moodRow('0190eeee-0000-7000-8000-000000000001'),
+      '2026-12-06T10:00:10.000000Z',
+    );
+    await sync(a);
+    await sync(a);
+    expect(server.pulls[0]?.ts).toBe('1970-01-01T00:00:00.000000Z');
+    expect(server.pulls[server.pulls.length - 1]?.ts).toBe('2026-12-06T09:58:10.000000Z');
+  });
+
+  it('merging a row twice changes nothing', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    await sync(a);
+    const before = await a.db.habit.get(habit.id);
+    await sync(a);
+    await sync(a);
+    expect(await a.db.habit.get(habit.id)).toEqual(before);
+  });
+
+  it('stores a row stamped beyond the tolerated drift without failing the pull', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const far = formatHlc({ physical: Date.now() + 10 * 86_400_000, counter: 0, node: 'x' });
+    server.put(
+      'mood_checkin',
+      { ...moodRow('0190eeee-0000-7000-8000-000000000003'), created_hlc: far, updated_hlc: far },
+      '2026-12-06T10:00:20.000000Z',
+    );
+    server.put(
+      'mood_checkin',
+      moodRow('0190eeee-0000-7000-8000-000000000004'),
+      '2026-12-06T10:00:21.000000Z',
+    );
+    await sync(a);
+    expect(a.engine.snapshot.failure).toBeNull();
+    expect(await a.db.mood_checkin.count()).toBe(2);
+    // The far stamp must not drag this device's clock forward.
+    expect(a.ctx.clock.state.physical).toBeLessThan(Date.now() + 86_400_000);
+  });
+});
+
+describe('tombstones', () => {
+  it('purges a local tombstone after 30 days, with the check-ins and schedules of a habit', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    await setCheckin(a.db, a.ctx, habit.id, TODAY, true, TODAY);
+    await deleteHabit(a.db, a.ctx, habit.id);
+    await sync(a);
+    expect(await a.db.habit.count()).toBe(1);
+    const { purgeTombstones } = await import('../db');
+    expect(await purgeTombstones(a.db, new Date(Date.now() + 29 * 86_400_000))).toBe(0);
+    expect(await purgeTombstones(a.db, new Date(Date.now() + 31 * 86_400_000))).toBe(1);
+    expect(await a.db.habit.count()).toBe(0);
+    expect(await a.db.checkin.count()).toBe(0);
+    expect(await a.db.habit_schedule.count()).toBe(0);
+  });
+
+  it('keeps a tombstone whose delete has not been sent yet', async () => {
+    const server = new FakeServer();
+    const a = await device(server);
+    const { habit } = await createHabit(a.db, a.ctx, input, TODAY);
+    await sync(a);
+    await deleteHabit(a.db, a.ctx, habit.id);
+    const { purgeTombstones } = await import('../db');
+    expect(await purgeTombstones(a.db, new Date(Date.now() + 40 * 86_400_000))).toBe(0);
+  });
+});
+
+describe('tabs', () => {
+  it('only the tab holding the lock syncs, and another takes over when it stops', async () => {
+    const server = new FakeServer();
+    const locks = new FakeLocks();
+    const db = createDb(`sync-${n++}`);
+    dbs.push(db);
+    const ctx = await loadRecordContext(db, USER);
+    const remoteA = new FakeRemote(server, USER);
+    const remoteB = new FakeRemote(server, USER);
+    const mk = (remote: FakeRemote) => {
+      const e = new SyncEngine({
+        db,
+        ctx,
+        remote,
+        locks: locks as unknown as LockManager,
+        channel: null,
+        pollMs: 60_000,
+        online: () => true,
+      });
+      engines.push(e);
+      return e;
+    };
+    const a = mk(remoteA);
+    const b = mk(remoteB);
+    await createHabit(db, ctx, input, TODAY);
+    a.start();
+    await new Promise((r) => setTimeout(r, 20));
+    b.start();
+    await waitFor(() => server.rows('habit').length === 1);
+    expect(remoteB.refreshes + server.pushes.length).toBeGreaterThan(0);
+    expect(locks.holders).toBe(1);
+    expect(locks.waiting).toBe(1);
+
+    await a.stop();
+    await createHabit(db, ctx, { ...input, name: 'Second' }, TODAY);
+    await waitFor(() => server.rows('habit').length === 2);
+    expect(locks.waiting).toBe(0);
+  });
+});
+
+function moodRow(id: string) {
+  const stamp = formatHlc({ physical: Date.now(), counter: 0, node: 'x' });
+  return {
+    id,
+    user_id: USER,
+    created_hlc: stamp,
+    updated_hlc: stamp,
+    device_id: 'x',
+    deleted_at: null,
+    local_date: TODAY,
+    mood: 3,
+    energy: null,
+  };
+}
+
+async function waitFor(check: () => boolean, ms = 3000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (check()) return;
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  throw new Error('timed out');
+}
+
+/** Just enough of navigator.locks: exclusive, queued, abortable while waiting. */
+class FakeLocks {
+  holders = 0;
+  waiting = 0;
+  private queue: { run: () => void; signal?: AbortSignal; reject: (e: unknown) => void }[] = [];
+  private held = false;
+
+  request(_name: string, opts: { signal?: AbortSignal }, cb: () => Promise<void>): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const run = () => {
+        this.held = true;
+        this.holders = 1;
+        this.waiting = this.queue.length;
+        cb()
+          .then(resolve, reject)
+          .finally(() => {
+            this.held = false;
+            this.holders = 0;
+            const next = this.queue.shift();
+            this.waiting = this.queue.length;
+            next?.run();
+          });
+      };
+      if (!this.held) return run();
+      const entry = { run, signal: opts.signal, reject };
+      this.queue.push(entry);
+      this.waiting = this.queue.length;
+      opts.signal?.addEventListener('abort', () => {
+        const i = this.queue.indexOf(entry);
+        if (i >= 0) {
+          this.queue.splice(i, 1);
+          this.waiting = this.queue.length;
+          reject(new DOMException('aborted', 'AbortError'));
+        }
+      });
+    });
+  }
+}

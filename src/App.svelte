@@ -3,7 +3,10 @@
   import { auth } from './lib/auth.svelte';
   import { router } from './lib/router.svelte';
   import { status } from './lib/status.svelte';
-  import { createDb, dbNameFor, type GritDb } from './db';
+  import { createDb, dbNameFor, loadRecordContext, type GritDb } from './db';
+  import { SyncEngine } from './sync/engine';
+  import { supabaseRemote } from './sync/remote';
+  import { supabase } from './lib/supabase';
   import DataError from './components/DataError.svelte';
   import HelpSheet from './components/HelpSheet.svelte';
   import SyncSheet from './components/SyncSheet.svelte';
@@ -17,6 +20,7 @@
   import CheckEmail from './routes/CheckEmail.svelte';
   import Goals from './routes/Goals.svelte';
   import HabitEditor from './routes/HabitEditor.svelte';
+  import Deleted from './routes/Deleted.svelte';
   import Habits from './routes/Habits.svelte';
   import Results from './routes/Results.svelte';
   import Settings from './routes/Settings.svelte';
@@ -127,9 +131,28 @@
     if (!id) return;
     dataError = false;
     const db: GritDb = createDb(dbNameFor(id));
-    const stop = status.start(db);
+    let stopStatus = status.start(db, null);
+    let engine: SyncEngine | null = null;
     let stopHabits = () => {};
     let closed = false;
+    // Sync starts as soon as the account's data is open, whether or not the network is up: it
+    // waits for a connection by itself.
+    void loadRecordContext(db, id)
+      .then((ctx) => {
+        if (closed) return;
+        engine = new SyncEngine({
+          db,
+          ctx,
+          remote: supabaseRemote(supabase),
+          build: typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : undefined,
+        });
+        stopStatus();
+        stopStatus = status.start(db, engine);
+        engine.start();
+      })
+      .catch(() => {
+        /* the local database can't open: the data error state covers it */
+      });
     void habits
       .open(db, id)
       .then((s) => {
@@ -143,7 +166,10 @@
       closed = true;
       stopHabits();
       habits.close();
-      stop();
+      // Sign-out or another account: nothing more is sent under this identity, and the screen
+      // state of this account is dropped.
+      void engine?.stop();
+      stopStatus();
       db.close();
     };
   });
@@ -158,6 +184,8 @@
     <Results />
   {:else if router.route === '/settings'}
     <Settings />
+  {:else if router.route === '/settings/deleted'}
+    {#if habits.ready}<Deleted />{/if}
   {:else if router.route === '/habits'}
     {#if habits.ready}<Habits />{/if}
   {:else if router.route === '/habits/new' || router.habitId}

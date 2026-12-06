@@ -135,6 +135,11 @@ const HABITS: HelpEntry[] = [
   },
 ];
 
+const DELETED_HELP: HelpEntry = {
+  q: 'What’s Recently deleted?',
+  a: 'Things you delete stay there for 30 days, so you can restore them.',
+};
+
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen): HelpEntry[] {
@@ -142,7 +147,7 @@ export function helpEntries(screen: HelpScreen): HelpEntry[] {
     case 'signin':
       return SIGN_IN;
     case 'settings':
-      return [STORED, ...OTHER];
+      return [STORED, DELETED_HELP, ...OTHER];
     case 'today':
       return [...TODAY, CHANGE_HABIT];
     case 'today-empty':

@@ -211,6 +211,28 @@ export async function deleteHabit(
   });
 }
 
+/** Bring a deleted habit back, with the check-ins and schedule versions that were hidden with it. */
+export async function restoreHabit(
+  db: GritDb,
+  ctx: RecordContext,
+  habitId: string,
+): Promise<Habit | null> {
+  return db.transaction('rw', HABIT_TABLES(db), async () => {
+    const current = await db.habit.get(habitId);
+    if (!current || !current.deleted_at) return null;
+    return writeRecord(db, ctx, 'habit', () => ({
+      record: setDeleted(ctx, current, null),
+      fields: ['deleted_at'],
+    }));
+  });
+}
+
+/** Deleted habits still inside their 30 days, most recently deleted first. */
+export async function loadDeletedHabits(db: GritDb): Promise<Habit[]> {
+  const gone = await db.habit.where('deleted_at').above('').toArray();
+  return gone.sort((a, b) => (a.deleted_at! < b.deleted_at! ? 1 : -1));
+}
+
 /**
  * Add or remove a yes/no check-in for a day. A new event is appended only when it changes the
  * day's state, so a double tap or a replay never piles up events. Returns null when nothing

@@ -15,7 +15,9 @@
   const current = (path: Route) =>
     path === '/'
       ? router.route === '/' || router.route.startsWith('/habits')
-      : router.route === path;
+      : path === '/settings'
+        ? router.route.startsWith('/settings')
+        : router.route === path;
 
   function go(e: MouseEvent, path: Route) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

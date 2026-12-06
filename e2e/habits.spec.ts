@@ -5,6 +5,7 @@ import {
   FIXED_NOW,
   readTable,
   seedSession,
+  SUPABASE_URL,
 } from './helpers';
 
 test.use({ timezoneId: 'Africa/Accra' });
@@ -167,6 +168,10 @@ test.describe('Today with habits', () => {
   test('a tap checks in at once, names the state for screen readers and survives a reload @laptop', async ({
     page,
   }) => {
+    // The server isn't answering, so the writes stay in the outbox where this test reads them.
+    await page.route(`${SUPABASE_URL}/rest/v1/**`, (route) =>
+      route.fulfill({ status: 503, body: '' }),
+    );
     await page.goto('/');
     await addHabit(page, { name: 'Exercise', often: 'Times a week', cue: 'After work' });
     const box = page.getByRole('button', { name: 'Exercise, not done today, 0 of 3 this week' });
@@ -466,7 +471,7 @@ test.describe('Today actions and All habits', () => {
     await expect(
       page.getByText('Archived on Sun 6 Dec. It’s off Today; its check-ins are kept.'),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Delete habit' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Delete habit' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Archive habit', exact: true })).toHaveCount(0);
     await expectNoAxeViolations(page);

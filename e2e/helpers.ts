@@ -4,8 +4,18 @@ import { expect, type Page } from '@playwright/test';
 export const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 export const USER = { id: '0190aaaa-0000-7000-8000-0000000000aa', email: 'me@example.test' };
 
-/** Puts a not-yet-expired session in storage so the app opens signed in without a server. */
+/**
+ * Puts a not-yet-expired session in storage so the app opens signed in without a server, and
+ * answers sync's requests as an empty, healthy account would, so a fake token is never sent to a
+ * real server (whose 401 would sign the page out). Real-account tests use `seedAccount`.
+ */
 export async function seedSession(page: Page, { withSession = true } = {}) {
+  await page.route(`${SUPABASE_URL}/rest/v1/**`, (route) => {
+    const request = route.request();
+    if (request.url().includes('/rpc/pull_changes'))
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    return route.fulfill({ status: request.method() === 'GET' ? 200 : 201, body: '' });
+  });
   const key = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
   await page.addInitScript(
     ({ key, user, withSession }) => {

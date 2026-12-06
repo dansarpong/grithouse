@@ -7,7 +7,9 @@
   import { auth } from '../lib/auth.svelte';
   import { EMAIL_CODE } from '../lib/flags';
   import { LinkSender } from '../lib/link-sender.svelte';
+  import { isPhone } from '../lib/device-label';
   import { OTHER_BROWSER } from '../lib/magic-link';
+  import { signedOutText } from '../lib/sync-view';
   import { formatWait, isValidEmail } from '../lib/send-link';
 
   let { onsent }: { onsent: (email: string) => void } = $props();
@@ -16,7 +18,14 @@
   onDestroy(() => sender.destroy());
 
   // A stored address (an email older than 15 minutes, or a link opened elsewhere) is filled in.
-  let email = $state(auth.pendingEmail ?? '');
+  let email = $state(auth.pendingEmail ?? auth.sessionEnded?.email ?? '');
+  const ended = $derived(
+    auth.sessionEnded ? signedOutText(auth.sessionEnded.waiting, auth.sessionEnded.email) : null,
+  );
+  // The count of waiting changes can arrive just after this screen does.
+  $effect(() => {
+    if (auth.sessionEnded && !email) email = auth.sessionEnded.email;
+  });
   let invalid = $state(false);
   let input: HTMLInputElement | undefined = $state();
 
@@ -67,6 +76,12 @@
       <p class="body">Sign in with your email. No password to remember.</p>
     </div>
     <form class="auth-form" novalidate onsubmit={submit}>
+      {#if ended}
+        <div class="banner plain" role="status">
+          <Icon name={isPhone() ? 'phone' : 'laptop'} />
+          <span>{ended.before}<b>{ended.email}</b>{ended.after}</span>
+        </div>
+      {/if}
       <div class="field">
         <label for="si-email">Email</label>
         <input

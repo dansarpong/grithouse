@@ -43,8 +43,9 @@ select is(
   false, 'trigger and purge functions cannot be executed by clients');
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
-  0, 'the API-exposed public schema holds no functions of ours');
+    where n.nspname = 'public' and p.proname <> 'pull_changes'
+      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
+  0, 'the API-exposed public schema holds no functions of ours besides pull_changes');
 select is(has_schema_privilege('anon', 'private', 'usage'), false, 'anon cannot use the private schema');
 
 -- Owner rights

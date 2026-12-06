@@ -1,39 +1,79 @@
+import { liveQuery } from 'dexie';
 import { pendingCount, type GritDb } from '../db';
-
-export type SyncState = 'saved-locally' | 'syncing' | 'synced' | 'offline';
+import type { SyncEngine, SyncSnapshot } from '../sync/engine';
+import { isPhone } from './device-label';
+import { syncView, type SyncView } from './sync-view';
 
 class Status {
   online = $state(typeof navigator === 'undefined' ? true : navigator.onLine);
+  /** Changes saved on this device and not yet in the account. */
   waiting = $state(0);
+  /** ISO time of the last sync that went through; null if this device never synced. */
+  lastSyncedAt = $state<string | null>(null);
+  running = $state(false);
+  quarantined = $state(0);
+  failure = $state<SyncSnapshot['failure']>(null);
+  retryAt = $state<number | null>(null);
 
-  /** M1 has no sync yet: everything is saved on the device. */
-  get state(): SyncState {
-    if (!this.online && this.waiting > 0) return 'offline';
-    return 'saved-locally';
+  /** The pill, the sheet and the Settings row all read this one view. */
+  view(email: string, now = Date.now()): SyncView {
+    return syncView({
+      online: this.online,
+      waiting: this.waiting,
+      running: this.running,
+      lastSyncedAt: this.lastSyncedAt,
+      quarantined: this.quarantined,
+      failure: this.failure,
+      retryAt: this.retryAt,
+      phone: isPhone(),
+      email,
+      now,
+    });
   }
 
-  start(db: GritDb | null): () => void {
+  start(db: GritDb | null, engine: SyncEngine | null): () => void {
     const on = () => (this.online = true);
     const off = () => (this.online = false);
+    this.online = navigator.onLine;
     addEventListener('online', on);
     addEventListener('offline', off);
     let stopped = false;
-    const refresh = async () => {
-      if (!db || stopped) return;
-      try {
-        const n = await pendingCount(db);
-        if (!stopped) this.waiting = n;
-      } catch {
-        /* database closed while switching accounts */
-      }
+    const reset = () => {
+      this.waiting = 0;
+      this.lastSyncedAt = null;
+      this.running = false;
+      this.quarantined = 0;
+      this.failure = null;
+      this.retryAt = null;
     };
-    void refresh();
-    const timer = setInterval(refresh, 5000);
+    reset();
+    const subs: { unsubscribe(): void }[] = [];
+    if (db) {
+      // Every tab sees the count change, whichever tab wrote.
+      subs.push(
+        liveQuery(() => pendingCount(db)).subscribe({
+          next: (n) => {
+            if (!stopped) this.waiting = n;
+          },
+          error: () => undefined,
+        }),
+      );
+    }
+    const unsubscribe = engine?.subscribe((s) => {
+      if (stopped) return;
+      this.running = s.running;
+      this.lastSyncedAt = s.lastSyncedAt;
+      this.quarantined = s.quarantined;
+      this.failure = s.failure;
+      this.retryAt = s.retryAt;
+    });
     return () => {
       stopped = true;
-      clearInterval(timer);
+      unsubscribe?.();
+      for (const s of subs) s.unsubscribe();
       removeEventListener('online', on);
       removeEventListener('offline', off);
+      reset();
     };
   }
 }

@@ -57,7 +57,11 @@ export default defineConfig({
       },
     }),
   ],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    // Changes with every build: sync retries set-aside changes once per build.
+    __BUILD_ID__: JSON.stringify(process.env.GITHUB_SHA ?? String(Date.now())),
+  },
   build: { target: 'es2022', sourcemap: false },
   test: {
     include: ['src/**/*.test.ts'],

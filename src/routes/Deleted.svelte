@@ -1,0 +1,80 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import AppShell from '../components/AppShell.svelte';
+  import Icon from '../components/Icon.svelte';
+  import { shortDate } from '../lib/dates';
+  import { daysLeftText } from '../lib/deleted-text';
+  import { failureKind, habits } from '../lib/habits.svelte';
+  import { ui } from '../lib/ui.svelte';
+  import type { Habit } from '../core';
+
+  let container: HTMLElement | undefined = $state();
+
+  const now = new Date();
+  const when = (h: Habit) =>
+    `Habit · deleted ${shortDate(new Date(h.deleted_at!))} · ${daysLeftText(h.deleted_at!, now)}`;
+
+  async function restore(h: Habit) {
+    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
+    const at = buttons.findIndex((b) => b.dataset.id === h.id);
+    try {
+      const done = await habits.restore(h.id);
+      if (!done) return;
+      ui.showToast(
+        `${done.name} restored`,
+        done.archived ? 'Back in All habits, archived' : 'Back on Today',
+      );
+      // The row is gone: focus goes to the next Restore, or the heading when none is left.
+      await tick();
+      const next = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
+      (next[Math.min(at, next.length - 1)] ?? document.querySelector<HTMLElement>('h1'))?.focus();
+    } catch (e) {
+      ui.showError(
+        `${h.name} is still deleted`,
+        failureKind(e) === 'full'
+          ? 'This device is out of storage. Free up some space, then tap Restore again.'
+          : 'That change wasn’t saved on this device. Tap Restore to try again.',
+      );
+    }
+  }
+</script>
+
+<AppShell title="Recently deleted" back={{ label: 'Settings', to: '/settings' }} wide>
+  <div
+    class="page-body"
+    style="display: flex; flex-direction: column; gap: 16px;"
+    bind:this={container}
+  >
+    {#if habits.deleted.length === 0}
+      <div class="deleted-empty">
+        <span class="deleted-empty-title">Nothing deleted.</span>
+        <span class="deleted-empty-line">
+          Deleted items stay here for 30 days, on every device, then they’re gone for good.
+        </span>
+      </div>
+    {:else}
+      <p class="body">
+        Deleted items stay here for 30 days, on every device, then they’re gone for good.
+      </p>
+      <div class="deleted-list">
+        {#each habits.deleted as h (h.id)}
+          <div class="deleted-row">
+            <div class="deleted-text">
+              <span class="deleted-name">{h.name}</span>
+              <span class="deleted-sub num">{when(h)}</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-secondary restore"
+              data-id={h.id}
+              onclick={() => restore(h)}
+            >
+              <Icon name="restore" size={18} /><span>Restore</span>
+            </button>
+          </div>
+        {/each}
+      </div>
+      <span class="tip">Restoring brings back its check-ins and links too.</span>
+    {/if}
+  </div>
+</AppShell>

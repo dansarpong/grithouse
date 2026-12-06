@@ -51,6 +51,11 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       - run: pnpm budget
+      - name: Check the CSP allows the Supabase origin
+        run: |
+          node -e "const o=new URL(process.env.VITE_SUPABASE_URL).origin;if(!require('node:fs').readFileSync('dist/_headers','utf8').includes(o)){console.error('dist/_headers does not list the origin of VITE_SUPABASE_URL: update public/_headers');process.exit(1)}"
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dist
@@ -84,8 +89,13 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      - name: Show pending migrations
+        run: supabase db push --dry-run --remote
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       - name: Push migrations
-        run: supabase db push
+        run: supabase db push --remote --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -124,6 +134,16 @@ jobs:
           command: deploy
       - name: Smoke test
         run: |
-          code="$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 5 --retry-all-errors https://grithouse.dansarpong.com)"
-          echo "https://grithouse.dansarpong.com answered $code"
-          test "$code" = 200
+          base=https://grithouse.dansarpong.com
+          asset="$(ls dist/assets | grep -E '^index-.*\.js$' | head -1)"
+          test -n "$asset"
+          for i in $(seq 12); do
+            home="$(curl -s -o /dev/null -w '%{http_code}' "$base/" || true)"
+            js="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$base/assets/$asset" || true)"
+            live="$(curl -s "$base/" | grep -c "assets/$asset" || true)"
+            echo "attempt $i: / answered $home, assets/$asset answered $js, index references it: $live"
+            if [ "$home" = 200 ] && [[ "$js" == "200 "*javascript* ]] && [ "$live" -ge 1 ]; then exit 0; fi
+            sleep 10
+          done
+          echo "the new build is not live after 2 minutes"
+          exit 1

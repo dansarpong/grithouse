@@ -1,0 +1,256 @@
+import {
+  addDays,
+  canLogOn,
+  createAppendOnly,
+  createRecord,
+  dayState,
+  HlcDriftError,
+  maxHlc,
+  sameRule,
+  scheduleInForce,
+  setDeleted,
+  settingsId,
+  updateRecord,
+  type Checkin,
+  type Habit,
+  type HabitSchedule,
+  type IsoWeekday,
+  type LocalDate,
+  type RecordContext,
+  type ScheduleInput,
+} from '../core';
+import type { GritDb } from './schema';
+import { appendRecord, writeRecord } from './write';
+
+export interface HabitInput {
+  name: string;
+  icon: string;
+  color: string;
+  when_cue: string | null;
+  schedule: ScheduleInput;
+}
+
+export interface HabitData {
+  habits: Habit[];
+  schedules: HabitSchedule[];
+  checkins: Checkin[];
+  weekStart: IsoWeekday;
+}
+
+/** Check-ins older than this are not read for Today: the strip and its weeks fit well inside. */
+const LOAD_DAYS_BACK = 14;
+
+export async function loadHabitData(
+  db: GritDb,
+  userId: string,
+  today: LocalDate,
+): Promise<HabitData> {
+  const [habits, schedules, checkins, settings] = await db.transaction(
+    'r',
+    [db.habit, db.habit_schedule, db.checkin, db.user_settings],
+    () =>
+      Promise.all([
+        db.habit.filter((h) => !h.deleted_at).toArray(),
+        db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
+        db.checkin
+          .where('local_date')
+          .aboveOrEqual(addDays(today, -LOAD_DAYS_BACK))
+          .filter((c) => !c.deleted_at)
+          .toArray(),
+        db.user_settings.get(settingsId(userId)),
+      ]),
+  );
+  const live = new Set(habits.map((h) => h.id));
+  return {
+    habits: habits.sort((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : 1)),
+    schedules: schedules.filter((s) => live.has(s.habit_id)),
+    checkins: checkins.filter((c) => live.has(c.habit_id)),
+    weekStart: settings && !settings.deleted_at ? settings.week_start : 1,
+  };
+}
+
+/** The most characters a name or cue holds: the database's `char_length` counts code points. */
+export const MAX_TEXT_LENGTH = 200;
+
+const codePoints = (text: string) => [...text].length;
+
+/** Mirrors the database checks, so a bad write fails here rather than stalling the sync queue. */
+function assertValid(input: HabitInput): void {
+  if (codePoints(input.name) > MAX_TEXT_LENGTH) throw new RangeError('The name is too long');
+  if (input.when_cue !== null && codePoints(input.when_cue) > MAX_TEXT_LENGTH)
+    throw new RangeError('The cue is too long');
+  const { rule, times_per_week: n, days } = input.schedule;
+  if (rule === 'set_days') {
+    if (!days || days.length === 0) throw new RangeError('Set days needs at least one day');
+    if (days.some((d) => !Number.isInteger(d) || d < 1 || d > 7))
+      throw new RangeError('Days run from 1 to 7');
+  }
+  if (rule === 'times_per_week' && (!Number.isInteger(n) || n! < 1 || n! > 7))
+    throw new RangeError('Times a week runs from 1 to 7');
+}
+
+/** The stored, live events of one habit on one day: what the box should show. */
+export async function loadDayCheckins(
+  db: GritDb,
+  habitId: string,
+  date: LocalDate,
+): Promise<Checkin[]> {
+  const events = await db.checkin.where('[habit_id+local_date]').equals([habitId, date]).toArray();
+  return events.filter((c) => !c.deleted_at);
+}
+
+const scheduleBody = (habitId: string, today: LocalDate, s: ScheduleInput) => ({
+  habit_id: habitId,
+  effective_from: today,
+  rule: s.rule,
+  times_per_week: s.rule === 'times_per_week' ? s.times_per_week : null,
+  days: s.rule === 'set_days' ? [...(s.days ?? [])].sort() : null,
+  quantity_target: null,
+});
+
+const HABIT_TABLES = (db: GritDb) => [db.habit, db.habit_schedule, db.outbox, db.meta];
+
+/** A new habit and its first schedule version (effective from today), saved together. */
+export async function createHabit(
+  db: GritDb,
+  ctx: RecordContext,
+  input: HabitInput,
+  today: LocalDate,
+): Promise<{ habit: Habit; schedule: HabitSchedule }> {
+  assertValid(input);
+  return db.transaction('rw', HABIT_TABLES(db), async () => {
+    const last = await db.habit.orderBy('sort_order').last();
+    const habit = await writeRecord(db, ctx, 'habit', () => {
+      const record = createRecord<Habit>(ctx, {
+        name: input.name,
+        icon: input.icon,
+        color: input.color,
+        kind: 'yes_no',
+        unit: null,
+        archived: false,
+        when_cue: input.when_cue,
+        area_id: null,
+        sort_order: (last?.sort_order ?? 0) + 1,
+        reminder_time: null,
+        reminder_enabled: false,
+      });
+      return { record, fields: Object.keys(record.field_hlc) };
+    });
+    const schedule = await appendRecord(db, ctx, 'habit_schedule', () =>
+      createAppendOnly<HabitSchedule>(ctx, scheduleBody(habit.id, today, input.schedule)),
+    );
+    return { habit, schedule };
+  });
+}
+
+/**
+ * Edit a habit. Names, colours and cues are per-field edits. A changed schedule appends a new
+ * version effective from today, so past days keep the rule they had (conflict rule 4).
+ */
+export async function updateHabit(
+  db: GritDb,
+  ctx: RecordContext,
+  habitId: string,
+  input: HabitInput,
+  today: LocalDate,
+): Promise<{ habit: Habit; schedule: HabitSchedule | null } | null> {
+  assertValid(input);
+  return db.transaction('rw', HABIT_TABLES(db), async () => {
+    const current = await db.habit.get(habitId);
+    if (!current || current.deleted_at) return null;
+    const habit = await writeRecord(db, ctx, 'habit', () =>
+      updateRecord(ctx, current, {
+        name: input.name,
+        icon: input.icon,
+        color: input.color,
+        when_cue: input.when_cue,
+      }),
+    );
+    const versions = await db.habit_schedule.where('habit_id').equals(habitId).toArray();
+    const inForce = scheduleInForce(versions, today);
+    if (sameRule(inForce, input.schedule)) return { habit, schedule: null };
+    const schedule = await appendRecord(db, ctx, 'habit_schedule', () =>
+      createAppendOnly<HabitSchedule>(ctx, scheduleBody(habitId, today, input.schedule)),
+    );
+    return { habit, schedule };
+  });
+}
+
+export async function setArchived(
+  db: GritDb,
+  ctx: RecordContext,
+  habitId: string,
+  archived: boolean,
+): Promise<Habit | null> {
+  return db.transaction('rw', HABIT_TABLES(db), async () => {
+    const current = await db.habit.get(habitId);
+    if (!current || current.deleted_at) return null;
+    return writeRecord(db, ctx, 'habit', () => updateRecord(ctx, current, { archived }));
+  });
+}
+
+/** Tombstone a habit: its check-ins and schedule versions stay and are hidden with it. */
+export async function deleteHabit(
+  db: GritDb,
+  ctx: RecordContext,
+  habitId: string,
+): Promise<Habit | null> {
+  return db.transaction('rw', HABIT_TABLES(db), async () => {
+    const current = await db.habit.get(habitId);
+    if (!current || current.deleted_at) return null;
+    return writeRecord(
+      db,
+      ctx,
+      'habit',
+      () => ({
+        record: setDeleted(ctx, current, new Date().toISOString()),
+        fields: ['deleted_at'],
+      }),
+      'delete',
+    );
+  });
+}
+
+/**
+ * Add or remove a yes/no check-in for a day. A new event is appended only when it changes the
+ * day's state, so a double tap or a replay never piles up events. Returns null when nothing
+ * was written. Only today and the 6 days before it can be logged (`canLogOn`).
+ */
+export async function setCheckin(
+  db: GritDb,
+  ctx: RecordContext,
+  habitId: string,
+  date: LocalDate,
+  done: boolean,
+  today: LocalDate,
+): Promise<Checkin | null> {
+  if (!canLogOn(date, today)) throw new RangeError(`${date} can't be logged on ${today}`);
+  return db.transaction('rw', db.checkin, db.outbox, db.meta, async () => {
+    const existing = await db.checkin
+      .where('[habit_id+local_date]')
+      .equals([habitId, date])
+      .toArray();
+    if ((dayState(existing, habitId, date) === 'done') === done) return null;
+    return appendRecord(db, ctx, 'checkin', () => {
+      // An event another device made may carry a later stamp than this clock has seen; this
+      // one must sort after it, or the tap would not change the day.
+      const latest = existing.reduce<string | null>(
+        (top, e) => (top === null ? e.created_hlc : maxHlc(top, e.created_hlc)),
+        null,
+      );
+      if (latest) {
+        try {
+          ctx.clock.receive(latest);
+        } catch (e) {
+          if (!(e instanceof HlcDriftError)) throw e;
+        }
+      }
+      return createAppendOnly<Checkin>(ctx, {
+        habit_id: habitId,
+        local_date: date,
+        value: 1,
+        action: done ? 'add' : 'remove',
+      });
+    });
+  });
+}

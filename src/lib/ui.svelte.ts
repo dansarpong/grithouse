@@ -1,7 +1,30 @@
+import type { Route } from './router.svelte';
+
 export type Panel = 'help' | 'sync' | null;
+
+export interface Toast {
+  id: number;
+  title: string;
+  line: string;
+  /** Present when the action can be taken back: the toast then offers Undo. */
+  undo?: () => void;
+  /** A failure: alert icon and a close button, no Undo, no timeout. */
+  error?: boolean;
+  /** An error toast's one link, for when the control that made the change is gone. */
+  action?: { label: string; to: Route };
+  /** What the error is about, so retrying that same thing clears it and nothing else does. */
+  key?: string;
+}
+
+/** How long a toast holds before it goes (components.md, Tick toast). */
+export const TOAST_HOLD_MS = 4000;
 
 class Ui {
   panel = $state<Panel>(null);
+  /** One at a time: a new one replaces the one showing. */
+  toast = $state<Toast | null>(null);
+  private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  private toastSeq = 0;
   /** Opened from a button; focus goes back to it on close. */
   opener: HTMLElement | null = null;
   laptop = $state(false);
@@ -13,6 +36,23 @@ class Ui {
     mq.addEventListener('change', (e) => {
       this.laptop = e.matches;
     });
+  }
+
+  showToast(title: string, line: string, undo?: () => void): void {
+    clearTimeout(this.toastTimer);
+    this.toast = { id: ++this.toastSeq, title, line, undo };
+    this.toastTimer = setTimeout(() => this.dismissToast(), TOAST_HOLD_MS);
+  }
+
+  /** The error toast (P1-TickFailed): replaces any toast and stays until closed or replaced. */
+  showError(title: string, line: string, action?: Toast['action'], key?: string): void {
+    clearTimeout(this.toastTimer);
+    this.toast = { id: ++this.toastSeq, title, line, error: true, action, key };
+  }
+
+  dismissToast(): void {
+    clearTimeout(this.toastTimer);
+    this.toast = null;
   }
 
   toggle(panel: Exclude<Panel, null>, opener: HTMLElement): void {

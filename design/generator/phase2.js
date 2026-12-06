@@ -15,7 +15,7 @@ const taskRow = (t, { done = false, sub = '', pr = '', last = false } = {}) => `
 
 // ---------------- Row 0: Today grows ----------------
 const today2 = {
-  file: 'P2-Today.dc.html', title: 'Today · Phase 2', w: 390, h: 1560, row: 0,
+  file: 'P2-Today.dc.html', title: 'Today · Phase 2', w: 390, h: 1620, row: 0,
   body: phone(`
     ${topBar('GritHouse')}
     ${L.weekStrip(6)}
@@ -34,6 +34,7 @@ const today2 = {
       ${L.habitRow(rowOf(HABITS[3]))}
       ${L.habitRow(rowOf(HABITS[4], { last: true }))}
     </div>
+    ${L.habitActions()}
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Tasks due', '2')}
       ${taskRow('Write the sync conflict tests', { sub: 'Sync engine · Ship GritHouse Phase 1', pr: 'High' })}
@@ -396,6 +397,7 @@ const lapToday2 = {
       <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px; gap: 16px; flex-wrap: wrap;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('Sunday 6 December', `color: ${c('muted')};`)}${h1('Today', 56)}</div><div style="display: flex; align-items: center; gap: 12px;"><span class="num" style="font-size: 15px; font-weight: 600;">2 of 6 done</span>${captureBtn}${L.helpBtnSimple()}</div></div>
       <div style="max-width: 520px;">${L.weekStrip(6)}</div>
       <div style="display: flex; flex-direction: column;">${sectionHead('Habits', '6 today')}${HABITS.map((h, i) => L.habitRow(rowOf(h, { last: i === HABITS.length - 1 }))).join('')}</div>
+      ${L.habitActions({ add: 'L1-HabitEditor.dc.html' })}
     </div>
     <aside style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 28px;">
       ${L.levelSubtle()}

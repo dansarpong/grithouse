@@ -10,6 +10,7 @@ module.exports = {
     6: 'M1 · empty states, features not built yet (#3, #4, #7, #8)',
     7: 'M1 · sign in on laptop, Check your email link-only (#11, #17)',
     8: 'Later · sign-in code, once the email can carry it (#16)',
+    9: 'M2 · all habits, editor states, laptop, empty days (#19–#23)',
   },
   phase2: {
     0: 'M7–M10 · Today grows: tasks, areas, freezes',

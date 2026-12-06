@@ -12,7 +12,7 @@
 | Do | Don't |
 |---|---|
 | 3 of 4 this week | Streak: 0 days |
-| Missed Thursday? Log it, up to 7 days back. | You broke your streak! |
+| Missed Thursday? Log it from the week strip. | You broke your streak! |
 | +1 → Get fit by March · 20/48 | Great job!! You're on fire |
 | Not counting towards anything · Link to goal | Unassigned habit |
 | Welcome back. Everything you built is still here. | You've been gone 12 days. Let's get back on track! |
@@ -35,11 +35,12 @@ Every screen sets `document.title` to "<Screen> · GritHouse" (WCAG 2.4.2), and 
 | Results (any week) | Results · GritHouse |
 | Settings | Settings · GritHouse |
 | Recently deleted | Recently deleted · GritHouse |
+| All habits | Habits · GritHouse |
 
 Rules: nav destinations use their nav name (Results, not "Last week"); other screens use their H1; editors use their top-bar label. Sheets, the toast and the level-up screen don't change the title. Errors don't change it either: banners and field errors are announced on their own.
 
 ## Fixed strings
-- Today footnote: "Missed a day? Tap it in the week strip to log it, up to 7 days back. Nothing resets."
+- Today footnote: "Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets."
 - Sunday banner: "It's Sunday. Your week is ready to review." · action "Review"
 - Past-day banner: "Logging for Thursday 3 Dec" · action "Back to today"
 - Unlinked chip: "Not counting towards anything" · "Link to goal"
@@ -61,7 +62,8 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Lead: "We sent a sign-in link to <address>. Open the email on this device and tap the link."
   - Note: "The link only works in this browser, where you asked for it. Opened anywhere else, it’s used up and you’ll need a new one."
   - Footer: "The link lasts 15 minutes and works once."
-  - Sent again (status): "New link sent. Only the newest link works." · waiting "Send again in 0:45"
+  - Sent again (status): "New link sent. Only the newest link works."
+  - Waiting, after every send including the first: "Send again in 1:00" counting down (m:ss), then "Send it again"
   - Expired: "That sign-in link has expired. Links last 15 minutes." · action "Send new"
   - Used: "That link has already been used. Send a new one to sign in." · action "Send new"
   - Offline: "You’re offline. Sending a new link needs a connection: connect, then try again."
@@ -92,6 +94,20 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Empty screens: Goals "No goals yet" / "A goal gives your habits somewhere to go." · Results "Nothing to count yet."
 - Pending note: "<Thing> arrives in a later update." ("Adding habits…", "Creating goals…"). Never a milestone name or a date.
 - Privacy line: "No ads, no trackers. Your data is never sold." Settings footer: "No ads, no trackers, data never sold. GritHouse <version>"
+- Habits (`P1-Habits`, `P1-HabitEditorStates`, `P1-TodayM2`):
+  - Today actions: "+ Add a habit" · "All habits"
+  - How often captions: Daily "Every day of the week counts." · Times a week "Any N days count." · Set days "Only the days you pick count." Editing adds " Changes apply from today; past weeks keep the schedule they had."
+  - Errors: name "Give the habit a name, like “Read 20 pages”." · days "Pick at least one day, or choose Daily."
+  - Editing: top bar "Edit habit" · "Save changes" · "Archive habit"
+  - Archived: "Archived on <Wed 2 Dec>. It’s off Today; its check-ins are kept." · "Unarchive habit" · "Delete habit" · list subline "Archived <Wed 2 Dec> · check-ins kept"
+  - Every habit archived (Today first run): Text action "All habits · N archived"
+  - Save failed, storage full: "This habit wasn’t saved: this device is out of storage. Free up some space, then tap Save again." · other: "This habit couldn’t be saved on this device. Tap Save to try again."
+  - Archive failed, storage full: "This habit wasn’t archived: this device is out of storage. Free up some space, then try again." · other: "This habit couldn’t be archived on this device. Tap Archive habit to try again."
+  - Local data can't open: "GritHouse can’t open your data in this browser." / "Nothing has been deleted. This happens in a private window, when the device is out of storage, when the browser blocks site data, or while GritHouse is updating in another tab." · "Try again" · "Still stuck? Close other GritHouse tabs and windows, then try again."
+  - Tick not saved (error toast): title "<Habit> wasn’t marked done" (untick: "<Habit> is still marked done"); past-day mode adds the day: "<Habit> wasn’t marked done for Thursday". Line, storage full: "This device is out of storage. Free up some space, then tap the box again." · other: "That change wasn’t saved on this device. Tap the box to try again."
+  - Undo on the archive toast not saved: title "<Habit> is still archived" · line, storage full: "This device is out of storage. Free up some space, then unarchive it." · other: "That change wasn’t saved on this device." · action "All habits"
+  - All habits footnote: "Archived habits are off Today and the week strip. Their check-ins are kept. Open one to bring it back."
+  - Empty days: "Nothing due today." / "Your habits are set for other days." · "Nothing was scheduled on <Thursday>." / "Habits count only on their set days, and only from the day they were added."
 - Mood words: Rough, Low, Okay, Good, Great. Energy: Drained, Low, Steady, Good, High.
 - Level names (default, editable in M14): Starter (1–2), Regular (3–4), Steady (5–6), Consistent (7–9), Seasoned (10+).
 - Reminder pattern: "<Habit>: <cue>." e.g. "Workout: after work, 6 pm." Sunday: "Your week is ready to review."

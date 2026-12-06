@@ -7,7 +7,7 @@
   const device = deviceLabel(navigator.userAgent, phone);
 </script>
 
-<Sheet title={`Saved on this ${phone ? 'phone' : 'device'}`} icon="phone">
+<Sheet title={`Saved on this ${phone ? 'phone' : 'device'}`} icon={phone ? 'phone' : 'laptop'}>
   <p class="body">
     Everything you log is saved on this device and works offline. Syncing with your other devices
     arrives in a later update.

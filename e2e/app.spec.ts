@@ -15,6 +15,9 @@ async function fontSizes(page: Page, selectors: Record<string, string>) {
 
 async function expectGrowsAt200(page: Page, path: string, selectors: Record<string, string>) {
   await page.goto(path);
+  // Today fills in once the local data has loaded.
+  for (const selector of Object.values(selectors))
+    await page.locator(selector).first().waitFor({ state: 'attached' });
   const base = await fontSizes(page, selectors);
   await page.addStyleTag({ content: 'html { font-size: 200%; }' });
   const doubled = await fontSizes(page, selectors);
@@ -82,13 +85,33 @@ test.describe('signed out', () => {
     await page.goto('/#error=access_denied&error_code=otp_expired&error_description=expired');
     await expect(heading).toBeVisible();
     await page.getByRole('button', { name: 'Send it again' }).click();
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toBeVisible();
     await expect(heading).toBeVisible();
     await page.goto('/?error=access_denied&error_code=otp_expired');
     await expect(heading).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('That sign-in link has expired.');
-    await page.getByRole('button', { name: 'Send new' }).click();
+    // A link went out a moment ago, so the wait is on: the banner has no action that would do nothing.
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send new' })).toHaveCount(0);
     await expect(heading).toBeVisible();
     await expect(page.getByLabel('Email')).toHaveCount(0);
+  });
+
+  test('the expired banner offers Send new only once the 60 s wait is over', async ({ page }) => {
+    await page.clock.install();
+    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
+    await page.addInitScript(() => {
+      localStorage.setItem('gh.pending-email', 'me@example.test');
+      localStorage.setItem('gh.link-sent', JSON.stringify({ 'me@example.test': Date.now() }));
+    });
+    await page.goto('/#error=access_denied&error_code=otp_expired&error_description=expired');
+    await expect(page.getByRole('alert')).toContainText('That sign-in link has expired.');
+    await expect(page.getByRole('button', { name: 'Send new' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Send again in 0:/ })).toBeVisible();
+    await page.clock.runFor(61_000);
+    await expect(page.getByRole('button', { name: 'Send new' })).toBeVisible();
+    await page.getByRole('button', { name: 'Send new' }).click();
+    await expect(page.getByRole('status')).toHaveText('New link sent. Only the newest link works.');
   });
 
   test('a server that says the email is invalid shows the designed field error', async ({
@@ -224,7 +247,7 @@ test.describe('signed out', () => {
     });
   });
 
-  test('laptop sign-in and Check your email follow L1-SignIn and L1-CheckEmail', async ({
+  test('laptop sign-in and Check your email follow L1-SignIn and L1-CheckEmail @laptop', async ({
     page,
     isMobile,
   }) => {
@@ -260,7 +283,7 @@ test.describe('signed out', () => {
     await expect(page.getByLabel('Email')).toBeVisible();
   });
 
-  test('every screen sets its page title', async ({ page }) => {
+  test('every screen sets its page title @laptop', async ({ page }) => {
     await seedSession(page);
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
@@ -499,7 +522,7 @@ test.describe('signed in', () => {
     await seedSession(page);
   });
 
-  test('loads without console errors or exceptions', async ({ page }) => {
+  test('loads without console errors or exceptions @laptop', async ({ page }) => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
@@ -509,16 +532,17 @@ test.describe('signed in', () => {
     expect(problems).toEqual([]);
   });
 
-  test('Help and the sync pill open their sheets', async ({ page, isMobile }) => {
+  test('Help and the sync pill open their sheets @laptop', async ({ page, isMobile }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
     const help = page.getByRole('dialog', { name: 'Help · Today' });
     await expect(help.locator('dt')).toHaveText([
-      'Is my data safe offline?',
-      'Does missing a day reset anything?',
+      'Where do I start?',
+      'How do I mark a habit done?',
+      'I missed a day.',
+      'What does “3 of 4 this week” mean?',
     ]);
-    await expect(help.getByText('No. Nothing resets.', { exact: true })).toBeVisible();
-    await expect(help.getByText('7 days')).toHaveCount(0);
+    await expect(help.getByText('goal', { exact: false })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await help.getByRole('button', { name: /^Close/ }).click();
     await expect(help).toBeHidden();
@@ -533,12 +557,17 @@ test.describe('signed in', () => {
       }),
     ).toBeVisible();
     await expect(sync.getByText('This device', { exact: true })).toBeVisible();
+    // The sheet's title icon is the pill's: a phone on a phone, a laptop anywhere else.
+    await expect(sync.locator('svg path').first()).toHaveAttribute(
+      'd',
+      isMobile ? 'M7 3h10v18H7z' : 'M5 5h14v10H5z',
+    );
     await expectNoAxeViolations(page);
     await page.keyboard.press('Escape');
     await expect(sync).toBeHidden();
   });
 
-  test('Settings help starts with what is stored about the user', async ({ page }) => {
+  test('Settings help starts with what is stored about the user @laptop', async ({ page }) => {
     await page.goto('/settings');
     await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
     const help = page.getByRole('dialog', { name: 'Help · Settings' });
@@ -550,7 +579,10 @@ test.describe('signed in', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('the active tab and the step numbers are ink, never signal', async ({ page, isMobile }) => {
+  test('the active tab and the step numbers are ink, never signal @laptop', async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
     const current = nav.getByRole('link', { name: 'Today' });
@@ -567,7 +599,7 @@ test.describe('signed in', () => {
     }
   });
 
-  test('the sync pill uses a laptop icon off a phone and a phone icon on one', async ({
+  test('the sync pill uses a laptop icon off a phone and a phone icon on one @laptop', async ({
     page,
     isMobile,
   }) => {
@@ -577,7 +609,7 @@ test.describe('signed in', () => {
   });
 
   test('the pending note is an 18px icon and muted text', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/goals');
     const note = page.locator('.pending-note');
     const look = await note.evaluate((el) => {
       const svg = el.querySelector('svg')!.getBoundingClientRect();
@@ -607,9 +639,9 @@ test.describe('signed in', () => {
       example: '.example-body .row-title',
       exampleWhen: '.example-body .when',
       exampleGoal: '.example-body .goal-line',
-      note: '.pending-note span',
       ...(isMobile ? { date: '.date-small' } : {}),
     });
+    await expectGrowsAt200(page, '/goals', { note: '.pending-note span' });
     await expectGrowsAt200(page, '/settings', {
       rowTitle: '.list-row .row-title',
       rowSub: '.list-row .row-sub',
@@ -619,9 +651,10 @@ test.describe('signed in', () => {
 
   test('unbuilt features are left out, not greyed out', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByText('Adding habits arrives in a later update.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add a habit' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Add a habit' })).toBeVisible();
+    await expect(page.getByText('Adding habits arrives in a later update.')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Set a goal first' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Set a goal first' })).toHaveCount(0);
     await page.goto('/goals');
     await expect(page.getByText('No goals yet')).toBeVisible();
     await expect(page.getByText('Creating goals arrives in a later update.')).toBeVisible();
@@ -633,14 +666,19 @@ test.describe('signed in', () => {
     await expect(page.getByText('Game', { exact: true })).toHaveCount(0);
   });
 
-  test('laptop first run shows How it works beside the list', async ({ page, isMobile }) => {
+  test('laptop first run shows How it works beside the list @laptop', async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(!!isMobile, 'laptop layout only');
     await page.goto('/');
     await expect(page.getByText('How it works')).toBeVisible();
     await expect(page.getByText('Add a habit with a “when”')).toBeVisible();
   });
 
-  test('Today is the designed empty state with the saved-locally pill', async ({ page }) => {
+  test('Today is the designed empty state with the saved-locally pill @laptop', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     await expect(
@@ -651,7 +689,10 @@ test.describe('signed in', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('navigates between Today, Goals, Results and Settings', async ({ page, isMobile }) => {
+  test('navigates between Today, Goals, Results and Settings @laptop', async ({
+    page,
+    isMobile,
+  }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
     await expect(nav.getByRole('link')).toHaveText(['Today', 'Goals', 'Results', 'Settings']);
@@ -750,7 +791,7 @@ test.describe('signed in', () => {
     await expectNoHorizontalOverflow(page, 'nav at 200%');
   });
 
-  test('the laptop Help button stays in the same place on every screen', async ({
+  test('the laptop Help button stays in the same place on every screen @laptop', async ({
     page,
     isMobile,
   }) => {
@@ -764,7 +805,7 @@ test.describe('signed in', () => {
     expect(new Set(spots).size).toBe(1);
   });
 
-  test('uses the phone layout on a phone and the sidebar on a laptop', async ({
+  test('uses the phone layout on a phone and the sidebar on a laptop @laptop', async ({
     page,
     isMobile,
   }) => {

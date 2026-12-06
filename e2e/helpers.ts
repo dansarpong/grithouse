@@ -59,3 +59,30 @@ export async function expectNoHorizontalOverflow(page: Page, label = '') {
   });
   expect(wide, label).toEqual([]);
 }
+
+/** Every row of one local table, read straight from IndexedDB (Dexie database `grithouse-<user id>`). */
+export async function readTable<T = Record<string, unknown>>(
+  page: Page,
+  table: string,
+): Promise<T[]> {
+  return page.evaluate(
+    ({ name, table }) =>
+      new Promise<T[]>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const req = db.transaction(table).objectStore(table).getAll();
+          req.onsuccess = () => {
+            db.close();
+            resolve(req.result as T[]);
+          };
+          req.onerror = () => reject(req.error);
+        };
+      }),
+    { name: `grithouse-${USER.id}`, table },
+  );
+}
+
+/** Opens the app signed in, with the clock fixed at Sunday 6 December 2026, 10:00 in Accra (UTC). */
+export const FIXED_NOW = new Date('2026-12-06T10:00:00Z');

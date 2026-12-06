@@ -176,7 +176,7 @@ function habitRow(h) {
   </div>`;
 }
 
-// ---------- week strip (log up to 7 days back) ----------
+// ---------- week strip (the last 7 days, all loggable) ----------
 function weekStrip(sel = 6, fills = [3, 4, 2, 4, 3, 1, 2], total = 5, { locked = [] } = {}) {
   const days = [['Mon', '30'], ['Tue', '1'], ['Wed', '2'], ['Thu', '3'], ['Fri', '4'], ['Sat', '5'], ['Sun', '6']];
   const cells = days.map(([d, n], i) => {
@@ -223,6 +223,9 @@ function levelFull(lv = 6, cur = 1240, max = 1500, name = 'Steady') {
 }
 
 // ---------- toast (tick feedback) ----------
+function toastError(title, line, { action = '', href = '#' } = {}) {
+  return `<div role="alert" style="display: flex; align-items: flex-start; gap: 10px; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 4px 10px 14px; min-height: 56px; box-sizing: border-box;">${icon('alert', 18, 2, 'margin-top: 1px;')}<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 14px; font-weight: 700;">${title}</span><span style="font-size: 13px; line-height: 1.35;">${line}</span></div>${action ? `<a href="${href}" style="min-height: 44px; margin-top: -8px; display: flex; align-items: center; padding: 0 4px; font-size: 14px; font-weight: 700; color: ${c('inv')}; text-underline-offset: 3px; white-space: nowrap;">${action}</a>` : ''}<button aria-label="Close" style="width: 44px; height: 44px; margin-top: -8px; border: 0; background: transparent; color: ${c('inv')}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${icon('x', 18, 2)}</button></div>`;
+}
 function toast(main, { xp = '+15 XP', undo = true } = {}) {
   return `<div role="status" style="display: flex; align-items: center; gap: 12px; background: ${c('ink')}; color: ${c('inv')}; padding: 10px 8px 10px 14px; min-height: 56px; box-sizing: border-box;">
     <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">${main}</div>
@@ -252,6 +255,12 @@ function btnSecondary(t, { href = null, ic = null, full = true, extra = '' } = {
   const inner = `${ic ? icon(ic, 18, 2) : ''}<span>${t}</span>`;
   const st = `min-height: 48px; ${full ? 'width: 100%;' : ''} box-sizing: border-box; background: transparent; color: ${c('ink')}; border: 2px solid ${c('ink')}; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; text-decoration: none; font-size: 15px; font-weight: 600; ${extra}`;
   return href ? `<a href="${href}" style="${st}">${inner}</a>` : `<button style="${st}">${inner}</button>`;
+}
+function habitActions({ add = 'P1-HabitEditor.dc.html', all = 'P1-Habits.dc.html' } = {}) {
+  return `<div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;">${btnText('+ Add a habit', { href: add })}${btnText('All habits', { href: all })}</div>`;
+}
+function textWait(t) {
+  return `<button aria-disabled="true" class="num" style="min-height: 44px; border: 0; background: transparent; padding: 0; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; color: ${c('muted')}; text-decoration: none;">${t}</button>`;
 }
 function btnText(t, { href = '#', extra = '' } = {}) {
   return `<a href="${href}" style="min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: ${c('ink')}; text-underline-offset: 3px; ${extra}">${t}</a>`;
@@ -405,7 +414,10 @@ function phone(inner, { nav = null, navItems = NAV_P1, gap = 16, pad = '0 20px 2
 }
 
 module.exports = {
+  toastError,
+  habitActions,
   codeField,
+  textWait,
   FONT, THEMES, ACCENTS, c, icon, ICONS, LABEL, label, syncPill, helpBtnSimple, topBar, h1, h2, p, small, sectionHead, bar,
   checkBox, goalLine, unlinkedChip, habitRow, weekStrip, MOODS, moodRow, levelSubtle, levelFull, toast, NAV_P1, NAV_P2,
   navPhone, btnPrimary, btnSecondary, btnText, field, toggle, segmented, listRow, statusTag, ring, banner, sheetScreen,

@@ -1,17 +1,19 @@
 import type { Route } from './router.svelte';
 
-export type ScreenName =
-  'Sign in' | 'Check your email' | 'Today' | 'Goals' | 'Results' | 'Settings';
+/** A screen's name: the page title's and the help title's. A past day is named by its date. */
+export type ScreenName = string;
 
-const ROUTE_NAMES: Record<Route, ScreenName> = {
+const ROUTE_NAMES: Partial<Record<Route, ScreenName>> = {
   '/': 'Today',
   '/goals': 'Goals',
   '/results': 'Results',
   '/settings': 'Settings',
+  '/habits': 'Habits',
+  '/habits/new': 'New habit',
 };
 
 export function routeName(route: Route): ScreenName {
-  return ROUTE_NAMES[route];
+  return ROUTE_NAMES[route] ?? 'Edit habit';
 }
 
 /** "<Screen> · GritHouse" (reference/copy.md, Page titles). */

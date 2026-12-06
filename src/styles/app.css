@@ -82,7 +82,8 @@ b,
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 var(--gh-gutter) var(--gh-s5);
+  /* A showing toast adds its height, so the end of the page can scroll out from under it. */
+  padding: 0 var(--gh-gutter) calc(var(--gh-s5) + var(--gh-toast-h, 0px));
   display: flex;
   flex-direction: column;
   gap: var(--gh-s4);
@@ -305,6 +306,7 @@ b,
 
 /* Banner */
 .banner {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -326,13 +328,39 @@ b,
   font-size: 0.875rem;
   font-weight: 700;
   color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* No action: the icon stays left and the text wraps beside it, never under it. */
+.banner.plain {
+  flex-wrap: nowrap;
+}
+.banner.plain span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Past-day mode: icon, wrapping text and action stay on one row. */
+.banner.past {
+  flex-wrap: nowrap;
+  order: -1;
+}
+.banner.past span {
+  min-width: 0;
+}
+.banner.past button {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
 }
 
-/* Bottom nav */
-.bottom-nav {
+/* Bottom nav, and the dock that holds it with the toast above it */
+.dock {
   position: sticky;
   bottom: 0;
   margin-top: auto;
+  z-index: 5;
+}
+.bottom-nav {
   display: grid;
   /* Equal columns until a label needs more: at 200% text a column grows to fit its word. */
   grid-template-columns: repeat(4, minmax(min-content, 1fr));
@@ -587,7 +615,7 @@ b,
   .page {
     max-width: none;
     margin: 0;
-    padding: 32px 40px;
+    padding: 32px 40px calc(32px + var(--gh-toast-h, 0px));
     gap: 20px;
   }
   .phone-only {
@@ -813,8 +841,12 @@ b,
 }
 .sheet-title {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
+}
+/* The icon centres on the title's first line, however large the text. */
+.sheet-title svg {
+  margin-top: calc((1.15 * var(--gh-text-title2) - 22px) / 2);
 }
 .close {
   width: var(--gh-target);
@@ -1016,4 +1048,598 @@ button.pill {
   color: var(--gh-muted);
   font-variant-numeric: tabular-nums;
   cursor: default;
+}
+
+/* Today: week strip, habit rows, past-day mode */
+.strip-wrap {
+  order: -1;
+}
+.strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.strip button {
+  min-height: 56px;
+  min-width: 0;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--gh-ink);
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.strip .wd {
+  font-size: min(0.625rem, 3.4vw);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gh-muted);
+}
+.strip .dn {
+  font-size: var(--gh-text-body);
+  font-weight: 700;
+}
+.mini {
+  width: 22px;
+  height: 3px;
+  background: var(--gh-track);
+  position: relative;
+  display: block;
+}
+.mini i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--gh-ink);
+}
+.strip button[aria-current='date'] {
+  border-color: var(--gh-ink);
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.strip button[aria-current='date'] .wd {
+  color: inherit;
+}
+.strip button[aria-current='date'] .mini i {
+  background: var(--gh-signal);
+}
+.status {
+  align-self: flex-end;
+  padding-bottom: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.display.compact {
+  font-size: clamp(1.75rem, 12vw, 2.75rem);
+}
+.habit-list {
+  display: flex;
+  flex-direction: column;
+}
+.habit-row {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.habit-row:last-child {
+  border-bottom: 0;
+}
+.check {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  flex-shrink: 0;
+  border: 2px solid var(--gh-ink);
+  background: transparent;
+  color: var(--gh-inv);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--gh-tick) var(--gh-ease);
+}
+.check.on {
+  background: var(--gh-ink);
+}
+.habit-body {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
+.habit-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.habit-name {
+  font-size: var(--gh-text-row);
+  font-weight: 600;
+  line-height: 1.25;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.swatch {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+}
+/* The mark sits on the first line of a name that wraps. */
+.habit-name .swatch {
+  margin-top: calc((1.25em - 8px) / 2);
+}
+.habit-meta {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--gh-text-small);
+}
+.habit-meta .done-word {
+  font-weight: 600;
+}
+.habit-meta .num {
+  color: var(--gh-muted);
+}
+.habit-meta .num.hit {
+  color: var(--gh-signal);
+  font-weight: 700;
+}
+.habit-body .when {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.banner b {
+  font-weight: 700;
+}
+.foot {
+  margin-top: 0;
+}
+
+/* Habit editor */
+.topbar h1 {
+  margin: 0;
+}
+/* On a phone the Primary sits at the bottom of the screen: the form fills the height. */
+@media (max-width: 1023px) {
+  .editor-page .cols,
+  .editor-page .col-main {
+    flex: 1;
+  }
+}
+.editor-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+}
+.editor-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gh-s2);
+  padding-top: var(--gh-s4);
+}
+.editor-actions .btn-text {
+  align-self: center;
+}
+.field-label {
+  font-size: var(--gh-text-meta);
+  font-weight: 600;
+}
+.field .field {
+  gap: 6px;
+}
+.swatches {
+  display: grid;
+  gap: 4px;
+}
+.swatches.icons {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.swatches.colours {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.swatches button {
+  height: 40px;
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gh-ink);
+}
+.swatches.icons button {
+  border: 2px solid var(--gh-rule);
+  background: transparent;
+}
+.swatches.icons button[aria-pressed='true'] {
+  border-color: var(--gh-ink);
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.swatches.colours button {
+  border: 2px solid transparent;
+  background: transparent;
+  padding: 3px;
+}
+.swatches.colours button[aria-pressed='true'] {
+  border-color: var(--gh-ink);
+}
+.swatches.colours span {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.segmented button,
+.day-toggles button {
+  min-height: var(--gh-target);
+  border: 2px solid var(--gh-ink);
+  background: transparent;
+  color: var(--gh-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0 8px;
+}
+.segmented button + button {
+  margin-left: -2px;
+}
+.segmented button[aria-pressed='true'],
+.day-toggles button[aria-pressed='true'] {
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+/* Seven across while the row is at least 21em wide, otherwise exactly 4 + 3 (components.md, Day
+   toggles). The query follows text size because it is in em. Joined borders overlap by one border
+   width on both axes. */
+.day-toggles-wrap {
+  container-type: inline-size;
+}
+.day-toggles {
+  --bw: 2px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0 var(--bw) var(--bw) 0;
+}
+@container (min-width: 21em) {
+  .day-toggles {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.day-toggles.invalid {
+  --bw: 3px;
+}
+.day-toggles button {
+  padding: 0;
+  min-width: 0;
+  border-width: var(--bw);
+  margin: 0 calc(-1 * var(--bw)) calc(-1 * var(--bw)) 0;
+  font-size: var(--gh-text-meta);
+}
+.segmented button + button {
+  margin-left: -2px;
+}
+.segmented button[aria-pressed='true'],
+.day-toggles button[aria-pressed='true'] {
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 2px solid var(--gh-ink);
+  padding-left: 12px;
+}
+.stepper > span {
+  font-size: var(--gh-text-body);
+  font-weight: 600;
+}
+.stepper > div {
+  display: flex;
+}
+.stepper button {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  border: 0;
+  border-left: 2px solid var(--gh-ink);
+  background: transparent;
+  color: var(--gh-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 1024px) {
+  .strip-wrap {
+    order: 0;
+    max-width: 520px;
+  }
+  .status {
+    align-self: center;
+    padding-bottom: 0;
+    font-size: var(--gh-text-body);
+  }
+}
+
+/* Today's end-of-list actions and the days with nothing to list */
+.habit-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.empty-day {
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: var(--gh-rule-list);
+}
+.empty-day .a {
+  font-size: var(--gh-text-row);
+  font-weight: 600;
+}
+.empty-day .b {
+  font-size: 0.875rem;
+  color: var(--gh-muted);
+  line-height: 1.4;
+}
+
+/* All habits */
+.habit-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 0;
+  text-decoration: none;
+  color: var(--gh-ink);
+  border-bottom: var(--gh-rule-list);
+}
+.habit-link:last-child {
+  border-bottom: 0;
+}
+.habit-link-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.habit-link-name {
+  font-size: var(--gh-text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.habit-link-sub {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+  overflow-wrap: anywhere;
+}
+.title-action {
+  align-self: flex-end;
+  margin-left: auto;
+}
+.add-btn {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Tick toast: ink, 12 px from the sides, 16 px above the nav; on a laptop fixed to the viewport */
+.toast-region {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 16px);
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 8px 6px 8px 14px;
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+  animation: toast-in var(--gh-toast-in) var(--gh-ease);
+}
+.toast-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.toast-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.toast-line {
+  font-size: var(--gh-text-meta);
+}
+.toast.error {
+  align-items: flex-start;
+  padding: 10px 4px 10px 14px;
+}
+.toast-icon {
+  display: flex;
+  margin-top: 1px;
+}
+.toast.error .toast-line {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.toast-action {
+  flex-shrink: 0;
+  min-height: var(--gh-target);
+  margin-top: -8px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--gh-inv);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.toast-close {
+  flex-shrink: 0;
+  width: var(--gh-target);
+  height: var(--gh-target);
+  margin-top: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--gh-inv);
+}
+.toast-undo {
+  min-height: var(--gh-target);
+  min-width: 56px;
+  border: 0;
+  background: transparent;
+  color: var(--gh-inv);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.title-row.laptop-only {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .title-row.laptop-only {
+    display: flex;
+  }
+  .banner.past {
+    order: 0;
+  }
+  .title-row .display.compact {
+    font-size: 3.5rem;
+  }
+  .btn-inline {
+    width: fit-content;
+    align-self: flex-start;
+  }
+  .editor-actions {
+    margin-top: 0;
+  }
+  .dock {
+    position: fixed;
+    left: 240px;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+  }
+  .toast-region {
+    left: 40px;
+    right: auto;
+    bottom: 16px;
+    width: min(480px, calc(100% - 80px));
+  }
+}
+
+.empty-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.center-action {
+  display: flex;
+  justify-content: center;
+}
+.habits-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+}
+
+/* A failed save or archive: a banner above the control that retries */
+.fail-banner {
+  margin-bottom: 0;
+}
+
+/* The on-device data can't open */
+.data-error {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: 0 var(--gh-gutter) var(--gh-s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+}
+.data-error .topbar-left .label {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.data-error-body .body {
+  font-size: 0.875rem;
+}
+.data-error-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+  padding-top: var(--gh-s4);
+}
+
+@media (min-width: 1024px) {
+  .cols.single .col-main {
+    flex: 1 1 auto;
+  }
+  .habits-body {
+    max-width: 720px;
+    gap: 24px;
+  }
+  .center-action {
+    max-width: 560px;
+  }
+  /* Laptop: the link sits in the buttons' row, left-aligned after them, wrapping with them. */
+  .empty-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+  .empty-actions .center-action {
+    max-width: none;
+  }
 }

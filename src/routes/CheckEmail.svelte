@@ -152,7 +152,7 @@
             <AlertBanner
               icon="mail"
               text="That code has expired. Codes last 15 minutes."
-              action="Send new"
+              action={sender.waiting ? undefined : 'Send new'}
               onaction={again}
             />
           {:else if banner === 'offline'}
@@ -178,7 +178,7 @@
             <AlertBanner
               icon="mail"
               text="That sign-in link has expired. Links last 15 minutes."
-              action="Send new"
+              action={sender.waiting ? undefined : 'Send new'}
               onaction={again}
             />
           {/if}
@@ -221,7 +221,7 @@
             <AlertBanner
               icon="mail"
               text="That code has expired. Codes last 15 minutes."
-              action="Send new"
+              action={sender.waiting ? undefined : 'Send new'}
               onaction={again}
             />
           {:else if banner === 'offline'}
@@ -247,7 +247,7 @@
             <AlertBanner
               icon="mail"
               text="That sign-in link has expired. Links last 15 minutes."
-              action="Send new"
+              action={sender.waiting ? undefined : 'Send new'}
               onaction={again}
             />
           {/if}

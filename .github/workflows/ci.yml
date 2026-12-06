@@ -67,11 +67,6 @@ jobs:
           git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 24
-          cache: pnpm
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 3.5.0
@@ -82,10 +77,15 @@ jobs:
             supabase start -x studio,imgproxy,vector,edge-runtime,logflare,realtime,storage-api,postgres-meta || rc=$?
             echo "$rc" > "$RUNNER_TEMP/supabase.exit"
           ) > "$RUNNER_TEMP/supabase.log" 2>&1 &
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Wait for Supabase
         run: |
-          for i in $(seq 90); do
+          for i in $(seq 36); do
             [ -f "$RUNNER_TEMP/supabase.exit" ] && break
             sleep 5
           done

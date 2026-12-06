@@ -37,7 +37,7 @@ const signInStates = {
 // ---------- #1 help ----------
 const HELP_TODAY = [
   ['How do I mark a habit done?', 'Tap its box. A tick and the word “Done” appear. Tap again to undo.'],
-  ['I missed a day.', 'Nothing resets. Tap the day in the week strip at the top to log it, up to 7 days back.'],
+  ['I missed a day.', 'Nothing resets. Tap the day in the week strip at the top to log it: any of the last 7 days.'],
   ['What’s the line under a habit?', 'The goal it counts towards and how far along that goal is. Each tick moves it.'],
   ['What does “3 of 4 this week” mean?', 'Ticks so far this week against the habit’s weekly target. Weeks run Monday to Sunday.'],
 ];
@@ -185,7 +185,7 @@ const notBuilt = {
 // ---------- #17 link-only check email ----------
 const linkNote = `<div style="display: flex; gap: 10px; align-items: flex-start;">${icon('alert', 18, 2, 'margin-top: 1px;')}${p('The link only works in this browser, where you asked for it. Opened anywhere else, it’s used up and you’ll need a new one.', 'font-size: 14px;')}</div>`;
 const linksRow = ({ again = L.btnText('Send it again'), diff = 'P1-SignIn.dc.html' } = {}) => `<div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;">${again}${L.btnText('Use a different email', { href: diff })}</div>`;
-const waitText = (t) => `<button aria-disabled="true" class="num" style="min-height: 44px; border: 0; background: transparent; padding: 0; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; color: ${c('muted')};">${t}</button>`;
+const waitText = L.textWait;
 const sentLine = `<p role="status" style="margin: 0; display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600;">${icon('mail', 18, 2)}New link sent. Only the newest link works.</p>`;
 const ceIntro = p('We sent a sign-in link to <b>you@example.com</b>. Open the email on this device and tap the link.', 'font-size: 14px;');
 const checkEmailStates = {
@@ -193,12 +193,12 @@ const checkEmailStates = {
   body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
   ${wideHead('Check your email', 'Request #17. M1 is link-only: the built-in email can’t carry a code. A banner sits above the links row, the control that fixes it, as on Sign in it sits above the button.')}
   ${grid3([
-    slice('01', 'Sent again', `${ceIntro}${sentLine}${linksRow({ again: waitText('Send again in 0:45') })}`, 'After any send, “Send it again” waits out the server’s limit (one email a minute) with a countdown, then returns. The status line is announced once.'),
+    slice('01', 'Sent again', `${ceIntro}${sentLine}${linksRow({ again: waitText('Send again in 0:45') })}`, 'After every send, the first one included, “Send it again” waits out the server’s limit (one link per address a minute): muted, no underline, not focusable as a link. At 0:00 it becomes the underlined “Send it again”. The status line is announced once.'),
     slice('02', 'Link expired', `${ceIntro}${alertBanner('mail', 'That sign-in link has expired. Links last 15 minutes.', 'Send new')}${linksRow()}`, 'When an expired link is opened in this browser, the app opens here with this banner.'),
     slice('03', 'Link already used', `${ceIntro}${alertBanner('mail', 'That link has already been used. Send a new one to sign in.', 'Send new')}${linksRow()}`, 'Each link works once. “Send new” sends to the same address, then shows Sent again.'),
     slice('04', 'Offline', `${ceIntro}${alertBanner('cloudOff', 'You’re offline. Sending a new link needs a connection: connect, then try again.', '')}${linksRow()}`, 'Shown when Send it again is tapped offline. The link stays tappable.'),
     slice('05', 'Couldn’t send', `${ceIntro}${alertBanner('alert', 'We couldn’t send the link. Try again in a moment.', 'Try again')}${linksRow()}`, 'Any other server or network error.'),
-    slice('', 'Rules', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>Reloading or relaunching reopens this screen with the stored address while the link is under 15 minutes old; after that the app opens on Sign in with the address filled in.</span><span>Sending again replaces the previous link.</span><span>No code field and no “code” wording anywhere until the email can carry one (P1-CodeStates).</span></div>`, ''),
+    slice('', 'Rules', `<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45;"><span>Reloading or relaunching reopens this screen with the stored address while the link is under 15 minutes old; after that the app opens on Sign in with the address filled in.</span><span>Sending again replaces the previous link.</span><span>While “Send again in m:ss” counts down, an expired or used banner keeps its words but drops “Send new”; the action returns at 0:00.</span><span>No code field and no “code” wording anywhere until the email can carry one (P1-CodeStates).</span></div>`, ''),
   ])}
 </div>`,
 };
@@ -224,7 +224,7 @@ const lapCheckEmail = {
   file: 'L1-CheckEmail.dc.html', title: 'Check your email · laptop', w: 1280, h: 800, row: 7, expand: true,
   body: lapSignedOut(
     `<a href="L1-SignIn.dc.html" style="min-height: 44px; width: fit-content; margin-left: -6px; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: inherit; text-decoration: none;">${icon('chevL', 20, 2)}Sign in</a>${icon('mail', 48, 2)}${h1('Check your email', 64, 'letter-spacing: -0.045em;')}${p('We sent a sign-in link to <b>you@example.com</b>. Open the email on this device and tap the link.', 'font-size: 17px; max-width: 560px;')}`,
-    `${linkNote}${linksRow({ diff: 'L1-SignIn.dc.html' })}`,
+    `${linkNote}${linksRow({ again: waitText('Send again in 0:52'), diff: 'L1-SignIn.dc.html' })}`,
     `${small('The link lasts 15 minutes and works once.')}`),
 };
 

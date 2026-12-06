@@ -19,3 +19,28 @@ export function weekRange(d: Date): string {
   const f = (x: Date) => x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   return `${f(monday)} – ${f(sunday)}`;
 }
+
+/** A stored `YYYY-MM-DD` as a Date at local noon, safe from daylight-saving shifts. */
+export function fromLocalDate(date: string): Date {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d, 12);
+}
+
+/** "Thursday" */
+export function weekdayName(date: string): string {
+  return fromLocalDate(date).toLocaleDateString('en-GB', { weekday: 'long' });
+}
+
+/** "Thursday 3 Dec": the past-day banner and footnote. */
+export function dayWithMonth(date: string): string {
+  return fromLocalDate(date)
+    .toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })
+    .replace(',', '');
+}
+
+/** "Thu 3 December": the week strip's accessible name. */
+export function stripName(date: string): string {
+  return fromLocalDate(date)
+    .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })
+    .replace(',', '');
+}

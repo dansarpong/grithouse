@@ -2,17 +2,17 @@
 
 Mobile-first, local-first habit and goal tracker. Svelte 5 + Vite SPA/PWA, IndexedDB (Dexie) on the device, Supabase (Postgres, RLS, email-link auth), served from Cloudflare at https://grithouse.dansarpong.com. The spec is `docs/plan.pdf`; project rules are in `CLAUDE.md`.
 
-Status: **M1 (skeleton)**: app shell, email sign-in, offline-capable PWA, full data model and schema, CI and deploy. Habits and Today start in M2.
+Status: **M2 (habits and Today)**: on top of the M1 skeleton (app shell, email sign-in, offline-capable PWA, full data model and schema, CI and deploy), you can create, edit, archive and unarchive habits (name, icon, colour, daily / N times a week / set days, optional "When will you do it?" cue), list them on All habits, and tick them off on Today, today or the 6 days before it from the week strip, with a toast that says what moved and Undo. Everything is saved on the device first; sync starts in M3, and goals in M4, so neither is shown yet. Delete waits for Recently deleted (M3). A tick (or an archive Undo) that can't be saved shows a toast that stays until closed, with the box back as it was. Failed saves and archives show a banner above the retry control, and a database that can't open shows a full-screen "Try again" state.
 
 ## Layout
 
-| Path                                         | What                                                                                                                              |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `src/core/`                                  | Framework-free: UUIDv7, HLC, record envelope, types for every entity. No Svelte, Dexie or Supabase imports.                       |
-| `src/db/`                                    | Dexie schema (every entity, plus `outbox` and `meta`) and local write helpers.                                                    |
-| `src/lib/`, `src/components/`, `src/routes/` | Auth, router, sync status, UI. UI follows `.claude/skills/grithouse-design/`.                                                     |
-| `supabase/`                                  | Config, the init migration, the sign-in email template, pgTAP tests (RLS, merge trigger, grants, checks, purge, activity events). |
-| `e2e/`                                       | Playwright tests, including axe scans and offline.                                                                                |
+| Path                                         | What                                                                                                                                                                                                                                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core/`                                  | Framework-free: UUIDv7, HLC, record envelope, types for every entity, and the pure habit logic (schedule in force, due on a date, a day's state from the check-in log, weekly progress, the logging window of today and the 6 days before). No Svelte, Dexie or Supabase imports. |
+| `src/db/`                                    | Dexie schema (every entity, plus `outbox` and `meta`), local write helpers, and habit writes (create, edit with schedule versions, archive, tombstone delete, check-in).                                                                                                          |
+| `src/lib/`, `src/components/`, `src/routes/` | Auth, router, sync status, UI. UI follows `.claude/skills/grithouse-design/`.                                                                                                                                                                                                     |
+| `supabase/`                                  | Config, the init migration, the sign-in email template, pgTAP tests (RLS, merge trigger, grants, checks, purge, activity events).                                                                                                                                                 |
+| `e2e/`                                       | Playwright tests, including axe scans and offline.                                                                                                                                                                                                                                |
 
 ## Run
 
@@ -35,7 +35,7 @@ Sign-in sends one email with a magic link (PKCE flow, works only in the browser 
 pnpm lint            # ESLint + Prettier check
 pnpm typecheck       # svelte-check + tsc for config and e2e
 pnpm test            # Vitest: core and local schema
-pnpm test:e2e        # Playwright (builds and serves the app twice, under the production CSP: code UI off on :4173, on with VITE_EMAIL_CODE=1 on :4174)
+pnpm test:e2e        # Playwright (builds and serves the app twice, under the production CSP: code UI off on :4173, on with VITE_EMAIL_CODE=1 on :4174). The `phone` project runs every spec; the `laptop` project runs only specs tagged `@laptop` in their title (layout, nav, axe per screen)
 pnpm test:e2e:auth   # the same plus real link and code sign-in; needs `supabase start`, reads the local keys itself
 pnpm db:test         # pgTAP tests against the local stack
 pnpm build && pnpm budget   # bundle budget (gzip): JS <= 150 KB, first load <= 350 KB; counts lazy chunks and sw.js
@@ -46,11 +46,11 @@ First time: `pnpm exec playwright install chromium`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pull requests (not for `.claude/`, `design/` or `docs/` changes): a `check` job (lint, typecheck, unit tests, build, budget), then an `integration` job against a local Supabase (started in the background while dependencies install): pgTAP tests, e2e with axe (`pnpm test:e2e:auth`), then Lighthouse CI for a warm visit (2 runs) and a cold first visit (1 run, nothing has registered the service worker; pessimistic assertions): Performance 90+, Accessibility 100, Best Practices 95+. It uses the runner's Chrome. Playwright runs 2 workers in CI. Reports upload only on failure. Every action is pinned to a commit SHA.
+`.github/workflows/ci.yml` runs on pull requests (not for `.claude/`, `design/` or `docs/` changes): a `check` job (lint, typecheck, unit tests, build, budget), then an `integration` job against a local Supabase (installed and started in the background straight after checkout, waited for up to 3 minutes): pgTAP tests, e2e with axe (`pnpm test:e2e:auth`), then Lighthouse CI for a warm visit (2 runs) and a cold first visit (1 run, nothing has registered the service worker; pessimistic assertions): Performance 90+, Accessibility 100, Best Practices 95+. It uses the runner's Chrome. Playwright runs 2 workers in CI. Reports upload only on failure. Every action is pinned to a commit SHA.
 
 ## Deploy
 
-A push to `main` (same path filter) runs `.github/workflows/deploy.yml`, in order: `build` (lint, typecheck, test, build with the `VITE_*` secrets, budget, uploads `dist`), `database` (`supabase link`, a `db push --dry-run --remote` that logs what is pending, then `db push --remote --yes`), `deploy` (downloads `dist`, `wrangler deploy` to the Cloudflare Worker `grithouse`, custom domain `grithouse.dansarpong.com`, workers.dev and preview URLs off), then a smoke test that retries for 2 minutes and fails unless the live site answers 200 and its index page references the hashed script from this build. The `build` job also fails if `dist/_headers` doesn't list the origin of `VITE_SUPABASE_URL`. `public/_headers` sets the CSP, HSTS and Referrer-Policy; Workers static assets apply it.
+A push to `main` (same path filter) runs `.github/workflows/deploy.yml`, in order: `build` (lint, typecheck, test, build with the `VITE_*` secrets, budget, uploads `dist`), `database` (`supabase link`, a `db push --dry-run --remote` that logs what is pending, then `db push --remote --yes`), `deploy` (downloads `dist`, `wrangler deploy` to the Cloudflare Worker `grithouse`, custom domain `grithouse.dansarpong.com`, workers.dev and preview URLs off), then a smoke test (12 attempts, 10 s apart, `--connect-timeout 5`) that fails unless this build's hashed entry chunk (read from `dist/index.html`) answers 200 with a JavaScript content type, `/sw.js` answers 200 with a JavaScript content type and the same bytes as `dist/sw.js` (so a push that keeps the entry hash still proves the new build is live), and `/` is reachable: 200, or 403 with `cf-mitigated: challenge` (Cloudflare's bot protection challenges GitHub runner IPs on HTML). The `build` job also fails if `dist/_headers` doesn't list the origin of `VITE_SUPABASE_URL`. `public/_headers` sets the CSP, HSTS and Referrer-Policy; Workers static assets apply it.
 
 Repo secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`. The Supabase ones are set only on the steps that use them.
 

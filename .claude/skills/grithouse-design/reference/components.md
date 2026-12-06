@@ -29,7 +29,7 @@ It is a `<button>` (44px tall target, padding around the text) that opens the **
 - 7 equal columns, 2px gap, Monday-first (follows the week-start setting), each a `<button>` ≥ 56px tall.
 - Cell: 10px weekday label, 15px bold date, a 22×3 mini bar (track + fill = share of that day's habits done).
 - Selected day: ink fill, inverse text, signal mini-bar fill, `aria-current="date"` on today.
-- Only today and the 6 days before are shown, so every visible day is loggable. Selecting a past day switches Today into past-day mode (see `P1-PastDay`).
+- Only today and the 6 days before are shown, so every visible day is loggable. That is the whole window: "the last 7 days", today included. A day can be logged until 6 days after it (Thu 3 Dec until Wed 9 Dec), and the past-day footnote names that last day. Selecting a past day switches Today into past-day mode (see `P1-PastDay`).
 - aria-label: "Thu 3 December, 1 of 4 done".
 
 ## Habit row
@@ -59,7 +59,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 "Not counting towards anything" in a 1px dashed muted box (12px), then a ≥32px-tall **Link to goal** link with a link icon. Opens `P1-LinkGoal`.
 
 ## Tick toast
-- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
+- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav): fixed to the viewport, 16px from its bottom, left edge aligned with the list column, at most 480px wide. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
 - Content: title (14/700) + effect line (13, tabular) + XP chip (1px inverse border; hidden when the game is off) + **Undo** (underlined, 44px target).
 - Effect line by case:
   | Case | Title | Effect line |
@@ -68,8 +68,14 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
   | Consistency, target now hit | Weekly target hit | Code for an hour → Ship GritHouse · 6/12 wks |
   | Consistency, not hit yet | Read 20 pages done | 4 of 5 this week → Read 5 nights a week |
   | Unlinked | Stretch, 10 min done | Not counting towards a goal yet |
+  | Before goals exist (M2–M3) | Stretch, 10 min done | 5 of 7 this week |
+  | Before goals, target now hit | Weekly target hit | Workout · 3 of 3 this week |
+
+  Before goals ship there's no goal line, no unlinked chip and no "Unlinked" line: the toast still says what moved, which is the week's count. Other toasts use the same frame without the XP chip: archive ("<Habit> archived" / "Find it in All habits" + Undo), unarchive ("<Habit> is back on Today" / its week count), delete ("<Habit> deleted" / "Restore it from Recently deleted within 30 days" + Undo).
 - XP chip: +15 (linked) or +10 (unlinked), plus 50 when the weekly target is hit in that tick (e.g. "+65 XP").
 - Unticking shows no toast.
+- **Not saved** (`P1-TickFailed`): when a tick or untick fails to save, the box returns to its previous state and the error toast replaces any toast. Same frame and position; an 18px alert icon, title (14/700) and a 13px line, a 44px close button; no Undo, no XP chip. `role="alert"`. It stays until closed, the box is tapped again, or another tick succeeds (whose normal toast replaces it). Never says "done" for a failed tick. Copy in `copy.md`.
+- **Any toast action that fails** (Undo on archive, and later on delete) uses the same not-saved toast. The title says the state that stuck ("<Habit> is still archived"); the line says why; and because the control that made the change is gone, it carries one action link to where the retry lives ("All habits"), 44px, underlined, before the close button (`P1-HabitEdgeStates`, slice 06).
 
 ## Level line (game on)
 Under the Today title. Row: "Level 6" (12/600) left, "1,240 / 1,500 XP" (12 muted) right; a 3px signal bar under it. Whole element links to game settings. Hidden when the game is off.
@@ -92,6 +98,7 @@ SVG ring, 60px on Today (112px on the area page), 6px stroke (10px large), track
 | Primary | 52px, full width, ink fill, inverse 15/700 text, optional trailing 18px icon (space-between) | One per screen: the main action |
 | Secondary | 48px, 2px ink border, transparent, 15/600, optional leading icon | Other actions |
 | Text | 44px target, 14/600 ink, underlined | Tertiary ("Not now", "Send it again") |
+| Text, waiting | 44px target, 14/600 **muted**, no underline, tabular countdown; a `<button aria-disabled="true">`, not a link | A text action the server makes the user wait for ("Send again in 0:52"). At 0:00 it turns back into the Text style. Announce only the start and the end |
 | Icon | 44×44, no border unless it is an ink square (capture, add) | Back, close, help, add |
 Destructive actions use the Primary style with explicit words ("Delete my account") and a typed confirmation. Never red.
 
@@ -109,6 +116,9 @@ Label (13/600) above; input 48px, 2px ink border, surface fill, 16px text (preve
 
 ## Code field
 **Not in M1** (link-only, request #17): build it only when the sign-in email can carry a code. The 6-digit sign-in code (`P1-CodeStates`). One input, never six boxes. Label "6-digit code"; 56px tall, 2px ink border (3px in error), surface fill, 28px/700 tabular digits with 0.3em letter spacing. `type="text" inputmode="numeric" autocomplete="one-time-code"`. Accept paste and autofill; strip spaces and dashes as they arrive and keep 6 digits. Hint: "From the same email. Use it if the link opened somewhere else." Errors as for Field. Submit on the Sign in button or Enter, never automatically when the sixth digit lands.
+
+## Day toggles
+Set days in the habit editor. 7 equal buttons in one row sharing 2px ink borders, 44px tall, 13/600 "Mon"…"Sun" with accessible names "Monday"…"Sunday". Selected = ink fill + `aria-pressed="true"`. Starts Monday to Friday for a new habit; order follows Week starts on once that ships. Reflow: seven across while the row is at least 21em wide; below that (large text, narrow phones), 4 columns, so Mon–Thu then Fri–Sun, with borders still joined. Use an em-based container query so it follows text size. Never 3 + 3 + 1, never a horizontal scroll, never abbreviated further. With none picked, Save shows "Pick at least one day, or choose Daily." under the group and the borders go to 3px.
 
 ## Switch
 52×32, 2px ink border, square 24px knob. On = ink fill, knob right in inverse. `role="switch"` + `aria-checked`. Sits at the right of a row with a 15/600 label and a 13 muted description.
@@ -128,7 +138,7 @@ Equal columns sharing 2px ink borders, 44px (40 compact). Selected = ink fill. U
 ## Banner
 ≥52px row, 2px ink border, 18px icon + 14px text + optional bold action link (44px target). Signal-filled variant only for the Sunday review ("It's Sunday. Your week is ready to review." → Review). Used for past-day mode, iPhone reminder note, sync notices, errors.
 
-Error banners have `role="alert"`, sit directly above the control that fixes the problem (the button on Sign in, the "Send it again" row on Check your email), never above a field, and replace each other (never stack). They clear when the user edits the form or taps the button again. Each says what happened and what to do, with at most one action link ("Try again", "Send new").
+Error banners have `role="alert"`, sit directly above the control that fixes the problem (the button on Sign in, the "Send it again" row on Check your email), never above a field, and replace each other (never stack). They clear when the user edits the form or taps the button again. While the control's action is waiting (a countdown such as "Send again in 0:45"), the banner keeps its words but drops its action link; the action returns at 0:00. Each says what happened and what to do, with at most one action link ("Try again", "Send new").
 
 ## Pending note
 The stand-in for a main action whose feature hasn't shipped: a 1px **dashed** muted box, 12px/14px padding, 18px calendar icon + 14px text, icon and text both muted (5.8:1 on paper light, 7:1 dark), "<Thing> arrives in a later update." Not focusable and not a button. Drawn on `P1-NotBuiltYet`.

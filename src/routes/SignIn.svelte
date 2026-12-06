@@ -24,6 +24,7 @@
       return;
     }
     if (await sender.send(email.trim())) onsent(email.trim());
+    else if (sender.invalid) input?.focus();
   }
 
   function submit(e: SubmitEvent) {
@@ -42,6 +43,7 @@
     if (auth.linkError) auth.linkError = null;
   }
 
+  const showInvalid = $derived(invalid || sender.invalid);
   const banner = $derived(auth.linkError && !sender.banner ? 'expired' : sender.banner);
 </script>
 
@@ -51,7 +53,7 @@
     <HelpButton />
   </div>
   <div class="auth-intro">
-    <h1 class="title1" style="font-size: 44px;">Habits that move your goals.</h1>
+    <h1 class="title1" style="font-size: 44px;" tabindex="-1">Habits that move your goals.</h1>
     <p class="body">Sign in with your email. No password to remember.</p>
   </div>
   <form class="auth-form" novalidate onsubmit={submit}>
@@ -63,13 +65,13 @@
         name="email"
         autocomplete="email"
         placeholder="you@example.com"
-        aria-invalid={invalid ? 'true' : undefined}
-        aria-describedby={invalid ? 'si-email-err' : 'si-email-hint'}
+        aria-invalid={showInvalid ? 'true' : undefined}
+        aria-describedby={showInvalid ? 'si-email-err' : 'si-email-hint'}
         bind:value={email}
         bind:this={input}
         oninput={edited}
       />
-      {#if invalid}
+      {#if showInvalid}
         <FieldError id="si-email-err" text="Enter a full email address, like name@example.com." />
       {:else}
         <span class="hint" id="si-email-hint">

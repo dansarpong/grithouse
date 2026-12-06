@@ -2,13 +2,12 @@
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
   import { auth } from '../lib/auth.svelte';
-  import { longDate } from '../lib/dates';
 
   const version = __APP_VERSION__.replace(/\.0$/, '');
 </script>
 
 <!-- Rows are added as their features ship (P1-NotBuiltYet): M3 Sync and Recently deleted, M5 Game, M6 Export and Week starts on. -->
-<AppShell title="Settings" dateLabel={longDate(new Date())}>
+<AppShell title="Settings">
   <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
     <div>
       <div class="section-head"><span class="label">Account</span></div>

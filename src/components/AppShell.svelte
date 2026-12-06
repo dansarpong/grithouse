@@ -39,14 +39,18 @@
             <div class="head-left">
               {#if label}<span class="label muted">{label}</span>{/if}
               {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
-              <h1 class="display">{title}</h1>
+              <h1 class="display" tabindex="-1">{title}</h1>
             </div>
             {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
             <div class="head-right laptop-only"><HelpButton /></div>
           </div>
           {@render children?.()}
         </div>
-        {#if aside}<aside class="col-aside">{@render aside()}</aside>{/if}
+        {#if aside}
+          <aside class="col-aside">{@render aside()}</aside>
+        {:else}
+          <div class="col-aside" aria-hidden="true"></div>
+        {/if}
       </div>
     </main>
     <nav class="bottom-nav" aria-label="Main"><Nav variant="bottom" /></nav>

@@ -1,10 +1,9 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
   import PendingNote from '../components/PendingNote.svelte';
-  import { longDate } from '../lib/dates';
 </script>
 
-<AppShell title="Goals" dateLabel={longDate(new Date())}>
+<AppShell title="Goals">
   <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
     <div class="empty">
       <span class="label muted">No goals yet</span>

@@ -8,7 +8,12 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
+  use: {
+    baseURL: `http://localhost:${port}`,
+    trace: 'retain-on-failure',
+    // CI uses the runner's Chrome instead of downloading a browser.
+    channel: process.env.CI ? 'chrome' : undefined,
+  },
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] } },
     {

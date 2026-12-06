@@ -9,6 +9,24 @@ async function expectNoAxeViolations(page: Page) {
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 }
 
+async function expectNoHorizontalOverflow(page: Page, label = '') {
+  const wide = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const out: string[] = [];
+    // One pixel is sub-pixel rounding of a fractional layout width, not overflow.
+    if (document.documentElement.scrollWidth <= width + 1) return out;
+    for (const el of document.querySelectorAll('body *')) {
+      const box = el.getBoundingClientRect();
+      const spills =
+        el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible';
+      if (box.width && (box.right > width + 0.5 || spills))
+        out.push(`${el.tagName}.${el.className}`);
+    }
+    return out.length ? out.slice(-4) : ['(sub-pixel)'];
+  });
+  expect(wide, label).toEqual([]);
+}
+
 test.describe('signed out', () => {
   test('shows the sign-in screen as designed, no password and no name', async ({ page }) => {
     await page.goto('/');
@@ -53,6 +71,79 @@ test.describe('signed out', () => {
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Send new' }).click();
     await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+  });
+
+  test('Check your email stays up after typing, Send it again and Send new', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('gh.pending-email', 'me@example.test'));
+    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
+    const heading = page.getByRole('heading', { level: 1, name: 'Check your email' });
+    await page.goto('/#error=access_denied&error_code=otp_expired&error_description=expired');
+    await expect(heading).toBeVisible();
+    await page.getByLabel('Or paste the link here').fill('https://');
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Send it again' }).click();
+    await expect(heading).toBeVisible();
+    await page.goto('/?error=access_denied&error_code=otp_expired');
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('That sign-in link has expired.');
+    await page.getByRole('button', { name: 'Send new' }).click();
+    await expect(heading).toBeVisible();
+    await expect(page.getByLabel('Email')).toHaveCount(0);
+  });
+
+  test('a server that says the email is invalid shows the designed field error', async ({
+    page,
+  }) => {
+    await page.route('**/auth/v1/otp**', (route) =>
+      route.fulfill({
+        status: 400,
+        json: {
+          code: 400,
+          error_code: 'validation_failed',
+          msg: 'Unable to validate email address: invalid format',
+        },
+      }),
+    );
+    await page.goto('/');
+    await page.getByLabel('Email').fill('odd@example.test');
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await expect(
+      page.getByText('Enter a full email address, like name@example.com.'),
+    ).toBeVisible();
+    await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Email')).toBeFocused();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.getByLabel('Email').fill('odd@example.tes');
+    await expect(page.getByText('Enter a full email address')).toHaveCount(0);
+  });
+
+  test('sign-in screens do not overflow at 320 px or at 200% text', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.route('**/auth/v1/otp**', (route) => route.fulfill({ status: 200, json: {} }));
+    const long = `${'a-very-long-address-'.repeat(4)}@example-domain-with-a-long-name.test`;
+    for (const scale of ['100%', '200%']) {
+      await page.goto('/');
+      await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
+      await expectNoHorizontalOverflow(page);
+      await page.getByLabel('Email').fill(long);
+      await page.getByRole('button', { name: /sign-in link|Sending/ }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await page.getByRole('button', { name: 'Send it again' }).click();
+      await expectNoHorizontalOverflow(page);
+      await page.evaluate(() => localStorage.clear());
+    }
+  });
+
+  test('the page is served with a CSP, HSTS and no referrer', async ({ page }) => {
+    const res = await page.goto('/');
+    const h = res!.headers();
+    expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(h['content-security-policy']).toContain("object-src 'none'");
+    expect(h['strict-transport-security']).toContain('max-age=');
+    expect(h['referrer-policy']).toBe('no-referrer');
   });
 
   test('checks the email on submit and shows the field error', async ({ page }) => {
@@ -241,6 +332,54 @@ test.describe('signed in', () => {
       const box = await nav.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(60);
     }
+  });
+
+  test('moves focus to the new h1 when the screen changes', async ({ page }) => {
+    await page.goto('/');
+    const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
+    for (const name of ['Goals', 'Results', 'Settings']) {
+      await nav.getByRole('link', { name }).click();
+      await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
+    }
+  });
+
+  test('signed-in screens do not overflow at 320 px or at 200% text', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone layout only');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'gh.identity',
+        JSON.stringify({
+          id: '0190aaaa-0000-7000-8000-0000000000aa',
+          email: `${'long-address-'.repeat(6)}@example.test`,
+        }),
+      ),
+    );
+    for (const scale of ['100%', '200%']) {
+      for (const path of ['/', '/goals', '/results', '/settings']) {
+        await page.goto(path);
+        await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expectNoHorizontalOverflow(page, `${scale} ${path}`);
+      }
+    }
+  });
+
+  test('the laptop Help button stays in the same place on every screen', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    const spots: string[] = [];
+    for (const path of ['/', '/goals', '/results', '/settings']) {
+      await page.goto(path);
+      const box = await page.getByLabel('Help').filter({ visible: true }).boundingBox();
+      spots.push(`${Math.round(box!.x)},${Math.round(box!.y)}`);
+    }
+    expect(new Set(spots).size).toBe(1);
   });
 
   test('uses the phone layout on a phone and the sidebar on a laptop', async ({

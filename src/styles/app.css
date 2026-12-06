@@ -23,6 +23,37 @@ h1,
 h2,
 p {
   margin: 0;
+  overflow-wrap: break-word;
+}
+/* A long word never forces sideways scrolling, even at 200% text on a 320 px screen. */
+h1,
+h2 {
+  overflow-wrap: anywhere;
+}
+h1:focus {
+  outline: none;
+}
+#app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.field input::placeholder {
+  color: var(--gh-muted);
+  opacity: 1;
+}
+b,
+.row-title,
+.banner span,
+.pending-note span,
+.tip,
+.privacy span,
+.field-error,
+.hint {
+  overflow-wrap: anywhere;
+}
+.row-main {
+  min-width: 0;
 }
 
 .label {
@@ -83,6 +114,7 @@ p {
   border-bottom: var(--gh-rule-strong);
 }
 .topbar-right {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--gh-s2);
@@ -151,7 +183,7 @@ p {
   align-items: baseline;
 }
 .display {
-  font-size: var(--gh-text-display);
+  font-size: clamp(2rem, 15vw, var(--gh-text-display));
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.02;
@@ -285,6 +317,9 @@ p {
   background: var(--gh-paper);
 }
 .bottom-nav a {
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -521,6 +556,14 @@ p {
   .title-row .display {
     font-size: 56px;
   }
+  /* Room for the label line even when a screen has none, so Help sits in one place on every screen. */
+  .head-left {
+    min-height: calc(14px + 4px + 56px * 1.02);
+    justify-content: flex-end;
+  }
+  .title-row .label {
+    line-height: 14px;
+  }
   .head-right {
     align-items: center;
     gap: 16px;
@@ -708,6 +751,8 @@ p {
 }
 
 button.pill {
+  min-width: 0;
+  text-align: left;
   min-height: var(--gh-target);
   padding: 0 4px;
   border: 0;
@@ -757,7 +802,7 @@ button.pill {
 }
 .skeleton-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px 62px;
+  grid-template-columns: minmax(0, 1fr) minmax(58px, auto) minmax(62px, auto);
   gap: 8px;
   padding: 14px 0;
   border-bottom: 1px dashed var(--gh-muted);

@@ -66,7 +66,7 @@
   </div>
   <div class="auth-intro tight">
     <Icon name="mail" size={40} />
-    <h1 class="title1">Check your email</h1>
+    <h1 class="title1" tabindex="-1">Check your email</h1>
     <p class="body">
       We sent a sign-in link to <b>{email}</b>. Open it on this device and you’re in.
     </p>

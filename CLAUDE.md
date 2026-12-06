@@ -27,3 +27,22 @@ Mobile-first, local-first habit + goal tracker. The spec is `docs/plan.pdf` (mil
 - One branch and PR per milestone (or a smaller slice): `m<n>-<slug>`. Conventional Commits, subject line only, no tool attribution.
 - A PR merges (squash) only when CI is green and review findings are fixed. `main` deploys to production.
 - Update this file and the README in the same PR when commands, structure or status change.
+- Only one open PR at a time (GitHub Actions minutes); run the full local gate before every push.
+- Never commit `docs/design-requests.md`: requests live in the working copy for the designer.
+
+## Commands
+
+- `pnpm dev` · `pnpm build` · `pnpm preview` (port 4173)
+- `pnpm lint` (ESLint + Prettier) · `pnpm format` · `pnpm typecheck` · `pnpm test` (Vitest)
+- `pnpm test:e2e` (Playwright + axe; `E2E_AUTH=1` adds the magic-link test, needs `supabase start`)
+- `pnpm build && pnpm budget` (size budgets) · `pnpm lhci` (Lighthouse CI, set `CHROME_PATH`)
+- `supabase start` / `supabase stop` (Docker) · `pnpm db:test` (pgTAP RLS tests)
+- Never print Supabase keys: read them from `supabase status -o env` inline into env vars.
+
+## Structure and gotchas
+
+- `src/core/` has no framework, Dexie or Supabase imports. `src/db/` is the Dexie schema; `supabase/migrations/` must stay in step with `src/core/types.ts` (every entity, both sides).
+- HLC stamps are fixed-width strings: compare as plain strings, and keep Postgres columns `COLLATE "C"`.
+- Synced tables have no foreign keys between them: records made offline arrive out of order.
+- Supabase CLI 3.x writes `supabase/config.jsonc`, not `config.toml`.
+- Deploy is a Cloudflare Worker with static assets (`wrangler.jsonc`), not Pages.

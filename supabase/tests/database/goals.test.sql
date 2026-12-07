@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(10);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -75,11 +75,25 @@ select throws_ok(
      values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', pg_temp.h(1, 'a'), pg_temp.h(1, 'a'),
        gen_random_uuid(), 'Far', 'total', 1, '12026-01-01', '{}') $$,
   '23514', null, 'a five-digit year is refused');
-select throws_ok(
-  $$ insert into public.goal (id, user_id, created_hlc, updated_hlc, device_id, name, type, target, starts_on, ends_on, field_hlc)
-     values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', pg_temp.h(1, 'a'), pg_temp.h(1, 'a'),
-       gen_random_uuid(), 'Back', 'total', 1, '2026-12-01', '2026-11-01', '{}') $$,
-  '23514', null, 'an end before the start is refused');
+-- Two devices edit one goal at once: A moves the start later, B moves the end earlier. The merged
+-- row has the end before the start, and it is accepted so the devices converge.
+insert into public.goal (id, user_id, created_hlc, updated_hlc, device_id, name, type, target, starts_on, ends_on, field_hlc)
+values ('11111111-0000-4000-8000-000000000009', 'aaaaaaaa-0000-4000-8000-000000000001',
+  pg_temp.h(1, 'a'), pg_temp.h(1, 'a'), 'cccccccc-0000-4000-8000-00000000000a', 'Dates', 'total', 1,
+  '2026-11-01', '2026-12-31',
+  jsonb_build_object('starts_on', pg_temp.h(1, 'a'), 'ends_on', pg_temp.h(1, 'a')));
+update public.goal set starts_on = '2026-12-20', updated_hlc = pg_temp.h(2, 'a'),
+  field_hlc = jsonb_build_object('starts_on', pg_temp.h(2, 'a'))
+where id = '11111111-0000-4000-8000-000000000009';
+select lives_ok(
+  $$ update public.goal set ends_on = '2026-12-10', updated_hlc = pg_temp.h(3, 'b'),
+       field_hlc = jsonb_build_object('ends_on', pg_temp.h(3, 'b'))
+     where id = '11111111-0000-4000-8000-000000000009' $$,
+  'a merge that leaves the end before the start is accepted');
+select results_eq(
+  $$ select starts_on::text, ends_on::text from public.goal where id = '11111111-0000-4000-8000-000000000009' $$,
+  $$ values ('2026-12-20', '2026-12-10') $$,
+  'both edits are kept');
 
 -- 8-9. Purge removes a link whose goal or habit is gone, once it is a day old; a fresh one waits.
 insert into public.habit_goal_link (id, user_id, created_hlc, updated_hlc, device_id, habit_id, goal_id, linked_on, field_hlc)

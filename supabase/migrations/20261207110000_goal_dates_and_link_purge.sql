@@ -1,10 +1,10 @@
 -- A goal's dates stay inside a sane range (a far-past or five-digit year made clients walk millions
--- of days), and the daily purge also removes links whose goal or habit is gone.
+-- of days). No ends >= starts clause: one device moving the start later and another the end earlier
+-- merge per field into an inverted pair, which must be accepted so the devices converge. And the daily purge also removes links whose goal or habit is gone.
 alter table public.goal
   add constraint goal_dates_range check (
     (starts_on is null or starts_on between date '2000-01-01' and date '9999-12-31')
     and (ends_on is null or ends_on between date '2000-01-01' and date '9999-12-31')
-    and (starts_on is null or ends_on is null or ends_on >= starts_on)
   ) not valid;
 
 create or replace function private.purge_tombstones() returns integer

@@ -5,6 +5,7 @@ import {
   effectiveStatus,
   goalMoves,
   goalProgress,
+  goalWeekFigure,
   compareGoals,
   isActive,
   linkCovers,
@@ -298,6 +299,39 @@ describe('consistency goals', () => {
       expect(m3[0]).toMatchObject({ weekTarget: 3 });
     });
 
+    it('a gap between two links in one week is not asked for', () => {
+      const events = days('2026-11-30', 7).map((d) => tick(d));
+      const links = [
+        link({ linked_on: '2026-11-30', unlinked_on: '2026-12-02' }),
+        link({ linked_on: '2026-12-04' }),
+      ];
+      const m = goalMoves(g(), links, ctx(events, daily));
+      expect(m).toHaveLength(1);
+      expect(m[0]).toMatchObject({ weekDone: 5, weekTarget: 5, partFrom: null, partTo: null });
+    });
+
+    it('achieving mid-week never cuts the week: it counts only if already met', () => {
+      const events = days('2026-11-30', 3).map((d) => tick(d));
+      const closed = g({ status: 'achieved', achieved_on: '2026-12-02' });
+      expect(goalMoves(closed, [link()], ctx(events, daily))).toHaveLength(0);
+      const met = [sched('2026-11-01', 'times_per_week', { times_per_week: 3 })];
+      const m = goalMoves(closed, [link()], ctx(events, met));
+      expect(m).toHaveLength(1);
+      expect(m[0]).toMatchObject({ weekDone: 3, weekTarget: 3, partTo: null });
+    });
+
+    it('the Fed by figure is the goal’s part of the week', () => {
+      const events = days('2026-12-03', 4).map((d) => tick(d));
+      const f = goalWeekFigure(
+        g(),
+        [link({ linked_on: '2026-12-03' })],
+        { id: 'h1', versions: daily, events },
+        '2026-11-30',
+        { today: '2026-12-06', weekStart: 1 },
+      );
+      expect(f).toMatchObject({ done: 4, target: 4, partFrom: '2026-12-03', partTo: null });
+    });
+
     it('the goal end date cuts the last week the same way', () => {
       const events = days('2026-11-30', 3).map((d) => tick(d));
       const m = goalMoves(g({ ends_on: '2026-12-02' }), [link()], ctx(events, daily));
@@ -438,6 +472,14 @@ describe('compareGoals', () => {
     status,
     achieved_on: at || null,
     field_hlc: {},
+  });
+  it('orders goals closed the same day by the stamp of the change, newest first', () => {
+    const at = (name: string, stamp: string) => ({
+      ...g(name, null, 'achieved', '2026-12-06'),
+      field_hlc: { status: stamp },
+    });
+    const list = [at('alpha', '000000000001-0000-a'), at('zed', '000000000009-0000-a')];
+    expect(list.sort(compareGoals).map((x) => x.name)).toEqual(['zed', 'alpha']);
   });
   it('orders active by end date, no end last, then name; closed newest first', () => {
     const list = [g('b', null), g('a', null), g('z', '2027-01-01'), g('y', '2026-12-31')];

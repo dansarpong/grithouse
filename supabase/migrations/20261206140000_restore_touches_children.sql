@@ -6,8 +6,8 @@
 -- children's server_updated_at so every device pulls them again.
 --
 -- SECURITY DEFINER because the append-only tables give `authenticated` no UPDATE; it only ever
--- touches rows of the same user and habit as the row being restored. Parents added later (goals)
--- need the same trigger for their append-only children.
+-- touches rows of the same user and habit as the row being restored. Goals have no append-only
+-- children (links are mutable rows), so a parent added later only needs this if it gets some.
 
 create function private.touch_children_on_restore() returns trigger
 language plpgsql

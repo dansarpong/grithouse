@@ -174,7 +174,15 @@ describe('goals', () => {
 
   it('refuses dates outside 2000 to 9999 or in the wrong shape', async () => {
     const { db, ctx } = await setup();
-    for (const starts_on of ['12026-01-01', '0202-01-01', '1999-12-31', '2026-1-1', 'soon'])
+    for (const starts_on of [
+      '12026-01-01',
+      '0202-01-01',
+      '1999-12-31',
+      '2026-1-1',
+      'soon',
+      '2026-02-30',
+      '2026-13-01',
+    ])
       await expect(createGoal(db, ctx, { ...total, starts_on }, [], TODAY)).rejects.toThrow(
         RangeError,
       );
@@ -262,5 +270,30 @@ describe('goals', () => {
     expect(await db.goal.get(a.id)).toBeUndefined();
     const left = await db.habit_goal_link.toArray();
     expect(left.map((l) => l.goal_id)).toEqual([b.id]);
+  });
+
+  it('sweeps old orphan links after a pull, but keeps queued, young and live ones', async () => {
+    const { db, ctx } = await setup();
+    const { habit: h } = await createHabit(db, ctx, habit, TODAY);
+    const live = (await createGoal(db, ctx, total, [h.id], TODAY)).links[0]!;
+    const old = '018bcfe56800-0000-aaaa';
+    const mk = (id: string, updated_hlc: string, goal_id = crypto.randomUUID()) => ({
+      ...live,
+      id,
+      goal_id,
+      updated_hlc,
+    });
+    const queued = mk('queued', old);
+    const orphan = mk('orphan', old);
+    const young = mk('young', '01a2e0c1a000-0000-aaaa');
+    await db.habit_goal_link.bulkPut([queued, orphan, young]);
+    await db.outbox.clear();
+    await db.outbox.add({
+      table: 'habit_goal_link',
+      record_id: 'queued',
+    } as never);
+    await purgeTombstones(db, new Date('2026-12-06T10:00:00Z'));
+    const ids = (await db.habit_goal_link.toArray()).map((l) => l.id).sort();
+    expect(ids).toEqual([live.id, 'queued', 'young'].sort());
   });
 });

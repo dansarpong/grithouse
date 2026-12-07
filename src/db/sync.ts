@@ -5,6 +5,7 @@ import {
   MERGE_SPECS,
   mergeRecord,
   newestStamp,
+  parseHlc,
   PURGE_AFTER_DAYS,
   restamp,
   TABLE_KINDS,
@@ -400,6 +401,22 @@ async function dropLinksOf(db: GritDb, field: 'goal_id' | 'habit_id', id: string
   }
 }
 
+/**
+ * After a complete pull, links whose goal or habit row isn't stored and that have nothing waiting
+ * to be sent: what the server's grace period handed a fresh device, or what a purge skipped while
+ * a change was queued. A link younger than a day may only be ahead of its goal, so it waits.
+ */
+async function sweepOrphanLinks(db: GritDb, serverNow: Date) {
+  const young = serverNow.getTime() - 86_400_000;
+  for (const l of await db.habit_goal_link.toArray()) {
+    if (parseHlc(l.updated_hlc).physical >= young) continue;
+    if ((await db.goal.get(l.goal_id)) && (await db.habit.get(l.habit_id))) continue;
+    if ((await db.outbox.where('[table+record_id]').equals(['habit_goal_link', l.id]).count()) > 0)
+      continue;
+    await db.habit_goal_link.delete(l.id);
+  }
+}
+
 export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<number> {
   const cutoff = purgeCutoff(serverNow);
   let purged = 0;
@@ -455,6 +472,7 @@ export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<numb
           }
         }
       }
+      await sweepOrphanLinks(db, serverNow);
       if (goneChanged) await db.meta.put({ key: PURGED_KEY, value: gone });
       if (changed) await db.meta.put({ key: TOMBSTONES_KEY, value: seen });
       if (purged > 0) await db.meta.put({ key: PULL_REV_KEY, value: Date.now() + Math.random() });

@@ -882,3 +882,16 @@ test.describe('offline', () => {
     await context.setOffline(false);
   });
 });
+
+test('a lazy screen whose file fails to load once recovers after one reload', async ({ page }) => {
+  await seedSession(page);
+  let hits = 0;
+  await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => {
+    hits += 1;
+    return hits === 1 ? route.abort('failed') : route.continue();
+  });
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  expect(hits).toBeGreaterThanOrEqual(2);
+  expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).toBeNull();
+});

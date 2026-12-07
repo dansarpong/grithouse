@@ -2213,7 +2213,11 @@ button.pill {
 
 /* Goals list */
 .segmented.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(6em, 1fr));
+}
+.segmented.three button {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .segmented.compact button {
   min-height: 40px;

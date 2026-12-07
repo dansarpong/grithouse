@@ -44,11 +44,11 @@
   const closedDate = $derived(closedOn(goal));
   const today = $derived(habits.today);
   const startAhead = $derived(!!goal.starts_on && goal.starts_on > today);
-  const ended = $derived(!closed && !!goal.ends_on && goal.ends_on < today && !inverted);
-  const reached = $derived(!closed && progress.reached);
   const inverted = $derived(
     !closed && !!goal.starts_on && !!goal.ends_on && goal.ends_on < goal.starts_on,
   );
+  const ended = $derived(!closed && !!goal.ends_on && goal.ends_on < today && !inverted);
+  const reached = $derived(!closed && progress.reached);
   const first = $derived(
     goal.starts_on ??
       habits.links

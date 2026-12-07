@@ -1,25 +1,35 @@
+let armed = false;
 let started = false;
 
-/**
- * Fetches the screens that load on demand once the browser is idle after Today is up, so they open
- * at once and work offline even before the service worker has taken over (the first visit).
- */
-export function preloadScreens(): void {
+/** Fetches the screens that load on demand, so they open at once and work offline. */
+export function preloadNow(): void {
   if (started) return;
   started = true;
-  const run = () => {
-    for (const load of [
-      () => import('../routes/Habits.svelte'),
-      () => import('../routes/HabitEditor.svelte'),
-      () => import('../routes/Deleted.svelte'),
-      () => import('../routes/Goals.svelte'),
-      () => import('../routes/GoalEditor.svelte'),
-      () => import('../components/LinkSheet.svelte'),
-    ])
-      void load().catch(() => {
-        // Offline or a stale build: the screen loads (or fails) when it is opened.
-      });
+  for (const load of [
+    () => import('../routes/Habits.svelte'),
+    () => import('../routes/HabitEditor.svelte'),
+    () => import('../routes/Deleted.svelte'),
+    () => import('../routes/Goals.svelte'),
+    () => import('../routes/GoalEditor.svelte'),
+    () => import('../components/LinkSheet.svelte'),
+  ])
+    void load().catch(() => {
+      // Offline or a stale build: the screen loads (or fails) when it is opened.
+    });
+}
+
+/**
+ * Waits for the first pointer press or key press (or a route change, through `preloadNow`), so a
+ * cold visit downloads only what Today needs until the person does something.
+ */
+export function preloadScreens(): void {
+  if (armed) return;
+  armed = true;
+  const go = () => {
+    window.removeEventListener('pointerdown', go, true);
+    window.removeEventListener('keydown', go, true);
+    preloadNow();
   };
-  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 4000 });
-  else setTimeout(run, 2000);
+  window.addEventListener('pointerdown', go, true);
+  window.addEventListener('keydown', go, true);
 }

@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
-  import { preloadScreens } from './lib/preload';
+  import { preloadNow, preloadScreens } from './lib/preload';
   import Lazy from './components/Lazy.svelte';
   import { router } from './lib/router.svelte';
   import { status } from './lib/status.svelte';
@@ -122,6 +122,12 @@
 
   $effect(() => {
     if (auth.status === 'signed-in' && habits.ready) preloadScreens();
+  });
+  let routeSeen = false;
+  $effect(() => {
+    void router.route;
+    if (!routeSeen) routeSeen = true;
+    else preloadNow();
   });
 
   $effect(() => {

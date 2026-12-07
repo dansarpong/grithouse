@@ -393,4 +393,28 @@ const goalReflow = {
 </div>`,
 };
 
-module.exports = [editorStates, lapGoalEditor, shipDetail, detailStates, goalActions, listStates, lapGoalsEmpty, lapGoalDropped, tickStates, linkStates, lapLink, deleteStates, lapGoalDeleted, lapGoalDeletedLast, segReflow, goalReflow];
+// ---------- #61 bottom nav at large text ----------
+const NAVS = { p1: [['Today', 'home'], ['Goals', 'flag'], ['Results', 'chart'], ['Settings', 'gear']], p2: [['Today', 'home'], ['Goals', 'flag'], ['Tasks', 'list'], ['Journal', 'pen'], ['More', 'more']] };
+const bigNav = (items, active, fs, cols) => `<nav aria-label="Main" style="display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); border-top: 2px solid ${c('ink')}; background: ${c('paper')};">${items.map(([t, ic], i) => { const on = t === active; return `<a href="#" ${on ? 'aria-current="page"' : ''} style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px; padding: 6px 0; font-size: ${fs}px; line-height: 1.2; font-weight: ${on ? 700 : 500}; text-decoration: none; color: ${on ? c('ink') : c('muted')}; ${on ? `box-shadow: inset 0 3px 0 ${c('ink')};` : ''} ${i >= cols ? `border-top: 1px solid ${c('rule')};` : ''}">${icon(ic, 20, on ? 2.4 : 2)}${t}</a>`; }).join('')}</nav>`;
+const navFrame = (cap, w, nav) => `<div style="display: flex; flex-direction: column; gap: 6px;"><span class="num" style="font-size: 12px; color: ${c('muted')};">${cap}</span><div style="width: ${w}px; box-sizing: border-box; border: 1px dashed ${c('muted')}; display: flex; flex-direction: column;"><div style="height: 90px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: ${c('muted')};">screen</div>${nav}</div></div>`;
+const NAV_T = [['Today · Goals · Results · Settings', '4', '14em', 'One row', 'One row', 'Two rows'], ['Today · Goals · Tasks · Journal · More (Phase 2)', '5', '17em', 'One row', 'Two rows', 'Two rows']];
+const navTable = `<div class="num" style="display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(5, minmax(0, 1fr)); font-size: 13px;">${['Nav', 'Tabs', 'Two rows below', '390 · 100%', '360 · 150%', '320 · 200%'].map((h) => `<span style="${LABEL} padding: 6px 8px 6px 0; border-bottom: 2px solid ${c('ink')};">${h}</span>`).join('')}${NAV_T.map((r) => r.map((t, i) => `<span style="padding: 8px 8px 8px 0; border-bottom: 1px solid ${c('rule')}; line-height: 1.35; ${i === 0 ? 'font-weight: 600;' : ''}">${t}</span>`).join('')).join('')}</div>`;
+const navReflow = {
+  file: 'P1-NavReflow.dc.html', title: 'Bottom nav at large text', w: 1200, h: 1240, row: 13,
+  body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
+  ${wideHead('Bottom nav at large text', 'Request #61. Labels stay full size and always visible: the people who set 200% text are the ones who need them. When a label no longer has room in its column, the nav takes two rows.')}
+  ${grid2s([
+    slice('01', 'Four tabs · 320 px, 200% text', navFrame('320 px wide · 200% text (10em)', 320, bigNav(NAVS.p1, 'Goals', 22, 2)), 'Two rows of two, in the same order: Today, Goals / Results, Settings. Each cell keeps its icon over its label, 60px or taller; a 1px rule between the rows, the 2px ink rule above. The current tab keeps its 3px ink bar on its own top edge.'),
+    slice('02', 'Four tabs · 360 px, 150% text', navFrame('360 px wide · 150% text (15em)', 360, bigNav(NAVS.p1, 'Goals', 16.5, 4)), 'Still one row: every label has 8px or more on each side. The row grows taller with the text; icons stay 20px.'),
+    slice('03', 'Five tabs, Phase 2 · 320 px, 200% text', navFrame('320 px wide · 200% text', 320, bigNav(NAVS.p2, 'Today', 22, 3)), 'Three columns: Today, Goals, Tasks / Journal, More, with the last cell empty. Same order as the one-row nav, read left to right, top to bottom.'),
+    slice('04', 'Where it wraps', navTable, 'An em container query on the nav. Starting numbers: 14em for four tabs, 17em for five. The check is an e2e test at 320 · 200%, 360 · 150%, 412 · 100% and 320 · 100%, Linux fonts too: every label at least 8px from its neighbours and the screen edge. If it fails, raise the number to the smallest that passes.'),
+    slice('', 'Rules', rules([
+      'Never hide the labels, shrink them or swap them for icons only, and never scroll the nav sideways.',
+      'Two rows: <code>ceil(tabs / 2)</code> columns, the same tab order, every cell a 44px+ target; content and toasts sit above the taller nav (toasts stay 16px above it).',
+      'Only text grows. Icons, the 3px current bar and the rules keep their px size. A label never breaks inside a word.',
+    ]), ''),
+  ])}
+</div>`,
+};
+
+module.exports = [editorStates, lapGoalEditor, shipDetail, detailStates, goalActions, listStates, lapGoalsEmpty, lapGoalDropped, tickStates, linkStates, lapLink, deleteStates, lapGoalDeleted, lapGoalDeletedLast, segReflow, goalReflow, navReflow];

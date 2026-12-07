@@ -181,6 +181,8 @@ The stand-in for a main action whose feature hasn't shipped: a 1px **dashed** mu
 ## Bottom nav
 Phone only. 60px row, 2px ink rule above, paper fill, equal columns: 20px icon over an 11px label. Current tab: ink label at 700, icon stroke 2.4, a 3px **ink** bar along its top edge (`inset box-shadow`), `aria-current="page"`. Other tabs: muted label at 500. Each tab is a 44px+ target.
 
+- Large text (`P1-NavReflow`): labels stay full size and visible; when one no longer has 8px each side in its column, the nav takes **two rows** of `ceil(tabs / 2)` columns in the same order (four tabs 2×2; five 3 + 2, last cell empty), a 1px rule between rows, the current bar on its own cell. Em container query on the nav: below 14em for four tabs, 17em for five. Never icons only, smaller labels or a sideways scroll. The e2e check: every label at least 8px from its neighbours and the screen edge at 320 · 200%, 360 · 150%, 412 · 100% and 320 · 100%; raise the number to the smallest that passes.
+
 ## Sidebar (laptop)
 220–260px, 2px ink rule on the right. Wordmark (18/800) over a 2px rule, then 44px nav items (18px icon + 14px label). Current item: ink fill, inverse text, `aria-current="page"`. The sync pill sits at the bottom.
 

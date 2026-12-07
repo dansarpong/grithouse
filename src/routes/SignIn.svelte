@@ -18,25 +18,20 @@
   onDestroy(() => sender.destroy());
 
   // A stored address (an email older than 15 minutes, or a link opened elsewhere) is filled in.
-  let email = $state(auth.pendingEmail ?? auth.sessionEnded?.email ?? '');
+  const stored = auth.pendingEmail ?? auth.sessionEnded?.email ?? '';
+  let email = $state(stored);
   const ended = $derived(
     auth.sessionEnded ? signedOutText(auth.sessionEnded.waiting, auth.sessionEnded.email) : null,
   );
-  // The count of waiting changes can arrive just after this screen does.
-  let filledFromEnded: string | null = auth.pendingEmail
-    ? null
-    : (auth.sessionEnded?.email ?? null);
-  let filled = email !== '';
+  // The note's address, once filled in: never refilled after the field is emptied, and it leaves
+  // with the note. The count of waiting changes can arrive just after this screen does.
+  let filled = auth.pendingEmail ? '' : stored;
   $effect(() => {
-    const ended = auth.sessionEnded;
-    if (ended && !email && !filled) {
-      email = ended.email;
-      filledFromEnded = ended.email;
-      filled = true;
-    } else if (!ended && filledFromEnded !== null) {
-      // A deliberate sign-out elsewhere withdrew the note: its address goes with it.
-      if (email === filledFromEnded) email = '';
-      filledFromEnded = null;
+    const note = auth.sessionEnded;
+    if (note && !email && !filled) email = filled = note.email;
+    else if (!note && filled) {
+      if (email === filled) email = '';
+      filled = '';
     }
   });
   let invalid = $state(false);

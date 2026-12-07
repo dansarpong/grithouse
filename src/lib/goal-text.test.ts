@@ -64,7 +64,7 @@ describe('goal text', () => {
   });
 
   it('shows the goal’s view of the week, and when none is left', () => {
-    const w = (weekGoal: { done: number; target: number } | null) => ({
+    const w = (weekGoal: { done: number; target: number; endCut?: boolean } | null) => ({
       ...c(ship, 0, 0, true, false, false),
       weekGoal,
     });

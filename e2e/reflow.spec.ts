@@ -711,6 +711,7 @@ for (const [width, pct] of [
               t: (x.textContent ?? '').trim(),
               l: b.left,
               r: b.right,
+              view: document.documentElement.clientWidth,
               col: [bar.left, bar.right],
               chart: [
                 x.parentElement!.getBoundingClientRect().left,
@@ -738,7 +739,11 @@ for (const [width, pct] of [
       expect(labels.at(-1)!.t).toBe('This');
       for (const l of labels) expect(l.off, `${l.t} is under its own bar`).toBeLessThanOrEqual(2);
       for (const l of labels) {
-        if (l.word > l.col[1]! - l.col[0]!) continue;
+        if (l.word > l.col[1]! - l.col[0]!) {
+          expect(l.l, `${l.t} stays inside the viewport`).toBeGreaterThanOrEqual(0);
+          expect(l.r, `${l.t} stays inside the viewport`).toBeLessThanOrEqual(l.view);
+          continue;
+        }
         expect(l.l, `${l.t} stays in its column`).toBeGreaterThanOrEqual(l.col[0]! - 1);
         expect(l.r, `${l.t} stays in its column`).toBeLessThanOrEqual(l.col[1]! + 1);
         expect(l.l, `${l.t} stays inside the chart`).toBeGreaterThanOrEqual(l.chart[0]! - 1);

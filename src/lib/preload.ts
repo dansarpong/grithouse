@@ -12,6 +12,9 @@ export function preloadNow(): void {
     () => import('../routes/Goals.svelte'),
     () => import('../routes/GoalEditor.svelte'),
     () => import('../components/LinkSheet.svelte'),
+    () => import('../routes/Results.svelte'),
+    () => import('../routes/Settings.svelte'),
+    () => import('../components/HelpSheet.svelte'),
   ])
     void load().catch(() => {
       // Offline or a stale build: the screen loads (or fails) when it is opened.

@@ -10,9 +10,8 @@
   import { SyncEngine } from './sync/engine';
   import { supabaseRemote } from './sync/remote';
   import { supabase } from './lib/supabase';
-  import DataError from './components/DataError.svelte';
-  import HelpSheet from './components/HelpSheet.svelte';
   import SyncSheet from './components/SyncSheet.svelte';
+  import DataError from './components/DataError.svelte';
   import { ui } from './lib/ui.svelte';
   import { habits } from './lib/habits.svelte';
   import { shortDate, fromLocalDate } from './lib/dates';
@@ -20,10 +19,6 @@
   import { OTHER_BROWSER } from './lib/magic-link';
   import { isPendingFresh, readPendingSentAt } from './lib/pending-email';
   import { pageTitle, routeName, type ScreenName } from './lib/titles';
-  import CheckEmail from './routes/CheckEmail.svelte';
-  import Results from './routes/Results.svelte';
-  import Settings from './routes/Settings.svelte';
-  import SignIn from './routes/SignIn.svelte';
   import Today from './routes/Today.svelte';
 
   let sentTo = $state<string | null>(null);
@@ -199,9 +194,9 @@
   {:else if router.route.startsWith('/goals')}
     <Lazy load={() => import('./routes/Goals.svelte')} />
   {:else if router.route === '/results'}
-    <Results />
+    <Lazy load={() => import('./routes/Results.svelte')} />
   {:else if router.route === '/settings'}
-    <Settings />
+    <Lazy load={() => import('./routes/Settings.svelte')} />
   {:else if router.route === '/settings/deleted'}
     {#if habits.ready}<Lazy load={() => import('./routes/Deleted.svelte')} />{/if}
   {:else if router.route === '/habits'}
@@ -215,7 +210,8 @@
   {/if}
 {:else if auth.status === 'signed-out'}
   {#if checkEmailFor}
-    <CheckEmail
+    <Lazy
+      load={() => import('./routes/CheckEmail.svelte')}
       email={checkEmailFor}
       onback={() => {
         auth.forgetPendingEmail();
@@ -224,12 +220,19 @@
       }}
     />
   {:else}
-    <SignIn onsent={(email) => (sentTo = email)} />
+    <Lazy
+      load={() => import('./routes/SignIn.svelte')}
+      onsent={(email: string) => (sentTo = email)}
+    />
   {/if}
 {/if}
 
 {#if ui.panel === 'help'}
-  <HelpSheet screen={help.screen} title={help.title} />
+  <Lazy
+    load={() => import('./components/HelpSheet.svelte')}
+    screen={help.screen}
+    title={help.title}
+  />
 {:else if ui.panel === 'sync'}
   <SyncSheet />
 {:else if ui.panel === 'link'}

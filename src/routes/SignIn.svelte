@@ -29,6 +29,7 @@
   let seen = stored;
   $effect(() => {
     const note = auth.sessionEnded;
+    if (email) seen ||= email;
     if (note && !email && !seen) email = seen = filled = note.email;
     else if (!note && filled) {
       if (email === filled) email = '';

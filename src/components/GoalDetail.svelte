@@ -294,6 +294,7 @@
   <div class="gd-block">
     <div class="section-head"><span class="label">Fed by</span></div>
     {#each feeding as h (h.id)}
+      {@const figure = fedFigure(h.id)}
       <a
         class="habit-link"
         href={`/habits/${h.id}`}
@@ -303,8 +304,8 @@
           <span class="habit-link-name">{h.name}</span>
           <span class="habit-link-sub">{habitSub(h, habits.schedulesOf(h.id), today)}</span>
         </span>
-        <span class="num habit-link-right" class:long={!/^\d+ of \d+/.test(fedFigure(h.id))}>
-          {fedFigure(h.id)}
+        <span class="num habit-link-right" class:long={!/^\d+ of \d+/.test(figure)}>
+          {figure}
         </span>
         <Icon name="chevron-right" stroke={2} />
       </a>

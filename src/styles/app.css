@@ -2267,30 +2267,30 @@ button.pill {
   text-align: center;
   white-space: nowrap;
 }
-/* The laptop pane's chart column is narrower than a phone's: its dates stack (L1-Goals). */
+.wc-labels span {
+  justify-self: center;
+}
+/* A date too wide for its column wraps at its space ("12" over "Oct"), centred under its bar (P1-GoalReflow). */
+@container (width < 16em) {
+  .wc-labels span {
+    white-space: normal;
+  }
+}
 @container (width >= 12em) {
   .goal-detail.pane .wc-labels span {
     white-space: normal;
   }
 }
-/* Below 16em the last two dates would touch: the one before "This" goes (the pane stacks its dates instead). */
-@container (width < 16em) {
+/* Below 19em the date before "This" would touch it: it goes, keeping its column. */
+@container (width < 19em) {
   .goal-detail:not(.pane) .wc-labels .pen {
     visibility: hidden;
   }
 }
-/* At large text the cells are too narrow for a date: the first and the last label take four each. */
+/* Below 12em only the first date and "This" stay, each over its own bar. */
 @container (width < 12em) {
   .wc-labels span:not(.first, .last) {
-    display: none;
-  }
-  .wc-labels .first {
-    grid-column: 1 / span 4;
-    text-align: left;
-  }
-  .wc-labels .last {
-    grid-column: var(--n);
-    justify-self: center;
+    visibility: hidden;
   }
 }
 .pane-title {

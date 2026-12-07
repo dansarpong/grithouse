@@ -673,51 +673,52 @@ test.describe('Fed by at 320px with 200% text', () => {
 });
 
 for (const [width, pct] of [
+  [320, 100],
   [360, 150],
   [412, 125],
   [320, 200],
 ] as const) {
   test.describe(`per-week chart at ${width}px with ${pct}% text`, () => {
     test.use({ viewport: { width, height: 800 } });
-    test('the dates never touch', async ({ page }) => {
+    test('every date sits centred under its own bar and none touch', async ({ page }) => {
       await newHabit(page, 'Workout');
       await newGoal(page, { name: 'Get fit by March', target: '48', habit: 'Workout' });
       await tickToday(page, 'Workout');
       await page.goto(`/goals/${await goalId(page, 'Get fit by March')}`);
       await scaleTo(page, pct);
-      const labels = await page.locator('.wc-labels span').evaluateAll((spans) =>
-        spans
+      const labels = await page.evaluate(() => {
+        const bars = [...document.querySelectorAll('.wc-bars i')].map((i) =>
+          i.getBoundingClientRect(),
+        );
+        return [...document.querySelectorAll('.wc-labels span')]
+          .map((x, k) => ({ x, k }))
           .filter(
-            (x) =>
+            ({ x }) =>
               (x.textContent ?? '').trim() &&
               getComputedStyle(x).display !== 'none' &&
               getComputedStyle(x).visibility !== 'hidden',
           )
-          .map((x) => {
+          .map(({ x, k }) => {
             const r = document.createRange();
             r.selectNodeContents(x);
             const b = r.getBoundingClientRect();
-            return { t: (x.textContent ?? '').trim(), l: b.left, r: b.right };
-          }),
-      );
-      const centre = async (loc: ReturnType<Page['locator']>) =>
-        loc.evaluate((el) => {
-          const r = document.createRange();
-          r.selectNodeContents(el);
-          const b = r.getBoundingClientRect();
-          return (b.left + b.right) / 2;
-        });
-      const bar = await box(page.locator('.wc-bars i.now'));
-      const thisAt = await centre(page.locator('.wc-labels span.last'));
-      expect(
-        Math.abs(thisAt - (bar.x + bar.width / 2)),
-        'This sits over the current bar',
-      ).toBeLessThanOrEqual(2);
+            const bar = bars[k]!;
+            return {
+              t: (x.textContent ?? '').trim(),
+              l: b.left,
+              r: b.right,
+              off: Math.abs((b.left + b.right) / 2 - (bar.left + bar.right) / 2),
+            };
+          });
+      });
       expect(labels.length).toBeGreaterThanOrEqual(2);
+      expect(labels.at(-1)!.t).toBe('This');
+      for (const l of labels) expect(l.off, `${l.t} is under its own bar`).toBeLessThanOrEqual(2);
       for (let i = 1; i < labels.length; i++)
-        expect(labels[i - 1]!.r, `${labels[i - 1]!.t} / ${labels[i]!.t}`).toBeLessThanOrEqual(
-          labels[i]!.l + 0.5,
-        );
+        expect(
+          labels[i]!.l - labels[i - 1]!.r,
+          `${labels[i - 1]!.t} / ${labels[i]!.t}`,
+        ).toBeGreaterThanOrEqual(4);
     });
   });
 }
@@ -805,3 +806,62 @@ for (const [width, pct, rows] of [
     });
   });
 }
+
+test.describe('keyboard focus and the dock', () => {
+  test('no focused element hides behind the one- or two-row nav at 200% text', async ({ page }) => {
+    test.setTimeout(120_000);
+    for (const n of ['Walk', 'Read', 'Stretch', 'Water', 'Journal', 'Meditate', 'Guitar', 'Call'])
+      await newHabit(page, n);
+    for (const [width, pct] of [
+      [320, 200],
+      [360, 200],
+      [412, 200],
+    ] as const) {
+      await page.setViewportSize({ width, height: 740 });
+      for (const route of ['/', '/habits']) {
+        await page.goto(route);
+        await scaleTo(page, pct);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        for (let i = 0; i < 40; i++) {
+          await page.keyboard.press('Tab');
+          const f = await page.evaluate(() => {
+            const a = document.activeElement as HTMLElement | null;
+            if (!a || a === document.body || a.closest('.dock')) return null;
+            return {
+              name: (a.getAttribute('aria-label') || a.textContent || a.tagName)
+                .trim()
+                .slice(0, 24),
+              bottom: a.getBoundingClientRect().bottom,
+              dockTop: document.querySelector('.dock')!.getBoundingClientRect().top,
+            };
+          });
+          if (f)
+            expect(f.bottom, `${f.name} at ${width}/${pct}% on ${route}`).toBeLessThanOrEqual(
+              f.dockTop + 0.5,
+            );
+        }
+      }
+    }
+  });
+});
+
+test.describe('sign-in address', () => {
+  test('emptying the filled address and typing a new one leaves only the new one', async ({
+    context,
+  }) => {
+    const page = await context.newPage();
+    await seedSession(page, { withSession: false });
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'gh.session-ended',
+        JSON.stringify({ email: 'old@example.test', waiting: 2 }),
+      ),
+    );
+    await page.goto('/');
+    const email = page.getByLabel('Email');
+    await expect(email).toHaveValue('old@example.test');
+    await email.fill('');
+    await email.pressSequentially('new@example.test');
+    await expect(email).toHaveValue('new@example.test');
+  });
+});

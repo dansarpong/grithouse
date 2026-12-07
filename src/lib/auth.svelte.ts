@@ -58,9 +58,10 @@ class Auth {
       this.status = 'signed-in';
     }
 
-    window.addEventListener('storage', (e) => {
-      if (e.key === SIGN_OUT_KEY && e.newValue) this.clearEnded();
-    });
+    window.addEventListener(
+      'storage',
+      (e) => e.key === SIGN_OUT_KEY && e.newValue && this.clearEnded(),
+    );
 
     supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
       this.apply(event, session);

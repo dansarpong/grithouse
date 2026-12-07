@@ -26,11 +26,13 @@
   let filledFromEnded: string | null = auth.pendingEmail
     ? null
     : (auth.sessionEnded?.email ?? null);
+  let filled = email !== '';
   $effect(() => {
     const ended = auth.sessionEnded;
-    if (ended && !email) {
+    if (ended && !email && !filled) {
       email = ended.email;
       filledFromEnded = ended.email;
+      filled = true;
     } else if (!ended && filledFromEnded !== null) {
       // A deliberate sign-out elsewhere withdrew the note: its address goes with it.
       if (email === filledFromEnded) email = '';

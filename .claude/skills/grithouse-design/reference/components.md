@@ -73,6 +73,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 ## Tick toast
 - Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav): fixed to the viewport, 16px from its bottom, left edge aligned with the list column, at most 480px wide. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
 - Content: title (14/700) + effect line (13, tabular) + XP chip (1px inverse border; hidden when the game is off) + **Undo** (underlined, 44px target).
+- **Names**: the toast uses the goal's and habit's names exactly as stored, the same as the row shows them; the line wraps between words and is never shortened.
 - **Title**, first match (`P1-TickGoalStates`): a linked goal reaches its target → "Target reached"; the habit's weekly target is hit by this tick → "Weekly target hit"; else "<Habit> done". In past-day mode "<Habit> done" becomes "<Habit> done for Thursday"; the other two stay.
 - **Effect line**, for the first-linked goal that counts the tick's day, plus " · and N more" when more goals moved:
   | Case | Title | Effect line |
@@ -80,10 +81,10 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
   | Total goal | Workout done | +1 → Get fit by March · 20/48 |
   | Total goal, weekly target also hit | Weekly target hit | +1 → Get fit by March · 20/48 |
   | Total goal reaches its target | Target reached | +1 → Get fit by March · 48/48 |
-  | Consistency, week counted now | Weekly target hit | Code for an hour → Ship GritHouse · 6/12 wks |
-  | Consistency, week already counted by another habit | Weekly target hit | Ship GritHouse · this week already counts · 6/12 wks |
+  | Consistency, week counted now | Weekly target hit | Code for an hour → Ship GritHouse Phase 1 · 6/12 wks |
+  | Consistency, week already counted by another habit | Weekly target hit | Ship GritHouse Phase 1 · this week already counts · 6/12 wks |
   | Consistency, not hit yet | Read 20 pages done | 4 of 5 this week → Read 5 nights a week |
-  | Consistency reaches its target | Target reached | Code for an hour → Ship GritHouse · 12/12 wks |
+  | Consistency reaches its target | Target reached | Code for an hour → Ship GritHouse Phase 1 · 12/12 wks |
   | Two or more goals moved | Weekly target hit | +1 → Get fit by March · 20/48 · and 1 more |
   | Linked, but no goal counts that day (before the link, outside its dates) | Read 20 pages done | 4 of 5 this week |
   | Unlinked | Stretch, 10 min done | Not counting towards a goal yet |
@@ -146,7 +147,9 @@ Set days in the habit editor. 7 equal buttons in one row sharing 2px ink borders
 52×32, 2px ink border, square 24px knob. On = ink fill, knob right in inverse. `role="switch"` + `aria-checked`. Sits at the right of a row with a 15/600 label and a 13 muted description.
 
 ## Segmented control
-Equal columns sharing 2px ink borders, 44px (40 compact). Selected = ink fill. Used for: How often, goal type, filters, theme, spacing, Game (M14).
+Equal columns sharing 2px ink borders, 44px (40 compact), 14/600 labels with 8px side padding (4px with five or more options). Selected = ink fill + `aria-pressed`. Used for: How often, goal type, filters, energy, theme, spacing, Game (M14).
+
+- Large text (`P1-SegmentedReflow`): when the labels no longer fit on one line in equal columns, the control **stacks**: one full-width button per row, 2px ink borders shared (each button after the first moves up 2px), label left-aligned with 16px padding, same selected fill, min height 44px (40 compact) growing with the text. Never two rows, never a shortened label or a split word. An em container query on the group decides it: Goals filter 21.25em, How often 21.25em, goal type 13.25em (its two-cell explanation stacks with it), Energy 20.5em, Game 12.25em. A new control's number: per column the widest label at 100% plus its side padding twice plus 4px, times the options, rounded up to a quarter em, plus a quarter em.
 
 ## Section head
 11px label left, optional count right (muted), `border-bottom: 2px solid ink`, 4px/6px padding. Starts every list.

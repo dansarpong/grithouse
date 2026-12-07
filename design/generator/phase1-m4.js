@@ -113,17 +113,18 @@ const shipDetail = {
 };
 
 const detailStates = {
-  file: 'P1-GoalDetailStates.dc.html', title: 'Goal detail: every status and date case', w: 1200, h: 2300, row: 11,
+  file: 'P1-GoalDetailStates.dc.html', title: 'Goal detail: every status and date case', w: 1200, h: 2720, row: 11,
   body: board('Goal detail states', 'Request #42. One page, every status. Nothing reads as a miss: no red, no “behind”, no countdown to failure. Reaching the target never changes the status by itself.', [
     slice('01', 'Not started · start date ahead', `${detailHead('Not started', 'Total', 'Learn basic Twi', 'Each tick adds 1. Starts Monday 4 January 2027.')}${countBlock('0', '30', 'sessions', 0, factRow([['Starts in', '4 weeks'], ['Lasts', '12 weeks'], ['Pace needed', '2.5 a week']]))}${plain('Nothing counts before Mon 4 Jan.', 'Ticks of its habits start counting that day.')}${L.btnSecondary('Edit goal', { ic: 'pen' })}<div>${L.btnText('Drop this goal')}</div>`, 'No chart and no “What moved it” until the start. No “Mark achieved” on a Not started goal. Without an end date the facts are “Starts in” and “Target”.'),
     slice('02', 'Not started · nothing counted yet', `${detailHead('Not started', 'Total', 'Get fit by March', 'Each workout adds 1. Ends Sunday 28 February 2027.')}${countBlock('0', '48', 'workouts', 0, factRow([['To go', '48'], ['Weeks left', '12'], ['Pace needed', '4 a week']]))}<div style="display: flex; flex-direction: column;">${sectionHead('What moved it')}${plain('Nothing has moved it yet.', 'Each tick of Workout adds 1.')}</div>`, 'Started, but no tick has counted. The chart is left out until the first count. Consistency: “A week counts once Code for an hour hits 4 of 4.”'),
     slice('03', 'No habits feed it', `<div style="display: flex; flex-direction: column;">${sectionHead('Fed by')}${plain('No habits feed this yet.', 'Link one and its ticks start counting from today.')}<div style="padding-top: 6px;">${L.btnText('Link a habit', { href: 'P1-LinkStates.dc.html' })}</div></div>`, '“Link a habit” opens the Link habits sheet (P1-LinkStates, slice 06). “What moved it” is left out while nothing feeds the goal.'),
-    slice('04', 'Target reached, not yet achieved', `${countBlock('48', '48', 'workouts', 100, L.banner('check', 'You’ve reached 48 of 48.', { action: 'Mark achieved' }))}`, 'Replaces the three facts. Plain ink banner, not signal. Above the target (52 / 48) it reads “You’ve reached 48.” The status stays In progress until the user marks it; Today shows only the full goal line.'),
+    slice('04', 'Target reached, not yet achieved', `${countBlock('48', '48', 'workouts', 100, L.banner('check', 'You’ve reached your target of 48 workouts.', { action: 'Mark achieved' }))}${countBlock('52', '48', 'workouts', 100, L.banner('check', 'You’ve reached your target of 48 workouts.', { action: 'Mark achieved' }))}`, 'Replaces the three facts. Plain ink banner, not signal. One sentence at and past the target: it names the target and its unit (“ticks” with no unit, “weeks” for Consistency); the live count is the big number above it. The status stays In progress until the user marks it; Today shows only the full goal line.'),
     slice('05', 'Achieved', `${detailHead('Achieved', 'Total', 'Get fit by March', 'Achieved Sunday 6 December 2026, at 48 of 48.')}${countBlock('48', '48', 'workouts', 100)}${L.btnSecondary('Reopen goal', { ic: 'repeat' })}`, 'Counting stopped on the day it was achieved. No facts, no Edit, no Drop. Fed by and What moved it stay, up to that day. Its habits stop showing it on Today. Reopen puts it back under Active and it counts again.'),
     slice('06', 'Dropped', `${detailHead('Dropped', 'Consistency', 'Read 5 nights a week', 'Dropped Thursday 3 December 2026, at 3 of 8 weeks.')}${countBlock('3', '8', 'weeks', 38)}${L.btnSecondary('Reopen goal', { ic: 'repeat' })}<div>${L.btnText('Delete goal')}</div>`, 'Same as Achieved, plus “Delete goal” (request #46). No “gave up” wording anywhere: it was the user’s call.'),
     slice('07', 'End date passed', `${detailHead('In progress', 'Total', 'Get fit by March', 'Ended Sunday 28 February 2027.')}${countBlock('42', '48', 'workouts', 88, factRow([['To go', '6'], ['Ended', 'Sun 28 Feb']]))}${L.banner('calendar', 'The end date has passed. Mark it achieved or drop it, or move the end date in Edit goal.')}`, 'Ticks after the end date don’t count. The banner has no action: the three buttons below it do the job. Phrased as a choice, never as a miss.'),
     slice('08', 'No end date', `${detailHead('In progress', 'Total', 'Read 50 books', 'Each tick adds 1. No end date.')}${countBlock('19', '50', 'books', 38, factRow([['To go', '31'], ['Running', '9 weeks'], ['Average', '2.1 a week']]))}${detailHead('In progress', 'Consistency', 'Sleep before 11', 'A week counts when Lights out by 11 hits its weekly target. No end date.')}${countBlock('5', '8', 'weeks', 62, factRow([['To go', '3 weeks'], ['Running', '9 weeks'], ['Counted', '5 of 9 weeks']]))}`, 'Without an end, Weeks left and Pace needed become Running (weeks since the start, or since the first link) and Average (Total) or Counted (Consistency). The per-week chart has no dashed line.'),
     slice('09', 'Last week before the end', `${countBlock('44', '48', 'workouts', 92, factRow([['To go', '4'], ['Weeks left', 'This week'], ['Pace needed', '4 this week']]))}${countBlock('9', '12', 'weeks', 75, factRow([['To go', '3 weeks'], ['Weeks left', '2'], ['Spare weeks', 'None']]))}`, 'Under a week left: “This week”. Consistency facts are To go · Weeks left · Spare weeks (weeks left − to go). When it can’t be reached any more, Spare weeks reads “None” and nothing else changes.'),
+    slice('10', 'Achieved or dropped, no habits', `${detailHead('Dropped', 'Total', 'Learn basic Twi', 'Dropped Thursday 3 December 2026, at 0 of 30 sessions.')}${countBlock('0', '30', 'sessions', 0)}${L.btnSecondary('Reopen goal', { ic: 'repeat' })}<div style="display: flex; flex-direction: column;">${sectionHead('Fed by')}${plain('No habits fed this.', 'Reopen the goal to link one.')}</div><div style="display: flex; flex-direction: column;">${sectionHead('What moved it')}${plain('Nothing moved it.', 'It was dropped before anything counted.')}</div>`, 'No link: a closed goal counts nothing, and Reopen goal is the way back (then “Link a habit” appears). Achieved reads the same, with “It was achieved before anything counted.”'),
     slice('', 'Rules', rules([
       'Rule sentence: Total “Each tick adds 1.” (with a unit: “Each workout adds 1.”); Consistency “A week counts when &lt;Habit&gt; hits its weekly target.”, “&lt;Habit&gt; or &lt;Habit&gt;” for two, “any habit that feeds it” for three or more. Then the dates: “Starts …”, “Ends …”, “Ended …”, “No end date.”',
       'Total chart: ticks per week from every habit that feeds it, with a dashed line at the pace needed (section head “pace 2.4 a week”). Consistency: the Weeks grid (P1-GoalDetailConsistency).',
@@ -157,7 +158,7 @@ const block = (g, { status, meta, fed, pct, big, sm }) => `<div style="display: 
   <span class="num" style="font-size: 12px; color: ${c('muted')};">${meta}</span>
   <div style="display: flex; align-items: baseline; gap: 6px;"><span class="num" style="font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1;">${big}</span><span class="num" style="font-size: 14px; color: ${c('muted')};">${sm}</span></div>
   ${bar(pct, { h: 4 })}
-  <span style="font-size: 13px; color: ${c('ink2')};">Fed by ${fed}</span>
+  ${fed ? `<span style="font-size: 13px; color: ${c('ink2')};">Fed by ${fed}</span>` : `<span style="font-size: 13px; color: ${c('muted')};">No habits fed this</span>`}
 </div>`;
 const filt = (a, b, d, sel) => L.segmented([`Active · ${a}`, `Achieved · ${b}`, `Dropped · ${d}`], sel, { compact: true });
 const listStates = {
@@ -170,6 +171,7 @@ const listStates = {
     slice('05', 'Dropped block', block('Read 5 nights a week', { status: 'Dropped', meta: 'Consistency · dropped 3 Dec 2026', fed: 'Read 20 pages', pct: 38, big: '3', sm: '/ 8 weeks' }), 'Dashed Dropped tag, the count when dropped. Newest dropped first.'),
     slice('06', 'Meta line', `<div class="num" style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: ${c('muted')};">${['Total · ends 28 Feb 2027', 'Consistency · ends 28 Feb 2027', 'Total · starts 4 Jan 2027', 'Total · no end date', 'Total · ended 28 Feb 2027', 'Total · achieved 6 Dec 2026', 'Consistency · dropped 3 Dec 2026'].map((t) => `<span style="padding-bottom: 8px; border-bottom: 1px solid ${c('rule')};">${t}</span>`).join('')}</div>`, 'Type, then one date: achieved or dropped date if closed; else “starts” while the start is ahead; else “ends”/“ended”; else “no end date”. No weekly figure (that belongs to the habits) and no area.'),
     slice('07', 'Count and unit', `<div class="num" style="display: flex; flex-direction: column; gap: 10px;">${[['19', '/ 48 workouts', 'Total with Unit “workouts”'], ['19', '/ 48 ticks', 'Total, no unit'], ['5', '/ 12 weeks', 'Consistency']].map(([b, s, n]) => `<div style="display: flex; flex-direction: column; gap: 2px;"><div style="display: flex; align-items: baseline; gap: 6px;"><span style="font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1;">${b}</span><span style="font-size: 14px; color: ${c('muted')};">${s}</span></div><span style="font-size: 12px; color: ${c('muted')};">${n}</span></div>`).join('')}</div>`, 'Several habits feeding one goal don’t change the unit. Goal lines on Today stay short: “19/48”, “5/12 wks”.'),
+    slice('08', 'Closed, no habits', block('Learn basic Twi', { status: 'Dropped', meta: 'Total · dropped 3 Dec 2026', fed: null, pct: 0, big: '0', sm: '/ 30 sessions' }), 'Achieved or dropped with nothing linked: “No habits fed this”, muted, no link. An active goal keeps “No habits feed this yet · Link a habit”.'),
     slice('', 'Rules', rules([
       'Order: Active by end date, soonest first, goals without an end last, then by name. Achieved and Dropped: newest first.',
       'Active holds Not started and In progress. Reopening moves a goal back under Active.',
@@ -219,15 +221,16 @@ const lapGoalDropped = {
 
 // ---------- #44 tick toasts with goals ----------
 const tickStates = {
-  file: 'P1-TickGoalStates.dc.html', title: 'Tick toast: several goals, no count, target reached', w: 1200, h: 1100, row: 12,
+  file: 'P1-TickGoalStates.dc.html', title: 'Tick toast: several goals, no count, target reached', w: 1200, h: 1160, row: 12,
   body: board('Tick toasts with goals', 'Request #44. The toast still says one thing: what this tick moved. The title says the biggest event, the line says where it went.', [
     slice('01', 'Habit feeds two goals', `${L.habitRow(rowOf(HABITS[0], { done: true, week: '3 of 3 this week', goal: Object.assign({}, GOALS.fit, { cur: 20, hot: true }), last: true }))}${toast2('Weekly target hit', '+1 → Get fit by March · 20/48 · and 1 more')}`, 'The line names the goal linked first, then “and N more”. Today’s row shows that same goal’s line; every goal is on the habit’s editor and each goal’s page. Every goal that moved counts; only the shown bar turns signal.'),
     slice('02', 'Tick that counts for no goal', `${toast2('Read 20 pages done', '4 of 5 this week')}`, 'Linked, but the day is outside every linked goal (before the link, before a start, after an end): the line is the week’s count, like before goals shipped. No bar moves. Unlinked habits keep “Not counting towards a goal yet”.'),
-    slice('03', 'Tick that reaches the target', `${L.habitRow(rowOf(HABITS[0], { done: true, week: '3 of 3 this week', goal: Object.assign({}, GOALS.fit, { cur: 48, hot: true }), last: true }))}${toast2('Target reached', '+1 → Get fit by March · 48/48')}`, 'Consistency: “Target reached” / “Code for an hour → Ship GritHouse · 12/12 wks”. Same 4 s hold. Today shows nothing else; the goal page offers Mark achieved.'),
+    slice('03', 'Tick that reaches the target', `${L.habitRow(rowOf(HABITS[0], { done: true, week: '3 of 3 this week', goal: Object.assign({}, GOALS.fit, { cur: 48, hot: true }), last: true }))}${toast2('Target reached', '+1 → Get fit by March · 48/48')}`, 'Consistency: “Target reached” / “Code for an hour → Ship GritHouse Phase 1 · 12/12 wks”. Same 4 s hold. Today shows nothing else; the goal page offers Mark achieved.'),
     slice('04', 'Back-dated tick that moves a goal', `${toast2('Workout done for Thursday', '+1 → Get fit by March · 20/48')}`, 'Past-day mode adds “ for &lt;Weekday&gt;” to “&lt;Habit&gt; done” (as the not-saved toast does). “Weekly target hit” and “Target reached” stay as they are: the week and the goal are what changed.'),
-    slice('05', 'Consistency week already counted', `${toast2('Weekly target hit', 'Ship GritHouse · this week already counts · 6/12 wks')}`, 'Another habit already hit this week, so the goal doesn’t move: the line says so, with no “+1” and no arrow. The goal bar stays ink.'),
+    slice('05', 'Consistency week already counted', `${toast2('Weekly target hit', 'Ship GritHouse Phase 1 · this week already counts · 6/12 wks')}`, 'Another habit already hit this week, so the goal doesn’t move: the line says so, with no “+1” and no arrow. The goal bar stays ink.'),
     slice('06', 'Total goal and weekly target in one tick', `${toast2('Weekly target hit', '+1 → Get fit by March · 20/48')}`, 'The title takes the bigger event; the line is the goal’s.'),
     slice('', 'Rules', rules([
+      '<b>Names</b>: the toast uses the goal’s and habit’s names exactly as stored, the same as the row; the line wraps between words, never shortened.',
       '<b>Title</b>, first match: goal target reached → “Target reached”; habit’s weekly target hit → “Weekly target hit”; else “&lt;Habit&gt; done” (“… done for Thursday” in past-day mode).',
       '<b>Line</b>, for the first-linked goal that counts the day: Total “+1 → &lt;Goal&gt; · n/N”; Consistency week counted now “&lt;Habit&gt; → &lt;Goal&gt; · n/N wks”; not hit yet “k of t this week → &lt;Goal&gt;”; already counted “&lt;Goal&gt; · this week already counts · n/N wks”. No counting goal: “k of t this week”. Unlinked: “Not counting towards a goal yet”. Add “ · and N more” when more goals moved.',
       'No XP chip until the game layer ships.',
@@ -279,7 +282,7 @@ const deleteStates = {
   file: 'P1-GoalDeleteStates.dc.html', title: 'Deleting a goal, goals in Recently deleted', w: 1200, h: 1180, row: 12,
   body: board('Deleting a goal', 'Request #46. Like habits: two deliberate steps (drop, then delete), restorable for 30 days. A goal comes back with its links; its habits never lose a tick.', [
     slice('01', 'Where “Delete goal” lives', `${countBlock('3', '8', 'weeks', 38)}${L.btnSecondary('Reopen goal', { ic: 'repeat' })}<div>${L.btnText('Delete goal')}</div>`, 'Only on a dropped goal’s page, under Reopen goal (laptop: in the pane’s header, after Reopen goal). An active or achieved goal is dropped first.'),
-    slice('02', 'Deleted', `${toast2('Read 5 nights a week deleted', 'Restore it from Recently deleted within 30 days')}`, 'Immediate, no confirmation. Phone returns to Goals on the Dropped filter; laptop closes the pane. Undo restores it in place. Its habits drop its goal line at once.'),
+    slice('02', 'Deleted', `${toast2('Read 5 nights a week deleted', 'Restore it from Recently deleted within 30 days')}`, 'Immediate, no confirmation. Phone returns to Goals on the Dropped filter. Laptop opens the goal that takes its place in the filter (L1-GoalDeleted), or shows the empty line with no pane when none is left (L1-GoalDeletedLast). Undo restores it in place. Its habits drop its goal line at once.'),
     slice('03', 'Recently deleted with goals', `<div style="display: flex; flex-direction: column;">${delRow('Read 5 nights a week', 'Goal · deleted Sun 6 Dec', '30 days left')}${delRow('Meditate, 5 min', 'Habit · deleted Thu 3 Dec', '27 days left', true)}</div>${small('Restoring brings it back exactly as it was, with its history and links.')}`, 'One list, newest deletion first, habits and goals mixed. This footnote replaces the habit-only one as soon as goals ship, whatever the list holds.'),
     slice('04', 'Restored', `${toast2('Read 5 nights a week restored', 'Back in Goals, dropped', false)}`, 'It returns exactly as it was: dropped, with its links. A goal deleted while active would say “Back in Goals”. No Undo.'),
     slice('05', 'Delete failed', `${L.banner('alert', 'This goal couldn’t be deleted on this device. Tap Delete goal to try again.')}<div>${L.btnText('Delete goal')}</div>`, 'Above “Delete goal”. Storage full: “This goal wasn’t deleted: this device is out of storage. Free up some space, then try again.”'),
@@ -292,4 +295,72 @@ const deleteStates = {
   ]),
 };
 
-module.exports = [editorStates, lapGoalEditor, shipDetail, detailStates, goalActions, listStates, lapGoalsEmpty, lapGoalDropped, tickStates, linkStates, lapLink, deleteStates];
+// ---------- #48 laptop pane after a delete ----------
+const lapRow = ([n, v, pct, on, focus]) => `<a href="#" ${on ? 'aria-current="true"' : ''} style="display: flex; flex-direction: column; gap: 8px; padding: 14px; text-decoration: none; color: ${on ? c('inv') : c('ink')}; background: ${on ? c('ink') : 'transparent'}; border-bottom: 1px solid ${c('rule')}; ${focus ? `outline: 3px solid ${c('ink')}; outline-offset: 3px;` : ''}"><div style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-size: 16px; font-weight: 700;">${n}</span><span class="num" style="font-size: 13px; font-weight: 600;">${v}</span></div>${bar(pct, { h: 3, color: on ? c('inv') : c('ink'), track: on ? c('muted') : c('track') })}</a>`;
+const lapListCol = (filter, inner) => `<div style="flex: 1 1 320px; min-width: 0; max-width: 400px; display: flex; flex-direction: column; gap: 16px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px;">${h1('Goals', 48)}${L.btnPrimary('New goal', { full: false, ic: 'plus', href: 'L1-GoalEditor.dc.html' })}</div>
+      ${filter}
+      ${inner}
+    </div>`;
+const delToast = `<div style="position: absolute; bottom: 16px; left: calc(min(260px, max(200px, 20%)) + 40px); width: min(480px, 60%);">${toast2('Read 5 nights a week deleted', 'Restore it from Recently deleted within 30 days')}</div>`;
+const lapGoalDeleted = {
+  file: 'L1-GoalDeleted.dc.html', title: 'Goals · after deleting, laptop', w: 1280, h: 960, row: 12, expand: true,
+  body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch; position: relative;">
+  ${L.sidebar('Goals', SIDE_P1)}
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; display: flex; flex-wrap: wrap; gap: 40px; align-content: flex-start;">
+    ${lapListCol(filt(3, 1, 1, 2), lapRow(['Run a 10k', '12 / 30 runs', 40, true, true]))}
+    <div style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;"><div style="display: flex; flex-direction: column; gap: 8px; min-width: 0;">${tagRow('Dropped', 'Total · dropped 20 Nov 2026')}${h1('Run a 10k', 44)}</div>${L.helpBtnSimple()}</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">${L.btnSecondary('Reopen goal', { full: false, ic: 'repeat' })}${L.btnText('Delete goal', { extra: 'padding: 0 8px;' })}</div>
+      ${small('Dropped Friday 20 November 2026, at 12 of 30 runs.')}
+      <div style="display: flex; align-items: baseline; gap: 10px;"><span class="num" style="font-size: 96px; font-weight: 800; letter-spacing: -0.05em; line-height: 0.85;">12</span><span class="num" style="font-size: 24px; font-weight: 600; color: ${c('muted')};">/ 30 runs</span></div>
+      ${bar(40, { h: 8 })}
+      <div style="display: flex; flex-direction: column; max-width: 520px;">${sectionHead('Fed by')}${L.listRow('Run', { sub: '3 times a week · after work', right: '1 of 3', last: true })}</div>
+    </div>
+    ${delToast}
+  </main>
+</div>`,
+};
+const lapGoalDeletedLast = {
+  file: 'L1-GoalDeletedLast.dc.html', title: 'Goals · after deleting the last dropped goal, laptop', w: 1280, h: 800, row: 12, expand: true,
+  body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch; position: relative;">
+  ${L.sidebar('Goals', SIDE_P1)}
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; display: flex; flex-wrap: wrap; gap: 40px; align-content: flex-start;">
+    ${lapListCol(filt(3, 1, 0, 2).replace('aria-pressed="true" style="', `aria-pressed="true" style="outline: 3px solid ${c('ink')}; outline-offset: 3px; position: relative; `), plain('Nothing dropped.', 'Goals you drop stay here, and you can reopen them.'))}
+    <div style="flex: 2 1 420px; min-width: 0; display: flex; justify-content: flex-end; align-items: flex-start;">${L.helpBtnSimple()}</div>
+    ${delToast}
+  </main>
+</div>`,
+};
+
+// ---------- #49 segmented controls at large text ----------
+const grid2s = (cells) => `<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: start;">${cells.join('')}</div>`;
+const frame200 = (inner, cap = '320 px wide · 200% text') => `<div style="display: flex; flex-direction: column; gap: 6px;"><span class="num" style="font-size: 12px; color: ${c('muted')};">${cap}</span><div style="width: 320px; box-sizing: border-box; border: 1px dashed ${c('muted')}; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px;">${inner}</div></div>`;
+const segStack = (opts, sel, { lbl = '', compact = false, fs = 28 } = {}) => `<div style="display: flex; flex-direction: column; gap: 8px;">${lbl ? `<span style="font-size: ${fs - 2}px; font-weight: 600; line-height: 1.25;">${lbl}</span>` : ''}<div role="group" ${lbl ? `aria-label="${lbl}"` : ''} style="display: flex; flex-direction: column;">${opts.map((o, i) => `<button aria-pressed="${i === sel}" style="min-height: ${compact ? 40 : 44}px; box-sizing: border-box; border: 2px solid ${c('ink')}; ${i ? 'margin-top: -2px;' : ''} background: ${i === sel ? c('ink') : 'transparent'}; color: ${i === sel ? c('inv') : c('ink')}; font-size: ${fs}px; font-weight: 600; line-height: 1.25; padding: 6px 16px; text-align: left;">${o}</button>`).join('')}</div></div>`;
+const typeStack = `<div style="display: flex; flex-direction: column; gap: 1px; background: ${c('ink')}; border: 1px solid ${c('ink')};">
+  <div style="background: ${c('ink')}; color: ${c('inv')}; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;"><b style="font-size: 26px; line-height: 1.2;">Total</b><span style="font-size: 24px; line-height: 1.35;">Each tick adds 1. “Exercise 48 times by end of Feb.”</span></div>
+  <div style="background: ${c('paper')}; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;"><b style="font-size: 26px; line-height: 1.2;">Consistency</b><span style="font-size: 24px; line-height: 1.35; color: ${c('ink2')};">Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”</span></div>
+</div>`;
+const SEG_T = [['Goals filter', '3', '21.25em', 'Row', 'Stacked'], ['How often', '3', '21.25em', 'Row', 'Stacked'], ['Goal type', '2', '13.25em', 'Row', 'Row'], ['Energy', '5', '20.5em', 'Row', 'Stacked'], ['Game', '3', '12.25em', 'Row', 'Row']];
+const segTable = `<div class="num" style="display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)); font-size: 13px;">${['Control', 'Options', 'Stacks below', '390 · 100%', '320 · 100%'].map((h) => `<span style="${LABEL} padding: 6px 0; border-bottom: 2px solid ${c('ink')};">${h}</span>`).join('')}${SEG_T.map((r) => r.map((t, i) => `<span style="padding: 8px 0; border-bottom: 1px solid ${c('rule')}; ${i === 0 ? 'font-weight: 600;' : ''}">${t}</span>`).join('')).join('')}</div>`;
+const segReflow = {
+  file: 'P1-SegmentedReflow.dc.html', title: 'Segmented controls at 200% text', w: 1200, h: 1900, row: 13,
+  body: `<div style="padding: 48px 56px; display: flex; flex-direction: column; gap: 32px;">
+  ${wideHead('Segmented controls at large text', 'Request #49. Equal columns while every label fits on one line in its column. When they no longer fit, the control stacks: one full-width button per row, same borders, same selected fill. Never two rows, never a split word.')}
+  ${grid2s([
+    slice('01', 'Goals filter', frame200(`${segStack(['Active · 4', 'Achieved · 1', 'Dropped · 1'], 0, { compact: true })}`), 'Stacked, the filter sits under the H1 and above the list, like the row version. Counts stay with their label; a label too long for the full width wraps between words, and the button grows.'),
+    slice('02', 'Goal type and its explanation', frame200(`${segStack(['Total', 'Consistency'], 0, { lbl: 'How habits count' })}${typeStack}`), 'The two-cell explanation stacks with its control, so “Consistency” is never split. Each cell takes the full width: Total first, the selected one in ink.'),
+    slice('03', 'How often', frame200(`${segStack(['Daily', 'Times a week', 'Set days'], 1, { lbl: 'How often' })}`), 'The controls under it (times stepper, day toggles) keep their own rules; the day toggles already stack below 21em.'),
+    slice('04', 'Energy', frame200(`${segStack(['Drained', 'Low', 'Steady', 'Good', 'High'], 2, { lbl: 'Energy (optional)' })}`), 'Five rows. Controls with five or more options use 4px side padding instead of 8px, so Energy fits a 390px phone in one row. Still optional: tapping the selected one clears it, as in the row version.'),
+    slice('05', 'Where each one stacks', `${segTable}`, 'Measured with the system font: per column, the widest label at 100% (counts at “99”) plus its side padding twice plus 4px of border; times the options; rounded up to a quarter em, plus a quarter em for other system fonts. A new segmented control gets its own number the same way. A phone’s content box is 350px at 390 (21.875em) and 280px at 320 (17.5em). At 200% text every control here stacks on any phone (a 390px phone has 11.2em).'),
+    slice('', 'Rules', rules([
+      '<b>Stacked.</b> One button per row, full width, 2px ink borders shared (each button after the first moves up 2px), label left-aligned with 16px padding. Selected = ink fill and <code>aria-pressed="true"</code>, as in the row. Min height 44px (40 compact); it grows with the text.',
+      '<b>When.</b> An em container query on the control’s group, so it follows text size, not the screen: stack below the control’s number in the table. Labels are never shortened, and the counts never drop.',
+      'Keyboard and screen readers are unchanged: the same buttons in the same order, Tab moves through them.',
+      'Only text grows. Borders, padding and the 44px targets keep their px size. Never clip or ellipsise; no <code>word-break</code>, no hyphenation.',
+    ]), ''),
+  ])}
+</div>`,
+};
+
+module.exports = [editorStates, lapGoalEditor, shipDetail, detailStates, goalActions, listStates, lapGoalsEmpty, lapGoalDropped, tickStates, linkStates, lapLink, deleteStates, lapGoalDeleted, lapGoalDeletedLast, segReflow];

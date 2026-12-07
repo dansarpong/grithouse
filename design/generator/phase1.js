@@ -195,7 +195,7 @@ const todayTick = {
     ${L.habitRow(rowOf(HABITS[3], { last: true }))}
     </div>
   </div>
-  <div style="position: absolute; left: 12px; right: 12px; bottom: 76px;">${L.toast(`<span style="font-size: 14px; font-weight: 700;">Weekly target hit</span><span class="num" style="font-size: 13px;">Code for an hour → Ship GritHouse · 6/12 wks</span>`, { xp: '+65 XP' })}</div>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 76px;">${L.toast(`<span style="font-size: 14px; font-weight: 700;">Weekly target hit</span><span class="num" style="font-size: 13px;">Code for an hour → Ship GritHouse Phase 1 · 6/12 wks</span>`, { xp: '+65 XP' })}</div>
   ${L.navPhone('Today')}`,
 };
 
@@ -280,7 +280,7 @@ const linkGoal = {
   body: L.sheetScreen('Link “Stretch, 10 min”', `
     ${p('Pick the goals this habit should move. Each tick will show its effect.', 'font-size: 14px;')}
     <div role="group" aria-label="Goals" style="display: flex; flex-direction: column;">
-      ${[['Get fit by March', 'Total · each tick adds 1 · 19/48', true], ['Sleep before 11', 'Consistency · 2/8 wks', false], ['Ship GritHouse Phase 1', 'Consistency · 5/12 wks', false]].map(([n, s, on], i) => `<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; ${i < 2 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><input type="checkbox" ${on ? 'checked' : ''} style="width: 24px; height: 24px; margin: 0; accent-color: ${c('ink')};"><span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span class="num" style="font-size: 12px; color: ${c('muted')};">${s}</span></span></label>`).join('')}
+      ${[['Get fit by March', 'Total · 19/48', true], ['Sleep before 11', 'Consistency · 2/8 wks', false], ['Ship GritHouse Phase 1', 'Consistency · 5/12 wks', false]].map(([n, s, on], i) => `<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; ${i < 2 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><input type="checkbox" ${on ? 'checked' : ''} style="width: 24px; height: 24px; margin: 0; accent-color: ${c('ink')};"><span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span class="num" style="font-size: 12px; color: ${c('muted')};">${s}</span></span></label>`).join('')}
     </div>
     ${small('Counts from today. Ticks from earlier days don’t count towards a newly linked goal.')}
     ${L.btnPrimary('Link 1 goal', { ic: 'link' })}
@@ -288,7 +288,7 @@ const linkGoal = {
   `, { behind: `${topBar('GritHouse')}<div style="padding-top: 16px;">${h1('Today', 48)}</div><div style="padding-top: 16px;">${L.habitRow(rowOf(HABITS[4], { last: true }))}</div>` }),
 };
 
-const goalCard = (g, { status = 'In progress', meta, fed, pct, big, small: sm, dashed = false }) => `<a href="P1-GoalDetail.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-bottom: 1px solid ${c('rule')}; text-decoration: none; color: ${c('ink')};">
+const goalCard = (g, { status = 'In progress', meta, fed, pct, big, sm, dashed = false }) => `<a href="P1-GoalDetail.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-bottom: 1px solid ${c('rule')}; text-decoration: none; color: ${c('ink')};">
   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;"><span style="font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2;">${g}</span>${L.statusTag(status)}</div>
   <span class="num" style="font-size: 12px; color: ${c('muted')};">${meta}</span>
   <div style="display: flex; align-items: baseline; gap: 6px;"><span class="num" style="font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1;">${big}</span><span class="num" style="font-size: 14px; color: ${c('muted')};">${sm}</span></div>
@@ -355,9 +355,8 @@ const goalEditor = {
         <div style="background: ${c('ink')}; color: ${c('inv')}; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;"><b style="font-size: 13px;">Total</b><span style="font-size: 12px; line-height: 1.35;">Each tick adds 1. “Exercise 48 times by end of Feb.”</span></div>
         <div style="background: ${c('paper')}; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;"><b style="font-size: 13px;">Consistency</b><span style="font-size: 12px; line-height: 1.35; color: ${c('ink2')};">Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”</span></div>
       </div>
-      ${small('Amount, streak and mixed goals arrive in Phase 2.')}
     </div>
-    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">${L.field('Target', '48', { id: 'ge-target', mono: true, hint: 'Ticks in total, from the habits that feed it.' })}${L.field('Unit', 'workouts', { id: 'ge-unit', hint: 'Optional. Empty: “ticks”.' })}</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">${L.field('Target', '48', { id: 'ge-target', mono: true, hint: 'Ticks in total, from the habits that feed it.' })}${L.field('Unit', 'workouts', { id: 'ge-unit', hint: 'What one tick is, like “workouts”. Empty: “ticks”.' })}</div>
     <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">${L.field('Starts', '', { id: 'ge-start', type: 'date', hint: 'Optional. Empty: it counts from now.' })}${L.field('Ends', '2027-02-28', { id: 'ge-end', type: 'date', hint: 'Optional. Empty: no end date.' })}</div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Habits that feed it')}

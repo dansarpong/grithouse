@@ -2266,13 +2266,23 @@ button.pill {
   color: var(--gh-muted);
   text-align: center;
 }
-/* A date too wide for its column wraps at its space ("12" over "Oct"), centred under its bar (P1-GoalReflow). */
+/* A date too wide for its column wraps at its space ("12" over "Oct"), centred under its bar. The first
+   and last stand against the chart's edges and a word wider than the column spills inward (P1-GoalReflow). */
 .wc-labels span {
   justify-self: center;
 }
+.wc-labels .first {
+  justify-self: start;
+  text-align: left;
+}
+.wc-labels .last {
+  justify-self: end;
+  text-align: right;
+  direction: rtl;
+}
 /* Below 19em the date before "This" would touch it: it goes, keeping its column. */
 @container (width < 19em) {
-  .goal-detail:not(.pane) .wc-labels .pen {
+  .wc-labels .pen {
     visibility: hidden;
   }
 }

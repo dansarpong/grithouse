@@ -681,10 +681,16 @@ for (const [width, pct] of [
   [412, 100],
   [412, 125],
   [320, 200],
+  [1280, 100],
+  [1280, 200],
 ] as const) {
   test.describe(`per-week chart at ${width}px with ${pct}% text`, () => {
     test.use({ viewport: { width, height: 800 } });
-    test('every date sits centred under its own bar and none touch', async ({ page }) => {
+    test(`edge labels stand against the chart's edges, the rest sit under their bars${width > 1000 ? ' @laptop' : ''}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(width > 1000 && !!isMobile, 'a laptop layout');
       await newHabit(page, 'Workout');
       await newGoal(page, { name: 'Get fit by March', target: '48', habit: 'Workout' });
       await tickToday(page, 'Workout');
@@ -694,7 +700,9 @@ for (const [width, pct] of [
         const bars = [...document.querySelectorAll('.wc-bars i')].map((i) =>
           i.getBoundingClientRect(),
         );
-        return [...document.querySelectorAll('.wc-labels span')]
+        const spans = [...document.querySelectorAll('.wc-labels span')];
+        const chart = spans[0]!.parentElement!.getBoundingClientRect();
+        return spans
           .map((x, k) => ({ x, k }))
           .filter(
             ({ x }) =>
@@ -707,53 +715,62 @@ for (const [width, pct] of [
             r.selectNodeContents(x);
             const b = r.getBoundingClientRect();
             const bar = bars[k]!;
+            const word = Math.max(
+              ...(x.textContent ?? '')
+                .trim()
+                .split(/\s+/)
+                .map((w) => {
+                  const t = document.createElement('span');
+                  t.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+                  t.textContent = w;
+                  x.appendChild(t);
+                  const wd = t.getBoundingClientRect().width;
+                  t.remove();
+                  return wd;
+                }),
+            );
             return {
               t: (x.textContent ?? '').trim(),
+              edge: k === 0 ? 'first' : k === spans.length - 1 ? 'last' : 'mid',
               l: b.left,
               r: b.right,
-              view: document.documentElement.clientWidth,
               col: [bar.left, bar.right],
-              chart: [
-                x.parentElement!.getBoundingClientRect().left,
-                x.parentElement!.getBoundingClientRect().right,
-              ],
-              word: Math.max(
-                ...(x.textContent ?? '')
-                  .trim()
-                  .split(/\s+/)
-                  .map((w) => {
-                    const t = document.createElement('span');
-                    t.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
-                    t.textContent = w;
-                    x.appendChild(t);
-                    const wd = t.getBoundingClientRect().width;
-                    t.remove();
-                    return wd;
-                  }),
-              ),
+              chart: [chart.left, chart.right],
+              word,
               off: Math.abs((b.left + b.right) / 2 - (bar.left + bar.right) / 2),
             };
           });
       });
       expect(labels.length).toBeGreaterThanOrEqual(2);
       expect(labels.at(-1)!.t).toBe('This');
-      for (const l of labels) expect(l.off, `${l.t} is under its own bar`).toBeLessThanOrEqual(2);
       for (const l of labels) {
-        if (l.word > l.col[1]! - l.col[0]!) {
-          expect(l.l, `${l.t} stays inside the viewport`).toBeGreaterThanOrEqual(0);
-          expect(l.r, `${l.t} stays inside the viewport`).toBeLessThanOrEqual(l.view);
-          continue;
+        expect(l.l, `${l.t} stays inside the chart on the left`).toBeGreaterThanOrEqual(
+          l.chart[0]! - 0.5,
+        );
+        expect(l.r, `${l.t} stays inside the chart on the right`).toBeLessThanOrEqual(
+          l.chart[1]! + 0.5,
+        );
+        if (l.edge === 'first')
+          expect(l.l, `${l.t} starts at the chart's left edge`).toBeLessThanOrEqual(
+            l.chart[0]! + 0.5,
+          );
+        if (l.edge === 'last')
+          expect(l.r, `${l.t} ends at the chart's right edge`).toBeGreaterThanOrEqual(
+            l.chart[1]! - 0.5,
+          );
+        if (l.edge === 'mid') {
+          expect(l.off, `${l.t} is under its own bar`).toBeLessThanOrEqual(2);
+          if (l.word <= l.col[1]! - l.col[0]!) {
+            expect(l.l, `${l.t} stays in its column`).toBeGreaterThanOrEqual(l.col[0]! - 1);
+            expect(l.r, `${l.t} stays in its column`).toBeLessThanOrEqual(l.col[1]! + 1);
+          }
         }
-        expect(l.l, `${l.t} stays in its column`).toBeGreaterThanOrEqual(l.col[0]! - 1);
-        expect(l.r, `${l.t} stays in its column`).toBeLessThanOrEqual(l.col[1]! + 1);
-        expect(l.l, `${l.t} stays inside the chart`).toBeGreaterThanOrEqual(l.chart[0]! - 1);
-        expect(l.r, `${l.t} stays inside the chart`).toBeLessThanOrEqual(l.chart[1]! + 1);
       }
       for (let i = 1; i < labels.length; i++)
         expect(
           labels[i]!.l - labels[i - 1]!.r,
           `${labels[i - 1]!.t} / ${labels[i]!.t}`,
-        ).toBeGreaterThanOrEqual(4);
+        ).toBeGreaterThanOrEqual(8);
     });
   });
 }

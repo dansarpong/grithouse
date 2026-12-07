@@ -538,11 +538,21 @@ test.describe('Goal page at normal text size', () => {
     );
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
     const labels = page.locator('.wc-labels span').filter({ visible: true });
-    await expect(labels.filter({ hasText: '23 Nov' })).toBeVisible();
+    const chartEm = await page
+      .locator('.wc-labels')
+      .filter({ visible: true })
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().width /
+          parseFloat(getComputedStyle(document.documentElement).fontSize),
+      );
+    const wide = chartEm >= 19;
+    await expect(labels.filter({ hasText: '23 Nov' })).toHaveCount(wide ? 1 : 0);
     const last = labels.filter({ hasText: 'This' });
-    const bar = page.locator('.wc-bars i.now');
-    const [l, b] = await Promise.all([last.boundingBox(), bar.boundingBox()]);
-    expect(Math.abs(l!.x + l!.width / 2 - (b!.x + b!.width / 2))).toBeLessThan(2);
+    const chart = page.locator('.wc-labels').filter({ visible: true });
+    const [l, c] = await Promise.all([last.boundingBox(), chart.boundingBox()]);
+    expect(l!.x + l!.width).toBeLessThanOrEqual(c!.x + c!.width + 0.5);
+    expect(l!.x + l!.width).toBeGreaterThanOrEqual(c!.x + c!.width - 0.5);
   });
 });
 

@@ -316,7 +316,7 @@ const weeksChart = (vals, target) => `<div style="display: flex; flex-direction:
     <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: ${target / 4 * 96}px; border-top: 1px dashed ${c('muted')};"></div>
     ${vals.map((v, i) => `<div style="height: ${v / 4 * 96}px; background: ${i === vals.length - 1 ? c('signal') : c('ink')};"></div>`).join('')}
   </div>
-  <div class="num" style="display: grid; grid-template-columns: repeat(${vals.length}, minmax(0, 1fr)); gap: 6px; font-size: 11px; color: ${c('muted')}; text-align: center;">${['12 Oct', '', '26 Oct', '', '9 Nov', '', '23 Nov', 'This'].map((t) => `<span>${t}</span>`).join('')}</div>
+  <div class="num" style="display: grid; grid-template-columns: repeat(${vals.length}, minmax(0, 1fr)); gap: 6px; font-size: 11px; color: ${c('muted')}; text-align: center;">${['12 Oct', '', '26 Oct', '', '9 Nov', '', '23 Nov', 'This'].map((t, i, a) => `<span style="${i === 0 ? 'text-align: left;' : i === a.length - 1 ? 'text-align: right; direction: rtl;' : ''}">${t}</span>`).join('')}</div>
 </div>`;
 
 const goalDetail = {

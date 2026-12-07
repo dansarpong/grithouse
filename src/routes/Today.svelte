@@ -13,7 +13,7 @@
   } from '../core';
   import { dayWithMonth, fromLocalDate, longDate, shortDate, weekdayName } from '../lib/dates';
   import GoalLine from '../components/GoalLine.svelte';
-  import { goalWindow, linkCovers } from '../core';
+  import { goalWindow, linkCovers, weekStartOf, type Goal } from '../core';
   import { countText, tickEffect } from '../lib/goal-text';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
@@ -55,12 +55,14 @@
         text: countText(goal, progress.count),
         pct: progress.pct,
       }));
-  // Every open goal some habit feeds: "Goals this week" in the laptop aside.
-  const feeding = $derived(
-    habits.activeGoals.filter((g) =>
-      active.some((h) => habits.goalsOfHabit(h.id).some((x) => x.goal.id === g.id)),
-    ),
-  );
+  // Every open goal some habit feeds, in the order the habits are listed: "Goals this week" in the laptop aside.
+  const feeding = $derived.by(() => {
+    const out: Goal[] = [];
+    for (const h of active)
+      for (const { goal } of habits.goalsOfHabit(h.id))
+        if (!out.some((g) => g.id === goal.id)) out.push(goal);
+    return out;
+  });
   const doneCount = $derived(rows.filter((r) => r.done).length);
   const ago = $derived(daysBetween(day, habits.today));
 
@@ -100,7 +102,11 @@
     clearTimeout(hitTimer);
     hitId = null;
     hotGoals = [];
-    const before = habits.goalsOfHabit(id).map((g) => [g.goal, g.progress.count] as const);
+    const weekOfDay = weekStartOf(date, habits.weekStart);
+    const countsWeek = (goalId: string) => habits.movesOf(goalId).some((m) => m.week === weekOfDay);
+    const before = habits
+      .goalsOfHabit(id)
+      .map((g) => [g.goal, g.progress.count, countsWeek(g.goal.id)] as const);
     const counted = (goalId: string) => {
       const g = habits.goalsOfHabit(id).find((x) => x.goal.id === goalId);
       if (!g) return false;
@@ -123,9 +129,11 @@
     const effect = tickEffect(
       name,
       { done: n, target: row.progress.target, hit },
-      before.map(([goal, count]) => ({
+      before.map(([goal, count, weekBefore]) => ({
         goal,
         before: count,
+        weekBefore,
+        weekAfter: countsWeek(goal.id),
         after: habits.goalsOfHabit(id).find((g) => g.goal.id === goal.id)?.progress.count ?? count,
         counts: counted(goal.id),
       })),

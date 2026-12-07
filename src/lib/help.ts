@@ -166,6 +166,10 @@ const GOAL_DETAIL: HelpEntry[] = [
     q: 'Why does an entry say “logged Fri”?',
     a: 'It was logged later, for that day, from the week strip.',
   },
+  {
+    q: 'Does the week I link a habit count?',
+    a: 'Yes. That week asks only for the days left in it: the due days from the day you link it, or for “times a week”, no more ticks than days left. The same goes for a goal’s first and last weeks.',
+  },
 ];
 
 const GOAL_EDITOR: HelpEntry[] = [

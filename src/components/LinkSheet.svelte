@@ -81,11 +81,11 @@
         <button class="btn-text" type="button" onclick={() => ui.close()}>Not now</button>
       </div>
     {:else}
-      <p class="body" style="font-size: 0.875rem;">
-        {goal
-          ? 'Pick the habits that should move this goal. Each tick will show its effect.'
-          : 'Pick the goals this habit should move. Each tick will show its effect.'}
-      </p>
+      {#if habit}
+        <p class="body" style="font-size: 0.875rem;">
+          Pick the goals this habit should move. Each tick will show its effect.
+        </p>
+      {/if}
       <div
         role="group"
         aria-label={goal ? 'Habits' : 'Goals'}
@@ -126,14 +126,14 @@
           {/each}
         {/if}
       </div>
+      <span class="tip">{CAPTION}</span>
+      {#if failure}<AlertBanner icon="alert" text={failText} />{/if}
       {#if empty}
         <span id="link-err" class="field-error">
           <Icon name="alert" size={16} stroke={2} />
           Pick a {noun} to link, or tap Not now.
         </span>
       {/if}
-      <span class="tip">{CAPTION}</span>
-      {#if failure}<AlertBanner icon="alert" text={failText} />{/if}
       <button class="btn btn-primary" type="button" onclick={link}>
         <span>{label}</span><Icon name="link" stroke={2.5} />
       </button>

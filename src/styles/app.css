@@ -1348,9 +1348,13 @@ button.pill {
   width: 100%;
   height: 100%;
 }
+/* Equal columns while every label fits (the group's own em container query); below that one
+   full-width button per row, borders shared (components.md, Segmented control). Buttons that
+   wrap onto their own line are the stacked layout, so the query only widens their basis. */
 .segmented {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
 }
 .segmented button,
 .day-toggles button {
@@ -1362,8 +1366,39 @@ button.pill {
   font-weight: 600;
   padding: 0 8px;
 }
+.segmented button {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
 .segmented button + button {
   margin-left: -2px;
+}
+.segmented.compact button {
+  min-height: 40px;
+  font-size: var(--gh-text-meta);
+}
+@container (width < 21.25em) {
+  .segmented.stack-wide button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-wide button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
+@container (width < 13.25em) {
+  .segmented.stack-narrow button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-narrow button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
 }
 .segmented button[aria-pressed='true'],
 .day-toggles button[aria-pressed='true'] {
@@ -1396,14 +1431,6 @@ button.pill {
   border-width: var(--bw);
   margin: 0 calc(-1 * var(--bw)) calc(-1 * var(--bw)) 0;
   font-size: var(--gh-text-meta);
-}
-.segmented button + button {
-  margin-left: -2px;
-}
-.segmented button[aria-pressed='true'],
-.day-toggles button[aria-pressed='true'] {
-  background: var(--gh-ink);
-  color: var(--gh-inv);
 }
 .stepper {
   display: flex;
@@ -1501,6 +1528,16 @@ button.pill {
 .title-action {
   align-self: flex-end;
   margin-left: auto;
+}
+@media (max-width: 1023px) {
+  .btn.laptop-only {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .add-btn.phone-only {
+    display: none;
+  }
 }
 .add-btn {
   width: var(--gh-target);
@@ -2022,6 +2059,10 @@ button.pill {
   border-top: var(--gh-rule-strong);
   border-bottom: var(--gh-rule-list);
 }
+.gd-count .empty-note {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
 .gd-big {
   display: flex;
   align-items: baseline;
@@ -2065,15 +2106,43 @@ button.pill {
 }
 .gd-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .gd-actions .btn {
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  width: auto;
   min-width: 0;
+  text-align: center;
+}
+.gd-actions.inline {
+  align-items: center;
+  gap: 8px;
+}
+.gd-actions.inline .btn {
+  flex: 0 0 auto;
+  padding: 0 16px;
+}
+.gd-actions.inline .btn-text {
+  padding: 0 8px;
+}
+.gd-type {
+  font-size: 0.75rem;
+  color: var(--gh-muted);
+}
+.aside-help {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
 }
 .habit-link-right {
   font-size: var(--gh-text-meta);
   color: var(--gh-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gd-block {
+  container-type: inline-size;
 }
 .moved-row {
   display: grid;
@@ -2082,6 +2151,18 @@ button.pill {
   padding: 10px 0;
   border-bottom: var(--gh-rule-list);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.moved-row b {
+  white-space: nowrap;
+}
+@container (width < 24em) {
+  .moved-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .moved-row > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 .moved-row:last-child {
   border-bottom: 0;
@@ -2118,7 +2199,11 @@ button.pill {
   gap: 6px;
   font-size: 0.6875rem;
   color: var(--gh-muted);
-  text-align: center;
+  text-align: left;
+  white-space: nowrap;
+}
+.wc-labels .last {
+  text-align: right;
 }
 .pane-title {
   font-size: 2.75rem;
@@ -2140,14 +2225,9 @@ button.pill {
   flex-direction: column;
   gap: 10px;
 }
-.gd-actions-top .gd-actions .btn {
-  flex: 0 0 auto;
-  width: auto;
-  padding: 0 16px;
-}
 .week-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 22px);
+  grid-template-columns: repeat(10, 22px);
   gap: 6px;
 }
 .week-grid span,
@@ -2206,31 +2286,26 @@ button.pill {
   }
   .goal-detail.pane .gd-cols {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-    gap: 32px;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 28px;
   }
 }
 
 /* Goals list */
-.segmented.three {
-  grid-template-columns: repeat(auto-fit, minmax(6em, 1fr));
-}
-.segmented.three button {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.segmented.compact button {
-  min-height: 40px;
-  font-size: var(--gh-text-meta);
-}
 .goal-list {
   display: flex;
   flex-direction: column;
 }
-.goal-card {
+.gc-phone {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.gc-lap {
+  display: none;
+}
+.goal-card {
+  display: block;
   padding: 16px 0;
   border-bottom: var(--gh-rule-list);
   color: var(--gh-ink);
@@ -2286,42 +2361,17 @@ button.pill {
   color: var(--gh-ink);
   text-decoration: underline;
 }
-.example-goal {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border: var(--gh-rule-pending);
-  color: var(--gh-muted);
-}
-.eg-name {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-.eg-meta {
-  font-size: var(--gh-text-small);
-}
-.eg-count {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-.eg-big {
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1;
-}
-.eg-of {
-  font-size: 0.875rem;
-}
-.eg-bar {
-  height: 4px;
-  background: var(--gh-track);
-}
 @media (min-width: 1024px) {
   .goal-list .goal-card {
-    gap: 8px;
     padding: 14px;
+  }
+  .gc-phone {
+    display: none;
+  }
+  .gc-lap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
   .goal-card .gc-name {
     font-size: 1rem;
@@ -2354,8 +2404,13 @@ button.pill {
 }
 
 /* Goal editor */
-.segmented.two {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
+.type-cells-wrap {
+  container-type: inline-size;
+}
+@container (width < 13.25em) {
+  .type-cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .type-cells {
   display: grid;
@@ -2390,6 +2445,9 @@ button.pill {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+.two-fields.single {
+  grid-template-columns: minmax(0, 1fr);
+}
 
 .locked-type {
   display: flex;
@@ -2411,10 +2469,4 @@ button.pill {
 .locked-type .num {
   font-size: var(--gh-text-small);
   color: var(--gh-muted);
-}
-
-@media (min-width: 1024px) {
-  .goal-card .phone-only {
-    display: none;
-  }
 }

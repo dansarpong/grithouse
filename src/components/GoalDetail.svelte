@@ -17,7 +17,7 @@
     weekCells,
     weeksLabel,
   } from '../lib/goal-detail';
-  import { unitText } from '../lib/goal-text';
+  import { goalMeta, unitText } from '../lib/goal-text';
   import { habitSub } from '../lib/habit-text';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
@@ -28,7 +28,11 @@
   import Icon from './Icon.svelte';
   import StatusTag from './StatusTag.svelte';
 
-  let { goal, pane = false }: { goal: Goal; pane?: boolean } = $props();
+  let {
+    goal,
+    pane = false,
+    neighbour,
+  }: { goal: Goal; pane?: boolean; neighbour?: (id: string) => string | null } = $props();
 
   const PAGE = 10;
   const moves = $derived(habits.movesOf(goal.id));
@@ -49,7 +53,6 @@
         .sort()[0] ??
       today,
   );
-  const typeName = $derived(goal.type === 'total' ? 'Total' : 'Consistency');
   const names = $derived(feeding.map((h) => h.name));
   const rule = $derived(
     closed
@@ -67,7 +70,7 @@
       first,
       today,
       habits.weekStart,
-    ),
+    ).map((c) => (closed ? (c === 'now' ? 'open' : c === 'nowhit' ? 'hit' : c) : c)),
   );
   const chartMax = $derived(Math.max(4, pace ?? 0, ...weeks.map((w) => w.count)));
 
@@ -77,6 +80,8 @@
     more = PAGE;
   });
   const log = $derived([...moves].reverse());
+  const weekdayShort = (d: string) =>
+    fromLocalDate(d).toLocaleDateString('en-GB', { weekday: 'short' });
   const habitName = (id: string) => habits.habit(id)?.name ?? '';
   const weekOf = (id: string) =>
     weeklyProgress(habits.schedulesOf(id), habits.checkins, id, today, habits.weekStart, today);
@@ -165,6 +170,7 @@
   async function remove() {
     const name = goal.name;
     const id = goal.id;
+    const next = pane ? (neighbour?.(id) ?? null) : null;
     failure = null;
     try {
       await habits.deleteGoal(id);
@@ -173,15 +179,29 @@
       return;
     }
     ui.showToast(`${name} deleted`, 'Restore it from Recently deleted within 30 days', () => {
-      void habits.restoreGoal(id).catch(() => {
-        ui.showError(`${name} is still deleted`, 'That change wasn’t saved on this device.', {
-          label: 'Recently deleted',
-          to: '/settings/deleted',
+      habits
+        .restoreGoal(id)
+        .then(() => {
+          if (pane) router.go(`/goals/${id}`);
+        })
+        .catch(() => {
+          ui.showError(`${name} is still deleted`, 'That change wasn’t saved on this device.', {
+            label: 'Recently deleted',
+            to: '/settings/deleted',
+          });
         });
-      });
     });
     ui.goalsFilter = 'dropped';
-    router.go('/goals');
+    router.go(next ? `/goals/${next}` : '/goals');
+    if (!pane) return;
+    await tick();
+    await new Promise((r) => requestAnimationFrame(r));
+    const target = next
+      ? document.querySelector<HTMLElement>(`a.goal-card[href="/goals/${next}"]`)
+      : document.querySelector<HTMLElement>(
+          '.segmented[aria-label="Show goals"] button:last-child',
+        );
+    target?.focus();
   }
 
   function linkHabits(e: MouseEvent) {
@@ -199,18 +219,24 @@
 {#snippet actions()}
   {#if closed}
     {@render bannerFor('reopen')}
-    <button type="button" class="btn btn-secondary" onclick={reopen}>
-      <Icon name="repeat" size={18} /><span>Reopen goal</span>
-    </button>
-    {#if status === 'dropped'}
-      {@render bannerFor('delete')}
+    {#if status === 'dropped'}{@render bannerFor('delete')}{/if}
+    <div class="gd-actions" class:inline={pane}>
+      <button type="button" class="btn btn-secondary" onclick={reopen}>
+        <Icon name="repeat" size={18} /><span>Reopen goal</span>
+      </button>
+      {#if pane && status === 'dropped'}
+        <button type="button" class="btn-text" onclick={remove}>Delete goal</button>
+      {/if}
+    </div>
+    {#if !pane && status === 'dropped'}
       <div>
         <button type="button" class="btn-text" onclick={remove}>Delete goal</button>
       </div>
     {/if}
   {:else}
     {@render bannerFor('achieve')}
-    <div class="gd-actions">
+    {@render bannerFor('drop')}
+    <div class="gd-actions" class:inline={pane}>
       <a
         class="btn btn-secondary"
         href={`/goals/${goal.id}/edit`}
@@ -223,14 +249,52 @@
           <Icon name="tick" size={18} /><span>Mark achieved</span>
         </button>
       {/if}
+      {#if pane}
+        <button type="button" class="btn-text" onclick={() => setStatus('dropped')}>
+          Drop this goal
+        </button>
+      {/if}
     </div>
-    {@render bannerFor('drop')}
-    <div>
-      <button type="button" class="btn-text" onclick={() => setStatus('dropped')}>
-        Drop this goal
-      </button>
-    </div>
+    {#if !pane}
+      <div>
+        <button type="button" class="btn-text" onclick={() => setStatus('dropped')}>
+          Drop this goal
+        </button>
+      </div>
+    {/if}
   {/if}
+{/snippet}
+
+{#snippet fedBy()}
+  <div class="gd-block">
+    <div class="section-head"><span class="label">Fed by</span></div>
+    {#each feeding as h (h.id)}
+      <a
+        class="habit-link"
+        href={`/habits/${h.id}`}
+        onclick={(e) => router.click(e, `/habits/${h.id}`)}
+      >
+        <span class="habit-link-text">
+          <span class="habit-link-name">{h.name}</span>
+          <span class="habit-link-sub">{habitSub(h, habits.schedulesOf(h.id), today)}</span>
+        </span>
+        <span class="num habit-link-right">
+          {weekOf(h.id).done} of {weekOf(h.id).target}
+        </span>
+        <Icon name="chevron-right" stroke={2} />
+      </a>
+    {:else}
+      <div class="empty-note">
+        <span class="empty-note-title">No habits feed this yet.</span>
+        <span class="empty-note-line">Link one and its ticks start counting from today.</span>
+      </div>
+      {#if !closed}
+        <div>
+          <button type="button" class="btn-text" onclick={linkHabits}>Link a habit</button>
+        </div>
+      {/if}
+    {/each}
+  </div>
 {/snippet}
 
 <section class="goal-detail" class:pane aria-label={pane ? goal.name : undefined}>
@@ -239,7 +303,7 @@
       <div class="gd-pane-title">
         <div class="gd-tagline">
           <StatusTag {status} />
-          <span class="num muted small">{typeName}</span>
+          <span class="num gd-type">{goalMeta(goal, today)}</span>
         </div>
         <h2 class="display pane-title">{goal.name}</h2>
       </div>
@@ -258,7 +322,7 @@
     {#if reached}
       <div class="banner plain">
         <Icon name="tick" />
-        <span>{reachedText(progress.count, goal.target)}</span>
+        <span>{reachedText(goal)}</span>
         <button type="button" onclick={() => setStatus('achieved')}>Mark achieved</button>
       </div>
     {:else if !closed}
@@ -286,6 +350,8 @@
     {/if}
   </div>
 
+  {#if pane}{@render fedBy()}{/if}
+
   <div class="gd-cols">
     {#if goal.type === 'total' && moves.length > 0}
       <div class="gd-block">
@@ -312,7 +378,11 @@
           </div>
           <div class="wc-labels num" style:--n={weeks.length} aria-hidden="true">
             {#each weeks as w, i (w.week)}
-              <span>{i === weeks.length - 1 ? 'This' : i % 2 === 0 ? dayMonth(w.week) : ''}</span>
+              {#if i === weeks.length - 1}
+                <span class="last" style:grid-column="{i - 0} / span 2">This</span>
+              {:else if i % 2 === 0 && i < weeks.length - 3}
+                <span style:grid-column="{i + 1} / span 2">{dayMonth(w.week)}</span>
+              {/if}
             {/each}
           </div>
         </div>
@@ -331,43 +401,15 @@
         <div class="num week-legend" aria-hidden="true">
           <span><i class="hit"></i>Counted</span>
           <span><i class="open"></i>Not counted</span>
-          <span><i class="now"></i>This week</span>
+          {#if !closed}<span><i class="now"></i>This week</span>{/if}
           <span><i class="ahead"></i>Ahead</span>
         </div>
       </div>
     {/if}
 
-    <div class="gd-block">
-      <div class="section-head"><span class="label">Fed by</span></div>
-      {#each feeding as h (h.id)}
-        <a
-          class="habit-link"
-          href={`/habits/${h.id}`}
-          onclick={(e) => router.click(e, `/habits/${h.id}`)}
-        >
-          <span class="habit-link-text">
-            <span class="habit-link-name">{h.name}</span>
-            <span class="habit-link-sub">{habitSub(h, habits.schedulesOf(h.id), today)}</span>
-          </span>
-          <span class="num habit-link-right">
-            {weekOf(h.id).done} of {weekOf(h.id).target}
-          </span>
-          <Icon name="chevron-right" stroke={2} />
-        </a>
-      {:else}
-        <div class="empty-note">
-          <span class="empty-note-title">No habits feed this yet.</span>
-          <span class="empty-note-line">Link one and its ticks start counting from today.</span>
-        </div>
-        {#if !closed}
-          <div>
-            <button type="button" class="btn-text" onclick={linkHabits}>Link a habit</button>
-          </div>
-        {/if}
-      {/each}
-    </div>
+    {#if !pane}{@render fedBy()}{/if}
 
-    {#if feeding.length > 0 && !startAhead}
+    {#if (feeding.length > 0 || closed) && !startAhead}
       <div class="gd-block">
         <div class="section-head">
           <span class="label">What moved it</span>
@@ -383,16 +425,21 @@
             <span>
               {habitName(m.habit_id)}{goal.type === 'consistency' && m.weekDone !== null
                 ? ` · ${m.weekDone} of ${m.weekTarget}`
-                : ''}{m.loggedOn
-                ? ` · logged ${fromLocalDate(m.loggedOn).toLocaleDateString('en-GB', { weekday: 'short' })}`
-                : ''}
+                : ''}{m.partFrom ? ` · from ${weekdayShort(m.partFrom)}` : ''}{m.partTo
+                ? ` · to ${weekdayShort(m.partTo)}`
+                : ''}{m.loggedOn ? ` · logged ${weekdayShort(m.loggedOn)}` : ''}
             </span>
             <b>+1 → {m.total}</b>
           </div>
         {:else}
           <div class="empty-note">
-            <span class="empty-note-title">Nothing has moved it yet.</span>
-            <span class="empty-note-line">{emptyMoved}</span>
+            {#if closed}
+              <span class="empty-note-title">Nothing moved it.</span>
+              <span class="empty-note-line">It was {status} before anything counted.</span>
+            {:else}
+              <span class="empty-note-title">Nothing has moved it yet.</span>
+              <span class="empty-note-line">{emptyMoved}</span>
+            {/if}
           </div>
         {/each}
         {#if log.length > more}

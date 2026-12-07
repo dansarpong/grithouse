@@ -3,7 +3,7 @@ import { checklistSub, countText, goalMeta, tickEffect, unitText } from './goal-
 
 const fit = { id: 'g1', name: 'Get fit by March', type: 'total' as const, target: 48 };
 const ship = { id: 'g2', name: 'Ship GritHouse', type: 'consistency' as const, target: 12 };
-const week = (done: number, target: number) => ({ done, target, hit: done >= target });
+const week = (done: number, target: number, hit = done === target) => ({ done, target, hit });
 
 describe('goal text', () => {
   it('writes counts as 19/48 and 5/12 wks', () => {
@@ -13,12 +13,14 @@ describe('goal text', () => {
     expect(checklistSub(ship, 2)).toBe('Consistency · 2/12 wks');
   });
 
-  const c = (goal: typeof fit | typeof ship, before: number, after: number, counts = true) => ({
-    goal,
-    before,
-    after,
-    counts,
-  });
+  const c = (
+    goal: typeof fit | typeof ship,
+    before: number,
+    after: number,
+    counts = true,
+    weekBefore = after > before ? false : after > 0,
+    weekAfter = after > 0,
+  ) => ({ goal, before, after, counts, weekBefore, weekAfter });
 
   it('says what a tick moved', () => {
     expect(tickEffect('Workout', week(2, 3), [c(fit, 19, 20)])).toEqual({
@@ -48,12 +50,26 @@ describe('goal text', () => {
     expect(tickEffect('Workout', week(3, 3), [c(fit, 19, 20), c(ship, 5, 6)])).toMatchObject({
       line: '+1 → Get fit by March · 20/48 · and 1 more',
     });
-    expect(tickEffect('Workout', week(1, 3), [c(fit, 19, 19, false), c(ship, 5, 6)]).line).toBe(
+    expect(tickEffect('Workout', week(3, 3), [c(fit, 19, 19, false), c(ship, 5, 6)]).line).toBe(
       'Workout → Ship GritHouse · 6/12 wks',
     );
   });
 
-  it('says the week already counts', () => {
+  it('a week cut short that counts now reads +1, with the habit done', () => {
+    expect(tickEffect('Read 20 pages', week(1, 8, false), [c(ship, 0, 1)])).toMatchObject({
+      title: 'Read 20 pages done',
+      line: '+1 → Ship GritHouse · 1/12 wks',
+    });
+  });
+
+  it('says the week already counts, even on a tick past the habit’s own target', () => {
+    expect(tickEffect('Code', week(5, 4, false), [c(ship, 6, 6)]).line).toBe(
+      'Ship GritHouse · this week already counts · 6/12 wks',
+    );
+    expect(tickEffect('Train', week(4, 4), [c(ship, 0, 0, true, false, false)]).line).toBe(
+      '4 of 4 this week → Ship GritHouse',
+    );
+    expect(tickEffect('Workout', week(1, 3), [c(fit, 48, 49)]).title).toBe('Workout done');
     expect(tickEffect('Code', week(4, 4), [c(ship, 6, 6)])).toEqual({
       title: 'Weekly target hit',
       line: 'Ship GritHouse · this week already counts · 6/12 wks',
@@ -62,7 +78,7 @@ describe('goal text', () => {
   });
 
   it('shows the week while a consistency goal has not moved', () => {
-    expect(tickEffect('Read', week(4, 5), [c(ship, 5, 5)])).toEqual({
+    expect(tickEffect('Read', week(4, 5), [c(ship, 5, 5, true, false, false)])).toEqual({
       title: 'Read done',
       line: '4 of 5 this week → Ship GritHouse',
       hot: [],

@@ -112,8 +112,8 @@ export function goalFacts(
 }
 
 /** "You’ve reached 48 of 48." Above the target it names the target alone. */
-export function reachedText(count: number, target: number): string {
-  return count > target ? `You’ve reached ${target}.` : `You’ve reached ${count} of ${target}.`;
+export function reachedText(goal: Pick<Goal, 'type' | 'target' | 'unit'>): string {
+  return `You’ve reached your target of ${goal.target} ${unitText(goal)}.`;
 }
 
 const MAX_CELLS = 520;

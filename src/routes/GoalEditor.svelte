@@ -163,7 +163,7 @@
         {:else}
           <div class="field" style="gap: 6px;">
             <span class="field-label">How habits count</span>
-            <div role="group" aria-label="How habits count" class="segmented two">
+            <div role="group" aria-label="How habits count" class="segmented two stack-narrow">
               <button
                 type="button"
                 aria-pressed={type === 'total'}
@@ -180,21 +180,23 @@
               </button>
             </div>
           </div>
-          <div class="type-cells">
-            <div class:on={type === 'total'}>
-              <b>Total</b>
-              <span>Each tick adds 1. “Exercise 48 times by end of Feb.”</span>
-            </div>
-            <div class:on={type === 'consistency'}>
-              <b>Consistency</b>
-              <span>
-                Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”
-              </span>
+          <div class="type-cells-wrap">
+            <div class="type-cells">
+              <div class:on={type === 'total'}>
+                <b>Total</b>
+                <span>Each tick adds 1. “Exercise 48 times by end of Feb.”</span>
+              </div>
+              <div class:on={type === 'consistency'}>
+                <b>Consistency</b>
+                <span>
+                  Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”
+                </span>
+              </div>
             </div>
           </div>
         {/if}
       </div>
-      <div class="two-fields">
+      <div class="two-fields" class:single={type !== 'total'}>
         <div class="field">
           <label for="ge-target">Target</label>
           <input
@@ -204,7 +206,7 @@
             inputmode="numeric"
             autocomplete="off"
             aria-invalid={targetInvalid ? 'true' : undefined}
-            aria-describedby={`ge-target-hint${targetInvalid ? ' ge-target-err' : ''}`}
+            aria-describedby={targetInvalid ? 'ge-target-err' : 'ge-target-hint'}
             bind:value={target}
             bind:this={targetInput}
             oninput={() => (targetInvalid = false)}
@@ -212,11 +214,13 @@
           {#if targetInvalid}
             <FieldError id="ge-target-err" text="Enter a whole number from 1 to 1,000,000." />
           {/if}
-          <span class="hint" id="ge-target-hint">
-            {type === 'total'
-              ? 'Ticks in total, from the habits that feed it.'
-              : 'Weeks in which a habit that feeds it hits its weekly target.'}
-          </span>
+          {#if !targetInvalid}
+            <span class="hint" id="ge-target-hint">
+              {type === 'total'
+                ? 'Ticks in total, from the habits that feed it.'
+                : 'Weeks in which a habit that feeds it hits its weekly target.'}
+            </span>
+          {/if}
         </div>
         {#if type === 'total'}
           <div class="field">
@@ -238,7 +242,14 @@
       <div class="two-fields">
         <div class="field">
           <label for="ge-start">Starts</label>
-          <input id="ge-start" type="date" aria-describedby="ge-start-hint" bind:value={starts} />
+          <input
+            id="ge-start"
+            type="date"
+            min="2000-01-01"
+            max="9999-12-31"
+            aria-describedby="ge-start-hint"
+            bind:value={starts}
+          />
           <span class="hint" id="ge-start-hint">Optional. Empty: it counts from now.</span>
         </div>
         <div class="field">
@@ -246,8 +257,10 @@
           <input
             id="ge-end"
             type="date"
+            min="2000-01-01"
+            max="9999-12-31"
             aria-invalid={datesInvalid ? 'true' : undefined}
-            aria-describedby={`ge-end-hint${datesInvalid ? ' ge-end-err' : ''}`}
+            aria-describedby={datesInvalid ? 'ge-end-err' : 'ge-end-hint'}
             bind:value={ends}
             bind:this={endsInput}
             oninput={() => (datesInvalid = false)}
@@ -255,7 +268,9 @@
           {#if datesInvalid}
             <FieldError id="ge-end-err" text="The end can’t be before the start." />
           {/if}
-          <span class="hint" id="ge-end-hint">Optional. Empty: no end date.</span>
+          {#if !datesInvalid}
+            <span class="hint" id="ge-end-hint">Optional. Empty: no end date.</span>
+          {/if}
         </div>
       </div>
       <div class="counts-towards phone-only">{@render habitsFeed()}</div>

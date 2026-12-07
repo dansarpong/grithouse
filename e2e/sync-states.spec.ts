@@ -67,6 +67,9 @@ test('offline with changes waiting counts them; coming back online sends them', 
 }) => {
   await page.goto('/');
   await expect(pill(page)).toHaveText('Synced');
+  // The other screens load on the first press: let them arrive before the network goes.
+  await page.keyboard.press('Shift');
+  await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   await expect(pill(page)).toHaveText('Offline');
   await addHabit(page, 'Meditate');

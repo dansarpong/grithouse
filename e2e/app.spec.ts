@@ -731,8 +731,8 @@ test.describe('signed in', () => {
       ),
     );
     for (const scale of ['100%', '200%']) {
-      // Single-list pages (Settings, All habits, Recently deleted) share another place, checked in reflow.spec.ts.
-      for (const path of ['/', '/goals', '/results']) {
+      // Single-list pages (Settings, All habits, Recently deleted, Goals with no goals) share another place, checked in reflow.spec.ts and goals.spec.ts.
+      for (const path of ['/', '/results']) {
         await page.goto(path);
         await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -795,13 +795,13 @@ test.describe('signed in', () => {
   }) => {
     test.skip(!!isMobile, 'laptop layout only');
     const spots: string[] = [];
-    // Single-list pages (Settings, All habits, Recently deleted) share another place, checked in reflow.spec.ts.
-    for (const path of ['/', '/goals', '/results']) {
+    // Single-list pages (Settings, All habits, Recently deleted, Goals with no goals) share another place, checked in reflow.spec.ts and goals.spec.ts.
+    for (const path of ['/', '/results']) {
       await page.goto(path);
       const box = await page.getByLabel('Help').filter({ visible: true }).boundingBox();
-      spots.push(`${Math.round(box!.x)},${Math.round(box!.y)}`);
+      spots.push(`${path} ${Math.round(box!.x)},${Math.round(box!.y)}`);
     }
-    expect(new Set(spots).size).toBe(1);
+    expect(new Set(spots.map((s) => s.split(' ')[1])).size, spots.join(' | ')).toBe(1);
   });
 
   test('uses the phone layout on a phone and the sidebar on a laptop @laptop', async ({

@@ -1,6 +1,16 @@
-import type { Goal, LocalDate } from '../core';
+import type { Goal, GoalStatus, LocalDate } from '../core';
 import { closedOn } from '../core';
 import { mediumDate } from './dates';
+
+/** "19 / 48", "5 / 12 wks" or "Not started": a goal's count in the laptop list. */
+export function listCount(
+  goal: Pick<Goal, 'type' | 'target'>,
+  count: number,
+  status: GoalStatus,
+): string {
+  if (status === 'not_started') return 'Not started';
+  return `${count} / ${goal.target}${goal.type === 'consistency' ? ' wks' : ''}`;
+}
 
 /** "19/48" or "5/12 wks": a goal's count as it reads on a goal line and the toast. */
 export function countText(goal: Pick<Goal, 'type' | 'target'>, count: number): string {
@@ -18,6 +28,9 @@ export interface GoalChange {
   after: number;
   /** The ticked day falls inside the goal's dates and a link in force that day. */
   counts: boolean;
+  /** Consistency: the goal had a counted week for the ticked day's week before, and has one now. */
+  weekBefore?: boolean;
+  weekAfter?: boolean;
 }
 
 export interface TickEffect {
@@ -28,7 +41,8 @@ export interface TickEffect {
 }
 
 /**
- * The toast after a tick (request #44). `changes` is every open goal the habit feeds, linked first
+ * The toast after a tick (request #44). `week.hit` is the tick that reaches the habit's weekly
+ * target; whether a Consistency goal counts the week is the goal's own (`weekBefore`/`weekAfter`). `changes` is every open goal the habit feeds, linked first
  * first; `weekday` is set for a back-dated tick.
  */
 export function tickEffect(
@@ -39,7 +53,7 @@ export function tickEffect(
 ): TickEffect {
   const moved = changes.filter((c) => c.after > c.before);
   const hot = moved.map((c) => c.goal.id);
-  const reached = moved.some((c) => c.after >= c.goal.target);
+  const reached = moved.some((c) => c.before < c.goal.target && c.after >= c.goal.target);
   const title = reached
     ? 'Target reached'
     : week.hit
@@ -64,8 +78,8 @@ export function tickEffect(
         ? `+${shown.after - shown.before} → ${goal.name} · ${count}`
         : `${goal.name} · ${count}`;
   } else if (shown.after > shown.before) {
-    line = `${name} → ${goal.name} · ${count}`;
-  } else if (week.hit) {
+    line = `${week.hit ? name : `+${shown.after - shown.before}`} → ${goal.name} · ${count}`;
+  } else if (shown.weekAfter && shown.weekBefore) {
     line = `${goal.name} · this week already counts · ${count}`;
   } else {
     line = `${week.done} of ${week.target} this week → ${goal.name}`;

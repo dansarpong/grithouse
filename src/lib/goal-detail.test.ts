@@ -29,8 +29,15 @@ describe('goal detail text', () => {
     expect(closedText({ type: 'consistency', status: 'dropped' }, '2026-12-03', 3, 8)).toBe(
       'Dropped Thursday 3 December 2026, at 3 of 8 weeks.',
     );
-    expect(reachedText(48, 48)).toBe('You’ve reached 48 of 48.');
-    expect(reachedText(52, 48)).toBe('You’ve reached 48.');
+    expect(reachedText({ type: 'total', target: 48, unit: 'workouts' })).toBe(
+      'You’ve reached your target of 48 workouts.',
+    );
+    expect(reachedText({ type: 'consistency', target: 12, unit: null })).toBe(
+      'You’ve reached your target of 12 weeks.',
+    );
+    expect(reachedText({ type: 'total', target: 48, unit: null })).toBe(
+      'You’ve reached your target of 48 ticks.',
+    );
   });
 
   it('gives the facts for each case', () => {

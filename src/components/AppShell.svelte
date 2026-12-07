@@ -23,6 +23,7 @@
     aside,
     action,
     lead,
+    bare = false,
   }: {
     title: string;
     dateRight?: string;
@@ -51,6 +52,8 @@
     action?: Snippet;
     /** Content above the title (a goal's status tag). */
     lead?: Snippet;
+    /** No title row: the screen's own heading stands in (a goal that isn't there). */
+    bare?: boolean;
   } = $props();
 
   function goBack(e: MouseEvent) {
@@ -117,10 +120,10 @@
         </div>
       </div>
       <!-- An editor's title row spans the whole main area; elsewhere it heads the first column. -->
-      {#if editor}{@render titleRow()}{/if}
+      {#if editor && !bare}{@render titleRow()}{/if}
       <div class="cols" class:single={wide} class:split>
         <div class="col-main">
-          {#if !editor}{@render titleRow()}{/if}
+          {#if !editor && !bare}{@render titleRow()}{/if}
           {@render children?.()}
         </div>
         {#if aside}

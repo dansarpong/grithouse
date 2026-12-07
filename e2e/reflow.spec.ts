@@ -382,4 +382,64 @@ test.describe('goals at 320px with 200% text', () => {
     await expect(page.getByText('Pick a goal to link, or tap Not now.')).toBeVisible();
     await expectNoHorizontalOverflow(page, 'link sheet, nothing picked');
   });
+
+  test('buttons, rows and segmented controls fit their own boxes', async ({ page }) => {
+    await setUp(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Workout,/ }).click();
+    await expect(toast(page)).toContainText('+1');
+    await page.goto('/goals');
+    await page.getByRole('link', { name: new RegExp(LONG) }).click();
+    await expect(page.getByRole('button', { name: 'Mark achieved' })).toBeVisible();
+    await largeText(page);
+    await settle(page);
+    const overflowing = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.goal-detail *, .segmented *, .type-cells *')]
+          .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
+          .map((el) => `${el.tagName}.${el.className}: ${el.textContent?.slice(0, 30)}`),
+      );
+    expect(await overflowing()).toEqual([]);
+    await expect(page.locator('.moved-row').first()).toBeVisible();
+    const row = await page
+      .locator('.moved-row')
+      .first()
+      .evaluate((el) => {
+        const kids = [...el.children].map((c) => c.getBoundingClientRect());
+        return kids.map((r, i) =>
+          kids
+            .slice(i + 1)
+            .every(
+              (o) =>
+                r.right <= o.left + 1 ||
+                r.bottom <= o.top + 1 ||
+                o.right <= r.left + 1 ||
+                o.bottom <= r.top + 1,
+            ),
+        );
+      });
+    expect(row.every(Boolean)).toBe(true);
+
+    await page.goto('/goals');
+    await largeText(page);
+    await settle(page);
+    const filter = page.getByRole('group', { name: 'Show goals' });
+    const tops = await filter
+      .getByRole('button')
+      .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().top));
+    expect(new Set(tops.map(Math.round)).size).toBe(3);
+    expect(await overflowing()).toEqual([]);
+
+    await page.goto('/goals/new');
+    await largeText(page);
+    await settle(page);
+    const kind = page.getByRole('group', { name: 'How habits count' });
+    const kindTops = await kind
+      .getByRole('button')
+      .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().top));
+    expect(new Set(kindTops.map(Math.round)).size).toBe(2);
+    await expect(page.getByText('Consistency').first()).toBeVisible();
+    expect(await overflowing()).toEqual([]);
+    await expectNoHorizontalOverflow(page, 'goal editor stacked');
+  });
 });

@@ -313,7 +313,7 @@ test.describe('Progress', () => {
     await expect(toast(page)).toContainText('Target reached');
     await expect(toast(page)).toContainText('+1 → One and done · 1/1');
     await page.goto(`/goals/${await goalIdOf(page, 'One and done')}`);
-    await expect(page.getByText('You’ve reached 1 of 1.')).toBeVisible();
+    await expect(page.getByText('You’ve reached your target of 1 ticks.')).toBeVisible();
     await expect(page.getByText('In progress')).toBeVisible();
   });
 });
@@ -393,6 +393,60 @@ test.describe('Laptop layout @laptop', () => {
       .first()
       .click();
     await expect(page.locator('.pane-title')).toHaveText('Get fit by March');
+  });
+
+  test('deleting a dropped goal opens its neighbour and focuses it, then the filter', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    for (const name of ['Alpha goal', 'Beta goal', 'Gamma goal']) {
+      await addGoal(page, { name });
+      await page.getByRole('button', { name: 'Drop this goal' }).click();
+      await expect(toast(page)).toContainText('dropped');
+    }
+    await addGoal(page, { name: 'Still going' });
+    await page.goto('/goals');
+    await page.getByRole('button', { name: 'Dropped · 3' }).click();
+    await page.getByRole('link', { name: /Beta goal/ }).click();
+    await expect(page.locator('.pane-title')).toHaveText('Beta goal');
+
+    await page.getByRole('button', { name: 'Delete goal' }).click();
+    await expect(toast(page)).toContainText('Beta goal deleted');
+    await expect(page.locator('.pane-title')).toHaveText('Gamma goal');
+    const gamma = page.getByRole('link', { name: /Gamma goal/ });
+    await expect(gamma).toBeFocused();
+    await expect(gamma).toHaveAttribute('aria-current', 'true');
+
+    await page.getByRole('button', { name: 'Delete goal' }).click();
+    await expect(page.locator('.pane-title')).toHaveText('Alpha goal');
+    await expect(page.getByRole('link', { name: /Alpha goal/ })).toBeFocused();
+
+    await page.getByRole('button', { name: 'Delete goal' }).click();
+    await expect(page.getByRole('button', { name: 'Dropped · 0' })).toBeFocused();
+    await expect(page.getByText('Nothing dropped.')).toBeVisible();
+    await expect(page.locator('.pane-title')).toHaveCount(0);
+    await expect(page.getByLabel('Help').filter({ visible: true })).toHaveCount(1);
+    const help = (await page.getByLabel('Help').filter({ visible: true }).boundingBox())!;
+    expect(help.x).toBeGreaterThan(900);
+
+    await toast(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('.pane-title')).toHaveText('Alpha goal');
+  });
+
+  test('with no goals the title rule and Help span the main area, with one New goal control', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    await page.goto('/goals');
+    await expect(page.locator('.example-goal')).toHaveCount(0);
+    const help = (await page.getByLabel('Help').filter({ visible: true }).boundingBox())!;
+    expect(help.x).toBeGreaterThan(900);
+    await addGoal(page, { name: 'Get fit by March' });
+    await page.goto('/goals');
+    await expect(page.getByRole('link', { name: 'New goal' })).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'New goal' })).toBeVisible();
   });
 
   test('the link panel is modal on a laptop', async ({ page, isMobile }) => {

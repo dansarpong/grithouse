@@ -46,12 +46,13 @@ const codePoints = (text: string) => [...text].length;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const MIN_DATE = '2000-01-01';
 export const MAX_DATE = '9999-12-31';
-const realDate = (d: string) => {
+export const isRealDate = (d: string) => {
+  if (!DATE.test(d)) return false;
   const t = Date.parse(`${d}T00:00:00Z`);
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
 };
 const badDate = (d: string | null) =>
-  d !== null && (!DATE.test(d) || d < MIN_DATE || d > MAX_DATE || !realDate(d));
+  d !== null && (!DATE.test(d) || d < MIN_DATE || d > MAX_DATE || !isRealDate(d));
 
 function assertValid(input: GoalInput): void {
   if (badDate(input.starts_on) || badDate(input.ends_on))

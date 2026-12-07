@@ -96,17 +96,36 @@ test.describe('Goals list and editor', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('a date before 2000 is a field error, never the save-failed banner', async ({ page }) => {
+  test('a date outside 2000 to 9999 is a field error, never the save-failed banner', async ({
+    page,
+  }) => {
     await page.goto('/goals/new');
     await page.getByLabel('Goal', { exact: true }).fill('Get fit by March');
     await page.getByLabel('Target').fill('48');
-    await page.getByLabel('Starts').fill('0026-01-01');
-    await page.getByLabel('Ends').fill('0025-01-01');
+    const setDate = (label: string, value: string) =>
+      page.getByLabel(label).evaluate((el: HTMLInputElement, v) => {
+        el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, value);
+    const msg = 'Enter a date from 2000 to 9999.';
+    for (const bad of ['1999-12-31', '0026-01-01', '12026-01-01', '275760-01-01']) {
+      await setDate('Starts', bad);
+      await setDate('Ends', '');
+      await page.getByRole('button', { name: 'Create goal' }).click();
+      await expect(page.getByText(msg), bad).toHaveCount(1);
+      await expect(page.getByLabel('Starts'), bad).toBeFocused();
+      await expect(page.getByText('couldn’t be saved on this device'), bad).toHaveCount(0);
+      await setDate('Starts', '');
+      await setDate('Ends', bad);
+      await page.getByRole('button', { name: 'Create goal' }).click();
+      await expect(page.getByText(msg), bad).toHaveCount(1);
+      await expect(page.getByLabel('Ends'), bad).toBeFocused();
+    }
+    await setDate('Starts', '0026-01-01');
+    await setDate('Ends', '0025-01-01');
     await page.getByRole('button', { name: 'Create goal' }).click();
-    await expect(page.getByText('Enter a date in 2000 or later.')).toHaveCount(2);
+    await expect(page.getByText(msg)).toHaveCount(2);
     await expect(page.getByText('The end can’t be before the start.')).toHaveCount(0);
-    await expect(page.getByLabel('Starts')).toBeFocused();
-    await expect(page.getByText('couldn’t be saved on this device')).toHaveCount(0);
     await page.getByLabel('Starts').fill('2026-12-10');
     await page.getByLabel('Ends').fill('2026-12-01');
     await page.getByRole('button', { name: 'Create goal' }).click();
@@ -354,6 +373,41 @@ test.describe('Goal page at normal text size', () => {
     const bar = page.locator('.wc-bars i.now');
     const [l, b] = await Promise.all([last.boundingBox(), bar.boundingBox()]);
     expect(Math.abs(l!.x + l!.width / 2 - (b!.x + b!.width / 2))).toBeLessThan(2);
+  });
+});
+
+test.describe('Per-week chart labels', () => {
+  const noOverlap = async (page: Page, size: string) => {
+    const boxes = await page.locator('.wc-labels span').evaluateAll((spans) =>
+      spans
+        .filter((s) => (s.textContent ?? '').trim() && getComputedStyle(s).display !== 'none')
+        .map((s) => {
+          const r = document.createRange();
+          r.selectNodeContents(s);
+          const b = r.getBoundingClientRect();
+          return { t: (s.textContent ?? '').trim(), l: b.left, r: b.right };
+        }),
+    );
+    expect(boxes.length, size).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < boxes.length; i++)
+      expect(boxes[i - 1]!.r, `${boxes[i - 1]!.t} / ${boxes[i]!.t} at ${size}`).toBeLessThanOrEqual(
+        boxes[i]!.l + 0.5,
+      );
+  };
+
+  test('never overlap in the laptop pane, at 100% or 200% @laptop', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    await addHabit(page, 'Workout');
+    await addGoal(page, { name: 'Get fit by March', habit: 'Workout', unit: 'workouts' });
+    await page.goto('/');
+    await row(page, 'Workout').click();
+    await expect(toast(page)).toContainText('+1');
+    await page.goto(`/goals/${await goalIdOf(page, 'Get fit by March')}`);
+    await expect(page.locator('.wc-labels')).toBeVisible();
+    await noOverlap(page, '100%');
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    await settle(page);
+    await noOverlap(page, '200%');
   });
 });
 

@@ -2200,12 +2200,14 @@ button.pill {
   font-size: 0.6875rem;
   color: var(--gh-muted);
   text-align: center;
-  white-space: nowrap;
 }
 /* At large text the cells are too narrow for a date: the first and the last label take four each. */
 @container (width < 12em) {
   .wc-labels span:not(.first, .last) {
     display: none;
+  }
+  .wc-labels span {
+    white-space: nowrap;
   }
   .wc-labels .first {
     grid-column: 1 / span 4;

@@ -3,7 +3,7 @@
   import AppShell from '../components/AppShell.svelte';
   import FieldError from '../components/FieldError.svelte';
   import Icon from '../components/Icon.svelte';
-  import { MAX_DATE, MAX_TARGET, MAX_UNIT, MIN_DATE, type GoalInput } from '../db';
+  import { isRealDate, MAX_DATE, MAX_TARGET, MAX_UNIT, MIN_DATE, type GoalInput } from '../db';
   import { scheduleText } from '../lib/habit-text';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
@@ -46,7 +46,8 @@
   });
 
   const targetNumber = $derived(Number(target.trim()));
-  const DATE_OLD = 'Enter a date in 2000 or later.';
+  const dateOk = (d: string) => isRealDate(d) && d >= MIN_DATE && d <= MAX_DATE;
+  const DATE_RANGE = 'Enter a date from 2000 to 9999.';
   const NAME_EMPTY = 'Give the goal a name, like “Get fit by March”.';
 
   /** Validate on save, never while typing; focus goes to the first field that needs fixing. */
@@ -55,10 +56,10 @@
     nameInvalid = length === 0 || length > MAX_LENGTH;
     nameError = length === 0 ? NAME_EMPTY : 'Keep the name to 200 characters.';
     targetInvalid = !/^\d+$/.test(target.trim()) || targetNumber < 1 || targetNumber > MAX_TARGET;
-    startsError = starts && (starts < MIN_DATE || starts > MAX_DATE) ? DATE_OLD : '';
+    startsError = starts && !dateOk(starts) ? DATE_RANGE : '';
     endsError =
-      ends && (ends < MIN_DATE || ends > MAX_DATE)
-        ? DATE_OLD
+      ends && !dateOk(ends)
+        ? DATE_RANGE
         : !startsError && starts && ends && ends < starts
           ? 'The end can’t be before the start.'
           : '';

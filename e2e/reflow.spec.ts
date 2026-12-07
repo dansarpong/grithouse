@@ -71,6 +71,9 @@ test.describe('at 320px with 200% text', () => {
     await deleteHabit(page, 'Meditate');
     const undo = toast(page).getByRole('button', { name: 'Undo' });
     await expect(undo).toBeVisible();
+    await page
+      .locator('.toast')
+      .evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)));
     const t = await box(page.locator('.toast'));
     const line = await box(page.locator('.toast-line'));
     const u = await box(undo);

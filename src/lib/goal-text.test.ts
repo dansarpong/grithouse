@@ -75,6 +75,12 @@ describe('goal text', () => {
       title: 'Weekly target hit',
       line: '1 of 3 this week → Ship GritHouse',
     });
+    expect(
+      tickEffect('Gym', week(1, 3, false), [w({ done: 0, target: 0, endCut: true })]).line,
+    ).toBe('No due day before it ends → Ship GritHouse');
+    expect(tickEffect('Gym', week(1, 3, false), [w({ done: 0, target: 0 })]).line).toBe(
+      'Counts from next week → Ship GritHouse',
+    );
     expect(tickEffect('Gym', week(1, 3, false), [w(null)]).line).toBe(
       'Counts from next week → Ship GritHouse',
     );

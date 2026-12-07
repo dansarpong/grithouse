@@ -32,7 +32,7 @@ export interface GoalChange {
   weekBefore?: boolean;
   weekAfter?: boolean;
   /** Consistency: the goal's view of the ticked week (ticks it counts against its target); null when no day is left in it. */
-  weekGoal?: { done: number; target: number } | null;
+  weekGoal?: { done: number; target: number; endCut?: boolean } | null;
 }
 
 export interface TickEffect {
@@ -86,9 +86,11 @@ export function tickEffect(
   } else {
     const wg = shown.weekGoal;
     line =
-      wg === null || (wg && wg.target <= 0)
-        ? `Counts from next week → ${goal.name}`
-        : `${wg ? wg.done : week.done} of ${wg ? wg.target : week.target} this week → ${goal.name}`;
+      wg && wg.target <= 0 && wg.endCut
+        ? `No due day before it ends → ${goal.name}`
+        : wg === null || (wg && wg.target <= 0)
+          ? `Counts from next week → ${goal.name}`
+          : `${wg ? wg.done : week.done} of ${wg ? wg.target : week.target} this week → ${goal.name}`;
   }
   const more = moved.filter((c) => c !== shown).length;
   if (more) line += ` · and ${more} more`;

@@ -456,3 +456,104 @@ test.describe('goals at 320px with 200% text', () => {
     await expectNoHorizontalOverflow(page, 'goal editor stacked');
   });
 });
+
+for (const [width, height, pct] of [
+  [320, 700, 200],
+  [360, 740, 150],
+] as const) {
+  test.describe(`goal page banners at ${width}px with ${pct}% text`, () => {
+    test.use({ viewport: { width, height } });
+
+    const idbPutDates = (page: Page) =>
+      page.evaluate(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            const open = indexedDB.open('grithouse-0190aaaa-0000-7000-8000-0000000000aa');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const db = open.result;
+              const tx = db.transaction('goal', 'readwrite');
+              const store = tx.objectStore('goal');
+              const all = store.getAll();
+              all.onsuccess = () => {
+                for (const g of all.result)
+                  store.put({ ...g, starts_on: '2027-02-01', ends_on: '2027-01-01' });
+              };
+              tx.oncomplete = () => {
+                db.close();
+                resolve();
+              };
+              tx.onerror = () => reject(tx.error);
+            };
+          }),
+      );
+
+    async function goal(page: Page, target: string) {
+      await page.goto('/habits/new');
+      await page.getByLabel('Name').fill('Workout');
+      await page.getByRole('button', { name: 'Save habit' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+      await page.goto('/goals/new');
+      await page.getByLabel('Goal', { exact: true }).fill('Get fit');
+      await page.getByLabel('Target').fill(target);
+      await page.getByRole('checkbox', { name: /Workout/ }).check();
+      await page.getByRole('button', { name: 'Create goal' }).click();
+      await page.waitForURL(/\/goals\/[0-9a-f-]{36}$/);
+    }
+
+    async function checkBanner(page: Page, text: string, action: string) {
+      await page.addStyleTag({ content: `html { font-size: ${pct}%; }` });
+      await settle(page);
+      const banner = page.locator('.banner').filter({ hasText: text });
+      await expect(banner).toBeVisible();
+      const span = banner.locator('> span');
+      const t = await box(span);
+      const b = await box(banner);
+      expect(t.width, 'text column is not squeezed beside the action').toBeGreaterThan(
+        b.width * 0.6,
+      );
+      const a = await box(
+        banner.getByRole(action === 'Edit goal' ? 'link' : 'button', { name: action }),
+      );
+      expect(a.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
+      const split = await span.evaluate((el) => {
+        const words: string[] = [];
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          for (const m of (n.textContent ?? '').matchAll(/\S+/g)) {
+            const r = document.createRange();
+            r.setStart(n, m.index!);
+            r.setEnd(n, m.index! + m[0].length);
+            const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
+            if (tops.size > 1) words.push(m[0]);
+          }
+        }
+        return words;
+      });
+      expect(split, 'no word is split').toEqual([]);
+      await expectNoHorizontalOverflow(page, text);
+    }
+
+    test('the target-reached banner wraps with its action under the text', async ({ page }) => {
+      await goal(page, '1');
+      await page.goto('/');
+      await page.getByRole('button', { name: /^Workout,/ }).click();
+      await expect(toast(page)).toContainText('Target reached');
+      await page.goto(page.url());
+      await page.getByRole('link', { name: 'Goals' }).filter({ visible: true }).first().click();
+      await page
+        .getByRole('link', { name: /Get fit/ })
+        .first()
+        .click();
+      await checkBanner(page, 'You’ve reached your target', 'Mark achieved');
+    });
+
+    test('the inverted-dates banner wraps with its action under the text', async ({ page }) => {
+      await goal(page, '48');
+      const url = page.url();
+      await idbPutDates(page);
+      await page.goto(url);
+      await checkBanner(page, 'This goal ends before it starts', 'Edit goal');
+    });
+  });
+}

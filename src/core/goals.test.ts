@@ -332,6 +332,23 @@ describe('consistency goals', () => {
       expect(f).toMatchObject({ done: 4, target: 4, partFrom: '2026-12-03', partTo: null });
     });
 
+    it('tells an end-date cut with no due day from a late link', () => {
+      const wedFri = [sched('2026-11-01', 'set_days', { days: [3, 5] })];
+      const fig = (goal: ReturnType<typeof g>, l: ReturnType<typeof link>) =>
+        goalWeekFigure(goal, [l], { id: 'h1', versions: wedFri, events: [] }, '2026-11-30', {
+          today: '2026-12-06',
+          weekStart: 1,
+        });
+      expect(fig(g({ ends_on: '2026-12-01' }), link({ linked_on: '2026-11-30' }))).toMatchObject({
+        target: 0,
+        endCut: true,
+      });
+      expect(fig(g(), link({ linked_on: '2026-12-06' }))).toMatchObject({
+        target: 0,
+        endCut: false,
+      });
+    });
+
     it('the goal end date cuts the last week the same way', () => {
       const events = days('2026-11-30', 3).map((d) => tick(d));
       const m = goalMoves(g({ ends_on: '2026-12-02' }), [link()], ctx(events, daily));

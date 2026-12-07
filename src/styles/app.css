@@ -44,7 +44,6 @@ h1:focus {
 }
 b,
 .row-title,
-.banner span,
 .pending-note span,
 .tip,
 .privacy span,
@@ -315,6 +314,7 @@ b,
   border: var(--gh-rule-strong);
 }
 .banner span {
+  overflow-wrap: break-word;
   flex-grow: 1;
   font-size: 0.875rem;
   font-weight: 500;
@@ -2137,6 +2137,9 @@ button.pill {
 .gd-actions.inline .btn-text {
   padding: 0 8px;
 }
+.gd-actions.inline .btn-text:first-child {
+  padding-left: 0;
+}
 .gd-type {
   font-size: 0.75rem;
   color: var(--gh-muted);
@@ -2211,14 +2214,18 @@ button.pill {
   font-size: 0.6875rem;
   color: var(--gh-muted);
   text-align: center;
+  white-space: nowrap;
+}
+/* The laptop pane's chart column is narrower than a phone's: its dates stack (L1-Goals). */
+@container (width >= 12em) {
+  .goal-detail.pane .wc-labels span {
+    white-space: normal;
+  }
 }
 /* At large text the cells are too narrow for a date: the first and the last label take four each. */
 @container (width < 12em) {
   .wc-labels span:not(.first, .last) {
     display: none;
-  }
-  .wc-labels span {
-    white-space: nowrap;
   }
   .wc-labels .first {
     grid-column: 1 / span 4;

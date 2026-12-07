@@ -43,10 +43,13 @@
     ui.newGoalFor = null;
     // Editing a goal that isn't there (an old link, or another account) goes back to Goals.
     if (editingId && !goal) router.go('/goals');
+    if (goal && starts && ends && dateOk(starts) && dateOk(ends) && ends < starts)
+      endsError = END_BEFORE;
   });
 
   const targetNumber = $derived(Number(target.trim()));
   const dateOk = (d: string) => isRealDate(d) && d >= MIN_DATE && d <= MAX_DATE;
+  const END_BEFORE = 'The end can’t be before the start.';
   const DATE_RANGE = 'Enter a date from 2000 to 9999.';
   const DATE_UNFINISHED = 'Finish the date, or clear it.';
   const NAME_EMPTY = 'Give the goal a name, like “Get fit by March”.';
@@ -68,7 +71,7 @@
       : ends && !dateOk(ends)
         ? DATE_RANGE
         : !startsError && starts && ends && ends < starts
-          ? 'The end can’t be before the start.'
+          ? END_BEFORE
           : '';
     if (!nameInvalid && !targetInvalid && !startsError && !endsError) return true;
     await tick();

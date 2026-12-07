@@ -116,7 +116,7 @@
         weekOfDay,
         { today: habits.today, weekStart: habits.weekStart },
       );
-      return f && { done: f.done, target: f.target };
+      return f && { done: f.done, target: f.target, endCut: f.endCut };
     };
     const counted = (goalId: string) => {
       const g = habits.goalsOfHabit(id).find((x) => x.goal.id === goalId);

@@ -290,12 +290,13 @@ export function goalWeekFigure(
   );
   if (own.length === 0) return null;
   const days = byDate(countedEvents(habit.id, own, goalWindow(goal), habit.events));
-  return habitWeekFigure(
+  const f = habitWeekFigure(
     { id: habit.id, versions: habit.versions, own, days },
     cut(goal),
     week,
     ctx,
   );
+  return f && { ...f, endCut: f.partTo !== null && f.partTo === goal.ends_on };
 }
 
 export interface GoalProgress {

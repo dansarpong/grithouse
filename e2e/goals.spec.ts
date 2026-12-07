@@ -440,9 +440,61 @@ test.describe('Goal page banners', () => {
       page.getByRole('button', { name: 'Drop this goal' }).filter({ visible: true }),
     ).toHaveCount(1);
     await expectNoAxeViolations(page);
+    await expect(
+      page.getByText('No habits feed this yet.').filter({ visible: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Link one now; its ticks count once the dates are fixed.'),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Link a habit' }).filter({ visible: true }),
+    ).toBeVisible();
+    const empties = await page
+      .locator('.gd-actions')
+      .evaluateAll((els) => els.filter((e) => e.children.length === 0).length);
+    expect(empties).toBe(0);
+    const alone = page.locator('.gd-actions.inline').filter({ visible: true });
+    if (await alone.count()) {
+      const row = (await alone.boundingBox())!;
+      const drop = (await alone.getByRole('button', { name: 'Drop this goal' }).boundingBox())!;
+      expect(Math.abs(drop.x - row.x)).toBeLessThanOrEqual(1);
+    }
     await page.getByRole('link', { name: 'Edit goal' }).filter({ visible: true }).click();
-    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('The end can’t be before the start.')).toBeVisible();
+  });
+
+  test('a linked habit on an inverted goal reads Not counting @laptop', async ({ page }) => {
+    await addHabit(page, 'Workout');
+    await addGoal(page, { name: 'Get fit by March', habit: 'Workout', ends: '2027-03-01' });
+    const id = await goalIdOf(page, 'Get fit by March');
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('grithouse-0190aaaa-0000-7000-8000-0000000000aa');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('goal', 'readwrite');
+            const store = tx.objectStore('goal');
+            const all = store.getAll();
+            all.onsuccess = () => {
+              for (const g of all.result)
+                store.put({ ...g, starts_on: '2027-02-01', ends_on: '2027-01-01' });
+            };
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+            tx.onerror = () => reject(tx.error);
+          };
+        }),
+    );
+    await page.goto(`/goals/${id}`);
+    const fed = page
+      .locator('.habit-link')
+      .filter({ hasText: 'Workout' })
+      .filter({ visible: true });
+    await expect(fed).toContainText('Not counting');
   });
 });
 

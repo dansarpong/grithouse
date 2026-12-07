@@ -90,6 +90,7 @@
   const weekOf = (id: string) =>
     weeklyProgress(habits.schedulesOf(id), habits.checkins, id, today, habits.weekStart, today);
   const fedFigure = (id: string) => {
+    if (inverted) return 'Not counting';
     const full = weekOf(id);
     if (goal.type !== 'consistency') return `${full.done} of ${full.target}`;
     const f = goalWeekFigure(
@@ -100,7 +101,7 @@
       { today, weekStart: habits.weekStart },
     );
     if (!f || (!f.partFrom && !f.partTo)) return `${full.done} of ${full.target}`;
-    if (f.target === 0) return 'Counts from next week';
+    if (f.target === 0) return f.endCut ? 'No due day before it ends' : 'Counts from next week';
     return `${f.done} of ${f.target}${f.partFrom ? ` · from ${weekdayShort(f.partFrom)}` : ''}${
       f.partTo ? ` · to ${weekdayShort(f.partTo)}` : ''
     }`;
@@ -256,27 +257,29 @@
   {:else}
     {@render bannerFor('achieve')}
     {@render bannerFor('drop')}
-    <div class="gd-actions" class:inline={pane}>
-      {#if !inverted}
-        <a
-          class="btn btn-secondary"
-          href={`/goals/${goal.id}/edit`}
-          onclick={(e) => router.click(e, `/goals/${goal.id}/edit`)}
-        >
-          <Icon name="pen" size={18} /><span>Edit goal</span>
-        </a>
-      {/if}
-      {#if status !== 'not_started' && !reached}
-        <button type="button" class="btn btn-secondary" onclick={() => setStatus('achieved')}>
-          <Icon name="tick" size={18} /><span>Mark achieved</span>
-        </button>
-      {/if}
-      {#if pane}
-        <button type="button" class="btn-text" onclick={() => setStatus('dropped')}>
-          Drop this goal
-        </button>
-      {/if}
-    </div>
+    {#if pane || !inverted || (status !== 'not_started' && !reached)}
+      <div class="gd-actions" class:inline={pane}>
+        {#if !inverted}
+          <a
+            class="btn btn-secondary"
+            href={`/goals/${goal.id}/edit`}
+            onclick={(e) => router.click(e, `/goals/${goal.id}/edit`)}
+          >
+            <Icon name="pen" size={18} /><span>Edit goal</span>
+          </a>
+        {/if}
+        {#if status !== 'not_started' && !reached}
+          <button type="button" class="btn btn-secondary" onclick={() => setStatus('achieved')}>
+            <Icon name="tick" size={18} /><span>Mark achieved</span>
+          </button>
+        {/if}
+        {#if pane}
+          <button type="button" class="btn-text" onclick={() => setStatus('dropped')}>
+            Drop this goal
+          </button>
+        {/if}
+      </div>
+    {/if}
     {#if !pane}
       <div>
         <button type="button" class="btn-text" onclick={() => setStatus('dropped')}>
@@ -314,7 +317,11 @@
       {:else}
         <div class="empty-note">
           <span class="empty-note-title">No habits feed this yet.</span>
-          <span class="empty-note-line">Link one and its ticks start counting from today.</span>
+          <span class="empty-note-line">
+            {inverted
+              ? 'Link one now; its ticks count once the dates are fixed.'
+              : 'Link one and its ticks start counting from today.'}
+          </span>
         </div>
         <div>
           <button type="button" class="btn-text" onclick={linkHabits}>Link a habit</button>
@@ -347,13 +354,13 @@
     </div>
     <GoalBar pct={progress.pct} tall={8} />
     {#if reached}
-      <div class="banner plain">
+      <div class="banner">
         <Icon name="tick" />
         <span>{reachedText(goal)}</span>
         <button type="button" onclick={() => setStatus('achieved')}>Mark achieved</button>
       </div>
     {:else if inverted}
-      <div class="banner plain">
+      <div class="banner">
         <Icon name="calendar" />
         <span>
           This goal ends before it starts, so nothing counts towards it. Fix the dates to start

@@ -8,6 +8,13 @@ function focusHeading(): boolean {
     (h) => h.getClientRects().length > 0,
   );
   if (!visible) return false;
+  // The user moved focus on to something still on screen: leave it. A removed control (the link
+  // or button that opened this screen) or the nav link they pressed doesn't count.
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== visible && !active.closest('nav')) {
+    pending = false;
+    return true;
+  }
   visible.focus();
   pending = false;
   return true;

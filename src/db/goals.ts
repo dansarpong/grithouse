@@ -3,6 +3,7 @@ import {
   createAppendOnly,
   createRecord,
   diffLinks,
+  isActive,
   setDeleted,
   updateRecord,
   type ActivityEvent,
@@ -42,7 +43,15 @@ export const MAX_TARGET = 1_000_000;
 const codePoints = (text: string) => [...text].length;
 
 /** Mirrors the database checks, so a bad write fails here rather than stalling the sync queue. */
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const MIN_DATE = '2000-01-01';
+export const MAX_DATE = '9999-12-31';
+const badDate = (d: string | null) =>
+  d !== null && (!DATE.test(d) || d < MIN_DATE || d > MAX_DATE || Number.isNaN(Date.parse(d)));
+
 function assertValid(input: GoalInput): void {
+  if (badDate(input.starts_on) || badDate(input.ends_on))
+    throw new RangeError('The dates are outside 2000 to 9999');
   if (codePoints(input.name) > MAX_NAME) throw new RangeError('The name is too long');
   if (input.unit && codePoints(input.unit) > MAX_UNIT) throw new RangeError('The unit is too long');
   if (!Number.isInteger(input.target) || input.target < 1 || input.target > MAX_TARGET)
@@ -176,11 +185,21 @@ export async function setGoalHabits(
     const goal = await db.goal.get(goalId);
     if (!goal || goal.deleted_at) return [];
     const existing = await db.habit_goal_link.where('goal_id').equals(goalId).toArray();
+    const habits = await db.habit.bulkGet(existing.map((l) => l.habit_id));
+    const visible = new Set(
+      habits.filter((h) => h && !h.deleted_at && !h.archived).map((h) => h!.id),
+    );
     return applyDiff(
       db,
       ctx,
       existing,
-      diffLinks(existing, habitIds, (l: LinkLike) => l.habit_id, today),
+      diffLinks(
+        existing,
+        habitIds,
+        (l: LinkLike) => l.habit_id,
+        today,
+        (l) => visible.has(l.habit_id),
+      ),
       (habitId) => [habitId, goalId],
       today,
     );
@@ -199,11 +218,19 @@ export async function setHabitGoals(
     const habit = await db.habit.get(habitId);
     if (!habit || habit.deleted_at) return [];
     const existing = await db.habit_goal_link.where('habit_id').equals(habitId).toArray();
+    const goals = await db.goal.bulkGet(existing.map((l) => l.goal_id));
+    const open = new Set(goals.filter((g) => g && isActive(g)).map((g) => g!.id));
     return applyDiff(
       db,
       ctx,
       existing,
-      diffLinks(existing, goalIds, (l: LinkLike) => l.goal_id, today),
+      diffLinks(
+        existing,
+        goalIds,
+        (l: LinkLike) => l.goal_id,
+        today,
+        (l) => open.has(l.goal_id),
+      ),
       (goalId) => [habitId, goalId],
       today,
     );
@@ -236,8 +263,9 @@ async function applyDiff(
 
 /**
  * Mark a goal achieved (with the day and one `goal_achieved` activity event, recorded once per
- * goal however many devices or taps), dropped, or open again. Status and achieved date share one
- * stamp, so they travel and merge as a pair.
+ * goal however many devices or taps), dropped (also with the day), or open again. Status and the
+ * closing day share one stamp, so they travel and merge as a pair. A status already set changes
+ * nothing, so two devices never diverge on the day.
  */
 export async function setGoalStatus(
   db: GritDb,
@@ -249,10 +277,12 @@ export async function setGoalStatus(
   return db.transaction('rw', GOAL_TABLES(db), async () => {
     const current = await db.goal.get(goalId);
     if (!current || current.deleted_at) return null;
+    const closed = current.status === 'achieved' || current.status === 'dropped';
+    if (status === 'in_progress' ? !closed : current.status === status) return current;
     const goal = await writeRecord(db, ctx, 'goal', () =>
       updateRecord(ctx, current, {
         status,
-        achieved_on: status === 'achieved' ? today : null,
+        achieved_on: status === 'in_progress' ? null : today,
       }),
     );
     if (status === 'achieved') {

@@ -15,7 +15,7 @@ import {
   type GoalLike,
   type LinkLike,
 } from './goals';
-import type { ScheduleVersion } from './habits';
+import { addDays, type ScheduleVersion } from './habits';
 import { formatHlc } from './hlc';
 import type { Checkin } from './types';
 
@@ -241,6 +241,70 @@ describe('consistency goals', () => {
     expect(moves.map((m) => m.week)).toEqual(['2026-11-23']);
   });
 
+  describe('a week cut short by the link or the goal dates', () => {
+    const daily = [sched('2026-11-01', 'daily')];
+    const days = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
+
+    it('asks a daily habit linked on Wednesday only for Wednesday to Sunday', () => {
+      const events = days('2026-12-02', 5).map((d) => tick(d));
+      const moves = goalMoves(
+        g(),
+        [link({ linked_on: '2026-12-02' })],
+        ctx(events, daily, '2026-12-06'),
+      );
+      expect(moves).toHaveLength(1);
+      expect(moves[0]).toMatchObject({
+        weekDone: 5,
+        weekTarget: 5,
+        partFrom: '2026-12-02',
+        partTo: null,
+      });
+    });
+
+    it('still needs every due day inside the part', () => {
+      const events = days('2026-12-02', 4).map((d) => tick(d));
+      expect(goalMoves(g(), [link({ linked_on: '2026-12-02' })], ctx(events, daily)).length).toBe(
+        0,
+      );
+    });
+
+    it('a set-days habit needs the due days from the link on', () => {
+      const mwf = [sched('2026-11-01', 'set_days', { days: [1, 3, 5] })];
+      const m = goalMoves(g(), [link({ linked_on: '2026-12-03' })], ctx([tick('2026-12-04')], mwf));
+      expect(m).toHaveLength(1);
+      expect(m[0]).toMatchObject({ weekTarget: 1, partFrom: '2026-12-03' });
+    });
+
+    it('a part with no due day left cannot count', () => {
+      const mw = [sched('2026-11-01', 'set_days', { days: [1, 3] })];
+      const m = goalMoves(g(), [link({ linked_on: '2026-12-04' })], ctx([tick('2026-12-05')], mw));
+      expect(m).toHaveLength(0);
+    });
+
+    it('N times a week is capped by the days in the part', () => {
+      const five = [sched('2026-11-01', 'times_per_week', { times_per_week: 5 })];
+      const events = days('2026-12-03', 4).map((d) => tick(d));
+      const m = goalMoves(g(), [link({ linked_on: '2026-12-03' })], ctx(events, five));
+      expect(m[0]).toMatchObject({ weekDone: 4, weekTarget: 4 });
+      const three = [sched('2026-11-01', 'times_per_week', { times_per_week: 3 })];
+      const m3 = goalMoves(
+        g(),
+        [link({ linked_on: '2026-12-03' })],
+        ctx(
+          days('2026-12-03', 3).map((d) => tick(d)),
+          three,
+        ),
+      );
+      expect(m3[0]).toMatchObject({ weekTarget: 3 });
+    });
+
+    it('the goal end date cuts the last week the same way', () => {
+      const events = days('2026-11-30', 3).map((d) => tick(d));
+      const m = goalMoves(g({ ends_on: '2026-12-02' }), [link()], ctx(events, daily));
+      expect(m[0]).toMatchObject({ weekTarget: 3, partTo: '2026-12-02', partFrom: null });
+    });
+  });
+
   it('a daily habit hits when every day of the week is done', () => {
     const daily = [sched('2026-11-01', 'daily')];
     const week = [
@@ -350,6 +414,8 @@ describe('ticksPerWeek', () => {
       week: null,
       weekDone: null,
       weekTarget: null,
+      partFrom: null,
+      partTo: null,
     }));
     const weeks = ticksPerWeek(moves, '2026-12-06', 1, 3);
     expect(weeks.map((w) => [w.week, w.count])).toEqual([
@@ -381,5 +447,91 @@ describe('compareGoals', () => {
       g('new', null, 'achieved', '2026-12-01'),
     ];
     expect(closed.sort(compareGoals).map((x) => x.name)).toEqual(['new', 'old']);
+  });
+});
+
+describe('goalMoves at scale', () => {
+  const sched = [
+    {
+      id: 's',
+      habit_id: 'h',
+      created_hlc: '0',
+      effective_from: '2020-01-01',
+      rule: 'daily' as const,
+      times_per_week: null,
+      days: null,
+      deleted_at: null,
+    },
+  ];
+  const events = (from: string, days: number) =>
+    Array.from({ length: days }, (_, i) => ({
+      id: `e${i}`,
+      habit_id: 'h',
+      local_date: addDays(from, i),
+      value: 1,
+      action: 'add' as const,
+      created_hlc: `0${String(i).padStart(11, '0')}-0000-n`,
+      deleted_at: null,
+    }));
+  const link = {
+    id: 'l',
+    habit_id: 'h',
+    goal_id: 'g',
+    linked_on: '2023-12-06',
+    unlinked_on: null,
+    deleted_at: null,
+  };
+  const ctx = (): GoalContext => ({
+    today: '2026-12-06',
+    weekStart: 1,
+    schedulesOf: () => sched,
+    events: events('2023-12-06', 1096),
+  });
+  const base = {
+    id: 'g',
+    target: 100000,
+    starts_on: null,
+    ends_on: null,
+    status: 'in_progress' as const,
+    achieved_on: null,
+    field_hlc: {},
+  };
+
+  it('stays fast over three years of daily history, for both types', () => {
+    for (const type of ['total', 'consistency'] as const) {
+      const t = performance.now();
+      const moves = goalMoves({ ...base, type }, [link], ctx());
+      expect(performance.now() - t).toBeLessThan(250);
+      expect(moves.length).toBeGreaterThan(type === 'total' ? 1000 : 150);
+    }
+  });
+
+  it('does not walk from a far-past or far-future start date', () => {
+    for (const starts_on of ['0202-01-01', '2000-01-01', '9999-12-31']) {
+      const t = performance.now();
+      goalMoves({ ...base, type: 'consistency', starts_on }, [link], ctx());
+      expect(performance.now() - t).toBeLessThan(250);
+    }
+  });
+});
+
+describe('diffLinks with canClose', () => {
+  it('leaves links the caller could not see', () => {
+    const l = (id: string, goal: string) => ({
+      id,
+      habit_id: 'h',
+      goal_id: goal,
+      linked_on: '2026-12-01',
+      unlinked_on: null,
+      deleted_at: null,
+    });
+    const change = diffLinks(
+      [l('1', 'a'), l('2', 'b')],
+      [],
+      (x) => x.goal_id,
+      '2026-12-06',
+      (x) => x.goal_id === 'a',
+    );
+    expect(change.close).toEqual(['1']);
   });
 });

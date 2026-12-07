@@ -390,6 +390,16 @@ export async function readTombstoneSeen(db: GritDb): Promise<Record<string, stri
   return readSeen(db);
 }
 
+/** Links of a goal or habit that is gone: they count nothing, and the server purges them too. */
+async function dropLinksOf(db: GritDb, field: 'goal_id' | 'habit_id', id: string) {
+  const links = await db.habit_goal_link.where(field).equals(id).toArray();
+  for (const l of links) {
+    if ((await db.outbox.where('[table+record_id]').equals(['habit_goal_link', l.id]).count()) > 0)
+      continue;
+    await db.habit_goal_link.delete(l.id);
+  }
+}
+
 export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<number> {
   const cutoff = purgeCutoff(serverNow);
   let purged = 0;
@@ -418,6 +428,8 @@ export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<numb
           await db.checkin.where('[habit_id+local_date]').between([id, ''], [id, '￿']).delete();
         }
         await tableOf(db, table).delete(id);
+        if (table === 'goal') await dropLinksOf(db, 'goal_id', id);
+        if (table === 'habit') await dropLinksOf(db, 'habit_id', id);
         delete seen[key];
         changed = true;
         purged++;
@@ -431,6 +443,7 @@ export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<numb
           delete gone[id];
           goneChanged = true;
         } else if (!habit) {
+          await dropLinksOf(db, 'habit_id', id);
           await db.habit_schedule.where('habit_id').equals(id).delete();
           await db.checkin
             .where('[habit_id+local_date]')

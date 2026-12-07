@@ -47,15 +47,6 @@
   let days = $state<IsoWeekday[]>(inForce?.days ? [...inForce.days] : [1, 2, 3, 4, 5]);
   let cue = $state(habit?.when_cue ?? '');
   const goals = habits.activeGoals;
-  // Links to goals that are no longer open aren't offered here, and saving leaves them as they are.
-  const kept = editingId
-    ? habits.links
-        .filter(
-          (l) =>
-            l.habit_id === editingId && !l.unlinked_on && !goals.some((g) => g.id === l.goal_id),
-        )
-        .map((l) => l.goal_id)
-    : [];
   const closedLinks = editingId
     ? habits.links
         .filter((l) => l.habit_id === editingId && !l.unlinked_on)
@@ -140,7 +131,7 @@
       if (!(await valid())) return;
       if (editingId) {
         await habits.update(editingId, input());
-        await habits.setHabitGoals(editingId, [...picked, ...kept]);
+        await habits.setHabitGoals(editingId, picked);
         if (archived) {
           await habits.setArchived(editingId, false);
           ui.showToast(`${name.trim()} is back on Today`, weekLine(editingId));
@@ -350,7 +341,7 @@
       <div class="field" style="gap: 10px;">
         <div class="field" style="gap: 6px;">
           <span class="field-label">How often</span>
-          <div role="group" aria-label="How often" class="segmented">
+          <div role="group" aria-label="How often" class="segmented stack-wide">
             {#each OFTEN as o (o.rule)}
               <button type="button" aria-pressed={rule === o.rule} onclick={() => pickRule(o.rule)}>
                 {o.label}

@@ -405,7 +405,8 @@ export class HabitsStore {
         const goal = this.goal(link.goal_id);
         return goal && isActive(goal) ? [{ goal, link, progress: this.progressOf(goal) }] : [];
       })
-      .sort((a, b) => (a.link.created_hlc < b.link.created_hlc ? -1 : 1));
+      .sort((a, b) => (a.link.created_hlc < b.link.created_hlc ? -1 : 1))
+      .filter((entry, i, all) => all.findIndex((e) => e.goal.id === entry.goal.id) === i);
   }
 
   /** Habits feeding a goal today. */

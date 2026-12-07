@@ -8,7 +8,6 @@ import {
   scheduleInForce,
   weekDates,
   weekStartOf,
-  weeklyProgress,
   type CheckinEvent,
   type ScheduleVersion,
 } from './habits';
@@ -45,12 +44,12 @@ function stampDate(stamp: string | undefined): LocalDate | null {
   }
 }
 
-/** The day a goal stopped counting: when it was achieved or dropped (the day of that edit). */
+/** The day a goal stopped counting: the day it was achieved or dropped, kept in `achieved_on`. */
 export function closedOn(
   goal: Pick<GoalLike, 'status' | 'achieved_on' | 'field_hlc'>,
 ): LocalDate | null {
-  if (goal.status === 'achieved') return goal.achieved_on ?? stampDate(goal.field_hlc.status);
-  if (goal.status === 'dropped') return stampDate(goal.field_hlc.status);
+  if (goal.status === 'achieved' || goal.status === 'dropped')
+    return goal.achieved_on ?? stampDate(goal.field_hlc.status);
   return null;
 }
 
@@ -75,6 +74,9 @@ export interface GoalMove {
   /** Consistency: the habit's ticks that week and its target. */
   weekDone: number | null;
   weekTarget: number | null;
+  /** Consistency: the week was cut short by the link or the goal's dates; the first or last day it covers. */
+  partFrom: LocalDate | null;
+  partTo: LocalDate | null;
 }
 
 export interface GoalContext {
@@ -100,22 +102,26 @@ function countedEvents(
   const mine = links.filter((l) => l.habit_id === habitId);
   return events.filter(
     (e) =>
-      e.habit_id === habitId &&
       !e.deleted_at &&
       inWindow(window, e.local_date) &&
       mine.some((l) => linkCovers(l, e.local_date)),
   );
 }
 
-const latestAdd = (events: readonly CheckinEvent[], date: LocalDate): CheckinEvent | undefined => {
+const byDate = (events: readonly CheckinEvent[]): Map<LocalDate, CheckinEvent[]> => {
+  const out = new Map<LocalDate, CheckinEvent[]>();
+  for (const e of events) {
+    const list = out.get(e.local_date);
+    if (list) list.push(e);
+    else out.set(e.local_date, [e]);
+  }
+  return out;
+};
+
+const latestAdd = (events: readonly CheckinEvent[]): CheckinEvent | undefined => {
   let latest: CheckinEvent | undefined;
   for (const e of events)
-    if (
-      e.local_date === date &&
-      e.action === 'add' &&
-      (!latest || e.created_hlc > latest.created_hlc)
-    )
-      latest = e;
+    if (e.action === 'add' && (!latest || e.created_hlc > latest.created_hlc)) latest = e;
   return latest;
 };
 
@@ -124,13 +130,17 @@ const loggedLater = (e: CheckinEvent | undefined, date: LocalDate): LocalDate | 
   return at && at > date ? at : null;
 };
 
+/** The most weeks a Consistency goal walks: a start date years back never freezes the page. */
+const MAX_WEEKS = 1040;
+
 /**
  * Every move of a goal, oldest first, with the running count.
  * - Total: each day a linked habit is done counts 1 (the day's state is the latest add or remove).
  * - Consistency: each week counts 1 when at least one linked habit reached its weekly target that
- *   week (`weeklyProgress`), judged on its counted ticks only, so a tick made before the link or
+ *   week (the part of it the goal can see), judged on its counted ticks only, so a tick made before the link or
  *   outside the goal's dates never helps. Two habits that both hit the week still count 1.
  * Derived on every read, never stored, so back-dated ticks, unticks and schedule edits all move it.
+ * Events are indexed by habit and day once, so the cost grows with the history, not its square.
  */
 export function goalMoves(
   goal: GoalLike,
@@ -141,48 +151,83 @@ export function goalMoves(
   if (mine.length === 0) return [];
   const window = goalWindow(goal);
   const habitIds = [...new Set(mine.map((l) => l.habit_id))];
+  const wanted = new Set(habitIds);
+  const eventsOf = new Map<string, CheckinEvent[]>();
+  for (const e of ctx.events)
+    if (wanted.has(e.habit_id)) {
+      const list = eventsOf.get(e.habit_id);
+      if (list) list.push(e);
+      else eventsOf.set(e.habit_id, [e]);
+    }
   const moves: GoalMove[] = [];
 
   if (goal.type === 'consistency') {
-    const from =
-      window.from ?? mine.reduce((a, l) => (l.linked_on < a ? l.linked_on : a), ctx.today);
+    const firstLink = mine.reduce((a, l) => (l.linked_on < a ? l.linked_on : a), ctx.today);
+    let from = window.from && window.from > firstLink ? window.from : firstLink;
+    const earliest = addDays(ctx.today, -MAX_WEEKS * 7);
+    if (from < earliest) from = earliest;
     const stop = window.to && window.to < ctx.today ? window.to : ctx.today;
     if (from > stop) return [];
-    const perHabit = habitIds.map((id) => ({
-      id,
-      versions: ctx.schedulesOf(id),
-      events: countedEvents(id, mine, window, ctx.events),
-    }));
+    const perHabit = habitIds.map((id) => {
+      const own = mine.filter((l) => l.habit_id === id);
+      const open = own.some((l) => !l.unlinked_on);
+      const lastDay = open
+        ? null
+        : addDays(
+            own.reduce((a, l) => (l.unlinked_on! > a ? l.unlinked_on! : a), ''),
+            -1,
+          );
+      return {
+        id,
+        versions: ctx.schedulesOf(id),
+        from: own.reduce((a, l) => (l.linked_on < a ? l.linked_on : a), own[0]!.linked_on),
+        to: lastDay,
+        days: byDate(countedEvents(id, mine, window, eventsOf.get(id) ?? [])),
+      };
+    });
     for (let week = weekStartOf(from, ctx.weekStart); week <= stop; week = addDays(week, 7)) {
+      const dates = weekDates(week, ctx.weekStart);
+      const last = dates[6]!;
       let best: GoalMove | null = null;
       for (const h of perHabit) {
-        const p = weeklyProgress(h.versions, h.events, h.id, week, ctx.weekStart, ctx.today);
-        if (!p.hit) continue;
-        const days = weekDates(week, ctx.weekStart);
-        const last = days[6]!;
-        const rule = scheduleInForce(h.versions, ctx.today < last ? ctx.today : last)?.rule;
-        let acc = 0;
-        let hitDay = last;
-        for (const d of days) {
-          if (
-            dayState(h.events, h.id, d) === 'done' &&
-            (rule === 'times_per_week' || isDue(h.versions, d))
-          )
-            acc += 1;
-          if (acc >= p.target) {
-            hitDay = d;
-            break;
+        const events = dates.flatMap((d) => h.days.get(d) ?? []);
+        if (events.length === 0) continue;
+        let first = week;
+        if (window.from && window.from > first) first = window.from;
+        if (h.from > first) first = h.from;
+        let end = last;
+        if (window.to && window.to < end) end = window.to;
+        if (h.to && h.to < end) end = h.to;
+        const part = dates.filter((d) => d >= first && d <= end);
+        const ref = scheduleInForce(h.versions, ctx.today < last ? ctx.today : last);
+        const rule = ref?.rule;
+        const times = ref?.times_per_week ?? 1;
+        if (!rule || part.length === 0) continue;
+        const counting: LocalDate[] = [];
+        let done = 0;
+        let due = 0;
+        for (const d of part) {
+          if (!isDue(h.versions, d)) continue;
+          due += 1;
+          if (dayState(events, h.id, d) === 'done') {
+            done += 1;
+            counting.push(d);
           }
         }
+        const target = rule === 'times_per_week' ? Math.min(Math.max(1, times), part.length) : due;
+        if (target <= 0 || done < target) continue;
+        const hitDay = counting[target - 1]!;
         if (!best || hitDay < best.date)
           best = {
             date: hitDay,
             habit_id: h.id,
             total: 0,
-            loggedOn: loggedLater(latestAdd(h.events, hitDay), hitDay),
+            loggedOn: loggedLater(latestAdd(h.days.get(hitDay) ?? []), hitDay),
             week,
-            weekDone: p.done,
-            weekTarget: p.target,
+            weekDone: done,
+            weekTarget: target,
+            partFrom: first > week ? first : null,
+            partTo: end < last ? end : null,
           };
       }
       if (best) moves.push({ ...best, total: moves.length + 1 });
@@ -193,12 +238,9 @@ export function goalMoves(
   // Total (and anything else that counts ticks one by one).
   const days: { date: LocalDate; habit_id: string; loggedOn: LocalDate | null }[] = [];
   for (const id of habitIds) {
-    const events = countedEvents(id, mine, window, ctx.events);
-    const dates = [...new Set(events.map((e) => e.local_date))];
-    for (const date of dates) {
+    for (const [date, events] of byDate(countedEvents(id, mine, window, eventsOf.get(id) ?? []))) {
       if (dayState(events, id, date) !== 'done') continue;
-      const latest = latestAdd(events, date);
-      days.push({ date, habit_id: id, loggedOn: loggedLater(latest, date) });
+      days.push({ date, habit_id: id, loggedOn: loggedLater(latestAdd(events), date) });
     }
   }
   days.sort((a, b) =>
@@ -210,6 +252,8 @@ export function goalMoves(
     week: null,
     weekDone: null,
     weekTarget: null,
+    partFrom: null,
+    partTo: null,
   }));
 }
 
@@ -276,20 +320,22 @@ export interface LinkChange {
  * What it takes to make a goal's set of habits (or a habit's set of goals) equal `wanted`:
  * open links already there stay as they are, a link that isn't wanted any more is closed from
  * today, and one that was closed before gets a fresh row so the earlier span keeps its history.
- * `key` picks the id on the side being changed.
+ * `key` picks the id on the side being changed. `canClose` limits which links the caller may end:
+ * one it couldn't see (a closed or deleted goal, a deleted habit) is left alone.
  */
 export function diffLinks(
   existing: readonly LinkLike[],
   wanted: readonly string[],
   key: (l: LinkLike) => string,
   today: LocalDate,
+  canClose: (l: LinkLike) => boolean = () => true,
 ): LinkChange {
   const open = existing.filter((l) => !l.deleted_at && linkCovers(l, today));
   const openKeys = new Set(open.map(key));
   const want = new Set(wanted);
   return {
     add: [...want].filter((k) => !openKeys.has(k)),
-    close: open.filter((l) => !want.has(key(l))).map((l) => l.id),
+    close: open.filter((l) => !want.has(key(l)) && canClose(l)).map((l) => l.id),
   };
 }
 

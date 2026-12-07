@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(9);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -68,6 +68,33 @@ update public.goal set deleted_at = now(), updated_hlc = pg_temp.h(6, 'a'),
 where id = '11111111-0000-4000-8000-000000000001';
 select is((select count(*)::int from public.habit_goal_link where deleted_at is null), 1,
   'a goal''s tombstone does not touch its links');
+
+-- 6-7. A goal's dates stay in range, and an end can't precede its start.
+select throws_ok(
+  $$ insert into public.goal (id, user_id, created_hlc, updated_hlc, device_id, name, type, target, starts_on, field_hlc)
+     values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', pg_temp.h(1, 'a'), pg_temp.h(1, 'a'),
+       gen_random_uuid(), 'Far', 'total', 1, '12026-01-01', '{}') $$,
+  '23514', null, 'a five-digit year is refused');
+select throws_ok(
+  $$ insert into public.goal (id, user_id, created_hlc, updated_hlc, device_id, name, type, target, starts_on, ends_on, field_hlc)
+     values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', pg_temp.h(1, 'a'), pg_temp.h(1, 'a'),
+       gen_random_uuid(), 'Back', 'total', 1, '2026-12-01', '2026-11-01', '{}') $$,
+  '23514', null, 'an end before the start is refused');
+
+-- 8-9. Purge removes a link whose goal or habit is gone, once it is a day old; a fresh one waits.
+insert into public.habit_goal_link (id, user_id, created_hlc, updated_hlc, device_id, habit_id, goal_id, linked_on, field_hlc)
+values ('22222222-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001',
+  pg_temp.h(1, 'a'), pg_temp.h(1, 'a'), 'cccccccc-0000-4000-8000-00000000000a',
+  gen_random_uuid(), gen_random_uuid(), '2026-12-01', '{}');
+set local session_replication_role = replica;
+update public.habit_goal_link set server_updated_at = now() - interval '2 days'
+where id = '22222222-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+select private.purge_tombstones();
+select is((select count(*)::int from public.habit_goal_link where id = '22222222-0000-4000-8000-000000000001'), 0,
+  'purge removes an old link whose habit is gone');
+select is((select count(*)::int from public.habit_goal_link where id = '22222222-0000-4000-8000-000000000002'), 1,
+  'purge leaves a link made in the last day, which may be ahead of its goal');
 
 select * from finish();
 rollback;

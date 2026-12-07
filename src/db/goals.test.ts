@@ -9,6 +9,7 @@ import {
   loadDeletedGoals,
   loadGoalData,
   loadRecordContext,
+  purgeTombstones,
   restoreGoal,
   setCheckin,
   setGoalHabits,
@@ -151,8 +152,73 @@ describe('goals', () => {
   it('drops a goal', async () => {
     const { db, ctx } = await setup();
     const { goal } = await createGoal(db, ctx, total, [], TODAY);
-    expect((await setGoalStatus(db, ctx, goal.id, 'dropped', TODAY))!.status).toBe('dropped');
+    const dropped = (await setGoalStatus(db, ctx, goal.id, 'dropped', TODAY))!;
+    expect(dropped).toMatchObject({ status: 'dropped', achieved_on: TODAY });
     expect(await db.activity_event.count()).toBe(0);
+    const reopened = (await setGoalStatus(db, ctx, goal.id, 'in_progress', '2026-12-07'))!;
+    expect(reopened.achieved_on).toBeNull();
+  });
+
+  it('does nothing when the status is already set', async () => {
+    const { db, ctx } = await setup();
+    const { goal } = await createGoal(db, ctx, total, [], TODAY);
+    await setGoalStatus(db, ctx, goal.id, 'achieved', TODAY);
+    const before = await db.outbox.count();
+    const again = (await setGoalStatus(db, ctx, goal.id, 'achieved', '2026-12-07'))!;
+    expect(again.achieved_on).toBe(TODAY);
+    expect(await db.outbox.count()).toBe(before);
+    const open = await createGoal(db, ctx, { ...total, name: 'Open' }, [], TODAY);
+    await setGoalStatus(db, ctx, open.goal.id, 'in_progress', TODAY);
+    expect(await db.outbox.where('record_id').equals(open.goal.id).count()).toBe(1);
+  });
+
+  it('refuses dates outside 2000 to 9999 or in the wrong shape', async () => {
+    const { db, ctx } = await setup();
+    for (const starts_on of ['12026-01-01', '0202-01-01', '1999-12-31', '2026-1-1', 'soon'])
+      await expect(createGoal(db, ctx, { ...total, starts_on }, [], TODAY)).rejects.toThrow(
+        RangeError,
+      );
+    await expect(
+      createGoal(db, ctx, { ...total, ends_on: '10000-01-01' }, [], TODAY),
+    ).rejects.toThrow(RangeError);
+    expect(await db.goal.count()).toBe(0);
+  });
+
+  it('keeps a deleted goal’s link when its habit is edited, so Restore brings it back alive', async () => {
+    const { db, ctx } = await setup();
+    const { habit: h } = await createHabit(db, ctx, habit, TODAY);
+    const a = (await createGoal(db, ctx, total, [h.id], TODAY)).goal;
+    const b = (await createGoal(db, ctx, { ...total, name: 'Other' }, [], TODAY)).goal;
+    await deleteGoal(db, ctx, a.id);
+    await setHabitGoals(db, ctx, h.id, [b.id], TODAY);
+    await restoreGoal(db, ctx, a.id);
+    const links = (await loadGoalData(db, TODAY)).links;
+    expect(links.filter((l) => l.goal_id === a.id && !l.unlinked_on)).toHaveLength(1);
+    expect(links.filter((l) => l.goal_id === b.id && !l.unlinked_on)).toHaveLength(1);
+  });
+
+  it('keeps a deleted habit’s link when its goal is edited', async () => {
+    const { db, ctx } = await setup();
+    const { habit: h } = await createHabit(db, ctx, habit, TODAY);
+    const { habit: other } = await createHabit(db, ctx, { ...habit, name: 'Stretch' }, TODAY);
+    const { goal } = await createGoal(db, ctx, total, [h.id], TODAY);
+    await db.habit.update(h.id, { deleted_at: '2026-12-06T00:00:00Z' });
+    await setGoalHabits(db, ctx, goal.id, [other.id], TODAY);
+    await db.habit.update(h.id, { deleted_at: null });
+    const open = (await loadGoalData(db, TODAY)).links.filter((l) => !l.unlinked_on);
+    expect(open.map((l) => l.habit_id).sort()).toEqual([h.id, other.id].sort());
+  });
+
+  it('linking from the sheet keeps links to achieved goals, which count again once reopened', async () => {
+    const { db, ctx } = await setup();
+    const { habit: h } = await createHabit(db, ctx, habit, TODAY);
+    const a = (await createGoal(db, ctx, total, [h.id], TODAY)).goal;
+    await setGoalStatus(db, ctx, a.id, 'achieved', TODAY);
+    const b = (await createGoal(db, ctx, { ...total, name: 'Other' }, [], TODAY)).goal;
+    await setHabitGoals(db, ctx, h.id, [b.id], TODAY);
+    await setGoalStatus(db, ctx, a.id, 'in_progress', TODAY);
+    const open = (await loadGoalData(db, TODAY)).links.filter((l) => !l.unlinked_on);
+    expect(open.map((l) => l.goal_id).sort()).toEqual([a.id, b.id].sort());
   });
 
   it('deletes and restores a goal; its links stay and come back with it', async () => {
@@ -177,5 +243,24 @@ describe('goals', () => {
     await createGoal(db, ctx, total, [h.id], TODAY);
     await db.habit.update(h.id, { deleted_at: '2026-12-06T00:00:00Z' });
     expect((await loadGoalData(db, TODAY)).links).toEqual([]);
+  });
+
+  it('sweeps the links of a purged goal or habit', async () => {
+    const { db, ctx } = await setup();
+    const { habit: h } = await createHabit(db, ctx, habit, TODAY);
+    const { habit: h2 } = await createHabit(db, ctx, { ...habit, name: 'Stretch' }, TODAY);
+    const a = (await createGoal(db, ctx, total, [h.id], TODAY)).goal;
+    const b = (await createGoal(db, ctx, { ...total, name: 'Other' }, [h2.id], TODAY)).goal;
+    await db.outbox.clear();
+    await deleteGoal(db, ctx, a.id);
+    await db.outbox.clear();
+    await db.meta.put({
+      key: 'tombstone_seen',
+      value: { [`goal:${a.id}`]: '2026-10-01T00:00:00.000Z' },
+    });
+    await purgeTombstones(db, new Date('2026-12-06T10:00:00Z'));
+    expect(await db.goal.get(a.id)).toBeUndefined();
+    const left = await db.habit_goal_link.toArray();
+    expect(left.map((l) => l.goal_id)).toEqual([b.id]);
   });
 });

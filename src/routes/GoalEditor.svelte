@@ -48,6 +48,7 @@
   const targetNumber = $derived(Number(target.trim()));
   const dateOk = (d: string) => isRealDate(d) && d >= MIN_DATE && d <= MAX_DATE;
   const DATE_RANGE = 'Enter a date from 2000 to 9999.';
+  const DATE_UNFINISHED = 'Finish the date, or clear it.';
   const NAME_EMPTY = 'Give the goal a name, like “Get fit by March”.';
 
   /** Validate on save, never while typing; focus goes to the first field that needs fixing. */
@@ -56,9 +57,15 @@
     nameInvalid = length === 0 || length > MAX_LENGTH;
     nameError = length === 0 ? NAME_EMPTY : 'Keep the name to 200 characters.';
     targetInvalid = !/^\d+$/.test(target.trim()) || targetNumber < 1 || targetNumber > MAX_TARGET;
-    startsError = starts && !dateOk(starts) ? DATE_RANGE : '';
-    endsError =
-      ends && !dateOk(ends)
+    const unfinished = (el?: HTMLInputElement) => !!el?.validity.badInput;
+    startsError = unfinished(startsInput)
+      ? DATE_UNFINISHED
+      : starts && !dateOk(starts)
+        ? DATE_RANGE
+        : '';
+    endsError = unfinished(endsInput)
+      ? DATE_UNFINISHED
+      : ends && !dateOk(ends)
         ? DATE_RANGE
         : !startsError && starts && ends && ends < starts
           ? 'The end can’t be before the start.'

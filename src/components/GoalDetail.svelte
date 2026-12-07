@@ -44,8 +44,11 @@
   const closedDate = $derived(closedOn(goal));
   const today = $derived(habits.today);
   const startAhead = $derived(!!goal.starts_on && goal.starts_on > today);
-  const ended = $derived(!closed && !!goal.ends_on && goal.ends_on < today);
+  const ended = $derived(!closed && !!goal.ends_on && goal.ends_on < today && !inverted);
   const reached = $derived(!closed && progress.reached);
+  const inverted = $derived(
+    !closed && !!goal.starts_on && !!goal.ends_on && goal.ends_on < goal.starts_on,
+  );
   const first = $derived(
     goal.starts_on ??
       habits.links
@@ -97,6 +100,7 @@
       { today, weekStart: habits.weekStart },
     );
     if (!f || (!f.partFrom && !f.partTo)) return `${full.done} of ${full.target}`;
+    if (f.target === 0) return 'Counts from next week';
     return `${f.done} of ${f.target}${f.partFrom ? ` · from ${weekdayShort(f.partFrom)}` : ''}${
       f.partTo ? ` · to ${weekdayShort(f.partTo)}` : ''
     }`;
@@ -253,14 +257,16 @@
     {@render bannerFor('achieve')}
     {@render bannerFor('drop')}
     <div class="gd-actions" class:inline={pane}>
-      <a
-        class="btn btn-secondary"
-        href={`/goals/${goal.id}/edit`}
-        onclick={(e) => router.click(e, `/goals/${goal.id}/edit`)}
-      >
-        <Icon name="pen" size={18} /><span>Edit goal</span>
-      </a>
-      {#if status !== 'not_started'}
+      {#if !inverted}
+        <a
+          class="btn btn-secondary"
+          href={`/goals/${goal.id}/edit`}
+          onclick={(e) => router.click(e, `/goals/${goal.id}/edit`)}
+        >
+          <Icon name="pen" size={18} /><span>Edit goal</span>
+        </a>
+      {/if}
+      {#if status !== 'not_started' && !reached}
         <button type="button" class="btn btn-secondary" onclick={() => setStatus('achieved')}>
           <Icon name="tick" size={18} /><span>Mark achieved</span>
         </button>
@@ -346,6 +352,21 @@
         <span>{reachedText(goal)}</span>
         <button type="button" onclick={() => setStatus('achieved')}>Mark achieved</button>
       </div>
+    {:else if inverted}
+      <div class="banner plain">
+        <Icon name="calendar" />
+        <span>
+          This goal ends before it starts, so nothing counts towards it. Fix the dates to start
+          counting.
+        </span>
+        <a
+          class="banner-action"
+          href={`/goals/${goal.id}/edit`}
+          onclick={(e) => router.click(e, `/goals/${goal.id}/edit`)}
+        >
+          Edit goal
+        </a>
+      </div>
     {:else if !closed}
       <div class="num gd-facts">
         {#each facts as [name, value] (name)}
@@ -361,7 +382,7 @@
         </span>
       </div>
     {/if}
-    {#if startAhead && !closed}
+    {#if startAhead && !closed && !inverted}
       <span class="empty-note">
         <span class="empty-note-title">
           Nothing counts before {shortDate(fromLocalDate(goal.starts_on!))}.

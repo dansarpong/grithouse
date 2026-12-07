@@ -720,6 +720,7 @@ test.describe('Tick not saved', () => {
     await expect(alert).not.toContainText('done today');
     await expect(alert.getByRole('button', { name: 'Undo' })).toHaveCount(0);
     await expect(alert.getByRole('button', { name: 'Close' })).toBeVisible();
+    await alert.evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)));
     const close = (await alert.getByRole('button', { name: 'Close' }).boundingBox())!;
     expect(close.width).toBeGreaterThanOrEqual(44);
     expect(close.height).toBeGreaterThanOrEqual(44);

@@ -331,6 +331,17 @@ b,
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.banner a.banner-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--gh-target);
+  padding: 0 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* No action: the icon stays left and the text wraps beside it, never under it. */
 .banner.plain {
   flex-wrap: nowrap;

@@ -96,6 +96,29 @@ test.describe('Goals list and editor', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('a half-typed date is its own field error and never stores no date @laptop', async ({
+    page,
+  }) => {
+    await page.goto('/goals/new');
+    await page.getByLabel('Goal', { exact: true }).fill('Get fit by March');
+    await page.getByLabel('Target').fill('48');
+    const unfinished = 'Finish the date, or clear it.';
+    for (const label of ['Starts', 'Ends']) {
+      await page.getByLabel(label).focus();
+      await page.keyboard.type('05');
+      await page.getByRole('button', { name: 'Create goal' }).click();
+      await expect(page.getByText(unfinished), label).toHaveCount(1);
+      await expect(page.getByLabel(label), label).toBeFocused();
+      await expect(page.getByLabel(label)).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByText('couldn’t be saved on this device')).toHaveCount(0);
+      await page.getByLabel(label).focus();
+      await page.keyboard.press('Control+A');
+      await page.keyboard.press('Backspace');
+      await page.getByLabel(label).evaluate((el: HTMLInputElement) => (el.value = ''));
+    }
+    expect(await readTable(page, 'goal')).toHaveLength(0);
+  });
+
   test('a date outside 2000 to 9999 is a field error, never the save-failed banner', async ({
     page,
   }) => {
@@ -350,6 +373,99 @@ test.describe('Progress', () => {
     await page.goto(`/goals/${await goalIdOf(page, 'One and done')}`);
     await expect(page.getByText('You’ve reached your target of 1 tick.')).toBeVisible();
     await expect(page.getByText('In progress')).toBeVisible();
+  });
+});
+
+test.describe('Goal page banners', () => {
+  test('one Mark achieved while the target banner shows @laptop', async ({ page }) => {
+    await addHabit(page, 'Workout');
+    await addGoal(page, { name: 'One and done', habit: 'Workout', target: '1' });
+    await page.goto('/');
+    await row(page, 'Workout').click();
+    await expect(toast(page)).toContainText('Target reached');
+    await page.goto(`/goals/${await goalIdOf(page, 'One and done')}`);
+    await expect(page.getByText('You’ve reached your target of 1 tick.')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Mark achieved' }).filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole('link', { name: 'Edit goal' }).filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole('button', { name: 'Drop this goal' }).filter({ visible: true }),
+    ).toHaveCount(1);
+  });
+
+  test('a goal whose end is before its start shows the dates banner, not the facts @laptop', async ({
+    page,
+  }) => {
+    await addGoal(page, { name: 'Get fit by March', ends: '2027-03-01' });
+    const id = await goalIdOf(page, 'Get fit by March');
+    await page.evaluate(
+      ({ name }) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open(name);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('goal', 'readwrite');
+            const store = tx.objectStore('goal');
+            const all = store.getAll();
+            all.onsuccess = () => {
+              for (const g of all.result)
+                store.put({ ...g, starts_on: '2027-02-01', ends_on: '2027-01-01' });
+            };
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+            tx.onerror = () => reject(tx.error);
+          };
+        }),
+      { name: 'grithouse-0190aaaa-0000-7000-8000-0000000000aa' },
+    );
+    await page.goto(`/goals/${id}`);
+    await expect(
+      page.getByText(
+        'This goal ends before it starts, so nothing counts towards it. Fix the dates to start counting.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('Pace needed')).toHaveCount(0);
+    await expect(page.getByText('Starts in')).toHaveCount(0);
+    await expect(page.getByText('Lasts')).toHaveCount(0);
+    await expect(
+      page.getByRole('link', { name: 'Edit goal' }).filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole('button', { name: 'Drop this goal' }).filter({ visible: true }),
+    ).toHaveCount(1);
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Edit goal' }).filter({ visible: true }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('The end can’t be before the start.')).toBeVisible();
+  });
+});
+
+test.describe('Fed by figure', () => {
+  test('a week cut short with no due day left reads Counts from next week @laptop', async ({
+    page,
+  }) => {
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Gym');
+    await page.getByRole('button', { name: 'Set days' }).click();
+    const days = page.getByRole('group', { name: 'Days' });
+    for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+      const b = days.getByRole('button', { name: d });
+      const on = (await b.getAttribute('aria-pressed')) === 'true';
+      if (on !== (d === 'Mon' || d === 'Wed')) await b.click();
+    }
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await addGoal(page, { name: 'Gym weeks', type: 'Consistency', target: '8', habit: 'Gym' });
+    await page.goto(`/goals/${await goalIdOf(page, 'Gym weeks')}`);
+    const fed = page.locator('.habit-link').filter({ hasText: 'Gym' }).filter({ visible: true });
+    await expect(fed).toContainText('Counts from next week');
+    await expect(fed).not.toContainText('0 of 0');
   });
 });
 

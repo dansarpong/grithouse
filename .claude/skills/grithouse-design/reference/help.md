@@ -47,6 +47,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 - **What's “Pace needed”?** How many a week you need from now on to reach the target by the end date. _Needs: goals_
 - **What are “Spare weeks”?** On a consistency goal, how many weeks can pass without counting and the goal can still be reached by its end date. _Needs: goals_
 - **Why does an entry say “logged Fri”?** It was logged later, for that day, from the week strip. _Needs: past-day logging_
+- **Does the week I link a habit count?** Yes. That week asks only for the days left in it: the due days from the day you link it, or for “times a week”, no more ticks than days left. The same goes for a goal’s first and last weeks. _Needs: consistency goals_
 
 ## Goal editor · P1-GoalEditor
 

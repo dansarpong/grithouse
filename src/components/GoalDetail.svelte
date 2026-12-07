@@ -303,7 +303,7 @@
           <span class="habit-link-name">{h.name}</span>
           <span class="habit-link-sub">{habitSub(h, habits.schedulesOf(h.id), today)}</span>
         </span>
-        <span class="num habit-link-right">
+        <span class="num habit-link-right" class:long={!/^\d+ of \d+/.test(fedFigure(h.id))}>
           {fedFigure(h.id)}
         </span>
         <Icon name="chevron-right" stroke={2} />
@@ -399,7 +399,7 @@
     {/if}
   </div>
 
-  {#if !pane && closed}{@render actions()}{/if}
+  {#if !pane && (closed || inverted)}{@render actions()}{/if}
 
   {#if pane}{@render fedBy()}{/if}
 
@@ -429,7 +429,11 @@
           </div>
           <div class="wc-labels num" style:--n={weeks.length} aria-hidden="true">
             {#each weeks as w, i (w.week)}
-              <span class:first={i === 0} class:last={i === weeks.length - 1}>
+              <span
+                class:first={i === 0}
+                class:pen={i === weeks.length - 2}
+                class:last={i === weeks.length - 1}
+              >
                 {i === weeks.length - 1 ? 'This' : i % 2 === 0 ? dayMonth(w.week) : ''}
               </span>
             {/each}
@@ -502,5 +506,5 @@
     {/if}
   </div>
 
-  {#if !pane && !closed}{@render actions()}{/if}
+  {#if !pane && !closed && !inverted}{@render actions()}{/if}
 </section>

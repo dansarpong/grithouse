@@ -3,7 +3,10 @@ import {
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
   FIXED_NOW,
+  patchRows,
+  readTable,
   seedSession,
+  splitWords,
 } from './helpers';
 
 // The 18em rule (components.md > Reflow at large text, P1-ReflowStates): a line that pairs text
@@ -457,103 +460,220 @@ test.describe('goals at 320px with 200% text', () => {
   });
 });
 
+// Goal screens: the fixtures below build every state the goal pages can be in.
+const scaleTo = async (page: Page, pct: number) => {
+  await page.evaluate((p) => {
+    let el = document.getElementById('zz-scale');
+    if (!el) {
+      el = document.createElement('style');
+      el.id = 'zz-scale';
+      document.head.append(el);
+    }
+    el.textContent = `html { font-size: ${p}%; }`;
+  }, pct);
+  await settle(page);
+};
+
+async function newHabit(page: Page, name: string, days?: string[]) {
+  await page.goto('/habits/new');
+  await page.getByLabel('Name').fill(name);
+  if (days) {
+    await page.getByRole('button', { name: 'Set days' }).click();
+    const group = page.getByRole('group', { name: 'Days' });
+    for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+      const b = group.getByRole('button', { name: d });
+      if (((await b.getAttribute('aria-pressed')) === 'true') !== days.includes(d)) await b.click();
+    }
+  }
+  await page.getByRole('button', { name: 'Save habit' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+}
+
+async function newGoal(
+  page: Page,
+  {
+    name,
+    target,
+    habit,
+    consistency = false,
+  }: { name: string; target: string; habit?: string; consistency?: boolean },
+) {
+  await page.goto('/goals/new');
+  await page.getByLabel('Goal', { exact: true }).fill(name);
+  if (consistency) await page.getByRole('button', { name: 'Consistency', exact: true }).click();
+  await page.getByLabel('Target').fill(target);
+  if (habit) await page.getByRole('checkbox', { name: new RegExp(habit) }).check();
+  await page.getByRole('button', { name: 'Create goal' }).click();
+  await page.waitForURL(/\/goals\/[0-9a-f-]{36}$/);
+}
+
+const goalId = async (page: Page, name: string) =>
+  (await readTable<{ id: string; name: string }>(page, 'goal')).find((g) => g.name === name)!.id;
+
+const INVERTED = { starts_on: '2027-02-01', ends_on: '2027-01-01' };
+
+async function tickToday(page: Page, habit: string) {
+  await page.goto('/');
+  await page.getByRole('button', { name: new RegExp(`^${habit},`) }).click();
+  await expect(toast(page)).toContainText('+1');
+}
+
 for (const [width, height, pct] of [
   [320, 700, 200],
   [360, 740, 150],
+  [412, 800, 100],
 ] as const) {
-  test.describe(`goal page banners at ${width}px with ${pct}% text`, () => {
+  test.describe(`every goal screen at ${width}px with ${pct}% text`, () => {
     test.use({ viewport: { width, height } });
 
-    const idbPutDates = (page: Page) =>
-      page.evaluate(
-        () =>
-          new Promise<void>((resolve, reject) => {
-            const open = indexedDB.open('grithouse-0190aaaa-0000-7000-8000-0000000000aa');
-            open.onerror = () => reject(open.error);
-            open.onsuccess = () => {
-              const db = open.result;
-              const tx = db.transaction('goal', 'readwrite');
-              const store = tx.objectStore('goal');
-              const all = store.getAll();
-              all.onsuccess = () => {
-                for (const g of all.result)
-                  store.put({ ...g, starts_on: '2027-02-01', ends_on: '2027-01-01' });
-              };
-              tx.oncomplete = () => {
-                db.close();
-                resolve();
-              };
-              tx.onerror = () => reject(tx.error);
-            };
+    test('no word is split, and nothing runs off the page', async ({ page }) => {
+      await newHabit(page, 'Workout');
+      await newGoal(page, { name: 'Get fit by March', target: '48', habit: 'Workout' });
+      await newGoal(page, { name: 'Gym weeks', target: '8', habit: 'Workout', consistency: true });
+      await newGoal(page, { name: 'One and done', target: '1', habit: 'Workout' });
+      await newGoal(page, { name: 'Wrong way round', target: '48' });
+      await newGoal(page, { name: 'Wrong way linked', target: '48', habit: 'Workout' });
+      await tickToday(page, 'Workout');
+      await patchRows(page, 'goal', INVERTED, { name: 'Wrong way round' });
+      await patchRows(page, 'goal', INVERTED, { name: 'Wrong way linked' });
+      const names = [
+        'Get fit by March',
+        'Gym weeks',
+        'One and done',
+        'Wrong way round',
+        'Wrong way linked',
+      ];
+      const urls = ['/', '/goals', '/goals/new'];
+      for (const n of names) {
+        const id = await goalId(page, n);
+        urls.push(`/goals/${id}`, `/goals/${id}/edit`);
+      }
+      for (const url of urls) {
+        await page.goto(url);
+        await expect(page.getByRole('heading').first()).toBeVisible();
+        await scaleTo(page, pct);
+        expect(await splitWords(page), url).toEqual([]);
+        await expectNoHorizontalOverflow(page, url);
+      }
+    });
+  });
+}
+
+test.describe('goal page banners', () => {
+  const sameRow = async (page: Page, text: string, action: string) => {
+    const banner = page.locator('.banner').filter({ hasText: text }).filter({ visible: true });
+    await expect(banner).toBeVisible();
+    const b = await box(banner);
+    const t = await box(banner.locator('> span'));
+    const icon = await box(banner.locator('> svg').first());
+    const a = await box(
+      banner.getByRole(action === 'Edit goal' ? 'link' : 'button', { name: action }),
+    );
+    const band = (x: { y: number; height: number }) => [x.y, x.y + x.height];
+    for (const x of [icon, a]) {
+      expect(band(x)[0]!, 'shares the text band').toBeLessThan(band(t)[1]!);
+      expect(band(x)[1]!, 'shares the text band').toBeGreaterThan(band(t)[0]!);
+    }
+    expect(icon.x).toBeLessThan(t.x);
+    expect(a.x).toBeGreaterThan(t.x + t.width - 1);
+    expect(b.x + b.width - (a.x + a.width), 'right-aligned').toBeLessThanOrEqual(16);
+  };
+
+  async function reachedGoal(page: Page) {
+    await newHabit(page, 'Workout');
+    await newGoal(page, { name: 'One and done', target: '1', habit: 'Workout' });
+    await tickToday(page, 'Workout');
+    await page.goto(`/goals/${await goalId(page, 'One and done')}`);
+  }
+
+  async function invertedGoal(page: Page) {
+    await newHabit(page, 'Workout');
+    await newGoal(page, { name: 'Wrong way round', target: '48' });
+    await patchRows(page, 'goal', INVERTED, { name: 'Wrong way round' });
+    await page.goto(`/goals/${await goalId(page, 'Wrong way round')}`);
+  }
+
+  test.describe('on a 412px phone at 100% text', () => {
+    test.use({ viewport: { width: 412, height: 800 } });
+    test('the action sits beside the text, on the right', async ({ page }) => {
+      await reachedGoal(page);
+      await sameRow(page, 'You’ve reached your target', 'Mark achieved');
+    });
+    test('the inverted banner keeps its action beside the text', async ({ page }) => {
+      await invertedGoal(page);
+      await sameRow(page, 'This goal ends before it starts', 'Edit goal');
+    });
+  });
+
+  test('in the laptop pane the action sits beside the text @laptop', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'laptop layout only');
+    await invertedGoal(page);
+    await sameRow(page, 'This goal ends before it starts', 'Edit goal');
+  });
+});
+
+test.describe('Fed by at 320px with 200% text', () => {
+  test.use({ viewport: { width: 320, height: 800 } });
+
+  test('Not counting, Counts from next week and No due day before it ends drop under the name', async ({
+    page,
+  }) => {
+    await newHabit(page, 'Workout');
+    await newHabit(page, 'Gym', ['Mon', 'Wed']);
+    await newHabit(page, 'Swim', ['Wed', 'Fri']);
+    await newGoal(page, { name: 'Wrong way linked', target: '48', habit: 'Workout' });
+    await patchRows(page, 'goal', INVERTED, { name: 'Wrong way linked' });
+    await newGoal(page, { name: 'Gym weeks', target: '8', habit: 'Gym', consistency: true });
+    await newGoal(page, { name: 'Swim weeks', target: '8', habit: 'Swim', consistency: true });
+    const swim = await goalId(page, 'Swim weeks');
+    await patchRows(page, 'goal', { ends_on: '2026-12-01' }, { name: 'Swim weeks' });
+    await patchRows(page, 'habit_goal_link', { linked_on: '2026-11-30' }, { goal_id: swim });
+    for (const [goal, habit, figure] of [
+      ['Wrong way linked', 'Workout', 'Not counting'],
+      ['Gym weeks', 'Gym', 'Counts from next week'],
+      ['Swim weeks', 'Swim', 'No due day before it ends'],
+    ] as const) {
+      await page.goto(`/goals/${await goalId(page, goal)}`);
+      await scaleTo(page, 200);
+      const row = page.locator('.habit-link').filter({ hasText: habit });
+      await expect(row).toContainText(figure);
+      expect(await splitWords(page, '.habit-link')).toEqual([]);
+      const name = await box(row.locator('.habit-link-name'));
+      const right = await box(row.locator('.habit-link-right'));
+      expect(right.y, `${figure} sits under the name`).toBeGreaterThanOrEqual(
+        name.y + name.height - 1,
+      );
+    }
+  });
+});
+
+for (const [width, pct] of [
+  [360, 150],
+  [412, 125],
+] as const) {
+  test.describe(`per-week chart at ${width}px with ${pct}% text`, () => {
+    test.use({ viewport: { width, height: 800 } });
+    test('the dates never touch', async ({ page }) => {
+      await newHabit(page, 'Workout');
+      await newGoal(page, { name: 'Get fit by March', target: '48', habit: 'Workout' });
+      await tickToday(page, 'Workout');
+      await page.goto(`/goals/${await goalId(page, 'Get fit by March')}`);
+      await scaleTo(page, pct);
+      const labels = await page.locator('.wc-labels span').evaluateAll((spans) =>
+        spans
+          .filter((x) => (x.textContent ?? '').trim() && getComputedStyle(x).display !== 'none')
+          .map((x) => {
+            const r = document.createRange();
+            r.selectNodeContents(x);
+            const b = r.getBoundingClientRect();
+            return { t: (x.textContent ?? '').trim(), l: b.left, r: b.right };
           }),
       );
-
-    async function goal(page: Page, target: string) {
-      await page.goto('/habits/new');
-      await page.getByLabel('Name').fill('Workout');
-      await page.getByRole('button', { name: 'Save habit' }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-      await page.goto('/goals/new');
-      await page.getByLabel('Goal', { exact: true }).fill('Get fit');
-      await page.getByLabel('Target').fill(target);
-      await page.getByRole('checkbox', { name: /Workout/ }).check();
-      await page.getByRole('button', { name: 'Create goal' }).click();
-      await page.waitForURL(/\/goals\/[0-9a-f-]{36}$/);
-    }
-
-    async function checkBanner(page: Page, text: string, action: string) {
-      await page.addStyleTag({ content: `html { font-size: ${pct}%; }` });
-      await settle(page);
-      const banner = page.locator('.banner').filter({ hasText: text });
-      await expect(banner).toBeVisible();
-      const span = banner.locator('> span');
-      const t = await box(span);
-      const b = await box(banner);
-      expect(t.width, 'text column is not squeezed beside the action').toBeGreaterThan(
-        b.width * 0.6,
-      );
-      const a = await box(
-        banner.getByRole(action === 'Edit goal' ? 'link' : 'button', { name: action }),
-      );
-      expect(a.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
-      const split = await span.evaluate((el) => {
-        const words: string[] = [];
-        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          for (const m of (n.textContent ?? '').matchAll(/\S+/g)) {
-            const r = document.createRange();
-            r.setStart(n, m.index!);
-            r.setEnd(n, m.index! + m[0].length);
-            const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
-            if (tops.size > 1) words.push(m[0]);
-          }
-        }
-        return words;
-      });
-      expect(split, 'no word is split').toEqual([]);
-      await expectNoHorizontalOverflow(page, text);
-    }
-
-    test('the target-reached banner wraps with its action under the text', async ({ page }) => {
-      await goal(page, '1');
-      await page.goto('/');
-      await page.getByRole('button', { name: /^Workout,/ }).click();
-      await expect(toast(page)).toContainText('Target reached');
-      await page.goto(page.url());
-      await page.getByRole('link', { name: 'Goals' }).filter({ visible: true }).first().click();
-      await page
-        .getByRole('link', { name: /Get fit/ })
-        .first()
-        .click();
-      await checkBanner(page, 'You’ve reached your target', 'Mark achieved');
-    });
-
-    test('the inverted-dates banner wraps with its action under the text', async ({ page }) => {
-      await goal(page, '48');
-      const url = page.url();
-      await idbPutDates(page);
-      await page.goto(url);
-      await checkBanner(page, 'This goal ends before it starts', 'Edit goal');
+      expect(labels.length).toBeGreaterThanOrEqual(2);
+      for (let i = 1; i < labels.length; i++)
+        expect(labels[i - 1]!.r, `${labels[i - 1]!.t} / ${labels[i]!.t}`).toBeLessThanOrEqual(
+          labels[i]!.l + 0.5,
+        );
     });
   });
 }

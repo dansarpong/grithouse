@@ -315,7 +315,8 @@ b,
 }
 .banner span {
   overflow-wrap: break-word;
-  flex-grow: 1;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.35;
@@ -2170,6 +2171,45 @@ button.pill {
 .moved-row b {
   white-space: nowrap;
 }
+@container (width < 17em) {
+  .gd-block .habit-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 2px;
+  }
+  .gd-block .habit-link-text {
+    grid-area: 1 / 1;
+  }
+  .gd-block .habit-link-right {
+    grid-area: 2 / 1;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  .gd-block .habit-link > svg {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+  }
+}
+@container (width < 20em) {
+  .gd-block .habit-link:has(.long) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 2px;
+  }
+  .gd-block .habit-link:has(.long) .habit-link-text {
+    grid-area: 1 / 1;
+  }
+  .gd-block .habit-link:has(.long) .habit-link-right {
+    grid-area: 2 / 1;
+    white-space: normal;
+  }
+  .gd-block .habit-link:has(.long) > svg {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+  }
+}
 @container (width < 15em) {
   .moved-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -2220,6 +2260,12 @@ button.pill {
 @container (width >= 12em) {
   .goal-detail.pane .wc-labels span {
     white-space: normal;
+  }
+}
+/* Below 16em the last two dates would touch: the one before "This" goes (the pane stacks its dates instead). */
+@container (width < 16em) {
+  .goal-detail:not(.pane) .wc-labels .pen {
+    display: none;
   }
 }
 /* At large text the cells are too narrow for a date: the first and the last label take four each. */

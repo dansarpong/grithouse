@@ -100,3 +100,68 @@ export async function readTable<T = Record<string, unknown>>(
 
 /** Opens the app signed in, with the clock fixed at Sunday 6 December 2026, 10:00 in Accra (UTC). */
 export const FIXED_NOW = new Date('2026-12-06T10:00:00Z');
+
+/** Merges `patch` into every row of a local table (optionally only rows whose fields equal `where`), straight in IndexedDB. */
+export async function patchRows(
+  page: Page,
+  table: string,
+  patch: Record<string, unknown>,
+  where: Record<string, unknown> = {},
+): Promise<void> {
+  await page.evaluate(
+    ({ name, table, patch, where }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction(table, 'readwrite');
+          const store = tx.objectStore(table);
+          const all = store.getAll();
+          all.onsuccess = () => {
+            for (const row of all.result)
+              if (Object.entries(where).every(([k, v]) => row[k] === v))
+                store.put({ ...row, ...patch });
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    { name: `grithouse-${USER.id}`, table, patch, where },
+  );
+}
+
+/**
+ * Words the browser broke across two lines. A break at a hyphen is ordinary, and a single token
+ * wider than the screen may break (nothing else could be done with it), so neither counts.
+ */
+export async function splitWords(page: Page, root = 'body'): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const found: string[] = [];
+    const scope = document.querySelector(sel);
+    if (!scope) return found;
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (!parent || parent.closest('script, style, [hidden]')) continue;
+      const style = getComputedStyle(parent);
+      if (style.visibility === 'hidden' || style.display === 'none') continue;
+      const column = document.documentElement.clientWidth - 32;
+      for (const m of (n.textContent ?? '').matchAll(/[^\s\-\u2010-\u2014]+/g)) {
+        const r = document.createRange();
+        r.setStart(n, m.index!);
+        r.setEnd(n, m.index! + m[0].length);
+        const rects = [...r.getClientRects()].filter((x) => x.width > 0);
+        const lines = new Set(rects.map((x) => Math.round(x.top)));
+        if (lines.size < 2) continue;
+        const natural = rects.reduce((sum, x) => sum + x.width, 0);
+        if (natural > column) continue;
+        found.push(m[0]);
+      }
+    }
+    return found;
+  }, root);
+}

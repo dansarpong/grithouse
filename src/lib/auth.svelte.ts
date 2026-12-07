@@ -58,6 +58,10 @@ class Auth {
       this.status = 'signed-in';
     }
 
+    window.addEventListener('storage', (e) => {
+      if (e.key === SIGN_OUT_KEY && e.newValue) this.clearEnded();
+    });
+
     supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
       this.apply(event, session);
     });
@@ -165,7 +169,9 @@ class Auth {
       if (localStorage.getItem(SIGN_OUT_KEY)) return;
       const db = createDb(dbNameFor(who.id));
       const waiting = await pendingCount(db).finally(() => db.close());
-      if (waiting === 0 || this.status === 'signed-in') return;
+      // The sign-out flag can land after the broadcast: look again once the count is back.
+      if (waiting === 0 || this.status === 'signed-in' || localStorage.getItem(SIGN_OUT_KEY))
+        return;
       const ended = { email: who.email, waiting };
       localStorage.setItem(ENDED_KEY, JSON.stringify(ended));
       this.sessionEnded = ended;

@@ -461,6 +461,8 @@ test.describe('Goal page banners', () => {
     }
     await page.getByRole('link', { name: 'Edit goal' }).filter({ visible: true }).click();
     await expect(page.getByText('The end can’t be before the start.')).toBeVisible();
+    await page.getByLabel('Starts').fill('2026-12-01');
+    await expect(page.getByText('The end can’t be before the start.')).toHaveCount(0);
   });
 
   test('a linked habit on an inverted goal reads Not counting @laptop', async ({ page }) => {
@@ -548,7 +550,12 @@ test.describe('Per-week chart labels', () => {
   const noOverlap = async (page: Page, size: string) => {
     const boxes = await page.locator('.wc-labels span').evaluateAll((spans) =>
       spans
-        .filter((s) => (s.textContent ?? '').trim() && getComputedStyle(s).display !== 'none')
+        .filter(
+          (s) =>
+            (s.textContent ?? '').trim() &&
+            getComputedStyle(s).display !== 'none' &&
+            getComputedStyle(s).visibility !== 'hidden',
+        )
         .map((s) => {
           const r = document.createRange();
           r.selectNodeContents(s);

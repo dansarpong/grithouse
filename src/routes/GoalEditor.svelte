@@ -47,8 +47,20 @@
       endsError = END_BEFORE;
   });
 
+  $effect(() => {
+    if (endsError === END_BEFORE && !(starts && ends && ends < starts)) endsError = '';
+  });
+
   const targetNumber = $derived(Number(target.trim()));
   const dateOk = (d: string) => isRealDate(d) && d >= MIN_DATE && d <= MAX_DATE;
+  const TYPES = [
+    { type: 'total', title: 'Total', text: 'Each tick adds 1. “Exercise 48 times by end of Feb.”' },
+    {
+      type: 'consistency',
+      title: 'Consistency',
+      text: 'Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”',
+    },
+  ] as const;
   const END_BEFORE = 'The end can’t be before the start.';
   const DATE_RANGE = 'Enter a date from 2000 to 9999.';
   const DATE_UNFINISHED = 'Finish the date, or clear it.';
@@ -168,7 +180,7 @@
         />
         {#if nameInvalid}<FieldError id="ge-name-err" text={nameError} />{/if}
       </div>
-      <div class="field" style="gap: 10px;">
+      <div class="field type-block" style="gap: 10px;">
         {#if locked}
           <div class="field" style="gap: 6px;">
             <span class="field-label">How habits count</span>
@@ -190,7 +202,7 @@
         {:else}
           <div class="field" style="gap: 6px;">
             <span class="field-label">How habits count</span>
-            <div role="group" aria-label="How habits count" class="segmented two stack-narrow">
+            <div role="group" aria-label="How habits count" class="segmented two type-seg">
               <button
                 type="button"
                 aria-pressed={type === 'total'}
@@ -207,19 +219,21 @@
               </button>
             </div>
           </div>
-          <div class="type-cells-wrap">
-            <div class="type-cells">
-              <div class:on={type === 'total'}>
-                <b>Total</b>
-                <span>Each tick adds 1. “Exercise 48 times by end of Feb.”</span>
+          <div class="type-cells">
+            {#each TYPES as t (t.type)}
+              <div class:on={type === t.type}>
+                <b>{t.title}</b>
+                <span>{t.text}</span>
               </div>
-              <div class:on={type === 'consistency'}>
-                <b>Consistency</b>
-                <span>
-                  Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”
-                </span>
-              </div>
-            </div>
+            {/each}
+          </div>
+          <div role="group" aria-label="How habits count" class="type-cards">
+            {#each TYPES as t (t.type)}
+              <button type="button" aria-pressed={type === t.type} onclick={() => (type = t.type)}>
+                <b>{t.title}</b>
+                <span>{t.text}</span>
+              </button>
+            {/each}
           </div>
         {/if}
       </div>

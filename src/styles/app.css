@@ -2265,7 +2265,7 @@ button.pill {
 /* Below 16em the last two dates would touch: the one before "This" goes (the pane stacks its dates instead). */
 @container (width < 16em) {
   .goal-detail:not(.pane) .wc-labels .pen {
-    display: none;
+    visibility: hidden;
   }
 }
 /* At large text the cells are too narrow for a date: the first and the last label take four each. */
@@ -2278,8 +2278,8 @@ button.pill {
     text-align: left;
   }
   .wc-labels .last {
-    grid-column: 5 / span 4;
-    text-align: right;
+    grid-column: var(--n);
+    justify-self: center;
   }
 }
 .pane-title {
@@ -2484,7 +2484,7 @@ button.pill {
 }
 
 /* Goal editor */
-.type-cells-wrap {
+.type-block {
   container-type: inline-size;
 }
 .type-cells {
@@ -2494,10 +2494,47 @@ button.pill {
   background: var(--gh-ink);
   border: 1px solid var(--gh-ink);
 }
+.type-cards {
+  display: none;
+}
+/* Below 16em the two cards are the control: the segmented row and the read-only cells go. */
 @container (width < 16em) {
+  .type-seg,
   .type-cells {
-    grid-template-columns: minmax(0, 1fr);
+    display: none;
   }
+  .type-cards {
+    display: flex;
+    flex-direction: column;
+  }
+}
+.type-cards button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: var(--gh-target);
+  padding: 10px 12px;
+  border: 2px solid var(--gh-ink);
+  background: var(--gh-paper);
+  color: var(--gh-ink);
+  text-align: left;
+}
+.type-cards button + button {
+  margin-top: -2px;
+}
+.type-cards button[aria-pressed='true'] {
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.type-cards button b {
+  font-size: var(--gh-text-meta);
+}
+.type-cards button span {
+  font-size: var(--gh-text-small);
+  line-height: 1.35;
+}
+.type-cards button[aria-pressed='false'] span {
+  color: var(--gh-ink2);
 }
 .type-cells > div {
   background: var(--gh-paper);

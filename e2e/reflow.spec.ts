@@ -399,7 +399,9 @@ test.describe('goals at 320px with 200% text', () => {
     await settle(page);
     const overflowing = () =>
       page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('.goal-detail *, .segmented *, .type-cells *')]
+        [...document.querySelectorAll<HTMLElement>('.goal-detail *, .segmented *, .type-cards *')]
+          // "This" is centred on its bar and may reach into the page gutter at the chart's edge.
+          .filter((el) => !el.closest('.week-chart') && !el.querySelector('.wc-labels'))
           .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
           .map((el) => `${el.tagName}.${el.className}: ${el.textContent?.slice(0, 30)}`),
       );
@@ -442,19 +444,35 @@ test.describe('goals at 320px with 200% text', () => {
       .getByRole('button')
       .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().top));
     expect(new Set(kindTops.map(Math.round)).size).toBe(2);
-    await expect(page.getByText('Consistency').first()).toBeVisible();
+    await expect(page.getByText('Consistency').filter({ visible: true }).first()).toBeVisible();
     // A stacked cell never breaks a word: its title is one line.
     const cells = await page
-      .locator('.type-cells b')
+      .locator('.type-cards b')
       .evaluateAll((bs) =>
         bs.map((b) => [b.getBoundingClientRect().height, parseFloat(getComputedStyle(b).fontSize)]),
       );
     for (const [h, size] of cells!) expect(h).toBeLessThan(size! * 1.8);
     const widths = await page
-      .locator('.type-cells > div')
+      .locator('.type-cards button')
       .evaluateAll((ds) => ds.map((d) => Math.round(d.getBoundingClientRect().width)));
     expect(new Set(widths).size).toBe(1);
     expect(widths[0]).toBeGreaterThan(200);
+    // Below 16em the two cards are the control: one group, two buttons, nothing else to tab through.
+    await expect(page.locator('.type-seg')).toBeHidden();
+    await expect(page.locator('.type-cells')).toBeHidden();
+    const total = kind.getByRole('button', { name: /^Total/ });
+    const consistency = kind.getByRole('button', { name: /^Consistency/ });
+    await expect(kind.getByRole('button')).toHaveCount(2);
+    await expect(total).toHaveAttribute('aria-pressed', 'true');
+    await total.focus();
+    await page.keyboard.press('Tab');
+    await expect(consistency).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(consistency).toHaveAttribute('aria-pressed', 'true');
+    await expect(total).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(total).toHaveAttribute('aria-pressed', 'true');
     expect(await overflowing()).toEqual([]);
     await expectNoHorizontalOverflow(page, 'goal editor stacked');
   });
@@ -650,6 +668,7 @@ test.describe('Fed by at 320px with 200% text', () => {
 for (const [width, pct] of [
   [360, 150],
   [412, 125],
+  [320, 200],
 ] as const) {
   test.describe(`per-week chart at ${width}px with ${pct}% text`, () => {
     test.use({ viewport: { width, height: 800 } });
@@ -661,7 +680,12 @@ for (const [width, pct] of [
       await scaleTo(page, pct);
       const labels = await page.locator('.wc-labels span').evaluateAll((spans) =>
         spans
-          .filter((x) => (x.textContent ?? '').trim() && getComputedStyle(x).display !== 'none')
+          .filter(
+            (x) =>
+              (x.textContent ?? '').trim() &&
+              getComputedStyle(x).display !== 'none' &&
+              getComputedStyle(x).visibility !== 'hidden',
+          )
           .map((x) => {
             const r = document.createRange();
             r.selectNodeContents(x);
@@ -669,6 +693,19 @@ for (const [width, pct] of [
             return { t: (x.textContent ?? '').trim(), l: b.left, r: b.right };
           }),
       );
+      const centre = async (loc: ReturnType<Page['locator']>) =>
+        loc.evaluate((el) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          const b = r.getBoundingClientRect();
+          return (b.left + b.right) / 2;
+        });
+      const bar = await box(page.locator('.wc-bars i.now'));
+      const thisAt = await centre(page.locator('.wc-labels span.last'));
+      expect(
+        Math.abs(thisAt - (bar.x + bar.width / 2)),
+        'This sits over the current bar',
+      ).toBeLessThanOrEqual(2);
       expect(labels.length).toBeGreaterThanOrEqual(2);
       for (let i = 1; i < labels.length; i++)
         expect(labels[i - 1]!.r, `${labels[i - 1]!.t} / ${labels[i]!.t}`).toBeLessThanOrEqual(

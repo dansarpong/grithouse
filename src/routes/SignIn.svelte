@@ -23,8 +23,19 @@
     auth.sessionEnded ? signedOutText(auth.sessionEnded.waiting, auth.sessionEnded.email) : null,
   );
   // The count of waiting changes can arrive just after this screen does.
+  let filledFromEnded: string | null = auth.pendingEmail
+    ? null
+    : (auth.sessionEnded?.email ?? null);
   $effect(() => {
-    if (auth.sessionEnded && !email) email = auth.sessionEnded.email;
+    const ended = auth.sessionEnded;
+    if (ended && !email) {
+      email = ended.email;
+      filledFromEnded = ended.email;
+    } else if (!ended && filledFromEnded !== null) {
+      // A deliberate sign-out elsewhere withdrew the note: its address goes with it.
+      if (email === filledFromEnded) email = '';
+      filledFromEnded = null;
+    }
   });
   let invalid = $state(false);
   let input: HTMLInputElement | undefined = $state();

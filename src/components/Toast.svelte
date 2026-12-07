@@ -5,20 +5,11 @@
 
   let height = $state(0);
 
-  // Scroll padding follows the dock's real height (one row of tabs, or two at large text).
-  $effect(() => {
-    const dock = document.querySelector('.dock')!;
-    const watch = new ResizeObserver(() =>
-      document.documentElement.style.setProperty('--gh-dock-h', dock.clientHeight + 'px'),
-    );
-    watch.observe(dock);
-    return () => watch.disconnect();
-  });
-
   // Scroll padding grows by the toast's height while one shows, so a focused box is never under it.
   $effect(() => {
     const root = document.documentElement;
     if (ui.toast && height) root.style.setProperty('--gh-toast-h', `${height + 16}px`);
+    else root.style.removeProperty('--gh-toast-h');
     return () => root.style.removeProperty('--gh-toast-h');
   });
 </script>

@@ -678,6 +678,7 @@ test.describe('Fed by at 320px with 200% text', () => {
 for (const [width, pct] of [
   [320, 100],
   [360, 150],
+  [412, 100],
   [412, 125],
   [320, 200],
 ] as const) {
@@ -710,6 +711,25 @@ for (const [width, pct] of [
               t: (x.textContent ?? '').trim(),
               l: b.left,
               r: b.right,
+              col: [bar.left, bar.right],
+              chart: [
+                x.parentElement!.getBoundingClientRect().left,
+                x.parentElement!.getBoundingClientRect().right,
+              ],
+              word: Math.max(
+                ...(x.textContent ?? '')
+                  .trim()
+                  .split(/\s+/)
+                  .map((w) => {
+                    const t = document.createElement('span');
+                    t.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+                    t.textContent = w;
+                    x.appendChild(t);
+                    const wd = t.getBoundingClientRect().width;
+                    t.remove();
+                    return wd;
+                  }),
+              ),
               off: Math.abs((b.left + b.right) / 2 - (bar.left + bar.right) / 2),
             };
           });
@@ -717,6 +737,13 @@ for (const [width, pct] of [
       expect(labels.length).toBeGreaterThanOrEqual(2);
       expect(labels.at(-1)!.t).toBe('This');
       for (const l of labels) expect(l.off, `${l.t} is under its own bar`).toBeLessThanOrEqual(2);
+      for (const l of labels) {
+        if (l.word > l.col[1]! - l.col[0]!) continue;
+        expect(l.l, `${l.t} stays in its column`).toBeGreaterThanOrEqual(l.col[0]! - 1);
+        expect(l.r, `${l.t} stays in its column`).toBeLessThanOrEqual(l.col[1]! + 1);
+        expect(l.l, `${l.t} stays inside the chart`).toBeGreaterThanOrEqual(l.chart[0]! - 1);
+        expect(l.r, `${l.t} stays inside the chart`).toBeLessThanOrEqual(l.chart[1]! + 1);
+      }
       for (let i = 1; i < labels.length; i++)
         expect(
           labels[i]!.l - labels[i - 1]!.r,
@@ -864,6 +891,27 @@ test.describe('sign-in address', () => {
     const email = page.getByLabel('Email');
     await expect(email).toHaveValue('old@example.test');
     await email.fill('');
+    await email.pressSequentially('new@example.test');
+    await expect(email).toHaveValue('new@example.test');
+  });
+
+  test('emptying a pending address does not bring the note address back', async ({ context }) => {
+    const page = await context.newPage();
+    await seedSession(page, { withSession: false });
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'gh.session-ended',
+        JSON.stringify({ email: 'me@example.test', waiting: 3 }),
+      );
+      localStorage.setItem('gh.pending-email', 'old.pending@example.test');
+      localStorage.setItem('gh.pending-sent-at', String(Date.now() - 20 * 60 * 1000));
+    });
+    await page.goto('/');
+    const email = page.getByLabel('Email');
+    await expect(email).toHaveValue('old.pending@example.test');
+    await email.fill('');
+    await page.waitForTimeout(300);
+    await expect(email).toHaveValue('');
     await email.pressSequentially('new@example.test');
     await expect(email).toHaveValue('new@example.test');
   });

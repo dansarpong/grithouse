@@ -2265,21 +2265,10 @@ button.pill {
   font-size: 0.6875rem;
   color: var(--gh-muted);
   text-align: center;
-  white-space: nowrap;
-}
-.wc-labels span {
-  justify-self: center;
 }
 /* A date too wide for its column wraps at its space ("12" over "Oct"), centred under its bar (P1-GoalReflow). */
-@container (width < 16em) {
-  .wc-labels span {
-    white-space: normal;
-  }
-}
-@container (width >= 12em) {
-  .goal-detail.pane .wc-labels span {
-    white-space: normal;
-  }
+.wc-labels span {
+  justify-self: center;
 }
 /* Below 19em the date before "This" would touch it: it goes, keeping its column. */
 @container (width < 19em) {

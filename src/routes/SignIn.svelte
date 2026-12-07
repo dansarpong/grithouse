@@ -23,12 +23,13 @@
   const ended = $derived(
     auth.sessionEnded ? signedOutText(auth.sessionEnded.waiting, auth.sessionEnded.email) : null,
   );
-  // The note's address, once filled in: never refilled after the field is emptied, and it leaves
-  // with the note. The count of waiting changes can arrive just after this screen does.
+  // `seen`: the field opened with something in it, or the note's address went in once; it is never
+  // refilled after that. `filled` is the note's own address, which leaves with the note.
   let filled = auth.pendingEmail ? '' : stored;
+  let seen = stored;
   $effect(() => {
     const note = auth.sessionEnded;
-    if (note && !email && !filled) email = filled = note.email;
+    if (note && !email && !seen) email = seen = filled = note.email;
     else if (!note && filled) {
       if (email === filled) email = '';
       filled = '';

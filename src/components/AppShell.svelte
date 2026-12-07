@@ -136,7 +136,9 @@
     <div class="dock">
       <Toast />
       {#if !editor}
-        <nav class="bottom-nav" aria-label="Main"><Nav variant="bottom" /></nav>
+        <div class="nav-box">
+          <nav class="bottom-nav" aria-label="Main"><Nav variant="bottom" /></nav>
+        </div>
       {/if}
     </div>
   </div>

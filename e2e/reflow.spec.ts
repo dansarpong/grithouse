@@ -406,6 +406,13 @@ test.describe('goals at 320px with 200% text', () => {
           .map((el) => `${el.tagName}.${el.className}: ${el.textContent?.slice(0, 30)}`),
       );
     expect(await overflowing()).toEqual([]);
+    // The chart's "This" is centred on its bar and may reach past the chart into the page gutter, never off the screen.
+    const thisRight = await page.locator('.wc-labels span.last').evaluate((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return window.innerWidth - r.getBoundingClientRect().right;
+    });
+    expect(thisRight).toBeGreaterThanOrEqual(8);
     await expect(page.locator('.moved-row').first()).toBeVisible();
     const row = await page
       .locator('.moved-row')
@@ -711,6 +718,90 @@ for (const [width, pct] of [
         expect(labels[i - 1]!.r, `${labels[i - 1]!.t} / ${labels[i]!.t}`).toBeLessThanOrEqual(
           labels[i]!.l + 0.5,
         );
+    });
+  });
+}
+
+for (const [width, pct, rows] of [
+  [412, 100, 1],
+  [390, 100, 1],
+  [360, 150, 1],
+  [320, 100, 1],
+  [320, 150, 2],
+  [320, 200, 2],
+] as const) {
+  test.describe(`bottom nav at ${width}px with ${pct}% text`, () => {
+    test.use({ viewport: { width, height: 740 } });
+
+    test(`takes ${rows === 1 ? 'one row' : 'two rows'} and every label keeps its room`, async ({
+      page,
+    }) => {
+      await newHabit(page, 'Workout');
+      await page.goto('/');
+      await scaleTo(page, pct);
+      const links = page.locator('.bottom-nav a');
+      await expect(links).toHaveCount(4);
+      const items = await links.evaluateAll((as) =>
+        as.map((a) => {
+          const box = a.getBoundingClientRect();
+          const text = [...a.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+          const r = document.createRange();
+          r.selectNodeContents(text);
+          const t = r.getBoundingClientRect();
+          return {
+            top: Math.round(box.top),
+            w: box.width,
+            h: box.height,
+            left: t.left,
+            right: t.right,
+            label: (text.textContent ?? '').trim(),
+            current: a.getAttribute('aria-current'),
+          };
+        }),
+      );
+      expect(items.map((i) => i.label)).toEqual(['Today', 'Goals', 'Results', 'Settings']);
+      expect(new Set(items.map((i) => i.top)).size, 'rows').toBe(rows);
+      for (const i of items) {
+        expect(i.h, `${i.label} height`).toBeGreaterThanOrEqual(44);
+        expect(i.w, `${i.label} width`).toBeGreaterThanOrEqual(44);
+        expect(i.left, `${i.label} from the left edge`).toBeGreaterThanOrEqual(8);
+        expect(i.right, `${i.label} from the right edge`).toBeLessThanOrEqual(width - 8);
+      }
+      for (let n = 1; n < items.length; n++)
+        if (items[n]!.top === items[n - 1]!.top)
+          expect(
+            items[n]!.left - items[n - 1]!.right,
+            `${items[n - 1]!.label} / ${items[n]!.label}`,
+          ).toBeGreaterThanOrEqual(8);
+      expect(items.map((i) => i.current)).toEqual(['page', null, null, null]);
+      expect(await splitWords(page, '.bottom-nav')).toEqual([]);
+      if (rows === 2) expect(items[0]!.top).toBeLessThan(items[2]!.top);
+
+      await page.goto('/goals');
+      await expect(page.locator('.bottom-nav a[aria-current="page"]')).toHaveText('Goals');
+
+      await page.goto('/');
+      await scaleTo(page, pct);
+      await page.getByRole('button', { name: /^Workout,/ }).click();
+      await expect(toast(page)).toBeVisible();
+      await settle(page);
+      const navTop = (await box(page.locator('.bottom-nav'))).y;
+      const toastBox = await box(page.locator('.toast'));
+      expect(
+        navTop - (toastBox.y + toastBox.height),
+        'toast sits above the nav',
+      ).toBeGreaterThanOrEqual(15);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.mouse.wheel(0, 3000);
+      await settle(page);
+      const last = await page.evaluate(() => {
+        const nav = document.querySelector('.bottom-nav')!.getBoundingClientRect().top;
+        const list = [...document.querySelectorAll('main *')].filter(
+          (e) => e.getBoundingClientRect().height > 0,
+        );
+        return { nav, bottom: Math.max(...list.map((e) => e.getBoundingClientRect().bottom)) };
+      });
+      expect(last.bottom, 'content ends above the nav').toBeLessThanOrEqual(last.nav + 1);
     });
   });
 }

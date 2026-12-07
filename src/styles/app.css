@@ -373,10 +373,12 @@ b,
   margin-top: auto;
   z-index: 5;
 }
+.nav-box {
+  container-type: inline-size;
+}
 .bottom-nav {
   display: grid;
-  /* Equal columns until a label needs more: at 200% text a column grows to fit its word. */
-  grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-top: var(--gh-rule-strong);
   background: var(--gh-paper);
 }
@@ -397,6 +399,15 @@ b,
   font-weight: 700;
   color: var(--gh-ink);
   box-shadow: inset 0 3px 0 var(--gh-ink);
+}
+/* Large text (P1-NavReflow): when a label would lose its 8px each side, two rows of two. */
+@container (width < 14em) {
+  .bottom-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bottom-nav a:nth-child(n + 3) {
+    border-top: var(--gh-rule-list);
+  }
 }
 
 /* Sidebar */

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { checklistSub, countText, goalMeta, tickEffect, unitText } from './goal-text';
+import { checklistSub, countText, goalMeta, listCount, tickEffect, unitText } from './goal-text';
 
 const fit = { id: 'g1', name: 'Get fit by March', type: 'total' as const, target: 48 };
 const ship = { id: 'g2', name: 'Ship GritHouse', type: 'consistency' as const, target: 12 };
+const ship1 = { type: 'consistency' as const, target: 1 };
 const week = (done: number, target: number, hit = done === target) => ({ done, target, hit });
 
 describe('goal text', () => {
@@ -62,6 +63,23 @@ describe('goal text', () => {
     });
   });
 
+  it('shows the goal’s view of the week, and when none is left', () => {
+    const w = (weekGoal: { done: number; target: number } | null) => ({
+      ...c(ship, 0, 0, true, false, false),
+      weekGoal,
+    });
+    expect(tickEffect('Gym', week(1, 3, false), [w({ done: 1, target: 2 })]).line).toBe(
+      '1 of 2 this week → Ship GritHouse',
+    );
+    expect(tickEffect('Train', week(3, 3), [w({ done: 1, target: 3 })])).toMatchObject({
+      title: 'Weekly target hit',
+      line: '1 of 3 this week → Ship GritHouse',
+    });
+    expect(tickEffect('Gym', week(1, 3, false), [w(null)]).line).toBe(
+      'Counts from next week → Ship GritHouse',
+    );
+  });
+
   it('says the week already counts, even on a tick past the habit’s own target', () => {
     expect(tickEffect('Code', week(5, 4, false), [c(ship, 6, 6)]).line).toBe(
       'Ship GritHouse · this week already counts · 6/12 wks',
@@ -119,8 +137,12 @@ describe('goal text', () => {
         '2026-12-07',
       ),
     ).toBe('Consistency · achieved 6 Dec 2026');
-    expect(unitText({ type: 'total', unit: 'workouts' })).toBe('workouts');
-    expect(unitText({ type: 'total', unit: null })).toBe('ticks');
-    expect(unitText({ type: 'consistency', unit: 'x' })).toBe('weeks');
+    expect(unitText({ type: 'total', unit: 'workouts' }, 1)).toBe('workouts');
+    expect(unitText({ type: 'total', unit: null }, 1)).toBe('tick');
+    expect(unitText({ type: 'total', unit: null }, 48)).toBe('ticks');
+    expect(unitText({ type: 'consistency', unit: 'x' }, 1)).toBe('week');
+    expect(unitText({ type: 'consistency', unit: 'x' }, 12)).toBe('weeks');
+    expect(countText(ship1, 1)).toBe('1/1 wk');
+    expect(listCount(ship1, 1, 'in_progress')).toBe('1 / 1 wk');
   });
 });

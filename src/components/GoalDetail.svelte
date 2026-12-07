@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import {
     closedOn,
+    goalWeekFigure,
     paceNeeded,
     ticksPerWeek,
     weekStartOf,
@@ -85,6 +86,21 @@
   const habitName = (id: string) => habits.habit(id)?.name ?? '';
   const weekOf = (id: string) =>
     weeklyProgress(habits.schedulesOf(id), habits.checkins, id, today, habits.weekStart, today);
+  const fedFigure = (id: string) => {
+    const full = weekOf(id);
+    if (goal.type !== 'consistency') return `${full.done} of ${full.target}`;
+    const f = goalWeekFigure(
+      goal,
+      habits.links,
+      { id, versions: habits.schedulesOf(id), events: habits.checkins },
+      weekStartOf(today, habits.weekStart),
+      { today, weekStart: habits.weekStart },
+    );
+    if (!f || (!f.partFrom && !f.partTo)) return `${full.done} of ${full.target}`;
+    return `${f.done} of ${f.target}${f.partFrom ? ` · from ${weekdayShort(f.partFrom)}` : ''}${
+      f.partTo ? ` · to ${weekdayShort(f.partTo)}` : ''
+    }`;
+  };
   const emptyMoved = $derived(
     goal.type === 'total'
       ? `Each tick of ${names.length > 0 && names.length <= 2 ? names.join(' or ') : 'any habit that feeds it'} adds 1.`
@@ -279,16 +295,21 @@
           <span class="habit-link-sub">{habitSub(h, habits.schedulesOf(h.id), today)}</span>
         </span>
         <span class="num habit-link-right">
-          {weekOf(h.id).done} of {weekOf(h.id).target}
+          {fedFigure(h.id)}
         </span>
         <Icon name="chevron-right" stroke={2} />
       </a>
     {:else}
-      <div class="empty-note">
-        <span class="empty-note-title">No habits feed this yet.</span>
-        <span class="empty-note-line">Link one and its ticks start counting from today.</span>
-      </div>
-      {#if !closed}
+      {#if closed}
+        <div class="empty-note">
+          <span class="empty-note-title">No habits fed this.</span>
+          <span class="empty-note-line">Reopen the goal to link one.</span>
+        </div>
+      {:else}
+        <div class="empty-note">
+          <span class="empty-note-title">No habits feed this yet.</span>
+          <span class="empty-note-line">Link one and its ticks start counting from today.</span>
+        </div>
         <div>
           <button type="button" class="btn-text" onclick={linkHabits}>Link a habit</button>
         </div>
@@ -316,7 +337,7 @@
   <div class="gd-count">
     <div class="gd-big">
       <span class="num big">{progress.count}</span>
-      <span class="num of">/ {goal.target} {unitText(goal)}</span>
+      <span class="num of">/ {goal.target} {unitText(goal, goal.target)}</span>
     </div>
     <GoalBar pct={progress.pct} tall={8} />
     {#if reached}
@@ -350,6 +371,8 @@
     {/if}
   </div>
 
+  {#if !pane && closed}{@render actions()}{/if}
+
   {#if pane}{@render fedBy()}{/if}
 
   <div class="gd-cols">
@@ -378,13 +401,9 @@
           </div>
           <div class="wc-labels num" style:--n={weeks.length} aria-hidden="true">
             {#each weeks as w, i (w.week)}
-              {#if i === weeks.length - 1}
-                <span class="last" style:grid-column="{i - 0} / span 2">This</span>
-              {:else if i % 2 === 0 && i < weeks.length - 3}
-                <span class:first={i === 0} style:grid-column="{i + 1} / span 2">
-                  {dayMonth(w.week)}
-                </span>
-              {/if}
+              <span class:first={i === 0} class:last={i === weeks.length - 1}>
+                {i === weeks.length - 1 ? 'This' : i % 2 === 0 ? dayMonth(w.week) : ''}
+              </span>
             {/each}
           </div>
         </div>
@@ -455,5 +474,5 @@
     {/if}
   </div>
 
-  {#if !pane}{@render actions()}{/if}
+  {#if !pane && !closed}{@render actions()}{/if}
 </section>

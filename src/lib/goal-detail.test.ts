@@ -7,7 +7,7 @@ const total = { type: 'total' as const, unit: null, starts_on: null, ends_on: '2
 describe('goal detail text', () => {
   it('writes the rule sentence', () => {
     expect(ruleText(total, [], today)).toBe('Each tick adds 1. Ends Sunday 28 February 2027.');
-    expect(ruleText({ ...total, unit: 'workouts' }, [], today)).toMatch(/^Each workout adds 1\./);
+    expect(ruleText({ ...total, unit: 'workouts' }, [], today)).toMatch(/^Each tick adds 1\./);
     expect(ruleText({ ...total, ends_on: null }, [], today)).toBe('Each tick adds 1. No end date.');
     expect(ruleText({ ...total, type: 'consistency' }, ['Code'], today)).toMatch(
       /^A week counts when Code hits its weekly target\./,
@@ -34,6 +34,12 @@ describe('goal detail text', () => {
     );
     expect(reachedText({ type: 'consistency', target: 12, unit: null })).toBe(
       'You’ve reached your target of 12 weeks.',
+    );
+    expect(reachedText({ type: 'total', target: 1, unit: null })).toBe(
+      'You’ve reached your target of 1 tick.',
+    );
+    expect(reachedText({ type: 'total', target: 1, unit: 'workouts' })).toBe(
+      'You’ve reached your target of 1 workouts.',
     );
     expect(reachedText({ type: 'total', target: 48, unit: null })).toBe(
       'You’ve reached your target of 48 ticks.',

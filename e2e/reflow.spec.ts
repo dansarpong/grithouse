@@ -329,7 +329,8 @@ test.describe('goals at 320px with 200% text', () => {
     await page.getByLabel('Ends').fill('2027-02-28');
     await page.getByRole('checkbox', { name: /Workout/ }).check();
     await page.getByRole('button', { name: 'Create goal' }).click();
-    await expect(page.getByText('Each workout adds 1.')).toBeVisible();
+    await page.waitForURL(/\/goals\/[0-9a-f-]{36}$/);
+    await expect(page.getByText('Each tick adds 1. Ends')).toBeVisible();
   }
 
   test('the list, detail, editor, link sheet and Today row wrap and never overflow', async ({
@@ -439,6 +440,18 @@ test.describe('goals at 320px with 200% text', () => {
       .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().top));
     expect(new Set(kindTops.map(Math.round)).size).toBe(2);
     await expect(page.getByText('Consistency').first()).toBeVisible();
+    // A stacked cell never breaks a word: its title is one line.
+    const cells = await page
+      .locator('.type-cells b')
+      .evaluateAll((bs) =>
+        bs.map((b) => [b.getBoundingClientRect().height, parseFloat(getComputedStyle(b).fontSize)]),
+      );
+    for (const [h, size] of cells!) expect(h).toBeLessThan(size! * 1.8);
+    const widths = await page
+      .locator('.type-cells > div')
+      .evaluateAll((ds) => ds.map((d) => Math.round(d.getBoundingClientRect().width)));
+    expect(new Set(widths).size).toBe(1);
+    expect(widths[0]).toBeGreaterThan(200);
     expect(await overflowing()).toEqual([]);
     await expectNoHorizontalOverflow(page, 'goal editor stacked');
   });

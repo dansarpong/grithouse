@@ -13,7 +13,7 @@
   } from '../core';
   import { dayWithMonth, fromLocalDate, longDate, shortDate, weekdayName } from '../lib/dates';
   import GoalLine from '../components/GoalLine.svelte';
-  import { goalWindow, linkCovers, weekStartOf, type Goal } from '../core';
+  import { goalWeekFigure, goalWindow, linkCovers, weekStartOf, type Goal } from '../core';
   import { countText, tickEffect } from '../lib/goal-text';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
@@ -107,6 +107,17 @@
     const before = habits
       .goalsOfHabit(id)
       .map((g) => [g.goal, g.progress.count, countsWeek(g.goal.id)] as const);
+    const goalWeek = (goal: Goal) => {
+      if (goal.type !== 'consistency') return undefined;
+      const f = goalWeekFigure(
+        goal,
+        habits.links,
+        { id, versions: habits.schedulesOf(id), events: habits.checkins },
+        weekOfDay,
+        { today: habits.today, weekStart: habits.weekStart },
+      );
+      return f && { done: f.done, target: f.target };
+    };
     const counted = (goalId: string) => {
       const g = habits.goalsOfHabit(id).find((x) => x.goal.id === goalId);
       if (!g) return false;
@@ -134,6 +145,7 @@
         before: count,
         weekBefore,
         weekAfter: countsWeek(goal.id),
+        weekGoal: goalWeek(goal),
         after: habits.goalsOfHabit(id).find((g) => g.goal.id === goal.id)?.progress.count ?? count,
         counts: counted(goal.id),
       })),

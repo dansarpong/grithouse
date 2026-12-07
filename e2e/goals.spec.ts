@@ -87,15 +87,31 @@ test.describe('Goals list and editor', () => {
 
     await expect(page.getByRole('heading', { name: 'Get fit by March' }).first()).toBeVisible();
     await expect(page).toHaveTitle('Get fit by March · GritHouse');
-    await expect(
-      page.getByText('Each workout adds 1. Ends Sunday 28 February 2027.'),
-    ).toBeVisible();
+    await expect(page.getByText('Each tick adds 1. Ends Sunday 28 February 2027.')).toBeVisible();
     await expect(page.locator('.gd-big .of')).toHaveText('/ 48 workouts');
     await expect(page.getByText('Weeks left').filter({ visible: true })).toBeVisible();
     await expect(
       page.getByText('No habits feed this yet.').filter({ visible: true }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+
+  test('a date before 2000 is a field error, never the save-failed banner', async ({ page }) => {
+    await page.goto('/goals/new');
+    await page.getByLabel('Goal', { exact: true }).fill('Get fit by March');
+    await page.getByLabel('Target').fill('48');
+    await page.getByLabel('Starts').fill('0026-01-01');
+    await page.getByLabel('Ends').fill('0025-01-01');
+    await page.getByRole('button', { name: 'Create goal' }).click();
+    await expect(page.getByText('Enter a date in 2000 or later.')).toHaveCount(2);
+    await expect(page.getByText('The end can’t be before the start.')).toHaveCount(0);
+    await expect(page.getByLabel('Starts')).toBeFocused();
+    await expect(page.getByText('couldn’t be saved on this device')).toHaveCount(0);
+    await page.getByLabel('Starts').fill('2026-12-10');
+    await page.getByLabel('Ends').fill('2026-12-01');
+    await page.getByRole('button', { name: 'Create goal' }).click();
+    await expect(page.getByText('The end can’t be before the start.')).toBeVisible();
+    await expect(page.getByLabel('Ends')).toBeFocused();
   });
 
   test('validates on Save and clears each error on edit', async ({ page }) => {
@@ -313,8 +329,31 @@ test.describe('Progress', () => {
     await expect(toast(page)).toContainText('Target reached');
     await expect(toast(page)).toContainText('+1 → One and done · 1/1');
     await page.goto(`/goals/${await goalIdOf(page, 'One and done')}`);
-    await expect(page.getByText('You’ve reached your target of 1 ticks.')).toBeVisible();
+    await expect(page.getByText('You’ve reached your target of 1 tick.')).toBeVisible();
     await expect(page.getByText('In progress')).toBeVisible();
+  });
+});
+
+test.describe('Goal page at normal text size', () => {
+  test('a moved row stays on one line and the chart keeps its dates @laptop', async ({ page }) => {
+    await addHabit(page, 'Workout');
+    await addGoal(page, { name: 'Get fit by March', habit: 'Workout', unit: 'workouts' });
+    await page.goto('/');
+    await row(page, 'Workout').click();
+    await expect(toast(page)).toContainText('+1');
+    await page.goto(`/goals/${await goalIdOf(page, 'Get fit by March')}`);
+    const moved = page.locator('.moved-row').filter({ visible: true }).first();
+    await expect(moved).toBeVisible();
+    const tops = await moved.evaluate((el) =>
+      [...el.children].map((c) => c.getBoundingClientRect().top),
+    );
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4);
+    const labels = page.locator('.wc-labels span').filter({ visible: true });
+    await expect(labels.filter({ hasText: '23 Nov' })).toBeVisible();
+    const last = labels.filter({ hasText: 'This' });
+    const bar = page.locator('.wc-bars i.now');
+    const [l, b] = await Promise.all([last.boundingBox(), bar.boundingBox()]);
+    expect(Math.abs(l!.x + l!.width / 2 - (b!.x + b!.width / 2))).toBeLessThan(2);
   });
 });
 
@@ -410,17 +449,18 @@ test.describe('Laptop layout @laptop', () => {
     await page.getByRole('button', { name: 'Dropped · 3' }).click();
     await page.getByRole('link', { name: /Beta goal/ }).click();
     await expect(page.locator('.pane-title')).toHaveText('Beta goal');
+    // Dropped newest first: Gamma, Beta, Alpha.
 
     await page.getByRole('button', { name: 'Delete goal' }).click();
     await expect(toast(page)).toContainText('Beta goal deleted');
-    await expect(page.locator('.pane-title')).toHaveText('Gamma goal');
-    const gamma = page.getByRole('link', { name: /Gamma goal/ });
-    await expect(gamma).toBeFocused();
-    await expect(gamma).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('.pane-title')).toHaveText('Alpha goal');
+    const alpha = page.getByRole('link', { name: /Alpha goal/ });
+    await expect(alpha).toBeFocused();
+    await expect(alpha).toHaveAttribute('aria-current', 'true');
 
     await page.getByRole('button', { name: 'Delete goal' }).click();
-    await expect(page.locator('.pane-title')).toHaveText('Alpha goal');
-    await expect(page.getByRole('link', { name: /Alpha goal/ })).toBeFocused();
+    await expect(page.locator('.pane-title')).toHaveText('Gamma goal');
+    await expect(page.getByRole('link', { name: /Gamma goal/ })).toBeFocused();
 
     await page.getByRole('button', { name: 'Delete goal' }).click();
     await expect(page.getByRole('button', { name: 'Dropped · 0' })).toBeFocused();
@@ -431,7 +471,7 @@ test.describe('Laptop layout @laptop', () => {
     expect(help.x).toBeGreaterThan(900);
 
     await toast(page).getByRole('button', { name: 'Undo' }).click();
-    await expect(page.locator('.pane-title')).toHaveText('Alpha goal');
+    await expect(page.locator('.pane-title')).toHaveText('Gamma goal');
   });
 
   test('with no goals the title rule and Help span the main area, with one New goal control', async ({

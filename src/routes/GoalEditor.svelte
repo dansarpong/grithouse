@@ -3,7 +3,7 @@
   import AppShell from '../components/AppShell.svelte';
   import FieldError from '../components/FieldError.svelte';
   import Icon from '../components/Icon.svelte';
-  import { MAX_TARGET, MAX_UNIT, type GoalInput } from '../db';
+  import { MAX_DATE, MAX_TARGET, MAX_UNIT, MIN_DATE, type GoalInput } from '../db';
   import { scheduleText } from '../lib/habit-text';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
@@ -28,13 +28,15 @@
   );
   let nameInvalid = $state(false);
   let targetInvalid = $state(false);
-  let datesInvalid = $state(false);
+  let startsError = $state('');
+  let endsError = $state('');
   let saving = $state(false);
   let nameError = $state('');
   let saveError = $state<'full' | 'other' | null>(null);
   const locked = $derived(!!goal && habits.movesOf(goal.id).length > 0);
   let nameInput: HTMLInputElement | undefined = $state();
   let targetInput: HTMLInputElement | undefined = $state();
+  let startsInput: HTMLInputElement | undefined = $state();
   let endsInput: HTMLInputElement | undefined = $state();
 
   onMount(() => {
@@ -44,6 +46,7 @@
   });
 
   const targetNumber = $derived(Number(target.trim()));
+  const DATE_OLD = 'Enter a date in 2000 or later.';
   const NAME_EMPTY = 'Give the goal a name, like “Get fit by March”.';
 
   /** Validate on save, never while typing; focus goes to the first field that needs fixing. */
@@ -52,10 +55,23 @@
     nameInvalid = length === 0 || length > MAX_LENGTH;
     nameError = length === 0 ? NAME_EMPTY : 'Keep the name to 200 characters.';
     targetInvalid = !/^\d+$/.test(target.trim()) || targetNumber < 1 || targetNumber > MAX_TARGET;
-    datesInvalid = !!starts && !!ends && ends < starts;
-    if (!nameInvalid && !targetInvalid && !datesInvalid) return true;
+    startsError = starts && (starts < MIN_DATE || starts > MAX_DATE) ? DATE_OLD : '';
+    endsError =
+      ends && (ends < MIN_DATE || ends > MAX_DATE)
+        ? DATE_OLD
+        : !startsError && starts && ends && ends < starts
+          ? 'The end can’t be before the start.'
+          : '';
+    if (!nameInvalid && !targetInvalid && !startsError && !endsError) return true;
     await tick();
-    (nameInvalid ? nameInput : targetInvalid ? targetInput : endsInput)?.focus();
+    (nameInvalid
+      ? nameInput
+      : targetInvalid
+        ? targetInput
+        : startsError
+          ? startsInput
+          : endsInput
+    )?.focus();
     return false;
   }
 
@@ -247,10 +263,17 @@
             type="date"
             min="2000-01-01"
             max="9999-12-31"
-            aria-describedby="ge-start-hint"
+            aria-invalid={startsError ? 'true' : undefined}
+            aria-describedby={startsError ? 'ge-start-err' : 'ge-start-hint'}
             bind:value={starts}
+            bind:this={startsInput}
+            oninput={() => (startsError = '')}
           />
-          <span class="hint" id="ge-start-hint">Optional. Empty: it counts from now.</span>
+          {#if startsError}
+            <FieldError id="ge-start-err" text={startsError} />
+          {:else}
+            <span class="hint" id="ge-start-hint">Optional. Empty: it counts from now.</span>
+          {/if}
         </div>
         <div class="field">
           <label for="ge-end">Ends</label>
@@ -259,16 +282,15 @@
             type="date"
             min="2000-01-01"
             max="9999-12-31"
-            aria-invalid={datesInvalid ? 'true' : undefined}
-            aria-describedby={datesInvalid ? 'ge-end-err' : 'ge-end-hint'}
+            aria-invalid={endsError ? 'true' : undefined}
+            aria-describedby={endsError ? 'ge-end-err' : 'ge-end-hint'}
             bind:value={ends}
             bind:this={endsInput}
-            oninput={() => (datesInvalid = false)}
+            oninput={() => (endsError = '')}
           />
-          {#if datesInvalid}
-            <FieldError id="ge-end-err" text="The end can’t be before the start." />
-          {/if}
-          {#if !datesInvalid}
+          {#if endsError}
+            <FieldError id="ge-end-err" text={endsError} />
+          {:else}
             <span class="hint" id="ge-end-hint">Optional. Empty: no end date.</span>
           {/if}
         </div>

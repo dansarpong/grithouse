@@ -7,14 +7,13 @@ import {
   type LocalDate,
 } from '../core';
 import { fullDate, fromLocalDate, shortDate } from './dates';
-import { unitText } from './goal-text';
+import { unitText, weeksText } from './goal-text';
 
 export type Fact = [label: string, value: string];
 export type WeekCell = 'hit' | 'open' | 'nowhit' | 'now' | 'ahead';
 
-const weeks = (n: number) => `${n} ${n === 1 ? 'week' : 'weeks'}`;
+const weeks = weeksText;
 const round1 = (n: number) => Math.round(n * 10) / 10;
-const singular = (unit: string) => (unit.endsWith('s') ? unit.slice(0, -1) : unit);
 
 function habitList(names: readonly string[]): string {
   if (names.length === 0 || names.length > 2) return 'any habit that feeds it';
@@ -29,7 +28,7 @@ export function ruleText(
 ): string {
   const how =
     goal.type === 'total'
-      ? `Each ${singular(unitText(goal))} adds 1.`
+      ? 'Each tick adds 1.'
       : `A week counts when ${habitList(habitNames)} hits its weekly target.`;
   const dates: string[] = [];
   if (goal.starts_on && goal.starts_on > today) dates.push(`Starts ${fullDate(goal.starts_on)}.`);
@@ -47,7 +46,7 @@ export function closedText(
   target: number,
 ): string {
   const verb = goal.status === 'achieved' ? 'Achieved' : 'Dropped';
-  const of = `${count} of ${target}${goal.type === 'consistency' ? ' weeks' : ''}`;
+  const of = `${count} of ${goal.type === 'consistency' ? weeks(target) : target}`;
   return `${verb} ${closed ? fullDate(closed) + ', ' : ''}at ${of}.`;
 }
 
@@ -107,13 +106,13 @@ export function goalFacts(
     : [
         ['To go', toGoText],
         ['Running', weeks(running)],
-        ['Counted', `${count} of ${running} weeks`],
+        ['Counted', `${count} of ${weeks(running)}`],
       ];
 }
 
 /** "You’ve reached 48 of 48." Above the target it names the target alone. */
 export function reachedText(goal: Pick<Goal, 'type' | 'target' | 'unit'>): string {
-  return `You’ve reached your target of ${goal.target} ${unitText(goal)}.`;
+  return `You’ve reached your target of ${goal.target} ${unitText(goal, goal.target)}.`;
 }
 
 const MAX_CELLS = 520;
@@ -145,5 +144,5 @@ export function weeksLabel(cells: readonly WeekCell[], target: number): string {
   const hit = cells.filter((c) => c === 'hit' || c === 'nowhit').length;
   const ahead = cells.filter((c) => c === 'ahead').length;
   const now = cells.includes('nowhit') ? 'this week counted' : 'this week not yet';
-  return `${hit} of ${target} weeks counted so far; ${now}; ${ahead} ${ahead === 1 ? 'week' : 'weeks'} ahead.`;
+  return `${hit} of ${weeks(target)} counted so far; ${now}; ${ahead} ${ahead === 1 ? 'week' : 'weeks'} ahead.`;
 }

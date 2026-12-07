@@ -9,12 +9,12 @@ export function listCount(
   status: GoalStatus,
 ): string {
   if (status === 'not_started') return 'Not started';
-  return `${count} / ${goal.target}${goal.type === 'consistency' ? ' wks' : ''}`;
+  return `${count} / ${goal.target}${goal.type === 'consistency' ? ` ${wks(goal.target)}` : ''}`;
 }
 
 /** "19/48" or "5/12 wks": a goal's count as it reads on a goal line and the toast. */
 export function countText(goal: Pick<Goal, 'type' | 'target'>, count: number): string {
-  return `${count}/${goal.target}${goal.type === 'consistency' ? ' wks' : ''}`;
+  return `${count}/${goal.target}${goal.type === 'consistency' ? ` ${wks(goal.target)}` : ''}`;
 }
 
 /** "Total · 19/48" / "Consistency · 5/12 wks": a goal in a checklist. */
@@ -31,6 +31,8 @@ export interface GoalChange {
   /** Consistency: the goal had a counted week for the ticked day's week before, and has one now. */
   weekBefore?: boolean;
   weekAfter?: boolean;
+  /** Consistency: the goal's view of the ticked week (ticks it counts against its target); null when no day is left in it. */
+  weekGoal?: { done: number; target: number } | null;
 }
 
 export interface TickEffect {
@@ -82,17 +84,29 @@ export function tickEffect(
   } else if (shown.weekAfter && shown.weekBefore) {
     line = `${goal.name} · this week already counts · ${count}`;
   } else {
-    line = `${week.done} of ${week.target} this week → ${goal.name}`;
+    const wg = shown.weekGoal;
+    line =
+      wg === null || (wg && wg.target <= 0)
+        ? `Counts from next week → ${goal.name}`
+        : `${wg ? wg.done : week.done} of ${wg ? wg.target : week.target} this week → ${goal.name}`;
   }
   const more = moved.filter((c) => c !== shown).length;
   if (more) line += ` · and ${more} more`;
   return { title, line, hot };
 }
 
-/** "workouts" / "ticks" / "weeks": the unit after a goal's target. */
-export function unitText(goal: Pick<Goal, 'type' | 'unit'>): string {
-  return goal.type === 'consistency' ? 'weeks' : goal.unit?.trim() || 'ticks';
+const one = (n: number) => n === 1;
+
+/** "tick" / "ticks" / "week" / "weeks": our own words agree with the number; a typed unit stays as typed. */
+export function unitText(goal: Pick<Goal, 'type' | 'unit'>, n: number): string {
+  if (goal.type === 'consistency') return one(n) ? 'week' : 'weeks';
+  return goal.unit?.trim() || (one(n) ? 'tick' : 'ticks');
 }
+
+/** "1 week" / "5 weeks". */
+export const weeksText = (n: number) => `${n} ${one(n) ? 'week' : 'weeks'}`;
+
+const wks = (target: number) => (one(target) ? 'wk' : 'wks');
 
 /** The goals list line: the type, then one date. */
 export function goalMeta(

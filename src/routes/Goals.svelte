@@ -41,7 +41,7 @@
   const detailPage = $derived(!ui.laptop && router.goalId !== null);
 
   const meta = (g: Goal) => goalMeta(g, habits.today);
-  const bigUnit = (g: Goal) => `/ ${g.target} ${unitText(g)}`;
+  const bigUnit = (g: Goal) => `/ ${g.target} ${unitText(g, g.target)}`;
   const fedBy = (g: Goal) =>
     habits
       .habitsOfGoal(g.id)

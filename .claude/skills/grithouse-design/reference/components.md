@@ -86,6 +86,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
   | Consistency, not hit yet (the goal's view: ticks it counts, that week's target, cut short as in #52) | Read 20 pages done | 4 of 5 this week → Read 5 nights a week |
   | Consistency, habit's week hit but ticks before the link | Weekly target hit | 1 of 3 this week → Train |
   | Consistency, cut-short week with no due day left | Gym done | Counts from next week → Gym weeks |
+  | Consistency, the goal's last week (cut by its end date) with no due day left | Swim done | No due day before it ends → Swim weeks |
   | Consistency, a week cut short counted now (habit's own week not hit) | Read 20 pages done | +1 → Read 5 nights a week · 1/8 wks |
   | Consistency reaches its target | Target reached | Code for an hour → Ship GritHouse Phase 1 · 12/12 wks |
   | Two or more goals moved | Weekly target hit | +1 → Get fit by March · 20/48 · and 1 more |

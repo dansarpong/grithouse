@@ -326,7 +326,7 @@ const goalDetail = {
     <div style="display: flex; flex-direction: column; gap: 10px;">
       <div style="display: flex; gap: 8px; align-items: center;">${L.statusTag('In progress')}<span class="num" style="font-size: 12px; color: ${c('muted')};">Total</span></div>
       ${h1('Get fit by March', 40)}
-      ${small('Each workout adds 1. Ends Sunday 28 February 2027.')}
+      ${small('Each tick adds 1. Ends Sunday 28 February 2027.')}
     </div>
     <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-top: 2px solid ${c('ink')}; border-bottom: 1px solid ${c('rule')};">
       <div style="display: flex; align-items: baseline; gap: 8px;"><span class="num" style="font-size: 72px; font-weight: 800; letter-spacing: -0.04em; line-height: 0.9;">19</span><span class="num" style="font-size: 20px; font-weight: 600; color: ${c('muted')};">/ 48 workouts</span></div>

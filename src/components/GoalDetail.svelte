@@ -381,7 +381,9 @@
               {#if i === weeks.length - 1}
                 <span class="last" style:grid-column="{i - 0} / span 2">This</span>
               {:else if i % 2 === 0 && i < weeks.length - 3}
-                <span style:grid-column="{i + 1} / span 2">{dayMonth(w.week)}</span>
+                <span class:first={i === 0} style:grid-column="{i + 1} / span 2">
+                  {dayMonth(w.week)}
+                </span>
               {/if}
             {/each}
           </div>

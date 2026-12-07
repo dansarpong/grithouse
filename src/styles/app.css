@@ -2205,6 +2205,17 @@ button.pill {
 .wc-labels .last {
   text-align: right;
 }
+@container (width < 12em) {
+  .wc-labels span:not(.first, .last) {
+    display: none;
+  }
+  .wc-labels .first {
+    grid-column: 1 / span 4 !important;
+  }
+  .wc-labels .last {
+    grid-column: 5 / span 4 !important;
+  }
+}
 .pane-title {
   font-size: 2.75rem;
 }

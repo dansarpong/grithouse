@@ -1401,7 +1401,7 @@ button.pill {
     margin-top: -2px;
   }
 }
-@container (width < 13.25em) {
+@container (width < 16em) {
   .segmented.stack-narrow button {
     flex-basis: 100%;
     text-align: left;
@@ -2390,11 +2390,14 @@ button.pill {
 }
 .gc-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
 }
 .gc-name {
+  flex: 1 1 7em;
+  min-width: 0;
   font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -2491,7 +2494,7 @@ button.pill {
   background: var(--gh-ink);
   border: 1px solid var(--gh-ink);
 }
-@container (width < 13.25em) {
+@container (width < 16em) {
   .type-cells {
     grid-template-columns: minmax(0, 1fr);
   }

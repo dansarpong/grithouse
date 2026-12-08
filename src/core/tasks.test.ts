@@ -12,7 +12,6 @@ import {
   projectTasks,
   taskRef,
   taskXpEntries,
-  undoneCapture,
   upcomingGroups,
   visibleTasks,
 } from './tasks';
@@ -200,12 +199,5 @@ describe('lists', () => {
     ] as Project[];
     expect(activeProjects(ps).map((p) => p.id)).toEqual(['b', 'a']);
     expect(closedProjects(ps).map((p) => p.id)).toEqual(['c']);
-  });
-  it('an undone capture is a delete within seconds of the capture', () => {
-    const made = Date.parse('2026-12-08T10:00:00Z');
-    const hlc = `${made.toString(16).padStart(12, '0')}-0000-a`;
-    expect(undoneCapture({ created_hlc: hlc, deleted_at: '2026-12-08T10:00:03Z' })).toBe(true);
-    expect(undoneCapture({ created_hlc: hlc, deleted_at: '2026-12-08T10:05:00Z' })).toBe(false);
-    expect(undoneCapture({ created_hlc: hlc, deleted_at: null })).toBe(false);
   });
 });

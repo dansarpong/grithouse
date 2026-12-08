@@ -5,7 +5,6 @@ import {
   MAX_PROJECT_NAME,
   MAX_TASK_NOTES,
   MAX_TASK_TITLE,
-  undoneCapture,
   setDeleted,
   taskRef,
   updateRecord,
@@ -179,8 +178,32 @@ export async function deleteTask(
   });
 }
 
-/** Undo of a capture: gone at once, and not listed in Recently deleted (`undoneCapture`). */
-export const undoCapture = deleteTask;
+const UNDONE_KEY = 'undone_captures';
+const UNDONE_KEEP = 200;
+
+async function undoneIds(db: GritDb): Promise<string[]> {
+  const row = await db.meta.get(UNDONE_KEY);
+  return Array.isArray(row?.value) ? (row.value as string[]) : [];
+}
+
+/**
+ * The Undo tap on a capture: the task is tombstoned like any delete, and this device remembers the
+ * id so Recently deleted doesn't list it. A delete made any other way is always listed.
+ */
+export async function undoCapture(
+  db: GritDb,
+  ctx: RecordContext,
+  taskId: string,
+): Promise<Task | null> {
+  return db.transaction('rw', TABLES(db), async () => {
+    const gone = await deleteTask(db, ctx, taskId);
+    if (gone) {
+      const ids = [...(await undoneIds(db)), taskId].slice(-UNDONE_KEEP);
+      await db.meta.put({ key: UNDONE_KEY, value: ids });
+    }
+    return gone;
+  });
+}
 
 /**
  * Bring a deleted task back. If its project was deleted meanwhile it returns to the Inbox (the
@@ -310,10 +333,11 @@ export interface DeletedTasks {
   projects: Project[];
 }
 
-/** Deleted tasks and projects (a project's own tasks aren't tombstoned, so they aren't listed one by one). An undone capture isn't listed. */
+/** Deleted tasks and projects (a project's own tasks aren't tombstoned, so they aren't listed one by one). A capture undone on this device isn't listed. */
 export async function loadDeletedTasks(db: GritDb): Promise<DeletedTasks> {
+  const undone = new Set(await undoneIds(db));
   const [tasks, projects] = await Promise.all([
-    db.task.filter((t) => !!t.deleted_at && !undoneCapture(t)).toArray(),
+    db.task.filter((t) => !!t.deleted_at && !undone.has(t.id)).toArray(),
     db.project.filter((p) => !!p.deleted_at).toArray(),
   ]);
   return { tasks, projects };

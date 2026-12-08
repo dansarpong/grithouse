@@ -47,7 +47,7 @@
       ui.showToast(
         chosen ? `Added to ${chosen.name}` : 'Added to Inbox',
         task.title,
-        () => void habits.deleteTask(task.id),
+        () => void habits.undoCapture(task.id),
       );
     } catch (e) {
       failed = failureKind(e);

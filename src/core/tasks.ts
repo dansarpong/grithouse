@@ -12,7 +12,6 @@ export const DUE_CAP = 5;
 /** Days of Upcoming listed by day; later ones fall into one group. */
 export const UPCOMING_DAYS = 13;
 /** A capture deleted within this long is an undone capture, not listed in Recently deleted. */
-export const UNDONE_CAPTURE_MS = 10_000;
 
 /**
  * The `ref_id` of a task's `task_completed` event: the task id, with `:h` when it was high priority
@@ -174,12 +173,4 @@ export function createdDay(
   localDateOf: (d: Date) => LocalDate,
 ): LocalDate {
   return localDateOf(new Date(parseHlc(task.created_hlc).physical));
-}
-
-/** A task deleted so soon after it was made that it was an undone capture. */
-export function undoneCapture(task: Pick<Task, 'created_hlc' | 'deleted_at'>): boolean {
-  return (
-    !!task.deleted_at &&
-    Date.parse(task.deleted_at) - parseHlc(task.created_hlc).physical <= UNDONE_CAPTURE_MS
-  );
 }

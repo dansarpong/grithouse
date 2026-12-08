@@ -6,6 +6,7 @@ import {
   createTask,
   deleteProject,
   deleteTask,
+  undoCapture,
   loadDeletedTasks,
   loadGame,
   loadRecordContext,
@@ -197,13 +198,12 @@ describe('tasks', () => {
     });
   });
 
-  it('an undone capture is not listed in Recently deleted, a later delete is', async () => {
+  it('an undone capture is not listed in Recently deleted, a delete is, however fast', async () => {
     const { db, ctx } = await setup();
     const a = await createTask(db, ctx, input);
-    await deleteTask(db, ctx, a.id);
+    await undoCapture(db, ctx, a.id);
     expect((await loadDeletedTasks(db)).tasks).toHaveLength(0);
     const b = await createTask(db, ctx, input);
-    await db.task.update(b.id, { created_hlc: '000000000001-0000-a' });
     await deleteTask(db, ctx, b.id);
     expect((await loadDeletedTasks(db)).tasks.map((x) => x.id)).toEqual([b.id]);
   });

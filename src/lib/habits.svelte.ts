@@ -44,6 +44,7 @@ import {
   deleteGoal,
   deleteProject,
   deleteTask,
+  undoCapture,
   loadDeletedTasks,
   loadTaskData,
   restoreProject,
@@ -637,6 +638,16 @@ export class HabitsStore {
   async deleteTask(id: string): Promise<Task | null> {
     const gone = await this.enqueue(async (db, ctx) => {
       const deleted = await deleteTask(db, ctx, id);
+      if (deleted && this.db === db) await this.reloadTasks(db);
+      return deleted;
+    }, true);
+    return gone ?? null;
+  }
+
+  /** The Undo tap on a capture: deleted, and not listed in Recently deleted. */
+  async undoCapture(id: string): Promise<Task | null> {
+    const gone = await this.enqueue(async (db, ctx) => {
+      const deleted = await undoCapture(db, ctx, id);
       if (deleted && this.db === db) await this.reloadTasks(db);
       return deleted;
     }, true);

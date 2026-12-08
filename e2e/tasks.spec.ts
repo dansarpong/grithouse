@@ -385,6 +385,22 @@ test('a task or project that is not here says so and offers Tasks', async ({ pag
   await expect(page.getByRole('heading', { name: 'This project isn’t here.' })).toBeVisible();
 });
 
+test('a task deleted from the editor right after capture is in Recently deleted; an undone capture is not', async ({
+  page,
+}) => {
+  await addHabit(page);
+  await add(page, 'Undone');
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await add(page, 'Kept');
+  await page.goto('/tasks');
+  await page.getByRole('link', { name: 'Kept' }).click();
+  await page.getByRole('button', { name: 'Delete task' }).click();
+  await expect(toast(page)).toContainText('Kept deleted');
+  await page.goto('/settings/deleted');
+  await expect(page.getByText('Kept', { exact: true })).toBeVisible();
+  await expect(page.getByText('Undone', { exact: true })).toHaveCount(0);
+});
+
 test('a deleted task says so and Open Recently deleted focuses its row', async ({ page }) => {
   await addHabit(page);
   await add(page, 'Book a physio session');

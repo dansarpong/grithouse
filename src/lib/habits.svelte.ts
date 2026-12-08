@@ -172,7 +172,12 @@ export class HabitsStore {
       Promise.all([db.meta.get('last_synced'), db.meta.get('last_pulled')]),
     ).subscribe({
       next: ([synced, pulled]) => {
-        if ((synced && !this.synced) || (pulled && !this.pulled)) this.reload().catch(() => {});
+        if (synced && !this.synced) this.reload().catch(() => {});
+        // Only the XP behind Welcome back is read again: a pull that changed rows reloads the rest.
+        else if (pulled && !this.pulled && pulled.value !== this.pullBaseline)
+          void this.refreshXp(db).then(() => {
+            if (this.db === db) this.pulled = true;
+          });
       },
       error: () => undefined,
     });

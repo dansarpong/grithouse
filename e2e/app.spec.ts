@@ -883,49 +883,55 @@ test.describe('offline', () => {
   });
 });
 
-test('a lazy screen whose file fails to load once recovers after one reload', async ({ page }) => {
-  await seedSession(page);
-  let hits = 0;
-  await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => {
-    hits += 1;
-    return hits === 1 ? route.abort('failed') : route.continue();
-  });
-  await page.goto('/settings');
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-  expect(hits).toBe(2);
-  expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).toBeNull();
-});
+test.describe('a failed screen file', () => {
+  test.use({ serviceWorkers: 'block' });
 
-test('a screen file that stays missing reloads once and then leaves the app alive', async ({
-  page,
-}) => {
-  await seedSession(page);
-  await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => route.abort('failed'));
-  let navigations = 0;
-  page.on('framenavigated', (f) => {
-    if (f === page.mainFrame()) navigations += 1;
+  test('a lazy screen whose file fails to load once recovers after one reload', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    let hits = 0;
+    await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => {
+      hits += 1;
+      return hits === 1 ? route.abort('failed') : route.continue();
+    });
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    expect(hits).toBe(2);
+    expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).toBeNull();
   });
-  await page.goto('/settings');
-  await page.waitForTimeout(3000);
-  expect(navigations).toBeLessThanOrEqual(2);
-  expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).not.toBeNull();
-  await page.getByRole('link', { name: 'Go to Today' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-});
 
-test('a guard older than 30 seconds, copied into a new tab, does not stop the reload', async ({
-  page,
-}) => {
-  await seedSession(page);
-  await page.addInitScript(() => {
-    if (!sessionStorage.getItem('gh.chunk-reload'))
-      sessionStorage.setItem('gh.chunk-reload', String(Date.now() - 60_000));
+  test('a screen file that stays missing reloads once and then leaves the app alive', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => route.abort('failed'));
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations += 1;
+    });
+    await page.goto('/settings');
+    await page.waitForTimeout(3000);
+    expect(navigations).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).not.toBeNull();
+    await page.getByRole('link', { name: 'Go to Today' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   });
-  let hits = 0;
-  await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => {
-    hits += 1;
-    return hits === 1 ? route.abort('failed') : route.continue();
+
+  test('a guard older than 30 seconds, copied into a new tab, does not stop the reload', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('gh.chunk-reload'))
+        sessionStorage.setItem('gh.chunk-reload', String(Date.now() - 60_000));
+    });
+    let hits = 0;
+    await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => {
+      hits += 1;
+      return hits === 1 ? route.abort('failed') : route.continue();
+    });
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   });
-  await page.goto('/settings');
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 });

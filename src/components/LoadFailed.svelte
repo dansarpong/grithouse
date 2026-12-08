@@ -17,7 +17,7 @@
   <header class="lf-head"><span class="lf-mark">GritHouse</span></header>
   <div class="lf-body">
     <Icon name="alert" size={32} />
-    <h1 class="title2 lf-title" tabindex="-1" bind:this={h1}>
+    <h1 class="lf-title" tabindex="-1" bind:this={h1}>
       {offline ? 'This screen isn’t on this device yet.' : 'This screen couldn’t load.'}
     </h1>
     <p class="body">
@@ -26,7 +26,9 @@
         : 'Something went wrong while downloading it. Try again in a moment.'}
     </p>
     <div class="lf-actions">
-      <button class="btn btn-primary" type="button" onclick={retry}><span>Try again</span></button>
+      <button class="btn btn-primary btn-center" type="button" onclick={retry}>
+        <span>Try again</span>
+      </button>
       {#if signedIn}
         <a
           class="btn btn-secondary"

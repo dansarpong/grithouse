@@ -14,19 +14,31 @@
   let { load, sheet, ...props }: { load: () => Loaded; sheet?: SheetInfo; [k: string]: unknown } =
     $props();
   let offline = $state(false);
+  let failedUrl: string | undefined;
+  let recovered = $state.raw<Awaited<Loaded> | null>(null);
   const loaded = $derived(
     load().then(
       (m) => {
-        if (m?.default !== undefined) chunkLoaded();
+        if (m?.default !== undefined) chunkLoaded(String(load));
         return m;
       },
       (e) => {
         offline = !navigator.onLine;
-        if (!sheet && !reloadOnce()) ui.loadFailed = { offline };
+        failedUrl = /https?:\/\/[^\s"')]+\.js/.exec(String(e?.message))?.[0];
+        if (!sheet && !reloadOnce(String(load))) ui.loadFailed = { offline };
         throw e;
       },
     ),
   );
+
+  /** Fetch the sheet's code again in place, under a fresh URL because a browser can remember a failed import. */
+  async function again() {
+    const m = await (failedUrl
+      ? import(/* @vite-ignore */ `${failedUrl}?retry=${Date.now()}`)
+      : load());
+    if (m?.default === undefined) throw new Error('no component');
+    recovered = m;
+  }
 
   function mounted(_node: HTMLElement) {
     void _node;
@@ -38,9 +50,11 @@
   <m.default {...props} />
   <span hidden use:mounted></span>
 {:catch}
-  {#if sheet}
+  {#if recovered}
+    <recovered.default {...props} />
+  {:else if sheet}
     <Sheet title={sheet.title} closeLabel={sheet.closeLabel} modal={sheet.modal}>
-      <SheetFailed {offline} />
+      <SheetFailed {offline} {again} />
     </Sheet>
   {/if}
 {/await}

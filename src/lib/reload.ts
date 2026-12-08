@@ -3,13 +3,14 @@ const FRESH_MS = 30_000;
 let reloading = false;
 
 /** A screen's file is gone (a deploy replaced it) or didn't arrive: reload once to fetch the new build. True when a reload is under way. */
-export function reloadOnce(): boolean {
+export function reloadOnce(key: string): boolean {
   if (reloading) return true;
   try {
     if (!navigator.onLine) return false;
     // A copied tab inherits the guard, so only a recent one counts.
-    if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < FRESH_MS) return false;
-    sessionStorage.setItem(KEY, String(Date.now()));
+    if (Date.now() - Number((sessionStorage.getItem(KEY) ?? '0').split('|')[0]) < FRESH_MS)
+      return false;
+    sessionStorage.setItem(KEY, `${Date.now()}|${key}`);
   } catch {
     return false;
   }
@@ -18,19 +19,20 @@ export function reloadOnce(): boolean {
   return true;
 }
 
-export function chunkLoaded(): void {
+/** Only the chunk that failed clears the guard: another one loading says nothing about it. */
+export function chunkLoaded(key: string): void {
   if (reloading) return;
   try {
-    sessionStorage.removeItem(KEY);
+    if (sessionStorage.getItem(KEY)?.split('|')[1] === key) sessionStorage.removeItem(KEY);
   } catch {
     /* storage is blocked */
   }
 }
 
-/** Try again: a tap is a deliberate reload, so the guard starts over. */
+/** Try again: a tap is a deliberate reload. It stamps the guard, so a file that is still missing shows the state after this one reload. */
 export function retry(): void {
   try {
-    sessionStorage.removeItem(KEY);
+    sessionStorage.setItem(KEY, `${Date.now()}|`);
   } catch {
     /* storage is blocked */
   }

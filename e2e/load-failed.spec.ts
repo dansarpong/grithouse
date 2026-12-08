@@ -3,7 +3,7 @@ import { expectNoAxeViolations, expectNoHorizontalOverflow, seedSession } from '
 
 const SETTINGS = /\/assets\/Settings-[^/]+\.js$/;
 const SIGN_IN = /\/assets\/SignIn-[^/]+\.js$/;
-const HELP = /\/assets\/HelpSheet-[^/]+\.js$/;
+const HELP = /\/assets\/HelpSheet-[^/?]+\.js(\?.*)?$/;
 
 const broken = async (page: Page, file: RegExp) => {
   const state = { down: true };
@@ -33,6 +33,15 @@ test.describe('a screen that cannot load', () => {
     await expect(page.getByText('Nothing you’ve logged is affected.')).toBeVisible();
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Help' })).toHaveCount(0);
+    const centred = await page.getByRole('button', { name: 'Try again' }).evaluate((b) => {
+      const box = b.getBoundingClientRect();
+      const label = b.querySelector('span')!.getBoundingClientRect();
+      return Math.abs(label.left + label.width / 2 - (box.left + box.width / 2));
+    });
+    expect(centred).toBeLessThan(2);
+    expect(
+      await h1(page, 'This screen couldn’t load.').evaluate((e) => getComputedStyle(e).fontWeight),
+    ).toBe('800');
     await expectNoAxeViolations(page);
     await page.getByRole('link', { name: 'Go to Today' }).click();
     await expect(page).toHaveURL(/\/$/);
@@ -88,7 +97,7 @@ test.describe('a screen that cannot load', () => {
     expect(new URL(page.url()).pathname).toBe('/settings');
   });
 
-  test('a Help sheet opens with an alert and a focused Try again, keeping what is typed', async ({
+  test('a Help sheet opens with an alert and a focused Try again that retries in place', async ({
     page,
   }) => {
     await seedSession(page);
@@ -104,14 +113,54 @@ test.describe('a screen that cannot load', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('alert')).toContainText('This couldn’t load.');
     await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused();
-    await page.waitForTimeout(1500);
-    expect(navigations).toBe(0);
-    await expect(page.getByLabel('Name')).toHaveValue('Half typed');
     await expectNoAxeViolations(page);
     file.down = false;
     await dialog.getByRole('button', { name: 'Try again' }).click();
-    await page.waitForLoadState();
+    await expect(dialog.getByText('Why does it ask')).toBeVisible();
+    expect(navigations).toBe(0);
+    await expect(page.getByLabel('Name')).toHaveValue('Half typed');
+    await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('a second failure offers Reload page and Close, and warns about typed input', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await broken(page, HELP);
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Evening walk');
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations += 1;
+    });
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Help · New habit' });
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    const alert = dialog.getByRole('alert');
+    await expect(alert).toContainText('This still couldn’t load.');
+    await expect(alert).toContainText(
+      'Reloading the page usually fixes it, but what you’ve typed on this screen will be cleared.',
+    );
+    await expect(dialog.getByRole('button', { name: 'Reload page' })).toBeFocused();
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByLabel('Name')).toHaveValue('Evening walk');
+    expect(navigations).toBe(0);
+  });
+
+  test('a second failure with nothing typed leaves out the warning', async ({ page }) => {
+    await seedSession(page);
+    await broken(page, HELP);
+    await page.goto('/habits/new');
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Help · New habit' });
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Reloading the page usually fixes it.');
+    await expect(dialog.getByRole('alert')).not.toContainText('cleared');
+    await dialog.getByRole('button', { name: 'Reload page' }).click();
+    await page.waitForLoadState();
   });
 
   test('the sheet says so offline', async ({ page }) => {
@@ -123,15 +172,31 @@ test.describe('a screen that cannot load', () => {
     const alert = page.getByRole('dialog').getByRole('alert');
     await expect(alert).toContainText('This isn’t on this device yet.');
     await expect(alert).toContainText('Connect to the internet, then try again.');
+    await page.getByRole('dialog').getByRole('button', { name: 'Try again' }).click();
+    await expect(alert).toContainText('This isn’t on this device yet.');
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  test('Back from a failed screen shows the page before it', async ({ page }) => {
+    await seedSession(page);
+    await broken(page, SETTINGS);
+    await page.goto('/');
+    await expect(h1(page, 'Today')).toBeVisible();
+    await page.getByRole('link', { name: 'Settings' }).filter({ visible: true }).click();
+    await expect(h1(page, 'This screen couldn’t load.')).toBeVisible();
+    await page.goBack();
+    await expect(h1(page, 'Today')).toBeVisible();
   });
 
   test('a screen preloaded in the background that is missing never reloads over typed input', async ({
     page,
   }) => {
     await seedSession(page);
-    await page.route(/\/assets\/Results-[^/]+\.js$/, (route) =>
-      route.fulfill({ status: 404, body: 'gone' }),
-    );
+    let hits = 0;
+    await page.route(/\/assets\/Results-[^/]+\.js$/, (route) => {
+      hits += 1;
+      return route.fulfill({ status: 404, body: 'gone' });
+    });
     await page.goto('/habits/new');
     let navigations = 0;
     page.on('framenavigated', (f) => {
@@ -139,8 +204,33 @@ test.describe('a screen that cannot load', () => {
     });
     await page.getByLabel('Name').pressSequentially('Morning run');
     await page.waitForTimeout(2000);
+    expect(hits).toBeGreaterThanOrEqual(1);
     expect(navigations).toBe(0);
     await expect(page.getByLabel('Name')).toHaveValue('Morning run');
+  });
+
+  test('a reopened Check your email whose file fails slowly reloads once, not for ever', async ({
+    page,
+  }) => {
+    await seedSession(page, { withSession: false });
+    await page.addInitScript(() => {
+      localStorage.setItem('gh.pending-email', 'me@example.test');
+      localStorage.setItem('gh.pending-sent-at', String(Date.now() - 60_000));
+    });
+    await page.route(/\/assets\/CheckEmail-[^/]+\.js$/, async (route) => {
+      await new Promise((r) => setTimeout(r, 300));
+      await route.abort('failed');
+    });
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations += 1;
+    });
+    await page.goto('/');
+    await expect(h1(page, 'This screen couldn’t load.')).toBeVisible();
+    await page.waitForTimeout(3000);
+    expect(navigations).toBeLessThanOrEqual(2);
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to Today' })).toHaveCount(0);
   });
 
   test.describe('at 320px with 200% text', () => {

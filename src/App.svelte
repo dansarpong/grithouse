@@ -136,6 +136,7 @@
     void router.route;
     void auth.status;
     ui.panel = null;
+    ui.loadFailed = null;
   });
 
   // Local data opens as soon as we know whose it is, signed in on the network or not.

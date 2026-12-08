@@ -29,6 +29,7 @@ module.exports = {
     4: 'Game set to Full · laptop in dark',
     5: 'M7 · tasks: nav, rows, Today, capture (#100–#102, #104, #105)',
     6: 'M7 · tasks screens, editor, projects, deleting, ticking (#103, #106–#109)',
+    7: 'M7 · small cases (#111)',
   },
   phase3: {
     0: 'Sign-up and onboarding (under 2 minutes)',

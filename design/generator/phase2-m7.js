@@ -251,5 +251,20 @@ const tickBoard = {
   ]),
 };
 
-module.exports = [navBoard, rowsBoard, dueBoard, captureBoard, tasksM7, lapTasks, tabsBoard, taskEditor, editorStates, projectStates, deleteBoard, tickBoard];
+// ---------- #111 small gaps ----------
+const nfBox = (h, line, btn) => `${L.topBar('GritHouse', { sync: null })}${h2(h)}${p(line)}${btn}`;
+const gaps = {
+  file: 'P2-TaskGapStates.dc.html', title: 'Tasks: failures, not found, restored, first run', w: 1200, h: 1080, row: 7,
+  body: board('Tasks: the small cases', 'Request #111. Each one reuses a pattern already drawn for habits and goals, with the task or project named.', [
+    slice('a', 'Project failures', `${L.banner('alert', 'This project wasn’t saved: this device is out of storage. Free up some space, then tap Save changes again.')}${L.toastError('Sync engine wasn’t deleted', 'That change wasn’t saved on this device. Try again.')}${L.toastError('Sync engine wasn’t restored', 'This device is out of storage. Free up some space, then tap Restore again.')}`, 'Save or Create: banner above the Primary (other errors: “This project couldn’t be saved on this device. Tap Save changes to try again.”, or Create project). Delete and Restore: the not-saved toast, title saying what stuck. A task’s Delete and Restore use the same toasts with the task’s title.'),
+    slice('b', 'Not found', `${nfBox('This task was deleted.', '“Book a physio session” is in Recently deleted for 23 more days. Restore it to bring it back.', L.btnPrimary('Open Recently deleted', { href: '#' }))}`, 'As P1-NotFoundStates: a deleted task or project offers Recently deleted (row focused); an unknown one reads “This task isn’t here.” / “This project isn’t here.” with “It may have been deleted for good, or it belongs to another account.” and Primary “Go to Tasks”. Deleted on another device while its editor is open: the editor stays, with a banner above the fields, “This task was deleted on another device. Saving brings it back.”'),
+    slice('c', 'Deleting a small project', `${h2('Delete Garden?')}${p('It has no tasks. You can restore it from Recently deleted for 30 days.')}${small('One task: “Its 1 task goes with it. You can restore the project and its task from Recently deleted for 30 days.”')}`, 'Zero, one and many each have their sentence; the buttons don’t change.'),
+    slice('d', 'Restored', `${toast2('Book a physio session restored', 'Back in the Inbox', { undo: false })}${toast2('Sync engine restored', 'Back in Projects with its 8 tasks', { undo: false })}`, 'Task: “Back in &lt;Project&gt;” or “Back in the Inbox”. Project: “Back in Projects with its N tasks” (1: “its 1 task”; 0: “Back in Projects”). No Undo, as for habits.'),
+    slice('e', 'First-run Today with tasks due', rules(['Today with no habits (P1-TodayEmpty) still shows “Tasks due · N” when something is due: under the empty block’s buttons, same rows and cap. Nothing else changes.']), ''),
+    slice('f', 'Laptop: task from a project', rules(['On the laptop project page a task opens in the right panel over the aside, and the page stays (P2-ProjectStates 05). Closing or saving returns focus to its row. Same from Today’s aside: the panel opens over Today.']), ''),
+    slice('g', 'Captured, older', rules(['“Captured today”, “Captured yesterday”, “Captured Fri” (last 6 days), then “Captured 1 Dec”, another year “Captured 28 Dec 2025”, as the Due and Done labels.']), ''),
+  ]),
+};
+
+module.exports = [navBoard, rowsBoard, dueBoard, captureBoard, tasksM7, lapTasks, tabsBoard, taskEditor, editorStates, projectStates, deleteBoard, tickBoard, gaps];
 module.exports.NAV_M7 = NAV_M7;

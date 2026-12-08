@@ -26,7 +26,11 @@
         : 'Something went wrong while downloading it. Try again in a moment.'}
     </p>
     <div class="lf-actions">
-      <button class="btn btn-primary btn-center" type="button" onclick={retry}>
+      <button
+        class="btn btn-primary btn-center"
+        type="button"
+        onclick={() => retry(ui.loadFailed?.key)}
+      >
         <span>Try again</span>
       </button>
       {#if signedIn}

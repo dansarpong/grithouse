@@ -117,6 +117,7 @@ test.describe('a screen that cannot load', () => {
     file.down = false;
     await dialog.getByRole('button', { name: 'Try again' }).click();
     await expect(dialog.getByText('Why does it ask')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Trying again…' })).toHaveCount(0);
     expect(navigations).toBe(0);
     await expect(page.getByLabel('Name')).toHaveValue('Half typed');
     await dialog.getByRole('button', { name: 'Close' }).click();
@@ -161,6 +162,53 @@ test.describe('a screen that cannot load', () => {
     await expect(dialog.getByRole('alert')).not.toContainText('cleared');
     await dialog.getByRole('button', { name: 'Reload page' }).click();
     await page.waitForLoadState();
+  });
+
+  test('a schedule-only edit still warns that a reload clears the form', async ({ page }) => {
+    await seedSession(page);
+    await broken(page, HELP);
+    await page.goto('/habits/new');
+    await page.getByRole('button', { name: 'Set days' }).click();
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Help · New habit' });
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('will be cleared');
+  });
+
+  test('a Sign in the app filled in itself does not warn', async ({ page }) => {
+    await seedSession(page, { withSession: false });
+    await page.addInitScript(() => {
+      localStorage.setItem('gh.pending-email', 'me@example.test');
+      localStorage.setItem('gh.pending-sent-at', String(Date.now() - 20 * 60_000));
+    });
+    await broken(page, HELP);
+    await page.goto('/');
+    await expect(page.getByLabel('Email')).toHaveValue('me@example.test');
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Reloading the page usually fixes it.');
+    await expect(dialog.getByRole('alert')).not.toContainText('cleared');
+  });
+
+  test('after Try again recovers a screen, another screen that fails once still reloads once', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    const file = await broken(page, SETTINGS);
+    await page.goto('/settings');
+    await expect(h1(page, 'This screen couldn’t load.')).toBeVisible();
+    file.down = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(h1(page, 'Settings')).toBeVisible();
+    let hits = 0;
+    await page.route(/\/assets\/Results-[^/]+\.js$/, (route) => {
+      hits += 1;
+      return hits === 1 ? route.abort('failed') : route.continue();
+    });
+    await page.getByRole('link', { name: 'Results' }).filter({ visible: true }).click();
+    await expect(h1(page, 'Results')).toBeVisible();
+    expect(hits).toBe(2);
   });
 
   test('the sheet says so offline', async ({ page }) => {

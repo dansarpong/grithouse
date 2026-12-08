@@ -29,7 +29,9 @@ class Ui {
   opener: HTMLElement | null = null;
   laptop = $state(false);
   /** A screen's file couldn't be loaded and the one reload is spent: the page shows LoadFailed. */
-  loadFailed = $state<{ offline: boolean } | null>(null);
+  loadFailed = $state<{ offline: boolean; key: string } | null>(null);
+  /** The person has typed or toggled something on this screen (reset on every route change). */
+  edited = false;
   /** The habit the link sheet is for. */
   linkHabit = $state<string | null>(null);
   /** The goal the link-habits sheet is for. */
@@ -40,6 +42,15 @@ class Ui {
   newGoalFor: string | null = null;
 
   constructor() {
+    if (typeof document !== 'undefined') {
+      const note = (e: Event) => {
+        const t = e.target as Element | null;
+        if (t?.closest?.('.sheet')) return;
+        if (e.type === 'click' && !t?.closest?.('[aria-pressed]')) return;
+        this.edited = true;
+      };
+      for (const type of ['input', 'change', 'click']) document.addEventListener(type, note, true);
+    }
     if (typeof matchMedia === 'undefined') return;
     const mq = matchMedia('(min-width: 1024px)');
     this.laptop = mq.matches;

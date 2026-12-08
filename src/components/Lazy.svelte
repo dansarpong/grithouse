@@ -25,17 +25,22 @@
       (e) => {
         offline = !navigator.onLine;
         failedUrl = /https?:\/\/[^\s"')]+\.js/.exec(String(e?.message))?.[0];
-        if (!sheet && !reloadOnce(String(load))) ui.loadFailed = { offline };
+        if (!sheet && !reloadOnce(String(load))) ui.loadFailed = { offline, key: String(load) };
         throw e;
       },
     ),
   );
 
-  /** Fetch the sheet's code again in place, under a fresh URL because a browser can remember a failed import. */
+  /** Fetch the sheet's code again in place: the plain import first (the service worker can answer it), then under a fresh URL because a browser can remember a failed import. */
   async function again() {
-    const m = await (failedUrl
-      ? import(/* @vite-ignore */ `${failedUrl}?retry=${Date.now()}`)
-      : load());
+    let m;
+    try {
+      m = await load();
+    } catch (e) {
+      if (!failedUrl) throw e;
+      // Bypassing Vite's preload wrapper skips CSS preloads: fine while lazy chunks have no CSS of their own.
+      m = await import(/* @vite-ignore */ `${failedUrl}?retry=${Date.now()}`);
+    }
     if (m?.default === undefined) throw new Error('no component');
     recovered = m;
   }
@@ -54,7 +59,7 @@
     <recovered.default {...props} />
   {:else if sheet}
     <Sheet title={sheet.title} closeLabel={sheet.closeLabel} modal={sheet.modal}>
-      <SheetFailed {offline} {again} />
+      <SheetFailed {offline} {again} reloadKey={String(load)} />
     </Sheet>
   {/if}
 {/await}

@@ -137,6 +137,7 @@
     void auth.status;
     ui.panel = null;
     ui.loadFailed = null;
+    ui.edited = false;
   });
 
   // Local data opens as soon as we know whose it is, signed in on the network or not.

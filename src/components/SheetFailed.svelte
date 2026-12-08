@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { habits } from '../lib/habits.svelte';
   import { retry } from '../lib/reload';
-  import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
   import Icon from './Icon.svelte';
 
-  let { offline: initial, again }: { offline: boolean; again: () => Promise<void> } = $props();
+  let {
+    offline: initial,
+    again,
+    reloadKey,
+  }: { offline: boolean; again: () => Promise<void>; reloadKey: string } = $props();
   let seenOffline = $state<boolean | null>(null);
   const offline = $derived(seenOffline ?? initial);
   let busy = $state(false);
@@ -19,16 +21,6 @@
     setTimeout(() => tryButton?.focus());
   });
 
-  /** The screen behind holds input that differs from what is stored (names, or an email typed). */
-  function unsavedBehind(): boolean {
-    const value = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value;
-    const habit = value('he-name');
-    if (habit !== undefined) return habit !== (habits.habit(router.habitId ?? '')?.name ?? '');
-    const goal = value('ge-name');
-    if (goal !== undefined) return goal !== (habits.goal(router.goalId ?? '')?.name ?? '');
-    return !!value('si-email');
-  }
-
   async function onTry() {
     if (busy) return;
     busy = true;
@@ -37,7 +29,7 @@
     } catch {
       seenOffline = !navigator.onLine;
       if (!seenOffline) {
-        unsaved = unsavedBehind();
+        unsaved = ui.edited;
         second = true;
         await tick();
         reloadButton?.focus();
@@ -69,18 +61,26 @@
   </div>
 </div>
 {#if second}
-  <button class="btn btn-primary btn-center" type="button" bind:this={reloadButton} onclick={retry}>
+  <button
+    class="btn btn-primary btn-center"
+    type="button"
+    bind:this={reloadButton}
+    onclick={() => retry(reloadKey)}
+  >
     <span>Reload page</span>
   </button>
   <button class="btn btn-secondary" type="button" onclick={() => ui.close()}>Close</button>
 {:else}
   <button
-    class="btn btn-primary btn-center"
+    class="btn btn-primary"
+    class:btn-center={!busy}
     type="button"
     aria-busy={busy}
     bind:this={tryButton}
     onclick={onTry}
   >
-    <span>{busy ? 'Trying again…' : 'Try again'}</span>
+    {#if busy}<span>Trying again…</span><Icon name="sync" class="spin" />{:else}<span>
+        Try again
+      </span>{/if}
   </button>
 {/if}

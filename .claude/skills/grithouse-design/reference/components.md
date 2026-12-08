@@ -72,7 +72,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 "Not counting towards anything" in a 1px dashed muted box (12px), then a ≥32px-tall **Link to goal** link with a link icon. Opens `P1-LinkGoal`.
 
 ## Tick toast
-- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav): fixed to the viewport, 16px from its bottom, left edge aligned with the list column, at most 480px wide. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
+- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav, `L1-Toasts`): fixed to the viewport, 16px from its bottom, left edge on the main column's content edge on every screen, width the list column at most 480px and never under a right panel; a toast raised while a modal panel is open waits until it closes; at 200% it grows upwards. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
 - Content: title (14/700) + effect line (13, tabular) + XP chip (1px inverse border; hidden when the game is off) + **Undo** (underlined, 44px target).
 - **Names**: the toast uses the goal's and habit's names exactly as stored, the same as the row shows them; the line wraps between words and is never shortened.
 - **Title**, first match (`P1-TickGoalStates`): a linked goal reaches its target → "Target reached"; the habit's weekly target is hit by this tick → "Weekly target hit"; else "<Habit> done". In past-day mode "<Habit> done" becomes "<Habit> done for Thursday"; the other two stay.

@@ -19,6 +19,7 @@ module.exports = {
     15: 'M5 · mood, energy, level up, welcome back, game off (#68–#73)',
     16: 'M6 · results, export (#81–#86)',
     17: 'M4 · goal editor, made plain (#89)',
+    18: 'M1–M6 · read-back cases, laptop toasts and panels, loading, not found, updates (#90–#99)',
   },
   phase2: {
     0: 'M7–M10 · Today grows: tasks, areas, freezes',

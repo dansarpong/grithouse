@@ -79,6 +79,24 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 - **What's Recently deleted?** Things you delete stay there for 30 days, so you can restore them. _Needs: recently deleted_
 - **What does Export give me?** Everything you've logged, as JSON or CSV. _Needs: export_
 
+## Tasks · P2-Tasks, L2-Tasks (M7)
+
+- **What goes in the Inbox?** Anything you capture with +, until you give it a project or a goal. A date alone keeps it there. _Needs: tasks_
+- **What's the difference between Today and Upcoming?** Today holds what is due today and anything from earlier still open. Upcoming shows the days ahead. _Needs: tasks_
+- **Do tasks earn XP?** Yes: 5 for a task, 10 for a high-priority one, once per task. _Needs: tasks, game on_
+
+## Task · P2-TaskEditor (M7)
+
+- **Why can't I pick a goal here?** A task in a project uses its project's goal. Change it on the project. _Needs: projects_
+- **Does finishing a task move my goal?** Not yet. A goal counts its habits; tasks show progress on their project. _Needs: tasks_
+
+## Project · P2-Project (M7)
+
+- **What happens when every task is done?** Nothing by itself: mark the project done when you're ready. _Needs: projects_
+- **If I delete a project, what happens to its tasks?** They go with it, and come back if you restore it from Recently deleted within 30 days. _Needs: projects_
+
+Capture has no Help button: it is a two-tap dialog, and Tasks' Help covers it.
+
 ## Any other screen
 
 - **Is my data safe offline?** Yes. Everything you log is saved on this device first and works offline.

@@ -27,6 +27,8 @@ module.exports = {
     2: 'M9, M11–M13 · Reminders, more types, quests, lists',
     3: 'M14 · Look and customisation',
     4: 'Game set to Full · laptop in dark',
+    5: 'M7 · tasks: nav, rows, Today, capture (#100–#102, #104, #105)',
+    6: 'M7 · tasks screens, editor, projects, deleting, ticking (#103, #106–#109)',
   },
   phase3: {
     0: 'Sign-up and onboarding (under 2 minutes)',

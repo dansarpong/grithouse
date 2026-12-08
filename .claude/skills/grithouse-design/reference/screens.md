@@ -139,13 +139,25 @@ Ticking runs the toast logic in `components.md`. Habits not scheduled today don'
 
 ## Page: Phase 2 · Daily use (M7–M14)
 
-Nav becomes Today · Goals · Tasks · Journal · More; the capture + joins the top bar.
+Nav at M7: Today · Goals · Tasks · Results · Settings (`P2-NavM7`; three over two below 20em). From M8: Today · Goals · Tasks · Journal · More (Results and Settings move into More; the laptop sidebar keeps them as items under a rule). The capture + joins the top bar.
 
 ### M7–M10 · Today grows
 **P2-Today**: Phase 1 Today plus, in this default order: area rings row after the level line (M10); quantity habits use the stepper (M11); "Tasks due · N" section after habits (M7); freeze prompt when a recent day was missed and a freeze is available (M10); "Edit Today's sections" link at the end (M14).
-**P2-Capture**: drops from the top: textarea (18/600) prefilled with what was typed, chips Today / Tomorrow / High priority / Project…, Primary "Add to inbox". Two taps from anywhere: + then Add.
+**P2-Capture**: drops from the top: textarea (18/600), opens empty with the placeholder "What needs doing?", chips Today / Tomorrow / High priority / Project, Primary "Add to Inbox" ("Add to <Project>" once one is chosen). Two taps from anywhere: + then Add. Every state and the laptop dropdown: `P2-CaptureStates`.
 **P2-Tasks**: segmented Inbox / Today / Upcoming / Projects; task rows; projects with done/total, bar and parent goal.
 **P2-Project**: parent goal link, H1, done/total + bar, Open and Done sections, "Add task".
+**P2-NavM7**: the five-tab nav for M7 and its 20em reflow (#100).
+**P2-TaskRows**: task row states (done = filled circle + muted struck title; focus; High tag), due labels ("Due today", "Due tomorrow", "Due Thu", "Due Thu 17 Dec", "Due 4 Jan 2027"; earlier days the same, sorted first, never "overdue"), done labels, aria names, 3-line clamp, High joins the subline below 15.5em; a done task stays in place until the day ends, then lives on its project's Done list or the Inbox tab's collapsed "Done · N" (#101–#102).
+**P2-TasksDueStates**: Today's "Tasks due · N": earlier days first, then today; no "Due today" in this section; at most 5 then "All N in Tasks › Today"; hidden when empty and in past-day mode; 2-line titles; laptop aside after Mood (#104).
+**P2-CaptureStates**: capture empty (Add aria-disabled), chips (Today/Tomorrow exclusive, tap again clears), project picker inside the box, "Added to Inbox" toast with Undo, counter from 450, failure banner, offline silent, laptop dropdown under the + (480px, Esc returns focus), large text (#105).
+**P2-TasksM7**: the Tasks screen at M7 on its Today tab: "Earlier" then "Today".
+**P2-TasksTabs**: the four tabs (Inbox: no project and no goal, newest first; Today; Upcoming grouped by day for 13 days then "Later"; Projects with "N of M done" and "Done and archived · N"), empty lines, segmented stacking below 24em, automatic order (no manual reordering in M7) (#103).
+**L2-Tasks**: laptop Tasks: sidebar (Tasks current), title row with + and Help, tabs (max 560px), list (max 720px), the task editor in a 400px right panel.
+**P2-TaskEditor**: the task editor: done circle beside the Title, Due (None / Today / Tomorrow / Pick a day), High priority switch, Project and Goal rows (goal "From its project" when in one), Notes, "Save task", "Delete task".
+**P2-TaskEditorStates**: fields, pickers (radio lists with None), errors ("Give the task a title."), save failed, the Notes-only unsaved guard ("Leave without saving?"), a done task, deleted project or goal ("Its project was deleted."), no swipe, the Inbox rule, laptop panel (#106).
+**P2-ProjectStates**: New project and Edit project (Name, Goal, Status Active / Done / Archived), project page with no tasks ("0 tasks yet"), all done (banner "Every task here is done." → Mark project done, no auto-complete), goal gone; tasks don't move goal progress until M11 (#107).
+**P2-TaskDeleteStates**: delete a task at once with Undo; delete a project after a confirmation that names its tasks, which are hidden with it and restored with it; Recently deleted rows for tasks and projects (#108).
+**P2-TaskTickStates**: the task tick toast ("<Task> done", the project's new count or the goal, +5 / +10 XP once per task ever), no chip on a repeat, Undo, no toast on unticking, not-saved toast, game off (#109).
 **P2-Area**: big ring + H1 area; one-line definition; contributing habits with this week's count and a bar; last 6 weeks as squares (current = ink).
 **P2-Freeze**: sheet: freezes left; what a freeze does (the day counts as covered for streak goals and the area score; nothing is marked done); Primary "Use 1 freeze"; text link "Log Friday as done instead". When an offline merge spends more freezes than the balance, the latest spends are reversed and a banner says so (States board).
 

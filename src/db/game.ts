@@ -119,7 +119,8 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
 export async function markWelcomeSeen(db: GritDb, last: LocalDate): Promise<boolean> {
   return db.transaction('rw', db.meta, async () => {
     const cur = (await db.meta.get(WELCOME_KEY))?.value;
-    if (cur === last) return false;
+    // Monotonic: a gap already greeted, or a later one, is never set again.
+    if (typeof cur === 'string' && cur >= last) return false;
     await db.meta.put({ key: WELCOME_KEY, value: last });
     return true;
   });
@@ -138,9 +139,15 @@ export async function markLevelSeen(db: GritDb, level: number): Promise<boolean>
   });
 }
 
-/** A level this device's own tap crossed and has yet to show. Never lowers an earlier, higher one. */
-export async function setLevelPending(db: GritDb, level: number): Promise<void> {
+/**
+ * A level this device's own tap crossed and has yet to show, written before the screen's file is
+ * asked for so a file that fails loses nothing. Skipped when the device has shown it already, and
+ * never lowers an earlier, higher one.
+ */
+export async function setLevelPending(db: GritDb, level: number, from: number): Promise<void> {
   await db.transaction('rw', db.meta, async () => {
+    const seen = (await db.meta.get(LEVEL_SEEN_KEY))?.value;
+    if (level <= (typeof seen === 'number' ? seen : from)) return;
     const cur = (await db.meta.get(LEVEL_PENDING_KEY))?.value;
     if (typeof cur !== 'number' || cur < level)
       await db.meta.put({ key: LEVEL_PENDING_KEY, value: level });
@@ -167,8 +174,8 @@ export async function claimLevel(
 export async function giveBackLevel(db: GritDb, level: number, prev: number | null): Promise<void> {
   await db.transaction('rw', db.meta, async () => {
     if ((await db.meta.get(LEVEL_SEEN_KEY))?.value !== level) return;
-    if (prev === null) await db.meta.delete(LEVEL_SEEN_KEY);
-    else await db.meta.put({ key: LEVEL_SEEN_KEY, value: prev });
+    // With no earlier mark it goes one below the level, so a pending level stays offerable.
+    await db.meta.put({ key: LEVEL_SEEN_KEY, value: prev ?? level - 1 });
   });
 }
 

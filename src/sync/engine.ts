@@ -124,6 +124,7 @@ export class SyncEngine {
   private lastPullAt = 0;
   private wake: (() => void) | null = null;
   private pokeNext = false;
+  private resetRequested = false;
   private forcePull = false;
   private leaderAbort = new AbortController();
   private channel: BroadcastChannel | null = null;
@@ -235,7 +236,11 @@ export class SyncEngine {
   /** Ask for a pass soon (a local write, the connection coming back). */
   poke(options: { pull?: boolean; resetBackoff?: boolean } = {}): void {
     if (options.pull) this.forcePull = true;
-    if (options.resetBackoff) this.failures = 0;
+    if (options.resetBackoff) {
+      this.failures = 0;
+      // A pass that is running will fail into `failures += 1`: remember the reset to survive it.
+      if (this.running) this.resetRequested = true;
+    }
     this.pokeNext = true;
     this.wake?.();
   }
@@ -395,6 +400,7 @@ export class SyncEngine {
 
   private async pass(pull: boolean): Promise<void> {
     if (this.stopped) return;
+    this.resetRequested = false;
     this.set({ running: true });
     try {
       await this.checkAccount();
@@ -441,7 +447,14 @@ export class SyncEngine {
         void this.stop();
         return;
       }
-      this.failures += 1;
+      // A reset asked for during this pass (online, back to a tab, a tab opening) is not a failure
+      // to back off from: the next pass is at once.
+      if (this.resetRequested) {
+        this.resetRequested = false;
+        this.failures = 0;
+        this.forcePull = true;
+        this.pokeNext = true;
+      } else this.failures += 1;
       this.set({
         running: false,
         failure: failure ?? 'transient',

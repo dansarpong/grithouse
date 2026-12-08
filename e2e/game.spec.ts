@@ -77,6 +77,10 @@ async function seeded(page: Page) {
 }
 
 /** The token every complete pull leaves in meta: a new one means a pull finished since. */
+const metaOf = async (page: Page, key: string) =>
+  (await readTable<{ key: string; value: unknown }>(page, 'meta')).find((m) => m.key === key)
+    ?.value;
+
 const pulledToken = async (page: Page) =>
   (await readTable<{ key: string; value: unknown }>(page, 'meta')).find(
     (m) => m.key === 'last_pulled',
@@ -183,6 +187,25 @@ const failWith = (page: Page, name: string | null) =>
 
 const FULL_MOOD = 'This device is out of storage. Free up some space, then tap it again.';
 const OTHER_MOOD = 'That change wasn’t saved on this device. Tap it again to try again.';
+
+async function forgetMeta(page: Page, keys: string[]) {
+  await page.evaluate(
+    ({ name, keys }) =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open(name);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('meta', 'readwrite');
+          for (const k of keys) tx.objectStore('meta').delete(k);
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      }),
+    { name: `grithouse-${USER.id}`, keys },
+  );
+}
 
 test.describe('XP and the level line', () => {
   test('Today shows the level line and the mood scale above the habits @laptop', async ({
@@ -487,7 +510,19 @@ test.describe('Level up', () => {
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 
-    test('a level-up that never showed is offered again on the next load, once', async ({
+    const meta = async (page: Page) => {
+      try {
+        return (await readTable<{ key: string; value: unknown }>(page, 'meta'))
+          .filter((m) => m.key === 'level_seen' || m.key === 'level_pending')
+          .map((m) => `${m.key}=${m.value}`)
+          .sort();
+      } catch {
+        // A navigation is under way: the poll asks again.
+        return [];
+      }
+    };
+
+    test('a level-up file that fails stays pending, silent on the next opens, and shows once it loads', async ({
       page,
     }) => {
       await page.goto('/');
@@ -497,33 +532,71 @@ test.describe('Level up', () => {
       await page.route('**/assets/LevelUp-*.js', (route) =>
         blocked ? route.abort() : route.continue(),
       );
+      await page.evaluate(() => ((window as unknown as { firstLoad?: boolean }).firstLoad = true));
       await row(page, 'Stretch').click();
-      // The failed screen reloads the page once: the poll rides out that navigation.
+      await expect.poll(() => meta(page)).toEqual(['level_pending=2', 'level_seen=1']);
+      // The tick's own screen failed and reloaded the page once (wait for that reload to land);
+      // the offer at the next open is silent: no error screen, no dialog, nothing lost.
       await expect
-        .poll(async () => {
-          try {
-            return (await readTable<{ key: string; value: unknown }>(page, 'meta'))
-              .filter((m) => m.key === 'level_seen' || m.key === 'level_pending')
-              .map((m) => `${m.key}=${m.value}`)
-              .sort();
-          } catch {
-            return [];
-          }
-        })
-        .toEqual(['level_pending=2', 'level_seen=1']);
-      // The one reload is spent and the page says so: nothing is navigating any more.
-      await expect(page.locator('.lf-title')).toBeVisible({ timeout: 15_000 });
+        .poll(() =>
+          page
+            .evaluate(
+              () =>
+                !(window as unknown as { firstLoad?: boolean }).firstLoad &&
+                sessionStorage.getItem('gh.chunk-reload') !== null,
+            )
+            .catch(() => false),
+        )
+        .toBe(true);
+      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+      await page.waitForTimeout(800);
+      await expect(page.locator('.lf-title')).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(await meta(page)).toEqual(['level_pending=2', 'level_seen=1']);
       blocked = false;
       await page.reload();
       await expect(page.getByRole('dialog', { name: 'Level 2 reached' })).toBeVisible();
-      await expect
-        .poll(async () =>
-          (await readTable<{ key: string; value: unknown }>(page, 'meta'))
-            .filter((m) => m.key === 'level_seen' || m.key === 'level_pending')
-            .map((m) => `${m.key}=${m.value}`),
-        )
-        .toEqual(['level_seen=2']);
+      await expect.poll(() => meta(page)).toEqual(['level_seen=2']);
       await page.getByRole('button', { name: 'Close' }).click();
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+
+    test('a game-write file that fails loses no level: the next open on Today shows it, as it was reached', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await addHabit(page, 'Stretch');
+      await addHabit(page, 'Read');
+      await injectTicks(page, await habitId(page, 'Stretch'), NINE);
+      let blocked = true;
+      await page.route('**/assets/game-write-*.js', (route) =>
+        blocked ? route.abort() : route.continue(),
+      );
+      await row(page, 'Stretch').click();
+      await expect(toast(page)).toContainText('Stretch done');
+      await expect.poll(() => meta(page)).toEqual(['level_pending=2', 'level_seen=1']);
+      // More XP after the crossing: the screen still describes level 2 as it was reached.
+      await row(page, 'Read').click();
+      await expect(toast(page)).toContainText('Read done');
+      await expect.poll(async () => (await readTable(page, 'checkin')).length).toBe(11);
+      // Not on Today at the next open: it stays pending.
+      await page.goto('/habits');
+      await expect(page.getByRole('link', { name: 'Stretch' }).first()).toBeVisible();
+      blocked = false;
+      await page.waitForTimeout(500);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(await meta(page)).toEqual(['level_pending=2', 'level_seen=1']);
+      await page.goto('/');
+      const dialog = page.getByRole('dialog', { name: 'Level 2 reached' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('.lu-line')).toContainText('100 XP.');
+      await expect.poll(() => meta(page)).toEqual(['level_seen=2']);
+      await dialog.getByRole('button', { name: 'Close' }).click();
       await page.reload();
       await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
       await page.waitForTimeout(500);
@@ -603,35 +676,26 @@ test.describe('Level up, judged once', () => {
     await page.goto('/');
     await addHabit(page, 'Stretch');
     await injectTicks(page, await habitId(page, 'Stretch'), ['2026-11-20'], true);
-    // A device that has not synced yet, with the network failing: the log may be stale.
-    await page.evaluate(
-      ({ name }) =>
-        new Promise<void>((resolve) => {
-          const open = indexedDB.open(name);
-          open.onsuccess = () => {
-            const db = open.result;
-            const tx = db.transaction('meta', 'readwrite');
-            tx.objectStore('meta').delete('last_synced');
-            tx.objectStore('meta').delete('welcome_seen');
-            tx.oncomplete = () => {
-              db.close();
-              resolve();
-            };
-          };
-        }),
-      { name: `grithouse-${USER.id}` },
-    );
-    await page.route('**/rest/v1/**', (route) => route.abort());
+    // The page greets the injected gap once; only then is the device made to look unsynced, so
+    // that greeting can't write its mark after the delete.
+    const heading = page.getByRole('heading', { level: 1, name: 'Welcome back.' });
+    await expect(heading).toBeVisible();
+    await expect.poll(async () => (await metaOf(page, 'welcome_seen')) !== undefined).toBe(true);
+    await forgetMeta(page, ['last_synced', 'welcome_seen']);
+    // The network fails: the log may be stale, so nothing is judged.
+    let refused = 0;
+    await page.route('**/rest/v1/**', (route) => {
+      if (route.request().url().includes('/rpc/pull_changes')) refused += 1;
+      return route.abort();
+    });
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-    await page.waitForTimeout(1500);
-    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toHaveCount(0);
-    // The network is back: the first sync that goes through settles it.
+    await expect.poll(() => refused).toBeGreaterThan(0);
+    await expect(heading).toHaveCount(0);
+    // The network is back: the first pull that goes through settles it.
     await page.unroute('**/rest/v1/**');
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(heading).toBeVisible();
   });
 });
 
@@ -761,11 +825,50 @@ test.describe('Settings › Game', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-calm', '');
   });
 
+  test('a switch tapped before the store has opened waits for it and is saved @laptop', async ({
+    page,
+  }) => {
+    // The first answer of the database's open is held back, as on a slow device.
+    await page.addInitScript(() => {
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (this: IDBFactory, ...a: [string, number?]) {
+        const req = open.apply(this, a as [string, number]);
+        if (String(a[0]).startsWith('grithouse-'))
+          req.addEventListener(
+            'success',
+            (e) => {
+              e.stopImmediatePropagation();
+              setTimeout(() => req.dispatchEvent(new Event('success')), 1500);
+            },
+            { capture: true, once: true },
+          );
+        return req;
+      };
+    });
+    await page.goto('/settings');
+    const haptics = page.getByRole('switch', { name: 'Haptics' });
+    await haptics.click();
+    await expect(haptics).toHaveAttribute('aria-checked', 'false');
+    await expect
+      .poll(async () =>
+        (await readTable<{ haptics?: boolean }>(page, 'user_settings')).map((r) => r.haptics),
+      )
+      .toEqual([false]);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('switch', { name: 'Haptics' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+
   test('a switch that cannot be saved goes back and says so in a toast @laptop', async ({
     page,
   }) => {
     await failStore(page, 'user_settings');
     await page.goto('/settings');
+    // The store is open once the Recently deleted row has its value.
+    await expect(page.locator('.row-right').filter({ hasText: 'None' })).toBeVisible();
     await failWith(page, 'QuotaExceededError');
     await page.getByRole('switch', { name: 'Haptics' }).click();
     const alert = page.getByRole('alert');
@@ -1301,24 +1404,6 @@ test.describe('Welcome back', () => {
       action: 'add',
     },
   });
-  async function forgetMeta(page: Page, keys: string[]) {
-    await page.evaluate(
-      ({ name, keys }) =>
-        new Promise<void>((resolve) => {
-          const open = indexedDB.open(name);
-          open.onsuccess = () => {
-            const db = open.result;
-            const tx = db.transaction('meta', 'readwrite');
-            for (const k of keys) tx.objectStore('meta').delete(k);
-            tx.oncomplete = () => {
-              db.close();
-              resolve();
-            };
-          };
-        }),
-      { name: `grithouse-${USER.id}`, keys },
-    );
-  }
 
   test('a device that synced before, with a stale local log, shows nothing once the pull brings newer days', async ({
     page,

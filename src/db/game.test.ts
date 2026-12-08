@@ -161,6 +161,9 @@ describe('xp and welcome', () => {
     expect(won.filter(Boolean)).toHaveLength(1);
     expect(await markWelcomeSeen(db, '2026-11-20')).toBe(false);
     expect(await markWelcomeSeen(db, '2026-12-01')).toBe(true);
+    // Monotonic: an earlier gap is never set over a later one.
+    expect(await markWelcomeSeen(db, '2026-11-25')).toBe(false);
+    expect((await loadGame(db, USER, TODAY)).welcomeSeen).toBe('2026-12-01');
   });
 });
 
@@ -185,8 +188,8 @@ describe('the pending level', () => {
   it('keeps the highest level, and is cleared only by a screen that reached it', async () => {
     const { db } = await setup();
     expect((await loadGame(db, USER, TODAY)).levelPending).toBeNull();
-    await setLevelPending(db, 3);
-    await setLevelPending(db, 2);
+    await setLevelPending(db, 3, 1);
+    await setLevelPending(db, 2, 1);
     expect((await loadGame(db, USER, TODAY)).levelPending).toBe(3);
     await clearLevelPending(db, 2);
     expect((await loadGame(db, USER, TODAY)).levelPending).toBe(3);
@@ -194,12 +197,24 @@ describe('the pending level', () => {
     expect((await loadGame(db, USER, TODAY)).levelPending).toBeNull();
   });
 
+  it('is not recorded for a level the device has shown, or one it began at', async () => {
+    const { db } = await setup();
+    await setLevelPending(db, 2, 2);
+    await markLevelSeen(db, 3);
+    await setLevelPending(db, 3, 1);
+    expect((await loadGame(db, USER, TODAY)).levelPending).toBeNull();
+  });
+
   it('a claim raises the mark once and can be given back', async () => {
     const { db } = await setup();
+    await setLevelPending(db, 2, 1);
     expect(await claimLevel(db, 2)).toEqual({ raised: true, prev: null });
     expect(await claimLevel(db, 2)).toEqual({ raised: false, prev: 2 });
     await giveBackLevel(db, 2, null);
-    expect((await loadGame(db, USER, TODAY)).levelSeen).toBeNull();
+    // Handed back one below the level, so the pending level is still offerable.
+    const back = await loadGame(db, USER, TODAY);
+    expect(back.levelSeen).toBe(1);
+    expect(back.levelPending).toBe(2);
     await markLevelSeen(db, 2);
     expect(await claimLevel(db, 3)).toEqual({ raised: true, prev: 2 });
     await giveBackLevel(db, 3, 2);

@@ -4,6 +4,7 @@
   import LevelLine from '../components/LevelLine.svelte';
   import MoodScale from '../components/MoodScale.svelte';
   import { buzz, TICK_BUZZ } from '../lib/game';
+  import { setLevelPending } from '../db/game';
   import { welcomeDue } from '../lib/welcome';
   import AppShell from '../components/AppShell.svelte';
   import HabitRow from '../components/HabitRow.svelte';
@@ -179,6 +180,12 @@
     };
     // A tick that levels up shows its toast once the Level-up screen has closed (#80).
     const crosses = gained > 0 && levelAt(xpBefore + gained).level > levelAt(xpBefore).level;
+    // Recorded before the file is asked for, so a file that fails to load loses nothing: the next
+    // open on Today offers the level (this device's own tap only, never a pulled level).
+    if (crosses)
+      await habits.enqueue((db) =>
+        setLevelPending(db, levelAt(xpBefore + gained).level, levelAt(xpBefore).level),
+      );
     // If the lazy file can't be had the celebration is skipped; the tick's toast is not.
     const leveled =
       crosses &&
@@ -200,12 +207,31 @@
     // then the log may be missing what other devices logged.
     if (!habits.ready || habits.welcomeSeen === undefined || welcomeChecked) return;
     if (!habits.pulled && navigator.onLine) return;
+    // A tab nobody is looking at waits: it is judged when it becomes visible (the store reloads).
+    if (!habits.visible) return;
     welcomeChecked = true;
-    if (!welcomeDue(habits.lastCheckin, habits.today, habits.welcomeSeen)) return;
-    // Only the tab whose write set the mark shows it.
+    const seenBefore = habits.welcomeSeen;
+    if (!welcomeDue(habits.lastCheckin, habits.today, seenBefore)) return;
+    // Only the tab whose write set the mark shows it, and only if the gap still stands when it
+    // lands (a tick in the meantime ends it).
     void habits.markWelcome().then((won) => {
-      if (won) ui.welcome = true;
+      if (won && welcomeDue(habits.lastCheckin, habits.today, seenBefore)) ui.welcome = true;
     });
+  });
+  // A level this device crossed whose screen never showed is offered on the first load, on Today
+  // only. The file is fetched first and a failure is silent: the level stays pending for the next open.
+  let levelChecked = false;
+  $effect(() => {
+    if (!habits.ready || levelChecked) return;
+    levelChecked = true;
+    const level = habits.takePendingLevel();
+    if (level === null) return;
+    void import('../components/LevelUp.svelte').then(
+      () => {
+        if (habits.ready && router.route === '/' && !ui.levelUp && !ui.welcome) ui.levelUp = level;
+      },
+      () => {},
+    );
   });
   onDestroy(() => (ui.welcome = false));
   // A toast held for a Level-up appears once the screen is closed and Today is showing.

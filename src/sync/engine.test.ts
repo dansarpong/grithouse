@@ -23,6 +23,7 @@ import {
 } from '../db';
 import { PULL_PAGE, SyncEngine } from './engine';
 import { FakeRemote, FakeServer } from './fake-remote';
+import { RemoteError } from './remote';
 
 const USER = '0190aaaa-0000-7000-8000-0000000000aa';
 const OTHER = '0190bbbb-0000-7000-8000-0000000000bb';
@@ -961,6 +962,62 @@ describe('retries respect the backoff', () => {
     // The first retry is a second or more away (2 s base, 20% jitter); nothing may sneak in earlier.
     expect(calls()).toBe(before);
     expect(await a.db.outbox.count()).toBeGreaterThan(0);
+  });
+});
+
+describe('a reset of the backoff is not lost to the pass it lands in', () => {
+  const unavailable = () => new RemoteError({ status: 503, code: '503', message: 'unavailable' });
+
+  async function failingFirstPull() {
+    const server = new FakeServer();
+    const a = await device(server);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => (release = r));
+    const real = a.remote.pull.bind(a.remote);
+    a.remote.pull = async (after, limit) => {
+      if (a.remote.pullCalls === 0) {
+        a.remote.pullCalls += 1;
+        await held;
+        throw unavailable();
+      }
+      return real(after, limit);
+    };
+    a.engine.start();
+    await waitFor(() => a.remote.pullCalls === 1);
+    return { a, release };
+  }
+
+  it('a reset while a pass is failing gives an immediate retry, not a backoff', async () => {
+    const { a, release } = await failingFirstPull();
+    a.engine.poke({ pull: true, resetBackoff: true });
+    release();
+    // The backoff is 2 s or more: a retry inside half a second is the reset's.
+    await new Promise((r) => setTimeout(r, 500));
+    expect(a.remote.pullCalls).toBeGreaterThanOrEqual(2);
+    await waitFor(
+      () => a.engine.snapshot.failure === null && a.engine.snapshot.lastSyncedAt !== null,
+    );
+  });
+
+  it('without the reset the same failure backs off', async () => {
+    const { a, release } = await failingFirstPull();
+    release();
+    await waitFor(() => a.engine.snapshot.failure === 'transient');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(a.remote.pullCalls).toBe(1);
+  });
+
+  it('the open poke bypasses a backoff already running', async () => {
+    const server = new FakeServer();
+    server.failNext = { status: 503, times: 1 };
+    const a = await device(server);
+    a.engine.start();
+    await waitFor(() => a.engine.snapshot.failure === 'transient');
+    const before = a.remote.pullCalls + a.remote.pushCalls;
+    (a.engine as unknown as { heard(m: unknown): void }).heard({ kind: 'poke', reason: 'open' });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(a.remote.pullCalls + a.remote.pushCalls).toBeGreaterThan(before);
+    await waitFor(() => a.engine.snapshot.failure === null);
   });
 });
 

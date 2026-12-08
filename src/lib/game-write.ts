@@ -1,5 +1,4 @@
 import { levelAt, type MoodCheckin } from '../core';
-import { setLevelPending } from '../db/game';
 import { readLevelSeen, setGameOn, setMood, updateSettings } from '../db/game-settings';
 import type { GameSettings } from '../db/game';
 import { failureKind, habits, type SetDoneResult } from './habits.svelte';
@@ -25,14 +24,8 @@ export async function levelUpFor(
   const from = levelAt(before).level;
   const level = levelAt(before + gain).level;
   if (!habits.settings.game || gain <= 0 || level <= from) return false;
-  // The level is kept as pending until the screen has shown it, so a screen that fails to load is
-  // offered again on the next load (never for a level the device only pulled).
-  const show = await habits.enqueue(async (db) => {
-    if (level <= ((await readLevelSeen(db)) ?? from)) return false;
-    await setLevelPending(db, level);
-    return true;
-  });
-  if (!show) return false;
+  const seen = await habits.enqueue((db) => readLevelSeen(db));
+  if (level <= (seen ?? from)) return false;
   ui.levelUpOpener = opener;
   if (wait) ui.levelUpWait = level;
   else ui.levelUp = level;
@@ -83,7 +76,9 @@ export async function saveMood(
   date: string,
 ): Promise<SetDoneResult> {
   let failed: SetDoneResult | null = null;
+  let ran = false;
   await habits.enqueue(async (db, ctx) => {
+    ran = true;
     try {
       const saved = await setMood(db, ctx, date, mood, energy);
       if (habits.today === date && same(habits.mood, optimistic)) habits.mood = saved;
@@ -94,6 +89,11 @@ export async function saveMood(
       if (habits.today === date && same(habits.mood, optimistic)) habits.mood = before;
     }
   });
+  if (!ran) {
+    // The store closed (or never opened) before the write could run: nothing was saved.
+    failed = { ok: false, kind: 'other' };
+    if (habits.today === date && same(habits.mood, optimistic)) habits.mood = before;
+  }
   return failed ?? { ok: true };
 }
 
@@ -105,7 +105,9 @@ export async function setSwitch(
   const was = habits.settings[key];
   habits.settings = { ...habits.settings, [key]: on };
   let failed: 'full' | 'other' | null = null;
+  let ran = false;
   await habits.enqueue(async (db, ctx) => {
+    ran = true;
     try {
       if (key === 'game') await setGameOn(db, ctx, on);
       else await updateSettings(db, ctx, { [key]: on });
@@ -115,6 +117,10 @@ export async function setSwitch(
       if (habits.settings[key] === on) habits.settings = { ...habits.settings, [key]: was };
     }
   });
+  if (!ran) {
+    failed = 'other';
+    if (habits.settings[key] === on) habits.settings = { ...habits.settings, [key]: was };
+  }
   return failed ? { ok: false, kind: failed } : { ok: true };
 }
 

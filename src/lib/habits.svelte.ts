@@ -6,6 +6,7 @@ import {
   canLogOn,
   computeXp,
   levelAt,
+  levelStart,
   dayState,
   effectiveStatus,
   goalMoves,
@@ -125,7 +126,10 @@ export class HabitsStore {
    * when it couldn't be read, which keeps `pulled` false.
    */
   private pullBaseline: string | null | undefined = undefined;
-  private levelOffered = false;
+  /** A pending level for Today to offer: set only by the store's first load, taken once. */
+  private pendingLevel: number | null = null;
+  /** Whether this tab is on screen (a hidden one doesn't claim Welcome back). */
+  visible = $state(true);
   private db: GritDb | null = null;
   private ctx: RecordContext | null = null;
   private userId = '';
@@ -136,11 +140,24 @@ export class HabitsStore {
   /** Bumped when a write is queued and when one lands, so a read that began earlier is dropped. */
   private gen = 0;
   private reloadSeq = 0;
+  /** Settles when `open` has finished (true) or the store closed or failed first (false). */
+  private openGate: Promise<boolean> | null = null;
+  private settleGate: ((ok: boolean) => void) | null = null;
 
   async open(db: GritDb, userId: string): Promise<() => void> {
     this.close();
     this.db = db;
     this.userId = userId;
+    this.openGate = new Promise<boolean>((r) => (this.settleGate = r));
+    const settle = this.settleGate!;
+    try {
+      return await this.openInner(db, userId);
+    } finally {
+      settle(this.db === db && this.ready);
+    }
+  }
+
+  private async openInner(db: GritDb, userId: string): Promise<() => void> {
     // First, before a pull of this session can finish.
     const baseline = await readLastPulled(db).catch(() => undefined);
     if (this.db !== db) return () => {};
@@ -153,8 +170,10 @@ export class HabitsStore {
     await this.reload();
     if (this.db !== db) return () => {};
     this.ready = true;
+    this.visible = document.visibilityState !== 'hidden';
     const refresh = () => {
-      if (document.visibilityState === 'hidden') return;
+      this.visible = document.visibilityState !== 'hidden';
+      if (!this.visible) return;
       this.rollOver();
       // A failed read keeps what is on screen; the next visit tries again.
       this.reload().catch(() => {});
@@ -212,6 +231,9 @@ export class HabitsStore {
   }
 
   close(): void {
+    this.settleGate?.(false);
+    this.openGate = null;
+    this.settleGate = null;
     // A leftover toast names a habit of the account that is leaving.
     ui.dismissToast();
     this.db = null;
@@ -232,7 +254,7 @@ export class HabitsStore {
     this.synced = false;
     this.pulled = false;
     this.pullBaseline = undefined;
-    this.levelOffered = false;
+    this.pendingLevel = null;
     // Untracked: the effect that opens the store must not re-run when the game state changes.
     untrack(() => ui.resetGame());
     this.inflight = [];
@@ -290,20 +312,20 @@ export class HabitsStore {
       this.settings = game.settings;
       this.mood = game.mood;
       this.welcomeSeen = game.welcomeSeen;
-      // A level this device's own tap crossed whose screen never showed (the file failed to load):
-      // offered once more. A level that only arrived with a pull is never pending.
+      // A level this device's own tap crossed whose screen never showed (its file failed to load):
+      // offered once, on this first load and only when it opened on Today. A level that only
+      // arrived with a pull is never pending.
       if (
+        !this.ready &&
+        typeof location !== 'undefined' &&
+        (location.pathname.replace(/\/+$/, '') || '/') === '/' &&
         game.synced &&
         game.settings.game &&
         game.levelSeen !== null &&
         game.levelPending !== null &&
-        game.levelPending > game.levelSeen &&
-        !this.levelOffered &&
-        !ui.levelUp
-      ) {
-        this.levelOffered = true;
-        ui.levelUp = game.levelPending;
-      }
+        game.levelPending > game.levelSeen
+      )
+        this.pendingLevel = game.levelPending;
       // What a sync brought is not this device's to celebrate: the level it holds is the starting
       // point, and a device that had nothing before it doesn't greet the account's old history.
       if (game.synced && (firstSync || game.levelSeen === null)) {
@@ -312,6 +334,13 @@ export class HabitsStore {
       }
       return;
     }
+  }
+
+  /** The level to offer at this open (once); Today asks for it when it first shows. */
+  takePendingLevel(): number | null {
+    const level = this.pendingLevel;
+    this.pendingLevel = null;
+    return level;
   }
 
   /** Resolves once every write queued so far has finished, failed or not. */
@@ -429,16 +458,49 @@ export class HabitsStore {
   }
 
   /** XP counting some extra ticks or mood days too: what a tap is about to earn. */
-  private xpOf(ticks: TickDay[] = [], moodDates: LocalDate[] = []): XpTotals {
+  private xpOf(
+    ticks: TickDay[] = [],
+    moodDates: LocalDate[] = [],
+    only?: readonly TickDay[],
+  ): XpTotals {
     const d = this.xpData;
     return computeXp({
-      ticks: [...d.ticks, ...this.inflight.filter((c) => c.action === 'add'), ...ticks],
+      ticks: only ?? [...d.ticks, ...this.inflight.filter((c) => c.action === 'add'), ...ticks],
       schedulesOf: (id) => d.schedules.filter((s) => s.habit_id === id),
       links: d.links,
       moodDates: [...d.moodDates, ...moodDates],
       weekStart: this.weekStart,
       today: this.today,
     });
+  }
+
+  /**
+   * The XP a level screen describes: what the log held when `level` was reached, not what it holds
+   * now (a pending level is shown at a later open). Ticks are replayed in stamp order up to the one
+   * that reached the level's start; a log that has not reached it yet gives the XP so far.
+   */
+  xpAtLevel(level: number): { totals: XpTotals; endDay: LocalDate } {
+    const now = this.xp;
+    if (now.total < levelStart(level)) return { totals: now, endDay: this.today };
+    const sorted = [...this.xpData.ticks].sort((a, b) =>
+      (a.created_hlc ?? '') < (b.created_hlc ?? '') ? -1 : 1,
+    );
+    const upTo = (k: number) => this.xpOf([], [], sorted.slice(0, k));
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (upTo(mid).total >= levelStart(level)) hi = mid;
+      else lo = mid + 1;
+    }
+    // The span ends at the last day that earned any of it: the last tick replayed or the latest mood.
+    const days = [sorted[lo - 1]?.local_date, ...this.xpData.moodDates].filter(
+      (d): d is LocalDate => d !== undefined,
+    );
+    return {
+      totals: upTo(lo),
+      endDay: days.reduce((a, b) => (b > a ? b : a), days[0] ?? this.today),
+    };
   }
 
   /** XP so far, counted from everything ever logged plus ticks in flight (never shrinks). */
@@ -683,10 +745,20 @@ export class HabitsStore {
   ): Promise<T | undefined> {
     const db = this.db;
     const ctx = this.ctx;
-    if (!db || !ctx) return Promise.resolve(undefined);
+    if (!db || !ctx) {
+      // Not open yet: wait for it, in the order asked. A store that closes or fails to open first
+      // fails the write; it is never taken for a saved one.
+      const gate = this.openGate;
+      const skipped = () => (rethrow ? Promise.reject(new Error('store closed')) : undefined);
+      if (!gate) return Promise.resolve(skipped());
+      return gate.then((ok) => (ok ? this.enqueue(job, rethrow) : skipped()));
+    }
     this.gen++;
     const run = this.writes.then(async () => {
-      if (this.db !== db || this.ctx !== ctx) return undefined;
+      if (this.db !== db || this.ctx !== ctx) {
+        if (rethrow) throw new Error('store closed');
+        return undefined;
+      }
       const result = await job(db, ctx);
       // A structural write (schedule, link, habit) changes what XP is counted from.
       if (rethrow) await this.refreshXp(db);

@@ -13,14 +13,18 @@
   /** The level-up buzz: 30 ms, a 60 ms pause, 30 ms. */
   const LEVEL_BUZZ = [30, 60, 30];
   let { level }: { level: number } = $props();
-  const xp = habits.xp;
-  const sentence = levelUpSentence({
-    xp: xp.total,
-    ticks: xp.ticks,
-    weeks: xp.weeks,
-    moods: xp.moods,
-    days: xpSpanDays(firstXpDay(habits.xpData), habits.today),
-  });
+  // The level shown is described as it was reached, however late the screen opens.
+  function describe() {
+    const { totals: xp, endDay } = habits.xpAtLevel(level);
+    return levelUpSentence({
+      xp: xp.total,
+      ticks: xp.ticks,
+      weeks: xp.weeks,
+      moods: xp.moods,
+      days: xpSpanDays(firstXpDay(habits.xpData), endDay),
+    });
+  }
+  const sentence = describe();
   let dialog: HTMLElement | undefined = $state();
   let head: HTMLElement | undefined = $state();
 

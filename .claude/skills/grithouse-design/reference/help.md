@@ -39,12 +39,15 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 - **What's the difference between Total and Consistency?** Total: each tick adds 1, as in “Exercise 48 times by end of Feb”. Consistency: each week a habit hits its target counts 1, as in “4 sessions a week for 12 weeks”. _Needs: goals_
 - **How does a habit count towards a goal?** Link it, from the goal's “Link a habit” or the habit's “Link to goal”. Every tick of that habit then moves the goal. _Needs: goal links_
+- **Why didn't an older tick count?** A habit counts towards a goal from the day you link it. Ticks from before that day stay out of the goal. _Needs: goal links_
 - **What are Achieved and Dropped?** Goals you've marked achieved or dropped. They're kept in those filters; nothing is deleted. _Needs: goals_
 
 ## Goal detail · P1-GoalDetail
 
 - **What's “Pace needed”?** How many a week you need from now on to reach the target by the end date. _Needs: goals_
+- **What are “Spare weeks”?** On a consistency goal, how many weeks can pass without counting and the goal can still be reached by its end date. _Needs: goals_
 - **Why does an entry say “logged Fri”?** It was logged later, for that day, from the week strip. _Needs: past-day logging_
+- **Does the week I link a habit count?** Yes. That week asks only for the days left in it: the due days from the day you link it, or for “times a week”, no more ticks than days left. The same goes for a goal’s first and last weeks. _Needs: consistency goals_
 
 ## Goal editor · P1-GoalEditor
 

@@ -11,9 +11,12 @@ const ROUTE_NAMES: Partial<Record<Route, ScreenName>> = {
   '/settings/deleted': 'Recently deleted',
   '/habits': 'Habits',
   '/habits/new': 'New habit',
+  '/goals/new': 'New goal',
 };
 
 export function routeName(route: Route): ScreenName {
+  if (route.startsWith('/goals/') && route !== '/goals/new')
+    return route.endsWith('/edit') ? 'Edit goal' : 'Goal';
   return ROUTE_NAMES[route] ?? 'Edit habit';
 }
 

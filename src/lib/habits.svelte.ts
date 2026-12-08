@@ -4,19 +4,38 @@ import { ui } from './ui.svelte';
 import {
   canLogOn,
   dayState,
+  effectiveStatus,
+  goalMoves,
+  isActive,
+  linkCovers,
   localDateOf,
+  progressOf,
   type Checkin,
+  type Goal,
+  type GoalMove,
+  type GoalProgress,
+  type GoalStatus,
   type Habit,
+  type HabitGoalLink,
   type HabitSchedule,
   type IsoWeekday,
   type LocalDate,
   type RecordContext,
 } from '../core';
 import {
+  createGoal,
   createHabit,
+  deleteGoal,
   deleteHabit,
   loadDayCheckins,
+  loadDeletedGoals,
   loadDeletedHabits,
+  loadGoalData,
+  restoreGoal,
+  setGoalHabits,
+  setGoalStatus,
+  setHabitGoals,
+  updateGoal,
   readServerOffset,
   loadHabitData,
   loadRecordContext,
@@ -26,6 +45,7 @@ import {
   setArchived,
   setCheckin,
   updateHabit,
+  type GoalInput,
   type GritDb,
   type HabitInput,
 } from '../db';
@@ -54,6 +74,15 @@ export class HabitsStore {
   checkins = $state<Checkin[]>([]);
   /** Deleted habits inside their 30 days, most recently deleted first (Recently deleted). */
   deleted = $state<Habit[]>([]);
+  /** Live goals, and the links between habits and goals (closed links included: they keep their history). */
+  goals = $state<Goal[]>([]);
+  links = $state<HabitGoalLink[]>([]);
+  /** Check-ins of linked habits from the earliest link on: goal progress is counted from these. */
+  goalCheckins = $state<Checkin[]>([]);
+  /** Deleted goals inside their 30 days, most recently deleted first. */
+  deletedGoals = $state<Goal[]>([]);
+  /** Ticks in flight, counted as already written so a goal's bar moves with the box. */
+  private inflight = $state<Checkin[]>([]);
   /** How far the server's clock is ahead of this device's (ms), as the last sync measured; 0 until one did. */
   serverOffset = $state(0);
   /** When the server last saw each deleted habit's tombstone (`habit:<id>`): days left count from it. */
@@ -131,6 +160,11 @@ export class HabitsStore {
     this.schedules = [];
     this.checkins = [];
     this.deleted = [];
+    this.goals = [];
+    this.links = [];
+    this.goalCheckins = [];
+    this.deletedGoals = [];
+    this.inflight = [];
     this.serverOffset = 0;
     this.deletedSeen = {};
     this.pending.clear();
@@ -155,9 +189,11 @@ export class HabitsStore {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.writes;
       const gen = this.gen;
-      const [data, deleted, offset, seen] = await Promise.all([
+      const [data, deleted, goalData, deletedGoals, offset, seen] = await Promise.all([
         loadHabitData(db, this.userId, this.today),
         loadDeletedHabits(db),
+        loadGoalData(db, this.today),
+        loadDeletedGoals(db),
         readServerOffset(db),
         readTombstoneSeen(db),
       ]);
@@ -167,6 +203,10 @@ export class HabitsStore {
       this.schedules = data.schedules;
       this.checkins = data.checkins;
       this.deleted = deleted;
+      this.goals = goalData.goals;
+      this.links = goalData.links;
+      this.goalCheckins = goalData.checkins;
+      this.deletedGoals = deletedGoals;
       this.serverOffset = offset ?? 0;
       this.deletedSeen = seen;
       this.weekStart = data.weekStart;
@@ -197,6 +237,19 @@ export class HabitsStore {
     const n = ++this.seq;
     const today = this.today;
     this.pending.set(key, { done, n });
+    const pendingEvent: Checkin = {
+      id: `pending-${n}`,
+      user_id: this.userId,
+      habit_id: habitId,
+      local_date: date,
+      value: 1,
+      action: done ? 'add' : 'remove',
+      created_hlc: '\uffff',
+      updated_hlc: '\uffff',
+      device_id: '',
+      deleted_at: null,
+    };
+    this.inflight.push(pendingEvent);
     const outcome = await this.enqueue(async (db, ctx): Promise<SetDoneResult> => {
       try {
         let written: Checkin | null = null;
@@ -208,16 +261,17 @@ export class HabitsStore {
           failed = { ok: false, kind: failureKind(e) };
         }
         if (this.db !== db) return failed ?? { ok: true };
-        if (written) this.checkins.push(written);
-        else {
+        if (written) {
+          this.checkins.push(written);
+          this.goalCheckins.push(written);
+        } else {
           // Refused, or another tab already wrote that state: show what is stored.
           try {
             const stored = await loadDayCheckins(db, habitId, date);
             if (this.db !== db) return failed ?? { ok: true };
-            this.checkins = [
-              ...this.checkins.filter((c) => c.habit_id !== habitId || c.local_date !== date),
-              ...stored,
-            ];
+            const other = (c: Checkin) => c.habit_id !== habitId || c.local_date !== date;
+            this.checkins = [...this.checkins.filter(other), ...stored];
+            this.goalCheckins = [...this.goalCheckins.filter(other), ...stored];
           } catch (e) {
             failed ??= { ok: false, kind: failureKind(e) };
           }
@@ -226,6 +280,7 @@ export class HabitsStore {
         return failed ?? { ok: true };
       } finally {
         if (this.pending.get(key)?.n === n) this.pending.delete(key);
+        this.inflight = this.inflight.filter((c) => c.id !== pendingEvent.id);
       }
     });
     // Skipped because the store closed or the account changed: nothing was written, nothing to say.
@@ -240,13 +295,17 @@ export class HabitsStore {
     return this.schedules.filter((s) => s.habit_id === habitId);
   }
 
-  async create(input: HabitInput): Promise<void> {
+  async create(input: HabitInput, goalIds: readonly string[] = []): Promise<void> {
     await this.enqueue(async (db, ctx) => {
       const { habit, schedule } = await createHabit(db, ctx, input, this.today);
       if (this.db !== db) return;
       this.habits = [...this.habits, habit];
       this.schedules = [...this.schedules, schedule];
       this.gen++;
+      if (goalIds.length) {
+        await setHabitGoals(db, ctx, habit.id, goalIds, this.today);
+        if (this.db === db) await this.reloadGoals(db);
+      }
     }, true);
   }
 
@@ -298,6 +357,143 @@ export class HabitsStore {
       }, true)) ?? null;
     if (habit) await this.reload();
     return habit;
+  }
+
+  /** Every goal's moves and progress, derived from what is stored plus ticks in flight. */
+  private moves = $derived.by(() => {
+    const events = [...this.goalCheckins, ...this.inflight];
+    const out: Record<string, GoalMove[]> = {};
+    const ctx = {
+      today: this.today,
+      weekStart: this.weekStart,
+      schedulesOf: (id: string) => this.schedulesOf(id),
+      events,
+    };
+    for (const g of this.goals) out[g.id] = goalMoves(g, this.links, ctx);
+    return out;
+  });
+
+  goal(id: string): Goal | undefined {
+    return this.goals.find((g) => g.id === id);
+  }
+
+  movesOf(goalId: string): GoalMove[] {
+    return this.moves[goalId] ?? [];
+  }
+
+  progressOf(goal: Goal): GoalProgress {
+    return progressOf(goal, this.movesOf(goal.id));
+  }
+
+  statusOf(goal: Goal): GoalStatus {
+    return effectiveStatus(goal, this.progressOf(goal).count, this.today);
+  }
+
+  /** Open goals, newest first: what a habit can be linked to. */
+  get activeGoals(): Goal[] {
+    return this.goals.filter(isActive).sort((a, b) => (a.created_hlc < b.created_hlc ? 1 : -1));
+  }
+
+  /** Links of a habit that count today, for open goals: the goal lines on its row and in its editor. */
+  goalsOfHabit(
+    habitId: string,
+    date: string = this.today,
+  ): { goal: Goal; link: HabitGoalLink; progress: GoalProgress }[] {
+    return this.links
+      .filter((l) => l.habit_id === habitId && linkCovers(l, date))
+      .flatMap((link) => {
+        const goal = this.goal(link.goal_id);
+        return goal && isActive(goal) ? [{ goal, link, progress: this.progressOf(goal) }] : [];
+      })
+      .sort((a, b) => (a.link.created_hlc < b.link.created_hlc ? -1 : 1))
+      .filter((entry, i, all) => all.findIndex((e) => e.goal.id === entry.goal.id) === i);
+  }
+
+  /** Habits feeding a goal today. */
+  habitsOfGoal(goalId: string): Habit[] {
+    const ids = this.links
+      .filter((l) => l.goal_id === goalId && linkCovers(l, this.today))
+      .map((l) => l.habit_id);
+    return this.habits.filter((h) => ids.includes(h.id));
+  }
+
+  async createGoal(input: GoalInput, habitIds: readonly string[]): Promise<Goal | null> {
+    return (
+      (await this.enqueue(async (db, ctx) => {
+        const { goal } = await createGoal(db, ctx, input, habitIds, this.today);
+        if (this.db !== db) return goal;
+        await this.reloadGoals(db);
+        return goal;
+      }, true)) ?? null
+    );
+  }
+
+  async updateGoal(id: string, input: GoalInput, habitIds: readonly string[]): Promise<void> {
+    await this.enqueue(async (db, ctx) => {
+      await updateGoal(db, ctx, id, input);
+      await setGoalHabits(db, ctx, id, habitIds, this.today);
+      if (this.db === db) await this.reloadGoals(db);
+    }, true);
+  }
+
+  /** Make a goal's habits exactly `habitIds` (from today on). */
+  async setGoalHabits(goalId: string, habitIds: readonly string[]): Promise<void> {
+    await this.enqueue(async (db, ctx) => {
+      await setGoalHabits(db, ctx, goalId, habitIds, this.today);
+      if (this.db === db) await this.reloadGoals(db);
+    }, true);
+  }
+
+  /** Make a habit's goals exactly `goalIds` (from today on). */
+  async setHabitGoals(habitId: string, goalIds: readonly string[]): Promise<void> {
+    await this.enqueue(async (db, ctx) => {
+      await setHabitGoals(db, ctx, habitId, goalIds, this.today);
+      if (this.db === db) await this.reloadGoals(db);
+    }, true);
+  }
+
+  async setGoalStatus(
+    id: string,
+    status: Extract<GoalStatus, 'achieved' | 'dropped' | 'in_progress'>,
+  ): Promise<Goal | null> {
+    return (
+      (await this.enqueue(async (db, ctx) => {
+        const goal = await setGoalStatus(db, ctx, id, status, this.today);
+        if (this.db === db) await this.reloadGoals(db);
+        return goal;
+      }, true)) ?? null
+    );
+  }
+
+  async deleteGoal(id: string): Promise<Goal | null> {
+    return (
+      (await this.enqueue(async (db, ctx) => {
+        const goal = await deleteGoal(db, ctx, id);
+        if (this.db === db) await this.reloadGoals(db);
+        return goal;
+      }, true)) ?? null
+    );
+  }
+
+  async restoreGoal(id: string): Promise<Goal | null> {
+    return (
+      (await this.enqueue(async (db, ctx) => {
+        const goal = await restoreGoal(db, ctx, id);
+        if (this.db === db) await this.reloadGoals(db);
+        return goal;
+      }, true)) ?? null
+    );
+  }
+
+  /** Read goals and links again after a write of theirs. Runs inside the write chain. */
+  private async reloadGoals(db: GritDb): Promise<void> {
+    const [data, deleted] = await Promise.all([loadGoalData(db, this.today), loadDeletedGoals(db)]);
+    if (this.db !== db) return;
+    this.goals = data.goals;
+    this.links = data.links;
+    this.goalCheckins = data.checkins;
+    this.deletedGoals = deleted;
+    this.gen++;
   }
 
   /**

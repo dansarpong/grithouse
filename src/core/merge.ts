@@ -18,7 +18,7 @@ const NONE: MergeSpec = { maps: [], groups: [] };
 export const MERGE_SPECS: Record<MutableTableName, MergeSpec> = {
   user_settings: { maps: ['prefs'], groups: [] },
   area: NONE,
-  goal: { maps: ['weights'], groups: [] },
+  goal: { maps: ['weights'], groups: [['status', 'achieved_on']] },
   habit: NONE,
   habit_goal_link: NONE,
   journal_entry: { maps: [], groups: [['body', 'enc']] },

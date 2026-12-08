@@ -11,6 +11,7 @@
     type ScheduleRule,
   } from '../core';
   import { shortDate } from '../lib/dates';
+  import { checklistSub } from '../lib/goal-text';
   import { archivedAt, colourOf, HABIT_COLOURS, HABIT_ICONS, iconOf } from '../lib/habit-look';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
@@ -45,6 +46,20 @@
   let count = $state(inForce?.times_per_week ?? 3);
   let days = $state<IsoWeekday[]>(inForce?.days ? [...inForce.days] : [1, 2, 3, 4, 5]);
   let cue = $state(habit?.when_cue ?? '');
+  const goals = habits.activeGoals;
+  const closedLinks = editingId
+    ? habits.links
+        .filter((l) => l.habit_id === editingId && !l.unlinked_on)
+        .flatMap((l) => {
+          const g = habits.goal(l.goal_id);
+          return g && (g.status === 'achieved' || g.status === 'dropped')
+            ? [{ id: l.id, name: g.name, status: g.status }]
+            : [];
+        })
+    : [];
+  let picked = $state<string[]>(
+    editingId ? habits.goalsOfHabit(editingId).map((g) => g.goal.id) : [],
+  );
   let nameInvalid = $state(false);
   let daysInvalid = $state(false);
   let saving = $state(false);
@@ -116,11 +131,12 @@
       if (!(await valid())) return;
       if (editingId) {
         await habits.update(editingId, input());
+        await habits.setHabitGoals(editingId, picked);
         if (archived) {
           await habits.setArchived(editingId, false);
           ui.showToast(`${name.trim()} is back on Today`, weekLine(editingId));
         }
-      } else await habits.create(input());
+      } else await habits.create(input(), picked);
       router.go('/');
     } catch (e) {
       // Nothing was saved and the form keeps every value: Save is the retry.
@@ -201,9 +217,61 @@
   );
 </script>
 
+{#snippet countsTowardsAside()}
+  {@render countsTowards()}
+{/snippet}
+
+{#snippet countsTowards()}
+  <div class="checklist">
+    <div class="section-head">
+      <span class="label">Counts towards</span><span class="label muted">optional</span>
+    </div>
+    {#each goals as g (g.id)}
+      <label class="check-row tall">
+        <input type="checkbox" bind:group={picked} value={g.id} />
+        <span class="check-text">
+          <span class="check-name">{g.name}</span>
+          <span class="check-sub num">{checklistSub(g, habits.progressOf(g).count)}</span>
+        </span>
+      </label>
+    {:else}
+      <div class="empty-note">
+        <span class="empty-note-title">No goals yet.</span>
+        <span class="empty-note-line">
+          Make one and this habit will count towards it from today.
+        </span>
+      </div>
+    {/each}
+    {#if goals.length > 0}
+      <span class="tip">
+        A goal counts this habit’s ticks from the day you link it. Untick a goal and it stops
+        counting from today; what it already counted stays.
+      </span>
+    {/if}
+    {#each closedLinks as c (c.id)}
+      <span class="tip">
+        Also linked to {c.name}, which is {c.status}. It counts again if you reopen the goal.
+      </span>
+    {/each}
+    <div style="padding-top: 6px;">
+      <button
+        type="button"
+        class="btn-text"
+        onclick={() => {
+          ui.newGoalFor = editingId;
+          router.go('/goals/new');
+        }}
+      >
+        + New goal
+      </button>
+    </div>
+  </div>
+{/snippet}
+
 {#if !editingId || habit}
   <AppShell
     editor
+    aside={countsTowardsAside}
     title={editingId ? 'Edit habit' : 'New habit'}
     back={{ label: 'Today', to: '/' }}
   >
@@ -273,7 +341,7 @@
       <div class="field" style="gap: 10px;">
         <div class="field" style="gap: 6px;">
           <span class="field-label">How often</span>
-          <div role="group" aria-label="How often" class="segmented">
+          <div role="group" aria-label="How often" class="segmented stack-wide">
             {#each OFTEN as o (o.rule)}
               <button type="button" aria-pressed={rule === o.rule} onclick={() => pickRule(o.rule)}>
                 {o.label}
@@ -348,6 +416,7 @@
           Optional. A clear “when” makes a habit far more likely to happen.
         </span>
       </div>
+      <div class="counts-towards phone-only">{@render countsTowards()}</div>
       <div class="editor-actions">
         {#if saveError}
           <div class="banner plain fail-banner" role="alert">

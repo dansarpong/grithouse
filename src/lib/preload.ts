@@ -1,0 +1,38 @@
+let armed = false;
+let started = false;
+
+/** Fetches the screens that load on demand, so they open at once and work offline. */
+export function preloadNow(): void {
+  if (started) return;
+  started = true;
+  for (const load of [
+    () => import('../routes/Habits.svelte'),
+    () => import('../routes/HabitEditor.svelte'),
+    () => import('../routes/Deleted.svelte'),
+    () => import('../routes/Goals.svelte'),
+    () => import('../routes/GoalEditor.svelte'),
+    () => import('../components/LinkSheet.svelte'),
+    () => import('../routes/Results.svelte'),
+    () => import('../routes/Settings.svelte'),
+    () => import('../components/HelpSheet.svelte'),
+  ])
+    void load().catch(() => {
+      // Offline or a stale build: the screen loads (or fails) when it is opened.
+    });
+}
+
+/**
+ * Waits for the first pointer press or key press (or a route change, through `preloadNow`), so a
+ * cold visit downloads only what Today needs until the person does something.
+ */
+export function preloadScreens(): void {
+  if (armed) return;
+  armed = true;
+  const go = () => {
+    window.removeEventListener('pointerdown', go, true);
+    window.removeEventListener('keydown', go, true);
+    preloadNow();
+  };
+  window.addEventListener('pointerdown', go, true);
+  window.addEventListener('keydown', go, true);
+}

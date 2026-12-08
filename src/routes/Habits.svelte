@@ -1,34 +1,14 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
-  import { scheduleInForce, type Habit, type HabitSchedule } from '../core';
+  import type { Habit } from '../core';
   import { shortDate } from '../lib/dates';
   import { archivedAt, markColour } from '../lib/habit-look';
+  import { habitSub } from '../lib/habit-text';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
 
-  const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-  /** "Daily", "3 times a week", "Mon–Fri" or "Tue, Thu". */
-  function scheduleText(versions: HabitSchedule[]): string {
-    const rule =
-      scheduleInForce(versions, habits.today) ??
-      [...versions].sort((a, b) => (a.effective_from < b.effective_from ? 1 : -1))[0];
-    if (!rule || rule.rule === 'daily') return 'Daily';
-    if (rule.rule === 'times_per_week') {
-      const n = rule.times_per_week ?? 1;
-      return `${n} ${n === 1 ? 'time' : 'times'} a week`;
-    }
-    const days = [...(rule.days ?? [])].sort();
-    const run = days.length >= 3 && days.every((d, i) => i === 0 || d === days[i - 1]! + 1);
-    const name = (d: number) => DAY_NAMES[d - 1]!;
-    return run ? `${name(days[0]!)}–${name(days[days.length - 1]!)}` : days.map(name).join(', ');
-  }
-
-  const sub = (h: Habit) => {
-    const text = scheduleText(habits.schedulesOf(h.id));
-    return h.when_cue ? `${text} · ${h.when_cue}` : text;
-  };
+  const sub = (h: Habit) => habitSub(h, habits.schedulesOf(h.id), habits.today);
   const archivedSub = (h: Habit) => {
     const at = archivedAt(h);
     return `${at ? `Archived ${shortDate(at)}` : 'Archived'} · check-ins kept`;

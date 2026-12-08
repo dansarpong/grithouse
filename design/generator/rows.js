@@ -12,6 +12,10 @@ module.exports = {
     8: 'Later · sign-in code, once the email can carry it (#16)',
     9: 'M2 · all habits, editor states, laptop, empty days (#19–#30)',
     10: 'M3 · sync edge states, Recently deleted, 200% text, laptop Settings (#31–#36)',
+    11: 'M4 · goal editor, detail and list (#41–#43)',
+    12: 'M4 · tick toasts with goals, linking, deleting goals (#44–#48)',
+    13: 'M4 · large text: segmented controls, goal screens, bottom nav (#49, #60, #61)',
+    14: 'M4 · a screen that can’t load (#65)',
   },
   phase2: {
     0: 'M7–M10 · Today grows: tasks, areas, freezes',

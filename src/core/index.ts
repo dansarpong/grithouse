@@ -7,3 +7,4 @@ export * from './habits';
 export * from './merge';
 export * from './cursor';
 export * from './sync';
+export * from './goals';

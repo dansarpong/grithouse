@@ -294,7 +294,7 @@ function toggle(lbl, on, { desc = '', id } = {}) {
   </div>`;
 }
 function segmented(opts, sel, { lbl = '', compact = false } = {}) {
-  const b = opts.map((o, i) => `<button aria-pressed="${i === sel}" style="min-height: ${compact ? 40 : 44}px; border: 2px solid ${c('ink')}; ${i ? 'margin-left: -2px;' : ''} background: ${i === sel ? c('ink') : 'transparent'}; color: ${i === sel ? c('inv') : c('ink')}; font-size: 14px; font-weight: 600; padding: 0 8px;">${o}</button>`);
+  const b = opts.map((o, i) => `<button aria-pressed="${i === sel}" style="min-height: ${compact ? 40 : 44}px; border: 2px solid ${c('ink')}; ${i ? 'margin-left: -2px;' : ''} background: ${i === sel ? c('ink') : 'transparent'}; color: ${i === sel ? c('inv') : c('ink')}; font-size: 14px; font-weight: 600; padding: 0 ${opts.length >= 5 ? 4 : 8}px;">${o}</button>`);
   return `<div style="display: flex; flex-direction: column; gap: 6px;">${lbl ? `<span style="font-size: 13px; font-weight: 600;">${lbl}</span>` : ''}<div role="group" ${lbl ? `aria-label="${lbl}"` : ''} style="display: grid; grid-template-columns: repeat(${opts.length}, minmax(0, 1fr));">${b.join('')}</div></div>`;
 }
 function listRow(t, { sub = '', right = '', href = '#', ic = null, last = false, chevron = true } = {}) {

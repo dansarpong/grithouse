@@ -546,9 +546,9 @@ test.describe('signed in', () => {
       'Where do I start?',
       'How do I mark a habit done?',
       'I missed a day.',
+      'What’s the line under a habit?',
       'What does “3 of 4 this week” mean?',
     ]);
-    await expect(help.getByText('goal', { exact: false })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await help.getByRole('button', { name: /^Close/ }).click();
     await expect(help).toBeHidden();
@@ -624,23 +624,6 @@ test.describe('signed in', () => {
     expect(path).toBe(isMobile ? 'M7 3h10v18H7z' : 'M5 5h14v10H5z');
   });
 
-  test('the pending note is an 18px icon and muted text', async ({ page }) => {
-    await page.goto('/goals');
-    const note = page.locator('.pending-note');
-    const look = await note.evaluate((el) => {
-      const svg = el.querySelector('svg')!.getBoundingClientRect();
-      return {
-        w: svg.width,
-        h: svg.height,
-        text: getComputedStyle(el.querySelector('span')!).color,
-        icon: getComputedStyle(el.querySelector('svg')!).color,
-      };
-    });
-    expect([look.w, look.h]).toEqual([18, 18]);
-    expect(look.text).toBe('rgb(94, 94, 94)');
-    expect(look.icon).toBe('rgb(94, 94, 94)');
-  });
-
   test('text scales with the font size: buttons, inputs, dates, rows and notes at 200%', async ({
     page,
     isMobile,
@@ -657,7 +640,6 @@ test.describe('signed in', () => {
       exampleGoal: '.example-body .goal-line',
       ...(isMobile ? { date: '.date-small' } : {}),
     });
-    await expectGrowsAt200(page, '/goals', { note: '.pending-note span' });
     await expectGrowsAt200(page, '/settings', {
       rowTitle: '.list-row .row-title',
       rowSub: '.list-row .row-sub',
@@ -665,15 +647,14 @@ test.describe('signed in', () => {
     await expectGrowsAt200(page, '/results', { secondary: '.btn-secondary span' });
   });
 
-  test('unbuilt features are left out, not greyed out', async ({ page }) => {
+  test('features that have not shipped are left out, not greyed out', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'Add a habit' })).toBeVisible();
     await expect(page.getByText('Adding habits arrives in a later update.')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Set a goal first' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Set a goal first' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Set a goal first' })).toBeVisible();
     await page.goto('/goals');
     await expect(page.getByText('No goals yet')).toBeVisible();
-    await expect(page.getByText('Creating goals arrives in a later update.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create a goal' })).toBeVisible();
     await page.goto('/results');
     await expect(page.getByRole('heading', { name: 'Nothing to count yet.' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to Today' })).toBeVisible();
@@ -750,8 +731,8 @@ test.describe('signed in', () => {
       ),
     );
     for (const scale of ['100%', '200%']) {
-      // Single-list pages (Settings, All habits, Recently deleted) share another place, checked in reflow.spec.ts.
-      for (const path of ['/', '/goals', '/results']) {
+      // Single-list pages (Settings, All habits, Recently deleted, Goals with no goals) share another place, checked in reflow.spec.ts and goals.spec.ts.
+      for (const path of ['/', '/results']) {
         await page.goto(path);
         await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -814,13 +795,13 @@ test.describe('signed in', () => {
   }) => {
     test.skip(!!isMobile, 'laptop layout only');
     const spots: string[] = [];
-    // Single-list pages (Settings, All habits, Recently deleted) share another place, checked in reflow.spec.ts.
-    for (const path of ['/', '/goals', '/results']) {
+    // Single-list pages (Settings, All habits, Recently deleted, Goals with no goals) share another place, checked in reflow.spec.ts and goals.spec.ts.
+    for (const path of ['/', '/results']) {
       await page.goto(path);
       const box = await page.getByLabel('Help').filter({ visible: true }).boundingBox();
-      spots.push(`${Math.round(box!.x)},${Math.round(box!.y)}`);
+      spots.push(`${path} ${Math.round(box!.x)},${Math.round(box!.y)}`);
     }
-    expect(new Set(spots).size).toBe(1);
+    expect(new Set(spots.map((s) => s.split(' ')[1])).size, spots.join(' | ')).toBe(1);
   });
 
   test('uses the phone layout on a phone and the sidebar on a laptop @laptop', async ({
@@ -899,5 +880,58 @@ test.describe('offline', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     await expect(page.getByTestId('sync-pill').filter({ visible: true })).toHaveText('Offline');
     await context.setOffline(false);
+  });
+});
+
+test.describe('a failed screen file', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('a lazy screen whose file fails to load once recovers after one reload', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    let hits = 0;
+    await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => {
+      hits += 1;
+      return hits === 1 ? route.abort('failed') : route.continue();
+    });
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    expect(hits).toBe(2);
+    expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).toBeNull();
+  });
+
+  test('a screen file that stays missing reloads once and then leaves the app alive', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => route.abort('failed'));
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations += 1;
+    });
+    await page.goto('/settings');
+    await page.waitForTimeout(3000);
+    expect(navigations).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).not.toBeNull();
+    await page.getByRole('link', { name: 'Go to Today' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  });
+
+  test('a guard older than 30 seconds, copied into a new tab, does not stop the reload', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('gh.chunk-reload'))
+        sessionStorage.setItem('gh.chunk-reload', String(Date.now() - 60_000));
+    });
+    let hits = 0;
+    await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => {
+      hits += 1;
+      return hits === 1 ? route.abort('failed') : route.continue();
+    });
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   });
 });

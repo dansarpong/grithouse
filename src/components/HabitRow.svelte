@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Habit, WeekProgress } from '../core';
   import { markColour } from '../lib/habit-look';
+  import GoalLine from './GoalLine.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -10,7 +11,10 @@
     when,
     past,
     justHit,
+    goals = [],
+    hotGoal = [],
     ontoggle,
+    onlink,
   }: {
     habit: Habit;
     done: boolean;
@@ -20,7 +24,13 @@
     past: boolean;
     /** This tick completed the weekly target. */
     justHit: boolean;
+    /** The open goals this habit feeds: a line each, or the unlinked chip when there are none. */
+    goals?: { id: string; name: string; text: string; pct: number }[];
+    /** The goals whose bars the tick just moved: signal until the toast closes. */
+    hotGoal?: string[];
     ontoggle: () => void;
+    /** Opens the link sheet from the unlinked chip. */
+    onlink: (opener: HTMLElement) => void;
   } = $props();
 
   const count = $derived(`${progress.done} of ${progress.target} this week`);
@@ -49,5 +59,15 @@
       </span>
     </div>
     {#if habit.when_cue}<span class="when">{habit.when_cue}</span>{/if}
+    {#each goals as g (g.id)}
+      <GoalLine id={g.id} name={g.name} text={g.text} pct={g.pct} hot={hotGoal.includes(g.id)} />
+    {:else}
+      <span class="unlinked">
+        <span class="chip">Not counting towards anything</span>
+        <button type="button" class="link-btn" onclick={(e) => onlink(e.currentTarget)}>
+          <Icon name="link" size={14} stroke={2} />Link to goal
+        </button>
+      </span>
+    {/each}
   </div>
 </div>

@@ -1,6 +1,6 @@
 import type { Route } from './router.svelte';
 
-export type Panel = 'help' | 'sync' | null;
+export type Panel = 'help' | 'sync' | 'link' | null;
 
 export interface Toast {
   id: number;
@@ -28,8 +28,29 @@ class Ui {
   /** Opened from a button; focus goes back to it on close. */
   opener: HTMLElement | null = null;
   laptop = $state(false);
+  /** A screen's file couldn't be loaded and the one reload is spent: the page shows LoadFailed. */
+  loadFailed = $state<{ offline: boolean; key: string } | null>(null);
+  /** The person has typed or toggled something on this screen (reset on every route change). */
+  edited = false;
+  /** The habit the link sheet is for. */
+  linkHabit = $state<string | null>(null);
+  /** The goal the link-habits sheet is for. */
+  linkGoal = $state<string | null>(null);
+  /** The filter the goals list opens on (after deleting a goal it returns to Dropped). */
+  goalsFilter = $state<'active' | 'achieved' | 'dropped'>('active');
+  /** Set when "+ New goal" is chosen from a habit: the goal editor starts with that habit checked. */
+  newGoalFor: string | null = null;
 
   constructor() {
+    if (typeof document !== 'undefined') {
+      const note = (e: Event) => {
+        const t = e.target as Element | null;
+        if (t?.closest?.('.sheet') || !t?.closest?.('form')) return;
+        if (e.type === 'click' && !t?.closest?.('[aria-pressed]')) return;
+        this.edited = true;
+      };
+      for (const type of ['input', 'change', 'click']) document.addEventListener(type, note, true);
+    }
     if (typeof matchMedia === 'undefined') return;
     const mq = matchMedia('(min-width: 1024px)');
     this.laptop = mq.matches;
@@ -66,6 +87,8 @@ class Ui {
 
   close(): void {
     this.panel = null;
+    this.linkHabit = null;
+    this.linkGoal = null;
     const opener = this.opener;
     this.opener = null;
     opener?.focus();

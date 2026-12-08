@@ -4,6 +4,7 @@ All drawn at real size on the **Components** board (`#artboard-Components`). Tok
 
 ## Reflow at large text
 One rule for every line that pairs text with a trailing control: the top bar, toasts, banners with an action, rows with a button. **When the line's content box gets too narrow, the control moves under the text: the top bar below 18em, toasts, banners and rows below 15.5em** (`P1-ReflowStates`). Use an em-based container query on the line itself, like the day toggles (21em), so it follows text size, not screen width. At 100% text on a 390px phone, and on every laptop, everything stays on one line; at 320px with 100% text only the top bar takes two (a banner's content there is 16em, a row's 17.5em).
+- Goal screens (`P1-GoalReflow`): a Goals list card's status tag moves under the name; editor pairs (Target + Unit, Starts + Ends) stack once a column would be under 7em; a Fed by figure moves under the habit below 17em (20em for "Not counting", "Counts from next week", "No due day before it ends"); per-week chart labels drop the one before "This" under 19em (labels stay 8px or more apart; raise it if the test fails) and keep only the first and "This" under 12em, and a label too wide for its bar's column wraps at its space at every size. The first label aligns to the chart's left edge and "This" to its right edge (a single word wider than its column spills inward over the empty column beside it); middle labels stay centred. No label crosses the chart's edge. The thresholds follow the chart's own width, on the laptop pane too. The e2e no-split test (320 · 200%, 360 · 150%, 412 · 100%, Linux fonts too) is the check.
 - Only text grows. Icons, borders and 44px targets keep their px size.
 - Never clip, truncate, abbreviate or ellipsise, and never break inside a word (no `word-break`, no hyphenation). "Undo" stays "Undo".
 - Each component below says where its control goes.
@@ -64,6 +65,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 
 ## Goal line
 - A link to the goal: arrow-right 12px + goal name (12, ink2, truncates) + count right-aligned (12/600 ink, "19/48", "5/12 wks").
+- A habit row shows one goal line: the active goal it was linked to first. Its other goals are on the habit's editor and each goal's page. Achieved, dropped and deleted goals never show; with no active goal left the row shows the unlinked chip.
 - 3px bar under it: track + fill. Fill is ink, or **signal on the row that was just ticked** until the toast closes.
 
 ## Unlinked chip
@@ -72,15 +74,29 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 ## Tick toast
 - Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav): fixed to the viewport, 16px from its bottom, left edge aligned with the list column, at most 480px wide. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
 - Content: title (14/700) + effect line (13, tabular) + XP chip (1px inverse border; hidden when the game is off) + **Undo** (underlined, 44px target).
-- Effect line by case:
+- **Names**: the toast uses the goal's and habit's names exactly as stored, the same as the row shows them; the line wraps between words and is never shortened.
+- **Title**, first match (`P1-TickGoalStates`): a linked goal reaches its target → "Target reached"; the habit's weekly target is hit by this tick → "Weekly target hit"; else "<Habit> done". In past-day mode "<Habit> done" becomes "<Habit> done for Thursday"; the other two stay.
+- **Effect line**, for the first-linked goal that counts the tick's day, plus " · and N more" when more goals moved:
   | Case | Title | Effect line |
   |---|---|---|
   | Total goal | Workout done | +1 → Get fit by March · 20/48 |
-  | Consistency, target now hit | Weekly target hit | Code for an hour → Ship GritHouse · 6/12 wks |
-  | Consistency, not hit yet | Read 20 pages done | 4 of 5 this week → Read 5 nights a week |
+  | Total goal, weekly target also hit | Weekly target hit | +1 → Get fit by March · 20/48 |
+  | Total goal reaches its target | Target reached | +1 → Get fit by March · 48/48 |
+  | Consistency, week counted now | Weekly target hit | Code for an hour → Ship GritHouse Phase 1 · 6/12 wks |
+  | Consistency, week already counted by another habit | Weekly target hit | Ship GritHouse Phase 1 · this week already counts · 6/12 wks |
+  | Consistency, not hit yet (the goal's view: ticks it counts, that week's target, cut short as in #52) | Read 20 pages done | 4 of 5 this week → Read 5 nights a week |
+  | Consistency, habit's week hit but ticks before the link | Weekly target hit | 1 of 3 this week → Train |
+  | Consistency, cut-short week with no due day left | Gym done | Counts from next week → Gym weeks |
+  | Consistency, the goal's last week (cut by its end date) with no due day left | Swim done | No due day before it ends → Swim weeks |
+  | Consistency, a week cut short counted now (habit's own week not hit) | Read 20 pages done | +1 → Read 5 nights a week · 1/8 wks |
+  | Consistency reaches its target | Target reached | Code for an hour → Ship GritHouse Phase 1 · 12/12 wks |
+  | Two or more goals moved | Weekly target hit | +1 → Get fit by March · 20/48 · and 1 more |
+  | Linked, but no goal counts that day (before the link, outside its dates) | Read 20 pages done | 4 of 5 this week |
   | Unlinked | Stretch, 10 min done | Not counting towards a goal yet |
   | Before goals exist (M2–M3) | Stretch, 10 min done | 5 of 7 this week |
   | Before goals, target now hit | Weekly target hit | Workout · 3 of 3 this week |
+
+  Every goal that moved turns its bar signal; only the row's shown goal line is visible. Reaching a target never changes the goal's status: the goal page offers Mark achieved.
 
   Before goals ship there's no goal line, no unlinked chip and no "Unlinked" line: the toast still says what moved, which is the week's count. Other toasts use the same frame without the XP chip: archive ("<Habit> archived" / "Find it in All habits" + Undo), unarchive ("<Habit> is back on Today" / its week count), delete ("<Habit> deleted" / "Restore it from Recently deleted within 30 days" + Undo).
 - XP chip: +15 (linked) or +10 (unlinked), plus 50 when the weekly target is hit in that tick (e.g. "+65 XP").
@@ -136,7 +152,9 @@ Set days in the habit editor. 7 equal buttons in one row sharing 2px ink borders
 52×32, 2px ink border, square 24px knob. On = ink fill, knob right in inverse. `role="switch"` + `aria-checked`. Sits at the right of a row with a 15/600 label and a 13 muted description.
 
 ## Segmented control
-Equal columns sharing 2px ink borders, 44px (40 compact). Selected = ink fill. Used for: How often, goal type, filters, theme, spacing, Game (M14).
+Equal columns sharing 2px ink borders, 44px (40 compact), 14/600 labels with 8px side padding (4px with five or more options). Selected = ink fill + `aria-pressed`. Used for: How often, goal type, filters, energy, theme, spacing, Game (M14).
+
+- Large text (`P1-SegmentedReflow`): when the labels no longer fit on one line in equal columns, the control **stacks**: one full-width button per row, 2px ink borders shared (each button after the first moves up 2px), label left-aligned with 16px padding, same selected fill, min height 44px (40 compact) growing with the text. Never two rows, never a shortened label or a split word. An em container query on the group decides it: Goals filter 21.25em, How often 21.25em, goal type 16em (raised from 13.25em for Linux fonts; there the segmented row is left out and the two explanation cards become the buttons, `aria-pressed`, selected in ink, so the choice shows once), Energy 20.5em, Game 12.25em. A new control's number: per column the widest label at 100% plus its side padding twice plus 4px, times the options, rounded up to a quarter em, plus a quarter em. If the e2e no-split test fails on another platform's wider fonts, raise that control's number to the smallest that passes.
 
 ## Section head
 11px label left, optional count right (muted), `border-bottom: 2px solid ink`, 4px/6px padding. Starts every list.
@@ -163,11 +181,15 @@ The stand-in for a main action whose feature hasn't shipped: a 1px **dashed** mu
 ## Bottom nav
 Phone only. 60px row, 2px ink rule above, paper fill, equal columns: 20px icon over an 11px label. Current tab: ink label at 700, icon stroke 2.4, a 3px **ink** bar along its top edge (`inset box-shadow`), `aria-current="page"`. Other tabs: muted label at 500. Each tab is a 44px+ target.
 
+- Large text (`P1-NavReflow`): labels stay full size and visible; when one no longer has 8px each side in its column, the nav takes **two rows** of `ceil(tabs / 2)` columns in the same order (four tabs 2×2; five 3 + 2, last cell empty), a 1px rule between rows, the current bar on its own cell. Em container query on the nav: below 14em for four tabs, 17em for five. Never icons only, smaller labels or a sideways scroll. The e2e check: every label at least 8px from its neighbours and the screen edge at 320 · 200%, 360 · 150%, 412 · 100% and 320 · 100%; raise the number to the smallest that passes.
+
 ## Sidebar (laptop)
 220–260px, 2px ink rule on the right. Wordmark (18/800) over a 2px rule, then 44px nav items (18px icon + 14px label). Current item: ink fill, inverse text, `aria-current="page"`. The sync pill sits at the bottom.
 
 ## Bottom sheet
 Scrim (`--gh-scrim`) over the screen; sheet slides up with a 2px ink top edge, a 40×4 grab bar, title (22/700) + 44px close, then content with 16px gaps. `role="dialog" aria-modal="true"`. Esc and scrim tap close it.
+
+On laptop every bottom sheet becomes the **right panel**: 400px wide, full height, 2px ink left edge, title row over a 2px ink rule with a 44px close, same content and order. A task sheet (Link to goal, Link habits) keeps the scrim and `aria-modal="true"`; Help is the one non-modal panel. Esc closes and returns focus to the control that opened it (`L1-LinkGoal`, `L1-Help`).
 
 ## Task row (M7)
 ≥60px: a 44px target holding a 24px circle (2px ink; done = ink fill + tick), title (15/600, muted when done), subline (project or "Inbox" · due), and a "High" tag (1px ink outline) when high priority. Circle (not square) distinguishes tasks from habits.

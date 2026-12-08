@@ -13,6 +13,10 @@ export type HelpScreen =
   | 'past-day'
   | 'habit-editor'
   | 'habits'
+  | 'goals'
+  | 'goals-empty'
+  | 'goal-detail'
+  | 'goal-editor'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -56,8 +60,8 @@ const SIGN_IN_CODE: HelpEntry[] = [
 const SIGN_IN = EMAIL_CODE ? SIGN_IN_CODE : SIGN_IN_LINK;
 
 // Each answer is shown only once its feature has shipped (reference/help.md): habits, check-ins,
-// past-day logging and the editor ship in M2; goal links, results, game and export don't yet, so
-// their answers (and the bracketed goal clauses) are left out.
+// past-day logging and the editor ship in M2, goals and goal links in M4; results, game and export
+// don't yet, so their answers are left out.
 const OTHER: HelpEntry[] = [
   {
     q: 'Is my data safe offline?',
@@ -79,6 +83,10 @@ const TODAY: HelpEntry[] = [
     a: 'Nothing resets. Tap the day in the week strip at the top to log it: any of the last 7 days.',
   },
   {
+    q: 'What’s the line under a habit?',
+    a: 'The goal it counts towards and how far along that goal is. Each tick moves it.',
+  },
+  {
     q: 'What does “3 of 4 this week” mean?',
     a: 'Ticks so far this week against the habit’s weekly target. Weeks run Monday to Sunday.',
   },
@@ -92,7 +100,7 @@ const CHANGE_HABIT: HelpEntry = {
 const TODAY_EMPTY: HelpEntry[] = [
   {
     q: 'Where do I start?',
-    a: 'Add one habit you already half-do.',
+    a: 'Add one habit you already half-do and link it to a goal you care about.',
   },
   ...TODAY,
 ];
@@ -106,7 +114,7 @@ const PAST_DAY: HelpEntry[] = [
     q: 'Which habits are listed?',
     a: 'The ones scheduled that day, under the schedule you had then.',
   },
-  { q: 'Does a late tick count?', a: 'Yes. It counts in that day’s week.' },
+  { q: 'Does a late tick count?', a: 'Yes. It counts in that day’s week, and its goal moves.' },
 ];
 
 const HABIT_EDITOR: HelpEntry[] = [
@@ -121,6 +129,54 @@ const HABIT_EDITOR: HelpEntry[] = [
   {
     q: 'How do I remove a habit?',
     a: 'Archive it with “Archive habit” under Save. Its past check-ins are kept.',
+  },
+];
+
+const TOTAL_OR_CONSISTENCY: HelpEntry = {
+  q: 'What’s the difference between Total and Consistency?',
+  a: 'Total: each tick adds 1, as in “Exercise 48 times by end of Feb”. Consistency: each week a habit hits its target counts 1, as in “4 sessions a week for 12 weeks”.',
+};
+
+const GOALS: HelpEntry[] = [
+  TOTAL_OR_CONSISTENCY,
+  {
+    q: 'How does a habit count towards a goal?',
+    a: 'Link it, from the goal’s “Link a habit” or the habit’s “Link to goal”. Every tick of that habit then moves the goal.',
+  },
+  {
+    q: 'Why didn’t an older tick count?',
+    a: 'A habit counts towards a goal from the day you link it. Ticks from before that day stay out of the goal.',
+  },
+  {
+    q: 'What are Achieved and Dropped?',
+    a: 'Goals you’ve marked achieved or dropped. They’re kept in those filters; nothing is deleted.',
+  },
+];
+
+const GOAL_DETAIL: HelpEntry[] = [
+  {
+    q: 'What’s “Pace needed”?',
+    a: 'How many a week you need from now on to reach the target by the end date.',
+  },
+  {
+    q: 'What are “Spare weeks”?',
+    a: 'On a consistency goal, how many weeks can pass without counting and the goal can still be reached by its end date.',
+  },
+  {
+    q: 'Why does an entry say “logged Fri”?',
+    a: 'It was logged later, for that day, from the week strip.',
+  },
+  {
+    q: 'Does the week I link a habit count?',
+    a: 'Yes. That week asks only for the days left in it: the due days from the day you link it, or for “times a week”, no more ticks than days left. The same goes for a goal’s first and last weeks.',
+  },
+];
+
+const GOAL_EDITOR: HelpEntry[] = [
+  { q: 'Total or Consistency?', a: TOTAL_OR_CONSISTENCY.a },
+  {
+    q: 'Can I change it later?',
+    a: 'Yes. Use “Edit goal” on the goal’s page.',
   },
 ];
 
@@ -158,6 +214,13 @@ export function helpEntries(screen: HelpScreen): HelpEntry[] {
       return HABIT_EDITOR;
     case 'habits':
       return HABITS;
+    case 'goals':
+    case 'goals-empty':
+      return GOALS;
+    case 'goal-detail':
+      return GOAL_DETAIL;
+    case 'goal-editor':
+      return GOAL_EDITOR;
     default:
       return OTHER;
   }

@@ -67,6 +67,9 @@ test('offline with changes waiting counts them; coming back online sends them', 
 }) => {
   await page.goto('/');
   await expect(pill(page)).toHaveText('Synced');
+  // The other screens load on the first press: let them arrive before the network goes.
+  await page.keyboard.press('Shift');
+  await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   await expect(pill(page)).toHaveText('Offline');
   await addHabit(page, 'Meditate');
@@ -217,4 +220,41 @@ test('a deliberate sign-out in one tab leaves no "signed out" note and no addres
   await expect(other.getByRole('status').filter({ hasText: /\S/ })).toHaveCount(0);
   await expect(other.getByLabel('Email')).toHaveValue('');
   await expect(page.getByRole('status').filter({ hasText: /\S/ })).toHaveCount(0);
+});
+
+test('a sign-out flag that lands after the broadcast still leaves no note and no address', async ({
+  page,
+  context,
+}) => {
+  const down = (route: Route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"down"}' });
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (k === 'gh.signed-out') {
+        setTimeout(() => set.call(this, k, v), 1500);
+        return;
+      }
+      set.call(this, k, v);
+    };
+  });
+  await page.route(`${SUPABASE_URL}/rest/v1/habit?*`, down);
+  await page.goto('/');
+  await addHabit(page, 'Meditate');
+  await expect(pill(page)).toHaveText('Saved on this phone');
+  const other = await context.newPage();
+  await seedSession(other);
+  await other.route(`${SUPABASE_URL}/rest/v1/habit?*`, down);
+  await other.goto('/');
+  await expect(other.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(
+    other.getByRole('heading', { level: 1, name: 'Habits that move your goals.' }),
+  ).toBeVisible();
+  await other.waitForFunction(() => localStorage.getItem('gh.signed-out'));
+  await expect(other.getByRole('status').filter({ hasText: /\S/ })).toHaveCount(0);
+  await expect(other.getByLabel('Email')).toHaveValue('');
+  expect(await other.evaluate(() => localStorage.getItem('gh.session-ended'))).toBeNull();
 });

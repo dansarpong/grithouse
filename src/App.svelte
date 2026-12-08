@@ -82,6 +82,7 @@
       habits.selected !== habits.today,
   );
   const name = $derived.by((): ScreenName => {
+    if (ui.welcome && auth.status === 'signed-in' && router.route === '/') return 'Welcome back';
     if (pastDay) return shortDate(fromLocalDate(habits.selected));
     if (auth.status === 'signed-in') {
       const goal = router.goalId && !router.goalEditing ? habits.goal(router.goalId) : undefined;
@@ -120,6 +121,11 @@
 
   onMount(() => {
     void auth.init();
+  });
+
+  // Celebrations off: the tick, the goal bar and the level-up fade run instantly.
+  $effect(() => {
+    document.documentElement.toggleAttribute('data-calm', !habits.settings.celebrations);
   });
 
   $effect(() => {
@@ -248,10 +254,19 @@
     />
   {:else if ui.panel === 'sync'}
     <SyncSheet />
+  {:else if ui.panel === 'energy'}
+    <Lazy
+      sheet={{ title: 'Mood saved', modal: true }}
+      load={() => import('./components/EnergySheet.svelte')}
+    />
   {:else if ui.panel === 'link'}
     <Lazy
       sheet={{ title: linkTitle, modal: true }}
       load={() => import('./components/LinkSheet.svelte')}
     />
   {/if}
+{/if}
+
+{#if ui.levelUp && auth.status === 'signed-in'}
+  <Lazy load={() => import('./components/LevelUp.svelte')} level={ui.levelUp} />
 {/if}

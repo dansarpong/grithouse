@@ -3,6 +3,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { ui } from './ui.svelte';
 import {
   canLogOn,
+  computeXp,
   dayState,
   effectiveStatus,
   goalMoves,
@@ -21,13 +22,20 @@ import {
   type IsoWeekday,
   type LocalDate,
   type RecordContext,
+  type XpTotals,
 } from '../core';
 import {
   createGoal,
   createHabit,
   deleteGoal,
   deleteHabit,
+  DEFAULT_GAME_SETTINGS,
   loadDayCheckins,
+  loadGame,
+  markWelcomeSeen,
+  type DayMood,
+  type GameSettings,
+  type XpData,
   loadDeletedGoals,
   loadDeletedHabits,
   loadGoalData,
@@ -81,6 +89,14 @@ export class HabitsStore {
   goalCheckins = $state<Checkin[]>([]);
   /** Deleted goals inside their 30 days, most recently deleted first. */
   deletedGoals = $state<Goal[]>([]);
+  /** What XP is counted from (all history): see `xp`. */
+  xpData = $state.raw<XpData>({ ticks: [], schedules: [], links: [], moodDates: [] });
+  /** The game, celebrations and haptics switches. */
+  settings = $state<GameSettings>(DEFAULT_GAME_SETTINGS);
+  /** The latest check-in date Welcome back was last shown for; undefined until read. */
+  welcomeSeen = $state<string | null | undefined>(undefined);
+  /** Today's mood and energy, as stored; null when none or cleared. */
+  mood = $state<DayMood | null>(null);
   /** Ticks in flight, counted as already written so a goal's bar moves with the box. */
   private inflight = $state<Checkin[]>([]);
   /** How far the server's clock is ahead of this device's (ms), as the last sync measured; 0 until one did. */
@@ -164,6 +180,10 @@ export class HabitsStore {
     this.links = [];
     this.goalCheckins = [];
     this.deletedGoals = [];
+    this.xpData = { ticks: [], schedules: [], links: [], moodDates: [] };
+    this.settings = DEFAULT_GAME_SETTINGS;
+    this.mood = null;
+    this.welcomeSeen = undefined;
     this.inflight = [];
     this.serverOffset = 0;
     this.deletedSeen = {};
@@ -178,6 +198,7 @@ export class HabitsStore {
     if (now === this.today) return;
     const followed = this.selected === this.today;
     this.today = now;
+    this.mood = null;
     if (followed || !canLogOn(this.selected, now)) this.selected = now;
   }
 
@@ -189,13 +210,14 @@ export class HabitsStore {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.writes;
       const gen = this.gen;
-      const [data, deleted, goalData, deletedGoals, offset, seen] = await Promise.all([
+      const [data, deleted, goalData, deletedGoals, offset, seen, game] = await Promise.all([
         loadHabitData(db, this.userId, this.today),
         loadDeletedHabits(db),
         loadGoalData(db, this.today),
         loadDeletedGoals(db),
         readServerOffset(db),
         readTombstoneSeen(db),
+        loadGame(db, this.userId, this.today),
       ]);
       if (this.db !== db || mine !== this.reloadSeq) return;
       if (gen !== this.gen) continue;
@@ -210,6 +232,10 @@ export class HabitsStore {
       this.serverOffset = offset ?? 0;
       this.deletedSeen = seen;
       this.weekStart = data.weekStart;
+      this.xpData = game.xp;
+      this.settings = game.settings;
+      this.mood = game.mood;
+      this.welcomeSeen = game.welcomeSeen;
       return;
     }
   }
@@ -264,6 +290,11 @@ export class HabitsStore {
         if (written) {
           this.checkins.push(written);
           this.goalCheckins.push(written);
+          if (written.action === 'add')
+            this.xpData = {
+              ...this.xpData,
+              ticks: [...this.xpData.ticks, { habit_id: habitId, local_date: date }],
+            };
         } else {
           // Refused, or another tab already wrote that state: show what is stored.
           try {
@@ -286,6 +317,34 @@ export class HabitsStore {
     // Skipped because the store closed or the account changed: nothing was written, nothing to say.
     return outcome ?? { ok: true };
   }
+
+  /** The latest day anything was ticked, undone or not: what Welcome back measures its gap from. */
+  lastCheckin = $derived.by((): LocalDate | null => {
+    let last: LocalDate | null = null;
+    for (const t of this.xpData.ticks)
+      if (last === null || t.local_date > last) last = t.local_date;
+    return last;
+  });
+
+  /** Record that Welcome back showed for the current latest check-in. */
+  async markWelcome(): Promise<void> {
+    const last = this.lastCheckin;
+    this.welcomeSeen = last;
+    if (last) await this.enqueue((db) => markWelcomeSeen(db, last));
+  }
+
+  /** XP so far, counted from everything ever logged plus ticks in flight (never shrinks). */
+  xp = $derived.by((): XpTotals => {
+    const d = this.xpData;
+    return computeXp({
+      ticks: [...d.ticks, ...this.inflight.filter((c) => c.action === 'add')],
+      schedulesOf: (id) => d.schedules.filter((s) => s.habit_id === id),
+      links: d.links,
+      moodDates: d.moodDates,
+      weekStart: this.weekStart,
+      today: this.today,
+    });
+  });
 
   habit(id: string): Habit | undefined {
     return this.habits.find((h) => h.id === id);
@@ -501,7 +560,7 @@ export class HabitsStore {
    * them changed (signed out, another account) is skipped. The queue itself never rejects; with
    * `rethrow`, the caller still sees the failure.
    */
-  private enqueue<T>(
+  enqueue<T>(
     job: (db: GritDb, ctx: RecordContext) => Promise<T>,
     rethrow = false,
   ): Promise<T | undefined> {

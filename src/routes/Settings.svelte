@@ -3,6 +3,8 @@
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
   import { auth } from '../lib/auth.svelte';
+  import { isPhone } from '../lib/device-label';
+  import { flipSwitch } from '../lib/game-write';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
   import { status } from '../lib/status.svelte';
@@ -17,11 +19,51 @@
     return () => clearInterval(timer);
   });
   const sync = $derived(status.view(auth.identity?.email ?? '', now));
+
+  const device = isPhone() ? 'phone' : 'device';
+  // The Haptics row is left out on a device that can't vibrate.
+  const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
 </script>
 
-<!-- Rows are added as their features ship (P1-NotBuiltYet): M5 Game, M6 Export and Week starts on. -->
+{#snippet toggle(id: 'game' | 'celebrations' | 'haptics', label: string, desc: string)}
+  <div class="switch-row">
+    <div class="switch-text">
+      <label for="sw-{id}" id="sw-{id}-l" class="row-title">{label}</label>
+      <span class="row-sub">{desc}</span>
+    </div>
+    <button
+      id="sw-{id}"
+      type="button"
+      class="switch"
+      role="switch"
+      aria-labelledby="sw-{id}-l"
+      aria-checked={habits.settings[id]}
+      onclick={() => flipSwitch(id, label)}
+    >
+      <span></span>
+    </button>
+  </div>
+{/snippet}
+
+<!-- Rows are added as their features ship (P1-NotBuiltYet): M6 Export and Week starts on. -->
 <AppShell title="Settings" wide>
   <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
+    <div>
+      <div class="section-head"><span class="label">Game</span></div>
+      {@render toggle(
+        'game',
+        'Game layer',
+        'XP and levels as feedback on progress. Goal progress shows either way.',
+      )}
+      {@render toggle(
+        'celebrations',
+        'Celebrations',
+        `${habits.settings.game ? 'Tick and level-up animations' : 'The tick animation'}. Off automatically when your ${device} asks for reduced motion.`,
+      )}
+      {#if canVibrate}
+        {@render toggle('haptics', 'Haptics', 'A short buzz on each tick.')}
+      {/if}
+    </div>
     <div>
       <div class="section-head"><span class="label">Your data</span></div>
       <button

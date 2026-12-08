@@ -58,6 +58,7 @@
             <Icon name="close" size={18} stroke={2} />
           </button>
         {:else if toast.undo}
+          {#if toast.xp}<span class="toast-xp num">+{toast.xp} XP</span>{/if}
           <button
             type="button"
             class="toast-undo"

@@ -24,6 +24,8 @@
     action,
     lead,
     bare = false,
+    huge = false,
+    nonav = false,
   }: {
     title: string;
     dateRight?: string;
@@ -54,6 +56,10 @@
     lead?: Snippet;
     /** No title row: the screen's own heading stands in (a goal that isn't there). */
     bare?: boolean;
+    /** The 72px laptop H1 of Welcome back. */
+    huge?: boolean;
+    /** No bottom nav on a phone (Welcome back). */
+    nonav?: boolean;
   } = $props();
 
   function goBack(e: MouseEvent) {
@@ -74,7 +80,7 @@
       {#if label}<span class="label muted">{label}</span>{/if}
       {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
       {#if lead}{@render lead()}{/if}
-      <h1 class="display" class:compact class:sub tabindex="-1">{title}</h1>
+      <h1 class="display" class:compact class:sub class:huge tabindex="-1">{title}</h1>
     </div>
     {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
     {#if status}<span class="status num phone-only">{status}</span>{/if}
@@ -135,7 +141,7 @@
     </main>
     <div class="dock">
       <Toast />
-      {#if !editor}
+      {#if !editor && !nonav}
         <div class="nav-box">
           <nav class="bottom-nav" aria-label="Main"><Nav variant="bottom" /></nav>
         </div>

@@ -29,7 +29,7 @@ export function chunkLoaded(key: string): void {
   }
 }
 
-/** Try again: a tap is a deliberate reload. It stamps the guard with the chunk that failed (the next good load of it clears it), so a file that is still missing shows the state after this one reload. */
+/** Try again: a tap is a deliberate reload. Given the key of the screen that failed, it stamps the guard (the next good load of it clears it), so a file that is still missing shows the state after this one reload; a sheet passes none. */
 export function retry(key?: string): void {
   reloading = true;
   try {

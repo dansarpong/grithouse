@@ -308,7 +308,8 @@ export class HabitsStore {
       const firstSync = this.ready && !this.synced && game.synced;
       this.xpData = game.xp;
       this.synced = game.synced;
-      this.pulled = this.pulledSince(game.pulledToken);
+      // Never lowered: a read begun before the pull landed would otherwise undo what settled it.
+      this.pulled = this.pulled || this.pulledSince(game.pulledToken);
       this.settings = game.settings;
       this.mood = game.mood;
       this.welcomeSeen = game.welcomeSeen;

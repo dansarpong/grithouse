@@ -7,6 +7,7 @@ import {
   type CheckinEvent,
   type ScheduleVersion,
 } from './habits';
+import { taskXpEntries, XP_TASK, XP_TASK_HIGH } from './tasks';
 import type { IsoWeekday, LocalDate } from './types';
 
 export const XP_TICK = 10;
@@ -41,6 +42,8 @@ export interface XpInput {
   moodDates: readonly LocalDate[];
   /** The `ref_id` (the reviewed week's first day) of every Sunday review ever recorded. */
   reviews?: readonly string[];
+  /** Every `task_completed` event (`ref_id` per `taskRef`): XP never leaves with a reopened or deleted task. */
+  taskEvents?: readonly { ref_id: string; local_date: LocalDate }[];
   weekStart: IsoWeekday;
   today: LocalDate;
 }
@@ -56,6 +59,8 @@ export interface XpTotals {
   moods: number;
   /** Distinct weeks reviewed on a Sunday. */
   reviews: number;
+  /** Distinct tasks completed. */
+  tasks: number;
 }
 
 /**
@@ -65,6 +70,8 @@ export interface XpTotals {
  * - a habit's week earns 50 once the ticks ever added meet that week's target (the rule
  *   `weeklyProgress` uses), once per habit and week;
  * - a day with a mood earns 5, once per day;
+ * - a task completed earns 5, or 10 if it was high priority when completed, once per task (from its
+ *   `task_completed` events: reopening removes none, completing again adds none);
  * - a week reviewed on a Sunday (an `activity_event`, unique per week) earns 25, and its event is
  *   never removed, so a later change of week start can't take it back.
  * Nothing one device does lowers it; only deleting the data itself (after its 30 days) does, and
@@ -169,7 +176,9 @@ export function computeXp(input: XpInput): XpTotals {
   }
   const moodDays = new Set(input.moodDates);
   const reviewWeeks = new Set(input.reviews ?? []);
+  const taskDone = taskXpEntries(input.taskEvents ?? []);
   const total =
+    taskDone.reduce((n, t) => n + (t.high ? XP_TASK_HIGH : XP_TASK), 0) +
     (days.size - linked) * XP_TICK +
     linked * XP_TICK_LINKED +
     weeks * XP_WEEK_TARGET +
@@ -182,6 +191,7 @@ export function computeXp(input: XpInput): XpTotals {
     weeks,
     moods: moodDays.size,
     reviews: reviewWeeks.size,
+    tasks: taskDone.length,
   };
 }
 
@@ -219,7 +229,8 @@ export function levelAt(xp: number): Level {
 type Replayed =
   | { kind: 0; day: LocalDate; tick: TickDay }
   | { kind: 1; day: LocalDate }
-  | { kind: 2; day: LocalDate; week: string };
+  | { kind: 2; day: LocalDate; week: string }
+  | { kind: 3; day: LocalDate; ref: string };
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -243,6 +254,11 @@ export function xpAtLevel(
       day: addDays(week, 6),
       week,
     })),
+    ...(input.taskEvents ?? []).map((e): Replayed => ({
+      kind: 3,
+      day: e.local_date,
+      ref: e.ref_id,
+    })),
   ].sort(
     (a, b) =>
       cmp(a.day, b.day) ||
@@ -258,6 +274,7 @@ export function xpAtLevel(
       ticks: part.flatMap((e) => (e.kind === 0 ? [e.tick] : [])),
       moodDates: part.flatMap((e) => (e.kind === 1 ? [e.day] : [])),
       reviews: part.flatMap((e) => (e.kind === 2 ? [e.week] : [])),
+      taskEvents: part.flatMap((e) => (e.kind === 3 ? [{ ref_id: e.ref, local_date: e.day }] : [])),
     });
   };
   let lo = 0;

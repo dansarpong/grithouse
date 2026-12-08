@@ -1,6 +1,27 @@
+import { tick } from 'svelte';
 import type { Route } from './router.svelte';
 
-export type Panel = 'help' | 'sync' | 'link' | 'energy' | null;
+export type Panel = 'help' | 'sync' | 'link' | 'energy' | 'confirm' | 'picker' | null;
+
+/** A choice sheet: a radio list, with None first when the caller adds it. */
+export interface PickerConfig {
+  title: string;
+  options: { id: string | null; label: string }[];
+  value: string | null;
+  onpick: (id: string | null) => void;
+  /** What shows when there is nothing to choose. */
+  empty?: string;
+  /** A text link under the list (New project). */
+  link?: { label: string; run: () => void };
+}
+
+/** A question with a main and a second answer (Leave without saving? / Delete <Project>?). */
+export interface ConfirmConfig {
+  title: string;
+  text: string;
+  primary: { label: string; run: () => void | Promise<void> };
+  secondary: { label: string; run?: () => void };
+}
 
 export interface Toast {
   id: number;
@@ -30,6 +51,42 @@ class Ui {
   /** Opened from a button; focus goes back to it on close. */
   opener: HTMLElement | null = null;
   laptop = $state(false);
+  picker: PickerConfig | null = null;
+  /** The task editor's fields kept while a project is made from its picker. */
+  taskDraft: {
+    id: string;
+    title: string;
+    notes: string;
+    high: boolean;
+    mode: 'none' | 'today' | 'tomorrow' | 'pick';
+    picked: string;
+  } | null = null;
+  /** Set when a project is made from a task's picker: the task to go back to. */
+  afterProjectFor: string | null = null;
+  /** The project just made for that task. */
+  afterProject: string | null = null;
+  confirm: ConfirmConfig | null = null;
+  /** The Tasks tab showing (kept while the app is open). */
+  /** The task open in the laptop's right panel over a page that is not Tasks. */
+  taskPanel = $state<string | null>(null);
+  closeTaskPanel(): void {
+    const id = this.taskPanel;
+    this.taskPanel = null;
+    if (id)
+      void tick().then(() =>
+        document.querySelector<HTMLElement>(`a.task-link[href="/tasks/${id}"]`)?.focus(),
+      );
+  }
+  /** A "kind:id" the Recently deleted screen focuses on arrival (from a not-found page). */
+  focusDeleted = $state<string | null>(null);
+  /** A screen's own name for the page title, when it differs from its route's. */
+  nameOverride = $state<string | null>(null);
+  tasksTab = $state<'inbox' | 'today' | 'upcoming' | 'projects'>('inbox');
+  /** The capture dialog is open. */
+  capture = $state(false);
+  private captureOpener: HTMLElement | null = null;
+  /** The project capture opens with chosen (a project's Add task). */
+  captureProject: string | null = null;
   /** A screen's file couldn't be loaded and the one reload is spent: the page shows LoadFailed. */
   loadFailed = $state<{ offline: boolean; key: string } | null>(null);
   /** The person has typed or toggled something on this screen (reset on every route change). */
@@ -116,6 +173,24 @@ class Ui {
   dismissToast(): void {
     clearTimeout(this.toastTimer);
     this.toast = null;
+  }
+
+  openCapture(opener: HTMLElement, project: string | null = null): void {
+    this.captureOpener = opener;
+    this.captureProject = project;
+    this.capture = true;
+  }
+
+  /** The opener, for a laptop dropdown that sits under it. */
+  get captureFrom(): HTMLElement | null {
+    return this.captureOpener;
+  }
+
+  closeCapture(): void {
+    this.capture = false;
+    const opener = this.captureOpener;
+    this.captureOpener = null;
+    opener?.focus();
   }
 
   toggle(panel: Exclude<Panel, null>, opener: HTMLElement): void {

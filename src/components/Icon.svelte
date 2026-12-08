@@ -31,7 +31,9 @@
     | 'restore'
     | 'link'
     | 'lock'
-    | 'download';
+    | 'download'
+    | 'inbox'
+    | 'tasks';
 
   const PATHS: Record<IconName, string[]> = {
     phone: ['M7 3h10v18H7z', 'M11 18h2'],
@@ -59,6 +61,8 @@
     minus: ['M5 12h14'],
     lock: ['M6 11h12v10H6z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3'],
     download: ['M12 4v11M7 10l5 5 5-5', 'M5 20h14'],
+    tasks: ['M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'],
+    inbox: ['M4 13l3-8h10l3 8v6H4z', 'M4 13h5l1 2h4l1-2h5'],
     flag: ['M5 21V4', 'M5 4h12l-2 4 2 4H5'],
     book: [
       'M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z',

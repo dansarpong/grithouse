@@ -9,5 +9,8 @@ describe('routeOf', () => {
     expect(routeOf('/results/')).toBe('/results');
     expect(routeOf('/goals/abc/edit')).toBe('/goals/abc/edit');
     expect(routeOf('/habits/new')).toBe('/habits/new');
+    expect(routeOf('/tasks/abc')).toBe('/tasks/abc');
+    expect(routeOf('/projects/abc/edit')).toBe('/projects/abc/edit');
+    expect(routeOf('/projects/new')).toBe('/projects/new');
   });
 });

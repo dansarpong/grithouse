@@ -3,6 +3,7 @@
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
   import { preloadNow, preloadScreens } from './lib/preload';
+  import CaptureSheet from './components/CaptureSheet.svelte';
   import Lazy from './components/Lazy.svelte';
   import { router } from './lib/router.svelte';
   import { status } from './lib/status.svelte';
@@ -85,6 +86,7 @@
     if (ui.welcome && auth.status === 'signed-in' && router.route === '/') return 'Welcome back';
     if (pastDay) return shortDate(fromLocalDate(habits.selected));
     if (auth.status === 'signed-in') {
+      if (ui.nameOverride) return ui.nameOverride;
       const goal = router.goalId && !router.goalEditing ? habits.goal(router.goalId) : undefined;
       if (router.goalId && !router.goalEditing && habits.ready && !goal) return 'Goal not found';
       return goal ? goal.name : routeName(router.route);
@@ -108,6 +110,9 @@
     if (route === '/settings') return { screen: 'settings', title };
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
+    if (route === '/tasks') return { screen: 'tasks', title };
+    if (router.taskId) return { screen: ui.laptop ? 'tasks' : 'task', title };
+    if (route.startsWith('/projects/')) return { screen: 'project', title };
     if (route === '/habits/new' || router.habitId) return { screen: 'habit-editor', title };
     if (route === '/goals/new' || router.goalEditing) return { screen: 'goal-editor', title };
     if (route.startsWith('/goals')) {
@@ -143,6 +148,7 @@
     void router.route;
     void auth.status;
     ui.panel = null;
+    ui.capture = false;
     // A Level-up left open by another screen takes its toast with it; one closed on the way here
     // (Change game settings) leaves the toast for Today.
     untrack(() => ui.leaveScreen());
@@ -219,6 +225,16 @@
       {/if}
     {:else if router.route.startsWith('/goals')}
       <Lazy load={() => import('./routes/Goals.svelte')} />
+    {:else if router.route === '/tasks' || (router.taskId && ui.laptop)}
+      {#if habits.ready}<Lazy load={() => import('./routes/Tasks.svelte')} />{/if}
+    {:else if router.taskId}
+      {#if habits.ready}<Lazy load={() => import('./routes/TaskScreen.svelte')} />{/if}
+    {:else if router.route === '/projects/new' || router.projectEditing}
+      {#if habits.ready}
+        {#key router.route}<Lazy load={() => import('./routes/ProjectEditor.svelte')} />{/key}
+      {/if}
+    {:else if router.projectId}
+      {#if habits.ready}<Lazy load={() => import('./routes/Project.svelte')} />{/if}
     {:else if router.route === '/results'}
       <Lazy load={() => import('./routes/Results.svelte')} />
     {:else if router.route === '/settings'}
@@ -267,12 +283,26 @@
       sheet={{ title: 'Mood saved', modal: true }}
       load={() => import('./components/EnergySheet.svelte')}
     />
+  {:else if ui.panel === 'confirm'}
+    <Lazy
+      sheet={{ title: ui.confirm?.title ?? '', modal: true }}
+      load={() => import('./components/ConfirmSheet.svelte')}
+    />
+  {:else if ui.panel === 'picker'}
+    <Lazy
+      sheet={{ title: ui.picker?.title ?? '', modal: true }}
+      load={() => import('./components/PickerSheet.svelte')}
+    />
   {:else if ui.panel === 'link'}
     <Lazy
       sheet={{ title: linkTitle, modal: true }}
       load={() => import('./components/LinkSheet.svelte')}
     />
   {/if}
+{/if}
+
+{#if ui.capture && auth.status === 'signed-in'}
+  <CaptureSheet />
 {/if}
 
 {#if ui.levelUp && auth.status === 'signed-in'}

@@ -6,6 +6,8 @@ export type ScreenName = string;
 const ROUTE_NAMES: Partial<Record<Route, ScreenName>> = {
   '/': 'Today',
   '/goals': 'Goals',
+  '/tasks': 'Tasks',
+  '/projects/new': 'New project',
   '/results': 'Results',
   '/settings': 'Settings',
   '/settings/deleted': 'Recently deleted',
@@ -17,6 +19,9 @@ const ROUTE_NAMES: Partial<Record<Route, ScreenName>> = {
 export function routeName(route: Route): ScreenName {
   if (route.startsWith('/goals/') && route !== '/goals/new')
     return route.endsWith('/edit') ? 'Edit goal' : 'Goal';
+  if (route.startsWith('/tasks/')) return 'Task';
+  if (route.startsWith('/projects/') && route !== '/projects/new')
+    return route.endsWith('/edit') ? 'Edit project' : 'Project';
   return ROUTE_NAMES[route] ?? 'Edit habit';
 }
 

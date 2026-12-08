@@ -8,6 +8,8 @@ function current(): Route {
 
 class Router {
   route = $state<Route>(current());
+  /** The screen before this one (where a task was opened from). */
+  last: Route | null = null;
 
   /** The habit being edited, when on its editor. */
   get habitId(): string | null {
@@ -25,6 +27,22 @@ class Router {
     return /^\/goals\/[^/]+\/edit$/.test(this.route);
   }
 
+  /** The task open in its editor (a screen on a phone, the right panel on a laptop). */
+  get taskId(): string | null {
+    const m = /^\/tasks\/([^/]+)$/.exec(this.route);
+    return m ? m[1]! : null;
+  }
+
+  /** The project shown on its page, or being edited. */
+  get projectId(): string | null {
+    const m = /^\/projects\/([^/]+)(?:\/edit)?$/.exec(this.route);
+    return m && m[1] !== 'new' ? m[1]! : null;
+  }
+
+  get projectEditing(): boolean {
+    return /^\/projects\/[^/]+\/edit$/.test(this.route);
+  }
+
   constructor() {
     addEventListener('popstate', () => {
       this.route = current();
@@ -40,6 +58,7 @@ class Router {
 
   go(path: Route): void {
     if (path !== this.route) history.pushState(null, '', path);
+    if (path !== this.route) this.last = this.route;
     this.route = path;
     scrollTo(0, 0);
   }

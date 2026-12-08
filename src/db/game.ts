@@ -21,6 +21,8 @@ export interface XpData {
   moodDates: LocalDate[];
   /** Week starts reviewed on a Sunday (`results_viewed` events' `ref_id`). */
   reviews: string[];
+  /** `task_completed` events: what task XP is counted from. */
+  taskEvents: { ref_id: string; local_date: LocalDate }[];
 }
 
 export interface GameSettings {
@@ -85,23 +87,39 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
       db.meta,
     ],
     async () => {
-      const [adds, schedules, links, moods, reviews, row, seen, level, synced, pulled, pending] =
-        await Promise.all([
-          db.checkin.filter((c) => c.action === 'add' && !c.deleted_at).toArray(),
-          db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
-          db.habit_goal_link.filter((l) => !l.deleted_at).toArray(),
-          db.mood_checkin.filter((m) => !m.deleted_at).toArray(),
-          db.activity_event
-            .where('[kind+ref_id]')
-            .between(['results_viewed', ''], ['results_viewed', '\uffff'])
-            .toArray(),
-          db.user_settings.get(settingsId(userId)),
-          db.meta.get(WELCOME_KEY),
-          db.meta.get(LEVEL_SEEN_KEY),
-          db.meta.get('last_synced'),
-          db.meta.get('last_pulled'),
-          db.meta.get(LEVEL_PENDING_KEY),
-        ]);
+      const [
+        adds,
+        schedules,
+        links,
+        moods,
+        reviews,
+        taskEvents,
+        row,
+        seen,
+        level,
+        synced,
+        pulled,
+        pending,
+      ] = await Promise.all([
+        db.checkin.filter((c) => c.action === 'add' && !c.deleted_at).toArray(),
+        db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
+        db.habit_goal_link.filter((l) => !l.deleted_at).toArray(),
+        db.mood_checkin.filter((m) => !m.deleted_at).toArray(),
+        db.activity_event
+          .where('[kind+ref_id]')
+          .between(['results_viewed', ''], ['results_viewed', '\uffff'])
+          .toArray(),
+        db.activity_event
+          .where('[kind+ref_id]')
+          .between(['task_completed', ''], ['task_completed', '\uffff'])
+          .toArray(),
+        db.user_settings.get(settingsId(userId)),
+        db.meta.get(WELCOME_KEY),
+        db.meta.get(LEVEL_SEEN_KEY),
+        db.meta.get('last_synced'),
+        db.meta.get('last_pulled'),
+        db.meta.get(LEVEL_PENDING_KEY),
+      ]);
       const on = row && !row.deleted_at;
       return {
         xp: {
@@ -110,6 +128,9 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
           links,
           moodDates: moods.filter((m) => m.mood !== null).map((m) => m.local_date),
           reviews: reviews.filter((e) => !e.deleted_at).map((e) => e.ref_id),
+          taskEvents: taskEvents
+            .filter((e) => !e.deleted_at)
+            .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date })),
         },
         settings: {
           game: !on || row.game_intensity !== 'off',

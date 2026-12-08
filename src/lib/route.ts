@@ -3,6 +3,10 @@ export type Route =
   | '/goals'
   | '/goals/new'
   | `/goals/${string}`
+  | '/tasks'
+  | `/tasks/${string}`
+  | '/projects/new'
+  | `/projects/${string}`
   | '/results'
   | '/settings'
   | '/settings/deleted'
@@ -14,6 +18,8 @@ const ROUTES: string[] = [
   '/',
   '/goals',
   '/goals/new',
+  '/tasks',
+  '/projects/new',
   '/results',
   '/settings',
   '/settings/deleted',
@@ -27,5 +33,7 @@ export function routeOf(pathname: string): Route {
   if (ROUTES.includes(p)) return p as Route;
   if (/^\/habits\/[^/]+$/.test(p)) return p as Route;
   if (/^\/goals\/[^/]+(\/edit)?$/.test(p)) return p as Route;
+  if (/^\/tasks\/[^/]+$/.test(p)) return p as Route;
+  if (/^\/projects\/[^/]+(\/edit)?$/.test(p)) return p as Route;
   return '/';
 }

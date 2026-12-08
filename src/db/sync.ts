@@ -460,6 +460,7 @@ export async function purgeTombstones(db: GritDb, serverNow: Date): Promise<numb
         }
         await tableOf(db, table).delete(id);
         if (table === 'goal') await dropLinksOf(db, 'goal_id', id);
+        if (table === 'project') await db.task.where('project_id').equals(id).delete();
         if (table === 'habit') await dropLinksOf(db, 'habit_id', id);
         delete seen[key];
         changed = true;

@@ -1,12 +1,23 @@
-import { scheduleInForce, type Habit, type HabitSchedule, type LocalDate } from '../core';
+import {
+  fullWeekTarget,
+  scheduleInForce,
+  type Habit,
+  type HabitSchedule,
+  type LocalDate,
+} from '../core';
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** "Daily", "3 times a week", "Mon–Fri" or "Tue, Thu". */
-export function scheduleText(versions: readonly HabitSchedule[], today: LocalDate): string {
-  const rule =
+function ruleOf(versions: readonly HabitSchedule[], today: LocalDate) {
+  return (
     scheduleInForce(versions, today) ??
-    [...versions].sort((a, b) => (a.effective_from < b.effective_from ? 1 : -1))[0];
+    [...versions].sort((a, b) => (a.effective_from < b.effective_from ? 1 : -1))[0]
+  );
+}
+
+export function scheduleText(versions: readonly HabitSchedule[], today: LocalDate): string {
+  const rule = ruleOf(versions, today);
   if (!rule || rule.rule === 'daily') return 'Daily';
   if (rule.rule === 'times_per_week') {
     const n = rule.times_per_week ?? 1;
@@ -26,4 +37,16 @@ export function habitSub(
 ): string {
   const text = scheduleText(versions, today);
   return habit.when_cue ? `${text} · ${habit.when_cue}` : text;
+}
+
+/**
+ * "<schedule> · its week counts at 4 ticks" ("at all 3" for set days): a habit's row in a
+ * Consistency goal's editor (request #89). A single set day has no design, so it shows the schedule only.
+ */
+export function weeklyTargetText(versions: readonly HabitSchedule[], today: LocalDate): string {
+  const text = scheduleText(versions, today);
+  const rule = ruleOf(versions, today);
+  const n = rule ? fullWeekTarget(rule) : 7;
+  if (rule?.rule === 'set_days') return n >= 2 ? `${text} · its week counts at all ${n}` : text;
+  return `${text} · its week counts at ${n} ${n === 1 ? 'tick' : 'ticks'}`;
 }

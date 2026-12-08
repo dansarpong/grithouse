@@ -2601,11 +2601,7 @@ button.pill {
 .type-cards button b {
   font-size: var(--gh-text-meta);
 }
-.type-cards button span {
-  font-size: var(--gh-text-small);
-  line-height: 1.35;
-}
-.type-cards button[aria-pressed='false'] span {
+.type-cards button[aria-pressed='false'] .example {
   color: var(--gh-ink2);
 }
 .type-cells > div {
@@ -2622,11 +2618,19 @@ button.pill {
 .type-cells b {
   font-size: var(--gh-text-meta);
 }
-.type-cells span {
-  font-size: var(--gh-text-small);
+.type-cells span,
+.type-cards button span {
   line-height: 1.35;
 }
-.type-cells > div:not(.on) span {
+.type-cells .what,
+.type-cards .what {
+  font-size: var(--gh-text-meta);
+}
+.type-cells .example,
+.type-cards .example {
+  font-size: var(--gh-text-small);
+}
+.type-cells > div:not(.on) .example {
   color: var(--gh-ink2);
 }
 .two-fields {
@@ -2636,6 +2640,56 @@ button.pill {
 }
 .two-fields.single {
   grid-template-columns: minmax(0, 1fr);
+}
+.field .suffix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.field .suffix input {
+  width: 7em;
+  flex: none;
+}
+.suffix-word {
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.read-back {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: var(--gh-rule-strong);
+  padding-top: 10px;
+}
+.read-back p {
+  margin: 0;
+  font-size: var(--gh-text-meta);
+  line-height: 1.45;
+  color: var(--gh-ink2);
+}
+.read-back p.lead {
+  font-size: var(--gh-text-body);
+  color: var(--gh-ink);
+}
+.read-back p.warn {
+  display: flex;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--gh-ink);
+}
+.read-back p.warn svg {
+  flex: none;
+  margin-top: 1px;
+}
+@media (min-width: 1024px) {
+  .col-aside:has(.read-back) {
+    max-width: 400px;
+    position: sticky;
+    top: 32px;
+    align-self: flex-start;
+  }
 }
 
 .locked-type {

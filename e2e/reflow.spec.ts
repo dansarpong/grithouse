@@ -938,3 +938,37 @@ test.describe('sign-in address', () => {
     await expect(email).toHaveValue('new@example.test');
   });
 });
+
+test('the goal pane follows L1-Goals at 1280: sidebar 220, chart beside What moved it @laptop', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!!isMobile, 'a laptop layout');
+  await newHabit(page, 'Workout');
+  await newGoal(page, { name: 'Get fit by March', target: '48', habit: 'Workout' });
+  await tickToday(page, 'Workout');
+  await page.goto('/goals');
+  await expect(page.locator('.wc-labels')).toBeVisible();
+  const g = await page.evaluate(() => {
+    const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const blocks = [...document.querySelectorAll('.gd-cols > .gd-block')].map((e) =>
+      e.getBoundingClientRect(),
+    );
+    return {
+      sidebar: r('.sidebar').width,
+      pane: r('.gd-cols').width,
+      chart: r('.week-chart').width,
+      blocks: blocks.map((b) => ({ left: b.left, top: b.top, width: b.width })),
+    };
+  });
+  expect(Math.round(g.sidebar)).toBe(220);
+  expect(g.pane).toBeGreaterThanOrEqual(552);
+  expect(g.blocks.length).toBeGreaterThanOrEqual(2);
+  expect(Math.abs(g.blocks[0]!.top - g.blocks[1]!.top)).toBeLessThan(2);
+  expect(g.blocks[1]!.left).toBeGreaterThan(g.blocks[0]!.left + g.chart);
+  expect(g.chart).toBeGreaterThan(256);
+  expect(g.chart / 16).toBeLessThan(19);
+  const labels = page.locator('.wc-labels span').filter({ visible: true });
+  await expect(labels.filter({ hasText: '23 Nov' })).toHaveCount(0);
+  await expect(labels.filter({ hasText: 'This' })).toHaveCount(1);
+});

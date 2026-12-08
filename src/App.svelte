@@ -229,6 +229,7 @@
 
 {#if ui.panel === 'help'}
   <Lazy
+    reload={false}
     load={() => import('./components/HelpSheet.svelte')}
     screen={help.screen}
     title={help.title}
@@ -236,5 +237,5 @@
 {:else if ui.panel === 'sync'}
   <SyncSheet />
 {:else if ui.panel === 'link'}
-  <Lazy load={() => import('./components/LinkSheet.svelte')} />
+  <Lazy reload={false} load={() => import('./components/LinkSheet.svelte')} />
 {/if}

@@ -892,6 +892,76 @@ test('a lazy screen whose file fails to load once recovers after one reload', as
   });
   await page.goto('/settings');
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-  expect(hits).toBeGreaterThanOrEqual(2);
+  expect(hits).toBe(2);
   expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).toBeNull();
+});
+
+test('a screen file that stays missing reloads once and then leaves the app alive', async ({
+  page,
+}) => {
+  await seedSession(page);
+  await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => route.abort('failed'));
+  let navigations = 0;
+  page.on('framenavigated', (f) => {
+    if (f === page.mainFrame()) navigations += 1;
+  });
+  await page.goto('/settings');
+  await page.waitForTimeout(3000);
+  expect(navigations).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => sessionStorage.getItem('gh.chunk-reload'))).not.toBeNull();
+  await page.evaluate(() => {
+    history.pushState({}, '', '/');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+});
+
+test('a Help sheet whose file fails to load never reloads over typed input', async ({ page }) => {
+  await seedSession(page);
+  await page.route(/\/assets\/HelpSheet-[^/]+\.js$/, (route) => route.abort('failed'));
+  await page.goto('/habits/new');
+  await page.getByLabel('Name').fill('Half typed');
+  let navigations = 0;
+  page.on('framenavigated', (f) => {
+    if (f === page.mainFrame()) navigations += 1;
+  });
+  await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+  await page.waitForTimeout(2000);
+  expect(navigations).toBe(0);
+  await expect(page.getByLabel('Name')).toHaveValue('Half typed');
+});
+
+test('a guard older than 30 seconds, copied into a new tab, does not stop the reload', async ({
+  page,
+}) => {
+  await seedSession(page);
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('gh.chunk-reload'))
+      sessionStorage.setItem('gh.chunk-reload', String(Date.now() - 60_000));
+  });
+  let hits = 0;
+  await page.route(/\/assets\/Settings-[^/]+\.js$/, (route) => {
+    hits += 1;
+    return hits === 1 ? route.abort('failed') : route.continue();
+  });
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+});
+
+test('a screen preloaded in the background that is missing never reloads over typed input', async ({
+  page,
+}) => {
+  await seedSession(page);
+  await page.route(/\/assets\/Results-[^/]+\.js$/, (route) =>
+    route.fulfill({ status: 404, body: 'gone' }),
+  );
+  await page.goto('/habits/new');
+  let navigations = 0;
+  page.on('framenavigated', (f) => {
+    if (f === page.mainFrame()) navigations += 1;
+  });
+  await page.getByLabel('Name').pressSequentially('Morning run');
+  await page.waitForTimeout(2000);
+  expect(navigations).toBe(0);
+  await expect(page.getByLabel('Name')).toHaveValue('Morning run');
 });

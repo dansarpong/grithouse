@@ -98,7 +98,7 @@ Ticking runs the toast logic in `components.md`. Habits not scheduled today don'
 
 ### Laptop
 **L1-Today**: sidebar (GritHouse, Today, Goals, Results, Settings, sync pill at the bottom) + main: list column (date, H1, help, week strip at max 520px, habit rows) and aside (Sunday banner, level line, mood, "Goals this week" goal lines).
-**L1-Goals**: master-detail: goal list on the left (selected = ink fill) and the full goal detail on the right. The pane's title row has the tag, meta and H1 on the left and Help at the right end; the actions (Edit goal, Mark achieved, Drop this goal) sit on a row under it.
+**L1-Goals**: master-detail: goal list on the left (selected = ink fill) and the full goal detail on the right. The pane's title row has the tag, meta and H1 on the left and Help at the right end; the actions (Edit goal, Mark achieved, Drop this goal) sit on a row under it. Under the count and bar, Per week and What moved it share a grid, `repeat(auto-fit, minmax(min(260px, 100%), 1fr))` with a 32px gap: side by side at 1280px (about 261px, 16.3em each), stacked when the pane is narrower. The chart follows the 19em rule at its own width, so beside What moved it "23 Nov" is hidden. The sidebar is `flex: 1 1 220px` between 200 and 260px (220px at 1280).
 **L1-TodayEmpty**: laptop first run: the P1-TodayEmpty content in the list column (buttons side by side, not full width) and an aside "How it works" with three numbered steps.
 **L1-Help**: see M1 above.
 **L1-HabitEditor**: sidebar (Today current) + main: "‹ Today" link over H1 "New habit" (56) and Help, 2px rule; form column (max 560px: Name, Icon and colour, How often, When, Primary "Save habit") and an aside with "Counts towards". The aside wraps under below about 900px.

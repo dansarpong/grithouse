@@ -311,12 +311,12 @@ const goals = {
   `, { nav: 'Goals' }),
 };
 
-const weeksChart = (vals, target) => `<div style="display: flex; flex-direction: column; gap: 6px;">
+const weeksChart = (vals, target, { hide = [] } = {}) => `<div style="display: flex; flex-direction: column; gap: 6px;">
   <div role="img" aria-label="Workouts per week, last 8 weeks: ${vals.join(', ')}. Pace needed ${target} a week." style="position: relative; height: 96px; display: grid; grid-template-columns: repeat(${vals.length}, minmax(0, 1fr)); gap: 6px; align-items: end; border-bottom: 2px solid ${c('ink')};">
     <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: ${target / 4 * 96}px; border-top: 1px dashed ${c('muted')};"></div>
     ${vals.map((v, i) => `<div style="height: ${v / 4 * 96}px; background: ${i === vals.length - 1 ? c('signal') : c('ink')};"></div>`).join('')}
   </div>
-  <div class="num" style="display: grid; grid-template-columns: repeat(${vals.length}, minmax(0, 1fr)); gap: 6px; font-size: 11px; color: ${c('muted')}; text-align: center;">${['12 Oct', '', '26 Oct', '', '9 Nov', '', '23 Nov', 'This'].map((t, i, a) => `<span style="${i === 0 ? 'text-align: left;' : i === a.length - 1 ? 'text-align: right; direction: rtl;' : ''}">${t}</span>`).join('')}</div>
+  <div class="num" style="display: grid; grid-template-columns: repeat(${vals.length}, minmax(0, 1fr)); gap: 6px; font-size: 11px; color: ${c('muted')}; text-align: center;">${['12 Oct', '', '26 Oct', '', '9 Nov', '', '23 Nov', 'This'].map((t, i, a) => `<span style="${i === 0 ? 'text-align: left;' : i === a.length - 1 ? 'text-align: right; direction: rtl;' : ''}${hide.includes(i) ? ' visibility: hidden;' : ''}">${t}</span>`).join('')}</div>
 </div>`;
 
 const goalDetail = {
@@ -497,7 +497,7 @@ const lapGoals = {
       <div style="display: flex; align-items: baseline; gap: 10px;"><span class="num" style="font-size: 96px; font-weight: 800; letter-spacing: -0.05em; line-height: 0.85;">19</span><span class="num" style="font-size: 24px; font-weight: 600; color: ${c('muted')};">/ 48 workouts</span></div>
       ${bar(40, { h: 8 })}
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 32px;">
-        <div style="display: flex; flex-direction: column; gap: 10px;">${sectionHead('Per week', 'pace 2.4 a week')}${weeksChart([2, 3, 1, 3, 2, 3, 3, 2], 2.4)}</div>
+        <div style="display: flex; flex-direction: column; gap: 10px;">${sectionHead('Per week', 'pace 2.4 a week')}${weeksChart([2, 3, 1, 3, 2, 3, 3, 2], 2.4, { hide: [6] })}</div>
         <div style="display: flex; flex-direction: column;">${sectionHead('What moved it')}${[['Sun 6 Dec', 'Workout', '19'], ['Thu 3 Dec', 'Workout · logged Fri', '18'], ['Tue 1 Dec', 'Workout', '17'], ['Sat 28 Nov', 'Workout', '16']].map(([d, w, n], i) => `<div class="num" style="display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 8px; padding: 10px 0; ${i < 3 ? `border-bottom: 1px solid ${c('rule')};` : ''} font-size: 14px;"><span style="color: ${c('muted')};">${d}</span><span>${w}</span><span style="font-weight: 700;">+1 → ${n}</span></div>`).join('')}</div>
       </div>
     </div>

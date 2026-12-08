@@ -417,4 +417,52 @@ const navReflow = {
 </div>`,
 };
 
-module.exports = [editorStates, lapGoalEditor, shipDetail, detailStates, goalActions, listStates, lapGoalsEmpty, lapGoalDropped, tickStates, linkStates, lapLink, deleteStates, lapGoalDeleted, lapGoalDeletedLast, segReflow, goalReflow, navReflow];
+
+// ---------- #65 a screen that can't load ----------
+const LOAD = {
+  offline: ['This screen isn’t on this device yet.', 'GritHouse saves each screen for offline use after it first downloads, and this one hasn’t yet. Connect to the internet, then try again.'],
+  other: ['This screen couldn’t load.', 'Something went wrong while downloading it. Try again in a moment.'],
+};
+const SHEET_LOAD = {
+  offline: ['This isn’t on this device yet.', 'Connect to the internet, then try again.'],
+  other: ['This couldn’t load.', 'Something went wrong while downloading it. Try again in a moment.'],
+};
+const wordmark = (size = 17) => `<div style="display: flex; align-items: center; min-height: 48px; border-bottom: 2px solid ${c('ink')};"><span style="font-size: ${size}px; font-weight: 800; letter-spacing: -0.02em;">GritHouse</span></div>`;
+const loadBody = (kind, signedIn, { full = true, hs = 28 } = {}) => `${icon('alert', 32, 2)}${h1(LOAD[kind][0], hs, 'letter-spacing: -0.02em;')}${p(LOAD[kind][1], 'font-size: 14px;')}
+  <div style="display: flex; flex-direction: ${full ? 'column' : 'row'}; gap: 10px; flex-wrap: wrap;">${L.btnPrimary('Try again', { ic: null, full })}${signedIn ? L.btnSecondary('Go to Today', { href: 'P1-Today.dc.html', full }) : ''}</div>
+  ${signedIn ? small('Nothing you’ve logged is affected.') : ''}`;
+const loadScreen = (kind, signedIn) => `${wordmark()}<div tabindex="-1" style="display: flex; flex-direction: column; gap: 14px;">${loadBody(kind, signedIn)}</div>`;
+const loadSheet = (title, kind, behind) => `<div style="position: relative; display: flex; flex-direction: column; min-height: 300px; background: ${c('scrim')}; margin: -16px; padding-top: 60px;">
+  <div aria-hidden="true" style="position: absolute; top: 12px; left: 16px; right: 16px; opacity: 0.5;">${behind}</div>
+  <div role="dialog" aria-modal="true" aria-label="${title}" style="position: relative; margin-top: auto; background: ${c('paper')}; border-top: 2px solid ${c('ink')}; padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 14px;">
+    <div style="display: flex; justify-content: center; padding-top: 2px;"><span style="width: 40px; height: 4px; background: ${c('rule')};"></span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">${h2(title)}<button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; flex: none; border: 0; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
+    <div role="alert" style="display: flex; gap: 10px; align-items: flex-start;">${icon('alert', 22, 2, 'flex: none; margin-top: 1px;')}<div style="display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 15px; font-weight: 700; line-height: 1.35;">${SHEET_LOAD[kind][0]}</span><span style="font-size: 14px; color: ${c('ink2')}; line-height: 1.4;">${SHEET_LOAD[kind][1]}</span></div></div>
+    ${L.btnPrimary('Try again', { ic: null })}
+  </div>
+</div>`;
+const loadStates = {
+  file: 'P1-ScreenLoadStates.dc.html', title: 'A screen that can’t load', w: 1200, h: 1280, row: 14,
+  body: board('Screen can’t load', 'Request #65. Screens that download on first open. After the one silent reload has failed too, say the screen couldn’t load, never that data is lost, and offer Try again.', [
+    slice('01', 'Full screen · offline · signed in', loadScreen('offline', true), 'Shown for a full screen (Settings, Goals, Results, Habits, an editor, Recently deleted) when navigator.onLine is false at the failure. It replaces the whole page: wordmark row only, no nav, no sidebar, no sync pill, no Help (Help downloads separately and may be what failed). Same layout whether or not the app frame loaded.'),
+    slice('02', 'Full screen · other failure · signed in', loadScreen('other', true), 'Every failure while online uses this copy: a missing file, a server error, a timeout.'),
+    slice('03', 'Sign in or Check your email · offline · signed out', loadScreen('offline', false), 'Signed out there is no Today to go to and nothing logged to reassure about: Try again only, no line under it. The other-failure copy is the same as 02 without them.'),
+    slice('04', 'Help sheet · offline', loadSheet('Help · Settings', 'offline', `${wordmark(15)}`), 'A sheet that can’t load opens anyway, with its own title and close button, and shows this in place of its content. Esc, the scrim and × close it as usual.'),
+    slice('05', 'Link sheet · other failure', loadSheet('Link “Stretch, 10 min”', 'other', `${wordmark(15)}`), 'Same on the link sheet and on laptop, where the Help and link panels on the right show the same block under their title.'),
+    slice('', 'Rules', rules([
+      'Order: the import fails → one silent reload (as now) → if it fails again, this state. Never DataError: that copy is about stored data.',
+      'Offline copy when navigator.onLine is false at the failure; the other copy for everything else.',
+      'Try again reloads the page at the same address. A sheet’s Try again reloads the screen behind it; the sheet doesn’t reopen by itself.',
+      'Go to Today goes to / (Today is in the main download, so it opens). It shows only when signed in.',
+      'Full screen: the heading is the page’s h1, takes focus when it appears, and the tab title is “Couldn’t load · GritHouse”. Sheet: the message is role="alert" and focus goes to Try again.',
+      'Phone buttons are full width and stack; on laptop they sit side by side at content width (L1-ScreenLoad).',
+    ]), ''),
+  ]),
+};
+const lapScreenLoad = {
+  file: 'L1-ScreenLoad.dc.html', title: 'A screen that can’t load · laptop', w: 1280, h: 800, row: 14, expand: true,
+  body: `<header style="display: flex; align-items: center; min-height: 64px; padding: 0 40px; border-bottom: 2px solid ${c('ink')};"><span style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em;">GritHouse</span></header>
+  <main tabindex="-1" style="flex-grow: 1; padding: 64px 40px; display: flex; flex-direction: column; gap: 16px; max-width: 560px;">${loadBody('offline', true, { full: false, hs: 40 })}</main>`,
+};
+
+module.exports = [editorStates, lapGoalEditor, shipDetail, detailStates, goalActions, listStates, lapGoalsEmpty, lapGoalDropped, tickStates, linkStates, lapLink, deleteStates, lapGoalDeleted, lapGoalDeletedLast, segReflow, goalReflow, navReflow, loadStates, lapScreenLoad];

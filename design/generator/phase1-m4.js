@@ -432,29 +432,37 @@ const loadBody = (kind, signedIn, { full = true, hs = 28 } = {}) => `${icon('ale
   <div style="display: flex; flex-direction: ${full ? 'column' : 'row'}; gap: 10px; flex-wrap: wrap;">${L.btnPrimary('Try again', { ic: null, full })}${signedIn ? L.btnSecondary('Go to Today', { href: 'P1-Today.dc.html', full }) : ''}</div>
   ${signedIn ? small('Nothing you’ve logged is affected.') : ''}`;
 const loadScreen = (kind, signedIn) => `${wordmark()}<div tabindex="-1" style="display: flex; flex-direction: column; gap: 14px;">${loadBody(kind, signedIn)}</div>`;
-const loadSheet = (title, kind, behind) => `<div style="position: relative; display: flex; flex-direction: column; min-height: 300px; background: ${c('scrim')}; margin: -16px; padding-top: 60px;">
+const loadSheet = (title, kind, behind, { msg = null, actions = null } = {}) => `<div style="position: relative; display: flex; flex-direction: column; min-height: 300px; background: ${c('scrim')}; margin: -16px; padding-top: 60px;">
   <div aria-hidden="true" style="position: absolute; top: 12px; left: 16px; right: 16px; opacity: 0.5;">${behind}</div>
   <div role="dialog" aria-modal="true" aria-label="${title}" style="position: relative; margin-top: auto; background: ${c('paper')}; border-top: 2px solid ${c('ink')}; padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 14px;">
     <div style="display: flex; justify-content: center; padding-top: 2px;"><span style="width: 40px; height: 4px; background: ${c('rule')};"></span></div>
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">${h2(title)}<button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; flex: none; border: 0; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
-    <div role="alert" style="display: flex; gap: 10px; align-items: flex-start;">${icon('alert', 22, 2, 'flex: none; margin-top: 1px;')}<div style="display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 15px; font-weight: 700; line-height: 1.35;">${SHEET_LOAD[kind][0]}</span><span style="font-size: 14px; color: ${c('ink2')}; line-height: 1.4;">${SHEET_LOAD[kind][1]}</span></div></div>
-    ${L.btnPrimary('Try again', { ic: null })}
+    <div role="alert" style="display: flex; gap: 10px; align-items: flex-start;">${icon('alert', 22, 2, 'flex: none; margin-top: 1px;')}<div style="display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 15px; font-weight: 700; line-height: 1.35;">${(msg || SHEET_LOAD[kind])[0]}</span><span style="font-size: 14px; color: ${c('ink2')}; line-height: 1.4;">${(msg || SHEET_LOAD[kind])[1]}</span></div></div>
+    ${actions ?? L.btnPrimary('Try again', { ic: null })}
   </div>
 </div>`;
+const busyTry = `<button aria-busy="true" style="min-height: 52px; width: 100%; box-sizing: border-box; background: ${c('ink')}; color: ${c('inv')}; border: 2px solid ${c('ink')}; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 15px; font-weight: 700;"><span>Trying again…</span>${icon('sync', 18, 2.5)}</button>`;
+const reloadActs = `${L.btnPrimary('Reload page', { ic: null })}${L.btnSecondary('Close')}`;
+const formBehind = (name) => `<div style="display: flex; flex-direction: column; gap: 6px;"><span style="font-size: 13px; font-weight: 600;">Name</span><span style="min-height: 40px; border: 2px solid ${c('ink')}; padding: 0 10px; display: flex; align-items: center; font-size: 15px;">${name}</span></div>`;
+const STILL = 'This still couldn’t load.';
 const loadStates = {
-  file: 'P1-ScreenLoadStates.dc.html', title: 'A screen that can’t load', w: 1200, h: 1280, row: 14,
-  body: board('Screen can’t load', 'Request #65. Screens that download on first open. After the one silent reload has failed too, say the screen couldn’t load, never that data is lost, and offer Try again.', [
+  file: 'P1-ScreenLoadStates.dc.html', title: 'A screen that can’t load', w: 1200, h: 1900, row: 14,
+  body: board('Screen can’t load', 'Requests #65–#67. Screens that download on first open. After the one silent reload has failed too, say the screen couldn’t load, never that data is lost, and offer Try again.', [
     slice('01', 'Full screen · offline · signed in', loadScreen('offline', true), 'Shown for a full screen (Settings, Goals, Results, Habits, an editor, Recently deleted) when navigator.onLine is false at the failure. It replaces the whole page: wordmark row only, no nav, no sidebar, no sync pill, no Help (Help downloads separately and may be what failed). Same layout whether or not the app frame loaded.'),
     slice('02', 'Full screen · other failure · signed in', loadScreen('other', true), 'Every failure while online uses this copy: a missing file, a server error, a timeout.'),
     slice('03', 'Sign in or Check your email · offline · signed out', loadScreen('offline', false), 'Signed out there is no Today to go to and nothing logged to reassure about: Try again only, no line under it. The other-failure copy is the same as 02 without them.'),
-    slice('04', 'Help sheet · offline', loadSheet('Help · Settings', 'offline', `${wordmark(15)}`), 'A sheet that can’t load opens anyway, with its own title and close button, and shows this in place of its content. Esc, the scrim and × close it as usual.'),
+    slice('04', 'Help sheet · offline', loadSheet('Help · Settings', 'offline', `${wordmark(15)}`), 'A sheet that can’t load opens anyway, with its own title and close button, and shows this in place of its content. Esc, the scrim and × close it as usual. Nothing behind it reloads.'),
     slice('05', 'Link sheet · other failure', loadSheet('Link “Stretch, 10 min”', 'other', `${wordmark(15)}`), 'Same on the link sheet and on laptop, where the Help and link panels on the right show the same block under their title.'),
+    slice('06', 'Sheet · Try again, retrying', loadSheet('Link “Stretch, 10 min”', 'other', formBehind('Stretch, 10 min'), { actions: busyTry }), 'Try again fetches the sheet’s code again in place (a fresh request for the same file). The page and the form behind are untouched. The message stays while it tries; the button is busy and keeps focus.'),
+    slice('07', 'Sheet · failed again, unsaved typing behind', loadSheet('Help · New habit', 'other', formBehind('Evening walk'), { msg: [STILL, 'Reloading the page usually fixes it, but what you’ve typed on this screen will be cleared.'], actions: reloadActs }), 'Online and the second try failed too (usually an old tab asking for a file a newer version replaced). Only now is reloading offered, and the line says the typing behind will go. Close keeps the form, so the user can save first and reload later.'),
+    slice('08', 'Sheet · failed again, nothing unsaved', loadSheet('Help · Settings', 'other', wordmark(15), { msg: [STILL, 'Reloading the page usually fixes it.'], actions: reloadActs }), '“Unsaved” means the screen behind holds input that differs from what’s stored: a new or edited habit or goal, or an email typed on Sign in. Anything else uses this shorter line.'),
     slice('', 'Rules', rules([
-      'Order: the import fails → one silent reload (as now) → if it fails again, this state. Never DataError: that copy is about stored data.',
+      'Order: the import fails → one silent reload → if it fails again, this state. Offline (navigator.onLine false at the failure) skips the reload and shows the offline state at once: a reload can’t fetch the file and may leave the app. Never DataError: that copy is about stored data.',
       'Offline copy when navigator.onLine is false at the failure; the other copy for everything else.',
-      'Try again reloads the page at the same address. A sheet’s Try again reloads the screen behind it; the sheet doesn’t reopen by itself.',
+      'Full screen: Try again reloads the page at the same address. Sheet: Try again retries the sheet’s code in place and never reloads; it opens the sheet’s content if it works.',
+      'Sheet, second failure while online: the 07 or 08 message with Reload page and Close. Offline, every try keeps the offline message and Try again, since a reload can’t help without a connection.',
       'Go to Today goes to / (Today is in the main download, so it opens). It shows only when signed in.',
-      'Full screen: the heading is the page’s h1, takes focus when it appears, and the tab title is “Couldn’t load · GritHouse”. Sheet: the message is role="alert" and focus goes to Try again.',
+      'Full screen: the heading is the page’s h1, takes focus when it appears, and the tab title is “Couldn’t load · GritHouse”. Sheet: the message is role="alert" and focus goes to the Primary button (Try again, or Reload page after a second failure).',
       'Phone buttons are full width and stack; on laptop they sit side by side at content width (L1-ScreenLoad).',
     ]), ''),
   ]),

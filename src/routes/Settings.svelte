@@ -20,6 +20,7 @@
   });
   const sync = $derived(status.view(auth.identity?.email ?? '', now));
 
+  const deletedValue = $derived(habits.ready ? String(habits.deleted.length || 'None') : '');
   const device = isPhone() ? 'phone' : 'device';
   // The Haptics row is left out on a device that can't vibrate.
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
@@ -66,36 +67,44 @@
     </div>
     <div>
       <div class="section-head"><span class="label">Your data</span></div>
-      <button
-        class="list-row"
-        type="button"
-        data-testid="settings-sync"
-        aria-haspopup="dialog"
-        aria-expanded={ui.panel === 'sync'}
-        onclick={(e) => ui.toggle('sync', e.currentTarget)}
-      >
-        <Icon name="sync" size={20} />
-        <span class="row-main">
-          <span class="row-title">Sync</span>
-          <span class="row-sub">{sync.pill}</span>
-        </span>
-        <span class="row-right num">{sync.lastSynced}</span>
-        <Icon name="chevron-right" size={18} />
-      </button>
-      <a
-        class="list-row"
-        href="/settings/deleted"
-        style="border-bottom: 0;"
-        onclick={(e) => router.click(e, '/settings/deleted')}
-      >
-        <Icon name="restore" size={20} />
-        <span class="row-main">
-          <span class="row-title">Recently deleted</span>
-          <span class="row-sub">Kept for 30 days</span>
-        </span>
-        <span class="row-right num">{habits.ready ? habits.deleted.length || 'None' : ''}</span>
-        <Icon name="chevron-right" size={18} />
-      </a>
+      <div class="row-box">
+        <button
+          class="list-row"
+          type="button"
+          data-testid="settings-sync"
+          aria-haspopup="dialog"
+          aria-expanded={ui.panel === 'sync'}
+          onclick={(e) => ui.toggle('sync', e.currentTarget)}
+        >
+          <Icon name="sync" size={20} />
+          <span class="row-main">
+            <span class="row-title">Sync</span>
+            <span class="row-sub">
+              {sync.pill}<span class="row-inline">{' · ' + sync.lastSynced}</span>
+            </span>
+          </span>
+          <span class="row-right num">{sync.lastSynced}</span>
+          <Icon name="chevron-right" size={18} />
+        </button>
+      </div>
+      <div class="row-box">
+        <a
+          class="list-row"
+          href="/settings/deleted"
+          style="border-bottom: 0;"
+          onclick={(e) => router.click(e, '/settings/deleted')}
+        >
+          <Icon name="restore" size={20} />
+          <span class="row-main">
+            <span class="row-title">Recently deleted</span>
+            <span class="row-sub">
+              Kept for 30 days<span class="row-inline">{' · ' + deletedValue}</span>
+            </span>
+          </span>
+          <span class="row-right num">{deletedValue}</span>
+          <Icon name="chevron-right" size={18} />
+        </a>
+      </div>
     </div>
     <div>
       <div class="section-head"><span class="label">Account</span></div>

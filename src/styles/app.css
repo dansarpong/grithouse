@@ -189,7 +189,7 @@ b,
   overflow-wrap: normal;
 }
 .display {
-  font-size: clamp(2rem, 15vw, var(--gh-text-display));
+  font-size: min(var(--gh-text-display), 17vw);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.02;
@@ -552,6 +552,30 @@ b,
   font-size: var(--gh-text-meta);
   color: var(--gh-muted);
   text-align: right;
+}
+.row-box {
+  container-type: inline-size;
+}
+.row-inline {
+  display: none;
+}
+/* Below 15.5em a trailing value joins the subline after " · " (P1-ReflowStates 04). */
+@container (width < 15.5em) {
+  .list-row .row-right {
+    display: none;
+  }
+  .row-inline {
+    display: inline;
+  }
+  .list-row {
+    align-items: flex-start;
+  }
+  .list-row > svg:last-child {
+    align-self: center;
+  }
+  .list-row .row-title {
+    overflow-wrap: break-word;
+  }
 }
 
 /* Recently deleted */
@@ -1203,9 +1227,6 @@ button.pill {
   padding-bottom: 6px;
   font-size: 0.875rem;
   font-weight: 600;
-}
-.display.huge {
-  font-size: clamp(1.5rem, 15vw, var(--gh-text-display));
 }
 .display.compact {
   font-size: clamp(1.75rem, 12vw, 2.75rem);
@@ -2905,7 +2926,13 @@ button.pill {
   flex-direction: column;
   gap: 3px;
 }
+.switch-text .row-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
 .switch-text .row-sub {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
   line-height: 1.35;
 }
 .switch {
@@ -2997,19 +3024,25 @@ button.pill {
   gap: 16px;
 }
 .lu-n {
+  display: block;
   margin-top: 40px;
-  font-size: 12.5rem;
+  font-size: min(12.5rem, 62.5vw, 30vh);
   font-weight: 800;
   letter-spacing: -0.06em;
   line-height: 0.8;
   overflow-wrap: anywhere;
 }
 .lu-name {
+  display: block;
   padding-top: 16px;
-  font-size: 1.75rem;
+  font-size: min(1.75rem, 15vw);
   font-weight: 800;
   letter-spacing: -0.02em;
   margin-top: -12px;
+}
+.lu-head {
+  margin: 0;
+  font: inherit;
 }
 .lu-line {
   font-size: 1rem;
@@ -3056,10 +3089,10 @@ button.pill {
   }
   .lu-n {
     margin-top: 0;
-    font-size: 17.5rem;
+    font-size: min(17.5rem, 35vh);
   }
   .lu-name {
-    font-size: 2.5rem;
+    font-size: min(2.5rem, 15vw);
   }
   .lu-line {
     font-size: 1.125rem;
@@ -3092,6 +3125,9 @@ button.pill {
   flex-direction: column;
   gap: 16px;
 }
+.still {
+  container-type: inline-size;
+}
 .still-row {
   display: flex;
   justify-content: space-between;
@@ -3113,6 +3149,21 @@ button.pill {
   text-align: right;
   overflow-wrap: anywhere;
 }
+.still-row .nw {
+  white-space: nowrap;
+}
+/* Below 15.5em the value drops under the name and wraps only at " · " (#78). */
+@container (width < 15.5em) {
+  .still-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .still-row b {
+    max-width: none;
+    text-align: left;
+    overflow-wrap: normal;
+  }
+}
 .still-more {
   padding: 12px 0;
   border-bottom: var(--gh-rule-list);
@@ -3128,7 +3179,33 @@ button.pill {
 .welcome-tip {
   text-align: center;
 }
+/* A label that wraps stays left-aligned beside its icon, top-aligned with the first line (#78). */
+.welcome-actions .btn {
+  align-items: flex-start;
+  line-height: 1.25;
+  text-align: left;
+}
+.welcome-actions .btn-primary {
+  padding-block: calc(24px - 0.625em);
+}
+.welcome-actions .btn-secondary {
+  padding-block: calc(22px - 0.625em);
+}
+.welcome-actions .btn svg {
+  flex: none;
+  margin-block: calc((1.25em - 24px) / 2);
+}
+@media (max-width: 1023.98px) {
+  /* Phone: the actions and the footer sit at the bottom, and flow in place when the content is taller. */
+  .cols.pin,
+  .cols.pin .col-main {
+    flex: 1;
+  }
+}
 @media (min-width: 1024px) {
+  .title-row.span {
+    margin-bottom: 12px;
+  }
   .display.huge {
     font-size: 4.5rem;
   }

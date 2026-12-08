@@ -2,8 +2,11 @@
   import { addDays, isActive, levelAt } from '../core';
   import { habits } from '../lib/habits.svelte';
   import { countText } from '../lib/goal-text';
+  import { focusNewScreen } from '../lib/focus';
+  import { fmt } from '../lib/num';
   import { stillHereGoals } from '../lib/still-here';
   import { daysBetween } from '../core';
+  import { tick } from 'svelte';
   import { ui } from '../lib/ui.svelte';
   import AppShell from './AppShell.svelte';
   import Icon from './Icon.svelte';
@@ -19,12 +22,16 @@
     ),
   );
   const level = $derived(levelAt(habits.xp.total).level);
-  const fmt = (n: number) => n.toLocaleString('en');
   const hasRows = $derived(goals.shown.length > 0 || habits.settings.game);
+
+  function leave() {
+    ondone();
+    void tick().then(focusNewScreen);
+  }
 
   function logMissed() {
     habits.selected = addDays(habits.today, -1);
-    ondone();
+    leave();
   }
 </script>
 
@@ -42,7 +49,7 @@
       {/if}
       {#if habits.settings.game}
         <div class="still-row num">
-          <span>Level</span><b>{level} · {fmt(habits.xp.total)} XP</b>
+          <span>Level</span><b>{level} · <span class="nw">{fmt(habits.xp.total)} XP</span></b>
         </div>
       {/if}
     </div>
@@ -54,6 +61,7 @@
   label="{days} days since your last check-in"
   huge
   nonav
+  spanTitle
   aside={ui.laptop && hasRows ? still : undefined}
 >
   <div class="welcome">
@@ -62,7 +70,7 @@
     </p>
     {#if !ui.laptop}{@render still()}{/if}
     <div class="welcome-actions">
-      <button class="btn btn-primary" type="button" onclick={ondone}>
+      <button class="btn btn-primary" type="button" onclick={leave}>
         <span>Pick one habit for today</span><Icon name="arrow-right" stroke={2.5} />
       </button>
       <button class="btn btn-secondary" type="button" onclick={logMissed}>

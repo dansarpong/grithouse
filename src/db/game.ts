@@ -9,6 +9,7 @@ import {
 import type { GritDb } from './schema';
 
 const WELCOME_KEY = 'welcome_seen';
+export const LEVEL_SEEN_KEY = 'level_seen';
 
 /** What XP is counted from: everything ever logged, so undoing or unlinking later takes nothing away. */
 export interface XpData {
@@ -54,6 +55,10 @@ export interface GameData {
   mood: DayMood | null;
   /** The latest check-in date Welcome back was last shown for. */
   welcomeSeen: LocalDate | null;
+  /** The highest level this device has shown or been seeded with; null until the first full sync. */
+  levelSeen: number | null;
+  /** A sync has gone all the way through on this device. */
+  synced: boolean;
 }
 
 /**
@@ -65,13 +70,15 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
     'r',
     [db.checkin, db.habit_schedule, db.habit_goal_link, db.mood_checkin, db.user_settings, db.meta],
     async () => {
-      const [adds, schedules, links, moods, row, seen] = await Promise.all([
+      const [adds, schedules, links, moods, row, seen, level, synced] = await Promise.all([
         db.checkin.filter((c) => c.action === 'add' && !c.deleted_at).toArray(),
         db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
         db.habit_goal_link.filter((l) => !l.deleted_at).toArray(),
         db.mood_checkin.filter((m) => !m.deleted_at).toArray(),
         db.user_settings.get(settingsId(userId)),
         db.meta.get(WELCOME_KEY),
+        db.meta.get(LEVEL_SEEN_KEY),
+        db.meta.get('last_synced'),
       ]);
       const on = row && !row.deleted_at;
       return {
@@ -88,6 +95,8 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         },
         mood: latestMood(moods.filter((m) => m.local_date === today)),
         welcomeSeen: (seen?.value as LocalDate | undefined) ?? null,
+        levelSeen: typeof level?.value === 'number' ? level.value : null,
+        synced: typeof synced?.value === 'string',
       };
     },
   );
@@ -95,4 +104,13 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
 
 export async function markWelcomeSeen(db: GritDb, last: LocalDate): Promise<void> {
   await db.meta.put({ key: WELCOME_KEY, value: last });
+}
+
+/** Raise the device's level high-water mark; it never goes down. */
+export async function markLevelSeen(db: GritDb, level: number): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    const cur = (await db.meta.get(LEVEL_SEEN_KEY))?.value;
+    if (typeof cur !== 'number' || cur < level)
+      await db.meta.put({ key: LEVEL_SEEN_KEY, value: level });
+  });
 }

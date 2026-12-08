@@ -26,6 +26,7 @@
     bare = false,
     huge = false,
     nonav = false,
+    spanTitle = false,
   }: {
     title: string;
     dateRight?: string;
@@ -60,6 +61,8 @@
     huge?: boolean;
     /** No bottom nav on a phone (Welcome back). */
     nonav?: boolean;
+    /** Laptop: the title row spans the whole main area, with the columns under its rule (L1-WelcomeBack). */
+    spanTitle?: boolean;
   } = $props();
 
   function goBack(e: MouseEvent) {
@@ -69,8 +72,8 @@
   }
 </script>
 
-{#snippet titleRow()}
-  <div class="title-row" class:laptop-only={editor}>
+{#snippet titleRow(outside = false)}
+  <div class="title-row" class:laptop-only={editor || outside} class:span={outside}>
     <div class="head-left">
       {#if back}
         <a class="back-link laptop-only" href={back.to} onclick={goBack}>
@@ -126,10 +129,14 @@
         </div>
       </div>
       <!-- An editor's title row spans the whole main area; elsewhere it heads the first column. -->
-      {#if editor && !bare}{@render titleRow()}{/if}
-      <div class="cols" class:single={wide} class:split>
+      {#if (editor || spanTitle) && !bare}{@render titleRow(spanTitle)}{/if}
+      <div class="cols" class:single={wide} class:split class:pin={nonav}>
         <div class="col-main">
-          {#if !editor && !bare}{@render titleRow()}{/if}
+          {#if !editor && !bare}
+            {#if spanTitle}<div class="phone-only">
+                {@render titleRow()}
+              </div>{:else}{@render titleRow()}{/if}
+          {/if}
           {@render children?.()}
         </div>
         {#if aside}

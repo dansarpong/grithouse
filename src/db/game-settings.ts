@@ -11,7 +11,7 @@ import {
   type UserSettings,
 } from '../core';
 import { createSettings } from '../core/settings';
-import { latestMood, type DayMood } from './game';
+import { LEVEL_SEEN_KEY, latestMood, type DayMood } from './game';
 import type { GritDb } from './schema';
 import { appendRecord, writeRecord } from './write';
 
@@ -83,4 +83,9 @@ export async function setMood(
     });
     return { mood, energy };
   });
+}
+
+export async function readLevelSeen(db: GritDb): Promise<number | null> {
+  const v = (await db.meta.get(LEVEL_SEEN_KEY))?.value;
+  return typeof v === 'number' ? v : null;
 }

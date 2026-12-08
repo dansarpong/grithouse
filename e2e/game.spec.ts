@@ -33,7 +33,7 @@ async function addHabit(page: Page, name: string, often = 'Times a week') {
 }
 
 /** Creates a goal and waits until it (and its link) are in IndexedDB. */
-async function addGoal(page: Page, name: string, target: string, link = false) {
+async function addGoal(page: Page, name: string, target: string, link = false): Promise<string> {
   await page.goto('/goals/new');
   await page.getByLabel('Goal', { exact: true }).fill(name);
   await page.getByLabel('Target').fill(target);
@@ -47,6 +47,26 @@ async function addGoal(page: Page, name: string, target: string, link = false) {
     .toBe(true);
   if (link)
     await expect.poll(async () => (await readTable(page, 'habit_goal_link')).length).toBe(1);
+  return page.url();
+}
+
+/** A habit that wants `times` ticks a week, made through the editor. */
+async function addWeekly(page: Page, name: string, times: number) {
+  await page.goto('/habits/new');
+  await page.getByLabel('Name').fill(name);
+  await page.getByRole('button', { name: 'Times a week', exact: true }).click();
+  for (let n = 3; n > times; n--) await page.getByRole('button', { name: 'Fewer' }).click();
+  await page.getByRole('button', { name: 'Save habit' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+}
+
+/** Waits for the first sync to have set this device's level mark: a level-up is judged against it. */
+async function seeded(page: Page) {
+  await expect
+    .poll(async () =>
+      (await readTable<{ key: string }>(page, 'meta')).some((m) => m.key === 'level_seen'),
+    )
+    .toBe(true);
 }
 
 /** Rows written straight into IndexedDB (older than the strip can log), then a reload. */
@@ -205,19 +225,69 @@ test.describe('XP and the level line', () => {
     ).toEqual(['add', 'add', 'remove']);
   });
 
-  test('a tick on a linked habit earns 15, and unlinking afterwards takes nothing away', async ({
+  test('a tick on a linked habit earns 15, and unlinking the same day takes nothing away', async ({
     page,
   }) => {
     await page.goto('/');
     await addHabit(page, 'Stretch');
-    await addGoal(page, 'Get fit', '48', true);
+    const goalUrl = await addGoal(page, 'Get fit', '48', true);
     await page.goto('/');
+    await seeded(page);
     await row(page, 'Stretch').click();
     await expect(toast(page).locator('.toast-xp')).toHaveText('+15 XP');
     await expect(level(page).locator('.level-xp')).toHaveText('15 / 100 XP');
-    await patchRows(page, 'habit_goal_link', { unlinked_on: '2026-12-07' });
-    await page.reload();
+    // Unlink through the goal's editor: the app closes the link today.
+    await page.goto(goalUrl);
+    await page.getByRole('link', { name: 'Edit goal' }).click();
+    await page.getByRole('checkbox', { name: /Stretch/ }).uncheck();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('heading', { name: 'Get fit' }).first()).toBeVisible();
+    const [link] = await readTable<{ unlinked_on: string | null }>(page, 'habit_goal_link');
+    expect(link!.unlinked_on).toBe('2026-12-06');
+    await page.goto('/');
     await expect(level(page).locator('.level-xp')).toHaveText('15 / 100 XP');
+  });
+
+  test('a habit made in this session earns its weekly bonus at once, and a level-up follows', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await seeded(page);
+    for (const name of ['Stretch', 'Read']) {
+      await addWeekly(page, name, 1);
+      await row(page, name).click();
+      if (name === 'Stretch') {
+        await expect(toast(page).locator('.toast-xp')).toHaveText('+60 XP');
+        await expect(level(page).locator('.level-xp')).toHaveText('60 / 100 XP');
+      }
+    }
+    // 120 XP: Level 2, with the second tick's toast held until the screen closes.
+    const dialog = page.getByRole('dialog', { name: 'Level 2 reached' });
+    await expect(dialog).toBeVisible();
+    await expect(toast(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to today' }).click();
+    await expect(toast(page).locator('.toast-xp')).toHaveText('+60 XP');
+    await page.reload();
+    await expect(level(page).locator('.level-xp')).toHaveText('120 / 260 XP');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('raising the weekly target in the habit editor keeps the 50', async ({ page }) => {
+    await page.goto('/');
+    await seeded(page);
+    await addWeekly(page, 'Stretch', 1);
+    await row(page, 'Stretch').click();
+    await expect(toast(page).locator('.toast-xp')).toHaveText('+60 XP');
+    const id = await habitId(page, 'Stretch');
+    await page.goto(`/habits/${id}`);
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    const versions = await readTable<{ times_per_week: number }>(page, 'habit_schedule');
+    expect(versions.map((v) => v.times_per_week).sort()).toEqual([1, 2]);
+    await expect(level(page).locator('.level-xp')).toHaveText('60 / 100 XP');
+    await page.reload();
+    await expect(level(page).locator('.level-xp')).toHaveText('60 / 100 XP');
   });
 
   test('hitting the weekly target adds 50 once, and undoing it keeps them', async ({ page }) => {
@@ -247,6 +317,15 @@ test.describe('XP and the level line', () => {
     await injectTicks(page, id, days(10));
     await expect(level(page).locator('.level-name')).toHaveText('Level 2');
     await expect(level(page).locator('.level-xp')).toHaveText('100 / 260 XP');
+    // The bar draws the label's own ratio: total over the next threshold.
+    const fill = async () =>
+      level(page)
+        .locator('.bar i')
+        .evaluate(
+          (el) =>
+            el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width,
+        );
+    expect(await fill()).toBeCloseTo(100 / 260, 2);
     await injectTicks(page, id, days(26));
     await expect(level(page).locator('.level-name')).toHaveText('Level 3');
     await expect(level(page).locator('.level-xp')).toHaveText('260 / 480 XP');
@@ -273,8 +352,17 @@ test.describe('Level up', () => {
     await expect(dialog).toContainText(
       '100 XP. It came from 10 ticks over 17 days. XP never goes down.',
     );
-    await expect(dialog.getByRole('button', { name: 'Back to today' })).toBeFocused();
+    // Focus starts on the heading, so the bar, the close button and the number are in view (#78).
+    await expect(dialog.getByRole('heading', { name: 'Level 2, Starter' })).toBeFocused();
     expect(await buzzes(page)).toEqual([10, [30, 60, 30]]);
+    // The tick's toast waits for the screen to close (#80) and the page behind can't be reached.
+    await expect(toast(page)).toHaveCount(0);
+    expect(
+      await page
+        .locator('.shell')
+        .first()
+        .evaluate((el) => (el as HTMLElement).inert),
+    ).toBe(true);
     const box = (await dialog.boundingBox())!;
     const vp = page.viewportSize()!;
     expect(box.x).toBe(0);
@@ -288,6 +376,38 @@ test.describe('Level up', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(row(page, 'Stretch')).toBeFocused();
+    await expect(toast(page)).toContainText('Stretch done');
+    await expect(toast(page).locator('.toast-xp')).toHaveText('+10 XP');
+  });
+
+  test('at 320 px and 200% text the bar, the close button and the number are in view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/');
+    await addHabit(page, 'Stretch');
+    await injectTicks(page, await habitId(page, 'Stretch'), NINE);
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    await row(page, 'Stretch').click();
+    const dialog = page.getByRole('dialog', { name: 'Level 2 reached' });
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    expect(await dialog.evaluate((el) => el.scrollTop)).toBe(0);
+    const n = dialog.locator('.lu-n');
+    expect(await n.evaluate((el) => getComputedStyle(el).fontSize)).toBe('200px');
+    for (const part of [
+      dialog.getByRole('button', { name: 'Close' }),
+      n,
+      dialog.locator('.lu-name'),
+    ]) {
+      const b = (await part.boundingBox())!;
+      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.y + b.height).toBeLessThanOrEqual(700);
+    }
+    expect(await splitWords(page, '.level-up')).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await page.keyboard.press('Escape');
+    await expect(row(page, 'Stretch')).toBeFocused();
   });
 
   test('Back to today closes it and returns to the tick', async ({ page }) => {
@@ -300,8 +420,12 @@ test.describe('Level up', () => {
     await expect(row(page, 'Stretch')).toBeFocused();
     await expect(level(page).locator('.level-name')).toHaveText('Level 2');
     // The level is reached once: another tick or an undo doesn't open it again.
+    // The held toast shows now, with its XP and Undo.
+    await expect(toast(page).locator('.toast-xp')).toHaveText('+10 XP');
     await toast(page).getByRole('button', { name: 'Undo' }).click();
     await row(page, 'Stretch').click();
+    await expect(toast(page)).toContainText('Stretch done');
+    await expect(toast(page).locator('.toast-xp')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
@@ -329,6 +453,64 @@ test.describe('Level up', () => {
     await page.getByRole('link', { name: 'Change game settings' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  });
+});
+
+test.describe('Level up, judged once', () => {
+  const NINE = Array.from({ length: 9 }, (_, i) => `2026-11-${20 + i}`);
+
+  test('a second tab with a stale total does not show the same level again', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/');
+    await addHabit(page, 'Stretch');
+    await injectTicks(page, await habitId(page, 'Stretch'), NINE);
+    const other = await context.newPage();
+    await other.clock.setFixedTime(FIXED_NOW);
+    await other.goto('/');
+    await expect(level(other).locator('.level-xp')).toHaveText('90 / 100 XP');
+    await row(page, 'Stretch').click();
+    await expect(page.getByRole('dialog', { name: 'Level 2 reached' })).toBeVisible();
+    // The other tab still shows 90 and ticks the same box: it crosses on its own numbers, but the
+    // device has shown Level 2 already.
+    await row(other, 'Stretch').click();
+    await expect(toast(other)).toContainText('Stretch done');
+    await expect(other.getByRole('dialog')).toHaveCount(0);
+    await other.close();
+  });
+
+  test('Welcome back waits for a sync to have gone through, then shows', async ({ page }) => {
+    await page.goto('/');
+    await addHabit(page, 'Stretch');
+    await injectTicks(page, await habitId(page, 'Stretch'), ['2026-11-20'], true);
+    // A device that has not synced yet, with the network failing: the log may be stale.
+    await page.evaluate(
+      ({ name }) =>
+        new Promise<void>((resolve) => {
+          const open = indexedDB.open(name);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('meta', 'readwrite');
+            tx.objectStore('meta').delete('last_synced');
+            tx.objectStore('meta').delete('welcome_seen');
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+          };
+        }),
+      { name: `grithouse-${USER.id}` },
+    );
+    await page.route('**/rest/v1/**', (route) => route.abort());
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toHaveCount(0);
+    // The network is back: the first sync that goes through settles it.
+    await page.unroute('**/rest/v1/**');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
   });
 });
 
@@ -421,6 +603,7 @@ test.describe('Settings › Game', () => {
     await page.goto('/');
     await addHabit(page, 'Stretch');
     await row(page, 'Stretch').click();
+    await expect(toast(page)).toContainText('Stretch done');
     expect(await buzzes(page)).toEqual([10]);
     await page.goto('/settings');
     await page.getByRole('switch', { name: 'Haptics' }).click();
@@ -438,8 +621,10 @@ test.describe('Settings › Game', () => {
       )
       .toMatchObject({ haptics: false, celebrations: false });
     await page.goto('/');
+    // Off, then on again: a tick with Haptics off.
     await row(page, 'Stretch').click();
     await row(page, 'Stretch').click();
+    await expect(toast(page)).toContainText('Stretch done');
     // The spy restarts with the page: nothing buzzed since the reload.
     expect(await buzzes(page)).toEqual([]);
     await page.goto('/settings');
@@ -489,16 +674,45 @@ test.describe('Settings › Game', () => {
     );
   });
 
-  test('Settings fits at 320 px and 200% text', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 700 });
+  test('the Game rows are a 15/600 label over a 13/400 muted description', async ({ page }) => {
+    await page.goto('/settings');
+    const row0 = page.locator('.switch-text').first();
+    const style = (sel: string) =>
+      row0.locator(sel).evaluate((el) => {
+        const c = getComputedStyle(el);
+        return [c.fontSize, c.fontWeight, c.color];
+      });
+    const [size, weight] = await style('.row-title');
+    expect([size, weight]).toEqual(['15px', '600']);
+    const [subSize, subWeight, subColor] = await style('.row-sub');
+    expect([subSize, subWeight]).toEqual(['13px', '400']);
+    const ink = await row0.locator('.row-title').evaluate((el) => getComputedStyle(el).color);
+    expect(subColor).not.toBe(ink);
+  });
+
+  test('every Settings row fits at 320 px and 200% text, the value under the title', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 2600 });
     await page.goto('/settings');
     await expect(page.getByRole('switch', { name: 'Game layer' })).toBeVisible();
+    // A value sits at the right of a roomy row.
+    await expect(page.locator('.list-row .row-right').first()).toBeVisible();
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     await page.waitForTimeout(300);
-    // The Game rows are this milestone's; the rows below them wait on request #77.
-    for (const id of ['game', 'celebrations', 'haptics'])
-      expect(await splitWords(page, `.switch-text:has(#sw-${id}-l)`)).toEqual([]);
+    expect(await splitWords(page)).toEqual([]);
     await expectNoHorizontalOverflow(page);
+    // Below 15.5em the value joins the subline after " · ".
+    for (const r of await page.locator('.list-row .row-right').all()) await expect(r).toBeHidden();
+    const sync = page.getByTestId('settings-sync');
+    await expect(sync.locator('.row-inline')).toBeVisible();
+    await expect(sync.locator('.row-sub')).toContainText(' · ');
+    const deleted = page.getByRole('link', { name: /Recently deleted/ });
+    await expect(deleted.locator('.row-sub')).toContainText('Kept for 30 days · None');
+    const title = (await deleted.locator('.row-title').boundingBox())!;
+    const icon = (await deleted.locator('svg').first().boundingBox())!;
+    expect(Math.abs(icon.y - title.y)).toBeLessThan(8);
+    await expectNoAxeViolations(page);
   });
 });
 
@@ -826,7 +1040,9 @@ test.describe('Welcome back', () => {
     await injectTicks(page, await habitId(page, 'Stretch'), ['2026-11-24'], true);
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
     await expect(page).toHaveTitle('Welcome back · GritHouse');
-    await expect(page.getByText('12 days since your last check-in')).toBeVisible();
+    await expect(
+      page.getByText('12 days since your last check-in').filter({ visible: true }),
+    ).toBeVisible();
     await expect(
       page.getByText(
         'Nothing was reset. Everything you’ve logged is where you left it. This week starts fresh.',
@@ -845,7 +1061,10 @@ test.describe('Welcome back', () => {
         page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }),
       ).toHaveCount(1);
       expect(
-        await page.locator('.display.huge').evaluate((el) => getComputedStyle(el).fontSize),
+        await page
+          .locator('.display.huge')
+          .filter({ visible: true })
+          .evaluate((el) => getComputedStyle(el).fontSize),
       ).toBe('72px');
     }
     await expectNoAxeViolations(page);
@@ -905,6 +1124,23 @@ test.describe('Welcome back', () => {
       3,
     );
     await expect(page.locator('.still-row').filter({ hasText: /^(One|Two)/ })).toHaveCount(0);
+  });
+
+  test('the title is capped at 17vw and the buttons reflow at 200 px @laptop', async ({ page }) => {
+    await pastCheckin(page, 'Stretch', '2026-11-20');
+    const h1 = page.getByRole('heading', { level: 1, name: 'Welcome back.' });
+    await expect(h1).toBeVisible();
+    const w = page.viewportSize()!.width;
+    const size = await h1.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect(size).toBeLessThanOrEqual(w * 0.17 + 0.5);
+  });
+
+  test('buttons and values reflow at 200 px wide', async ({ page }) => {
+    await page.setViewportSize({ width: 200, height: 900 });
+    await pastCheckin(page, 'Stretch', '2026-11-20');
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
+    expect(await splitWords(page)).toEqual([]);
+    await expectNoHorizontalOverflow(page);
   });
 
   test('fits at 320 px and 200% text with no split word', async ({ page }) => {

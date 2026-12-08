@@ -1,9 +1,11 @@
 import { liveQuery } from 'dexie';
+import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { ui } from './ui.svelte';
 import {
   canLogOn,
   computeXp,
+  levelAt,
   dayState,
   effectiveStatus,
   goalMoves,
@@ -22,6 +24,7 @@ import {
   type IsoWeekday,
   type LocalDate,
   type RecordContext,
+  type TickDay,
   type XpTotals,
 } from '../core';
 import {
@@ -32,6 +35,7 @@ import {
   DEFAULT_GAME_SETTINGS,
   loadDayCheckins,
   loadGame,
+  markLevelSeen,
   markWelcomeSeen,
   type DayMood,
   type GameSettings,
@@ -93,6 +97,8 @@ export class HabitsStore {
   xpData = $state.raw<XpData>({ ticks: [], schedules: [], links: [], moodDates: [] });
   /** The game, celebrations and haptics switches. */
   settings = $state<GameSettings>(DEFAULT_GAME_SETTINGS);
+  /** A sync has gone all the way through on this device: Welcome back and level-ups wait for it. */
+  synced = $state(false);
   /** The latest check-in date Welcome back was last shown for; undefined until read. */
   welcomeSeen = $state<string | null | undefined>(undefined);
   /** Today's mood and energy, as stored; null when none or cleared. */
@@ -108,6 +114,8 @@ export class HabitsStore {
   /** The day Today is showing: today, or a past day picked in the week strip. */
   selected = $state<LocalDate>(this.today);
 
+  /** This device opened with nothing logged and had not synced: its first sync fills it. */
+  private emptyAtOpen = false;
   private db: GritDb | null = null;
   private ctx: RecordContext | null = null;
   private userId = '';
@@ -148,6 +156,13 @@ export class HabitsStore {
       },
       error: () => undefined,
     });
+    // The first sync that goes through ends the wait Welcome back and level-ups keep.
+    const syncedWatch = liveQuery(() => db.meta.get('last_synced')).subscribe({
+      next: (row) => {
+        if (row && !this.synced) this.reload().catch(() => {});
+      },
+      error: () => undefined,
+    });
     const pulled = liveQuery(() => db.meta.get(PULL_REV_KEY)).subscribe({
       next: (row) => {
         if (first) {
@@ -162,6 +177,7 @@ export class HabitsStore {
       document.removeEventListener('visibilitychange', refresh);
       clearInterval(timer);
       pulled.unsubscribe();
+      syncedWatch.unsubscribe();
       offsetWatch.unsubscribe();
     };
   }
@@ -184,6 +200,9 @@ export class HabitsStore {
     this.settings = DEFAULT_GAME_SETTINGS;
     this.mood = null;
     this.welcomeSeen = undefined;
+    this.synced = false;
+    // Untracked: the effect that opens the store must not re-run when the game state changes.
+    untrack(() => ui.resetGame());
     this.inflight = [];
     this.serverOffset = 0;
     this.deletedSeen = {};
@@ -232,10 +251,20 @@ export class HabitsStore {
       this.serverOffset = offset ?? 0;
       this.deletedSeen = seen;
       this.weekStart = data.weekStart;
+      const firstSync = this.ready && !this.synced && game.synced;
+      if (!this.ready) this.emptyAtOpen = !game.synced && game.xp.ticks.length === 0;
       this.xpData = game.xp;
+      this.synced = game.synced;
       this.settings = game.settings;
       this.mood = game.mood;
       this.welcomeSeen = game.welcomeSeen;
+      // What a sync brought is not this device's to celebrate: the level it holds is the starting
+      // point, and a device that had nothing before it doesn't greet the account's old history.
+      if (game.synced && (firstSync || game.levelSeen === null)) {
+        const level = levelAt(this.xp.total).level;
+        void this.enqueue((d) => markLevelSeen(d, level));
+      }
+      if (firstSync && this.emptyAtOpen && this.lastCheckin) void this.markWelcome();
       return;
     }
   }
@@ -293,7 +322,10 @@ export class HabitsStore {
           if (written.action === 'add')
             this.xpData = {
               ...this.xpData,
-              ticks: [...this.xpData.ticks, { habit_id: habitId, local_date: date }],
+              ticks: [
+                ...this.xpData.ticks,
+                { habit_id: habitId, local_date: date, created_hlc: written.created_hlc },
+              ],
             };
         } else {
           // Refused, or another tab already wrote that state: show what is stored.
@@ -333,18 +365,31 @@ export class HabitsStore {
     if (last) await this.enqueue((db) => markWelcomeSeen(db, last));
   }
 
-  /** XP so far, counted from everything ever logged plus ticks in flight (never shrinks). */
-  xp = $derived.by((): XpTotals => {
+  /** XP counting some extra ticks or mood days too: what a tap is about to earn. */
+  private xpOf(ticks: TickDay[] = [], moodDates: LocalDate[] = []): XpTotals {
     const d = this.xpData;
     return computeXp({
-      ticks: [...d.ticks, ...this.inflight.filter((c) => c.action === 'add')],
+      ticks: [...d.ticks, ...this.inflight.filter((c) => c.action === 'add'), ...ticks],
       schedulesOf: (id) => d.schedules.filter((s) => s.habit_id === id),
       links: d.links,
-      moodDates: d.moodDates,
+      moodDates: [...d.moodDates, ...moodDates],
       weekStart: this.weekStart,
       today: this.today,
     });
-  });
+  }
+
+  /** XP so far, counted from everything ever logged plus ticks in flight (never shrinks). */
+  xp = $derived.by((): XpTotals => this.xpOf());
+
+  /** What ticking this (habit, day) earns now: 0 when the day was counted already. */
+  gainOf(tick: TickDay): number {
+    return this.xpOf([tick]).total - this.xp.total;
+  }
+
+  /** What a mood on `date` earns now. */
+  gainOfMood(date: LocalDate): number {
+    return this.xpOf([], [date]).total - this.xp.total;
+  }
 
   habit(id: string): Habit | undefined {
     return this.habits.find((h) => h.id === id);
@@ -555,6 +600,15 @@ export class HabitsStore {
     this.gen++;
   }
 
+  private async refreshXp(db: GritDb): Promise<void> {
+    try {
+      const game = await loadGame(db, this.userId, this.today);
+      if (this.db === db) this.xpData = game.xp;
+    } catch {
+      // The next load reads it again.
+    }
+  }
+
   /**
    * Run a write after the ones queued before it. db and ctx are captured now: a job that finds
    * them changed (signed out, another account) is skipped. The queue itself never rejects; with
@@ -570,7 +624,10 @@ export class HabitsStore {
     this.gen++;
     const run = this.writes.then(async () => {
       if (this.db !== db || this.ctx !== ctx) return undefined;
-      return job(db, ctx);
+      const result = await job(db, ctx);
+      // A structural write (schedule, link, habit) changes what XP is counted from.
+      if (rethrow) await this.refreshXp(db);
+      return result;
     });
     this.writes = run.catch(() => undefined);
     return rethrow ? run : run.catch(() => undefined);

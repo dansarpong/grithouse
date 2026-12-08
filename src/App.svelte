@@ -142,6 +142,9 @@
     void router.route;
     void auth.status;
     ui.panel = null;
+    // A Level-up left open by another screen takes its toast with it; one closed on the way here
+    // (Change game settings) leaves the toast for Today.
+    untrack(() => ui.leaveScreen());
     ui.loadFailed = null;
     ui.edited = false;
   });
@@ -151,6 +154,10 @@
   $effect(() => {
     const id = userId;
     if (!id) return;
+    return untrack(() => openAccount(id));
+  });
+
+  function openAccount(id: string): () => void {
     dataError = false;
     const db: GritDb = createDb(dbNameFor(id));
     let stopStatus = status.start(db, null);
@@ -194,7 +201,7 @@
       stopStatus();
       db.close();
     };
-  });
+  }
 </script>
 
 {#if ui.loadFailed}

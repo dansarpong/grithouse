@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { xpSpanDays } from '../core';
+  import { onMount, tick } from 'svelte';
+  import { firstXpDay, xpSpanDays } from '../core';
   import { levelName } from '../core/level-names';
   import { levelUpSentence } from '../lib/game-text';
   import { habits } from '../lib/habits.svelte';
@@ -15,13 +15,22 @@
     ticks: xp.ticks,
     weeks: xp.weeks,
     moods: xp.moods,
-    days: xpSpanDays(xp.first, habits.today),
+    days: xpSpanDays(firstXpDay(habits.xpData), habits.today),
   });
   let dialog: HTMLElement | undefined = $state();
-  let back: HTMLElement | undefined = $state();
+  let head: HTMLElement | undefined = $state();
 
+  // Focus starts on the heading so the bar, the close button and the number are in view (#78); the
+  // rest of the page can't be reached while the dialog is open.
   onMount(() => {
-    back?.focus();
+    head?.focus({ preventScroll: true });
+    const others = [...(dialog?.parentElement?.children ?? [])].filter(
+      (e): e is HTMLElement => e !== dialog && e instanceof HTMLElement && !e.inert,
+    );
+    for (const e of others) e.inert = true;
+    return () => {
+      for (const e of others) e.inert = false;
+    };
   });
 
   function close(then?: () => void) {
@@ -29,7 +38,7 @@
     ui.levelUp = null;
     ui.levelUpOpener = null;
     if (then) then();
-    else opener?.focus();
+    else void tick().then(() => opener?.focus());
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -69,13 +78,18 @@
   </div>
   <div class="lu-body">
     <div class="lu-col">
-      <span class="lu-n num">{level}</span>
-      <span class="lu-name">{levelName(level)}</span>
+      <h2
+        class="lu-head"
+        tabindex="-1"
+        bind:this={head}
+        aria-label="Level {level}, {levelName(level)}"
+      >
+        <span class="lu-n num" aria-hidden="true">{level}</span>
+        <span class="lu-name" aria-hidden="true">{levelName(level)}</span>
+      </h2>
       <p class="lu-line">{sentence}</p>
       <div class="lu-actions">
-        <button type="button" class="lu-back" bind:this={back} onclick={() => close()}>
-          Back to today
-        </button>
+        <button type="button" class="lu-back" onclick={() => close()}> Back to today </button>
         <a
           class="lu-settings"
           href="/settings"

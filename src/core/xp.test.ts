@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from './habits';
 import type { ScheduleVersion } from './habits';
 import { levelName } from './level-names';
-import { computeXp, levelAt, levelStart, xpSpanDays, type TickDay, type XpInput } from './xp';
+import {
+  computeXp,
+  firstXpDay,
+  levelAt,
+  levelStart,
+  xpSpanDays,
+  type TickDay,
+  type XpInput,
+} from './xp';
 
 const sched = (rule: ScheduleVersion['rule'], extra: Partial<ScheduleVersion> = {}) =>
   ({
@@ -49,7 +57,6 @@ describe('computeXp', () => {
       linked: 0,
       weeks: 0,
       moods: 0,
-      first: null,
     });
   });
 
@@ -65,8 +72,9 @@ describe('computeXp', () => {
     const r = computeXp(
       input({ ticks: [tick('a', 1), tick('a', 2), tick('a', 3), tick('a', 4)], links }),
     );
-    expect(r.linked).toBe(2);
-    expect(r.total).toBe(2 * 10 + 2 * 15);
+    // The day it was closed still counts.
+    expect(r.linked).toBe(3);
+    expect(r.total).toBe(10 + 3 * 15);
   });
 
   it('counts a (habit, day) once however often it was added', () => {
@@ -110,7 +118,7 @@ describe('computeXp', () => {
     const r = computeXp(input({ moodDates: [day(0), day(0), day(1)] }));
     expect(r.total).toBe(10);
     expect(r.moods).toBe(2);
-    expect(r.first).toBe(day(0));
+    expect(firstXpDay({ ticks: [], moodDates: [day(1), day(0)] })).toBe(day(0));
   });
 
   it('never shrinks when a tick is undone or a link is closed later', () => {
@@ -135,6 +143,121 @@ describe('computeXp', () => {
       expect(computeXp(input({ ticks: shuffled, links, schedulesOf, today: day(21) }))).toEqual(
         base,
       );
+    }
+  });
+
+  it('keeps a same-day unlink: the 15 stays 15', () => {
+    const links = [link('a', day(0), day(2))];
+    const r = computeXp(input({ ticks: [tick('a', 2)], links, today: day(2) }));
+    expect(r.total).toBe(15);
+  });
+
+  it('keeps the 50 when the target is raised after the week hit', () => {
+    const one = sched('times_per_week', { times_per_week: 1 });
+    const two = sched('times_per_week', {
+      id: 's2',
+      times_per_week: 2,
+      effective_from: day(3),
+      created_hlc: '5',
+    });
+    const r = computeXp(
+      input({
+        schedulesOf: () => [one, two],
+        ticks: [{ ...tick('a', 0), created_hlc: '3' }],
+        today: day(5),
+      }),
+    );
+    expect(r.weeks).toBe(1);
+    expect(r.total).toBe(60);
+  });
+
+  it('keeps the 50 when the target is raised the same day, after the tick', () => {
+    const one = sched('times_per_week', { times_per_week: 1, effective_from: day(0) });
+    const two = sched('times_per_week', {
+      id: 's2',
+      times_per_week: 2,
+      effective_from: day(0),
+      created_hlc: '5',
+    });
+    const r = computeXp(
+      input({
+        schedulesOf: () => [one, two],
+        ticks: [{ ...tick('a', 0), created_hlc: '3' }],
+        today: day(0),
+      }),
+    );
+    expect(r.weeks).toBe(1);
+  });
+
+  it('keeps the 50 when a set day is added after the week hit', () => {
+    const mon = sched('set_days', { days: [1] });
+    const monWed = sched('set_days', {
+      id: 's2',
+      days: [1, 3],
+      effective_from: day(3),
+      created_hlc: '5',
+    });
+    const r = computeXp(
+      input({
+        schedulesOf: () => [mon, monWed],
+        ticks: [{ ...tick('a', 0), created_hlc: '3' }],
+        today: day(5),
+      }),
+    );
+    expect(r.weeks).toBe(1);
+  });
+
+  it('does not pay a week no moment of it hit', () => {
+    const two = sched('times_per_week', { times_per_week: 2 });
+    const r = computeXp(
+      input({
+        schedulesOf: () => [two],
+        ticks: [{ ...tick('a', 0), created_hlc: '3' }],
+        today: day(3),
+      }),
+    );
+    expect(r.weeks).toBe(0);
+  });
+
+  it('never shrinks as days pass while schedules and ticks change', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const rnd = mulberry(seed);
+      const versions: ScheduleVersion[] = [
+        sched('times_per_week', { times_per_week: 2, created_hlc: '000000' }),
+      ];
+      const ticks: TickDay[] = [];
+      let last = 0;
+      for (let d = 0; d < 35; d++) {
+        const at = (k: number) => String(100 + d * 10 + k).padStart(6, '0');
+        const steps = Math.floor(rnd() * 4);
+        for (let k = 0; k < steps; k++) {
+          if (rnd() < 0.4) {
+            const rule = rnd() < 0.4 ? 'times_per_week' : rnd() < 0.5 ? 'daily' : 'set_days';
+            versions.push(
+              sched(rule, {
+                id: `v${d}${k}`,
+                effective_from: day(d),
+                created_hlc: at(k),
+                times_per_week: rule === 'times_per_week' ? 1 + Math.floor(rnd() * 5) : null,
+                days:
+                  rule === 'set_days'
+                    ? ([
+                        1 + Math.floor(rnd() * 7),
+                        1 + Math.floor(rnd() * 7),
+                      ] as ScheduleVersion['days'])
+                    : null,
+              }),
+            );
+          } else
+            ticks.push({
+              ...tick('a', d - Math.floor(rnd() * Math.min(d, 7))),
+              created_hlc: at(k),
+            });
+          const t = computeXp(input({ schedulesOf: () => versions, ticks, today: day(d) })).total;
+          expect(t, `seed ${seed} day ${d}`).toBeGreaterThanOrEqual(last);
+          last = t;
+        }
+      }
     }
   });
 

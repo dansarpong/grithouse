@@ -1,3 +1,4 @@
+import { fmt } from './num';
 /** What the level-up sentence is built from. */
 export interface LevelUp {
   xp: number;
@@ -25,5 +26,5 @@ export function xpParts(u: Pick<LevelUp, 'ticks' | 'weeks' | 'moods'>): string {
 /** The level-up screen's sentence (P1-LevelUpStates). */
 export function levelUpSentence(u: LevelUp): string {
   const span = u.days <= 1 ? ', all today' : ` over ${u.days} days`;
-  return `${u.xp.toLocaleString('en')} XP. It came from ${xpParts(u)}${span}. XP never goes down.`;
+  return `${fmt(u.xp)} XP. It came from ${xpParts(u)}${span}. XP never goes down.`;
 }

@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy } from 'svelte';
   import Lazy from '../components/Lazy.svelte';
   import LevelLine from '../components/LevelLine.svelte';
   import MoodScale from '../components/MoodScale.svelte';
-  import { buzz, checkLevelUp, TICK_BUZZ } from '../lib/game';
-  import { focusNewScreen } from '../lib/focus';
+  import { buzz, TICK_BUZZ } from '../lib/game';
   import { welcomeDue } from '../lib/welcome';
   import AppShell from '../components/AppShell.svelte';
   import HabitRow from '../components/HabitRow.svelte';
@@ -13,6 +12,7 @@
   import {
     daysBetween,
     isDue,
+    levelAt,
     lastLoggableDay,
     weeklyProgress,
     type ScheduledHabit,
@@ -132,9 +132,9 @@
     };
     // Tapping the same box again is the retry: its failure toast is done with.
     if (ui.toast?.error && ui.toast.key === `${id}|${date}`) ui.dismissToast();
-    const xpBefore = habits.xp;
+    const xpBefore = habits.xp.total;
+    const gain = wasDone ? 0 : habits.gainOf({ habit_id: id, local_date: date });
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!wasDone) buzz(TICK_BUZZ);
     const result = await habits.toggle(id, date);
     if (!result.ok) {
       notSaved(id, name, date, wasDone, result.kind);
@@ -146,6 +146,7 @@
       if (!ui.toast?.error) ui.dismissToast();
       return;
     }
+    buzz(TICK_BUZZ);
     const effect = tickEffect(
       name,
       { done: n, target: row.progress.target, hit },
@@ -168,20 +169,19 @@
         hotGoals = [];
       }, TOAST_HOLD_MS);
     }
-    const gained = habits.settings.game ? habits.xp.total - xpBefore.total : 0;
-    ui.showToast(
-      effect.title,
-      effect.line,
-      () => {
-        if (hitId === id) hitId = null;
-        hotGoals = [];
-        void habits.setDone(id, date, false).then((r) => {
-          if (!r.ok) notSaved(id, name, date, true, r.kind);
-        });
-      },
-      gained,
-    );
-    checkLevelUp(xpBefore, opener);
+    const gained = habits.settings.game ? gain : 0;
+    const undo = () => {
+      if (hitId === id) hitId = null;
+      hotGoals = [];
+      void habits.setDone(id, date, false).then((r) => {
+        if (!r.ok) notSaved(id, name, date, true, r.kind);
+      });
+    };
+    // A tick that levels up shows its toast once the Level-up screen has closed (#80).
+    const crosses = gained > 0 && levelAt(xpBefore + gained).level > levelAt(xpBefore).level;
+    if (crosses && (await (await import('../lib/game-write')).levelUpFor(xpBefore, gained, opener)))
+      ui.holdToast(effect.title, effect.line, undo, gained);
+    else ui.showToast(effect.title, effect.line, undo, gained);
   }
 
   const todayDate = $derived(fromLocalDate(habits.today));
@@ -189,17 +189,19 @@
   // Welcome back replaces Today once, on the first open after a gap of 7 days.
   let welcomeChecked = false;
   $effect(() => {
+    // Wait for a sync to have gone through (or for the device to be offline): until then the log may be stale.
     if (!habits.ready || habits.welcomeSeen === undefined || welcomeChecked) return;
+    if (!habits.synced && navigator.onLine) return;
     welcomeChecked = true;
     if (!welcomeDue(habits.lastCheckin, habits.today, habits.welcomeSeen)) return;
     ui.welcome = true;
     void habits.markWelcome();
   });
   onDestroy(() => (ui.welcome = false));
-  function leaveWelcome() {
-    ui.welcome = false;
-    void tick().then(focusNewScreen);
-  }
+  // A toast held for a Level-up appears once the screen is closed and Today is showing.
+  $effect(() => {
+    if (ui.heldToast && !ui.levelUp) ui.releaseToast();
+  });
   const showMood = $derived(habits.ready && !empty && !past);
   const showAside = $derived(empty || feeding.length > 0 || (ui.laptop && showMood));
 </script>
@@ -260,7 +262,10 @@
 {/snippet}
 
 {#if ui.welcome}
-  <Lazy load={() => import('../components/WelcomeBack.svelte')} ondone={leaveWelcome} />
+  <Lazy
+    load={() => import('../components/WelcomeBack.svelte')}
+    ondone={() => (ui.welcome = false)}
+  />
 {:else}
   <AppShell
     title={past && habits.ready ? weekdayName(day) : 'Today'}

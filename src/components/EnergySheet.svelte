@@ -18,8 +18,9 @@
     failure = null;
     const before = habits.mood;
     const next = energy === value ? null : value;
-    habits.mood = { mood, energy: next };
-    const res = await saveMood(mood, next, before);
+    const optimistic = { mood, energy: next };
+    habits.mood = optimistic;
+    const res = await saveMood(mood, next, before, optimistic, habits.today);
     if (!res.ok) failure = res.kind;
   }
 </script>
@@ -48,7 +49,7 @@
         {/each}
       </div>
     </div>
-    <button class="btn btn-primary" type="button" onclick={() => ui.close()}>
+    <button class="btn btn-primary btn-center" type="button" onclick={() => ui.close()}>
       <span>Done</span>
     </button>
     <div class="privacy-line">

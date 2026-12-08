@@ -1,11 +1,11 @@
 <script lang="ts">
   import { levelAt } from '../core';
   import { habits } from '../lib/habits.svelte';
+  import { fmt } from '../lib/num';
   import { router } from '../lib/router.svelte';
 
   const total = $derived(habits.xp.total);
   const lv = $derived(levelAt(total));
-  const fmt = (n: number) => n.toLocaleString('en');
 </script>
 
 <a
@@ -19,6 +19,6 @@
     <span class="level-xp">{fmt(total)} / {fmt(lv.next)} XP</span>
   </span>
   <span class="bar level-bar" aria-hidden="true">
-    <i style:width="{((total - lv.start) / (lv.next - lv.start)) * 100}%"></i>
+    <i style:width="{(total / lv.next) * 100}%"></i>
   </span>
 </a>

@@ -47,6 +47,8 @@ class Ui {
   levelUpWait: number | null = null;
   /** Where focus returns when the level-up screen closes: the tick that caused it. */
   levelUpOpener: HTMLElement | null = null;
+  /** The tick's toast, held while its Level-up screen is open and shown once it closes (#80). */
+  heldToast: Omit<Toast, 'id'> | null = $state(null);
   /** The Welcome back screen is showing in place of Today. */
   welcome = $state(false);
   /** Set when "+ New goal" is chosen from a habit: the goal editor starts with that habit checked. */
@@ -74,6 +76,34 @@ class Ui {
     clearTimeout(this.toastTimer);
     this.toast = { id: ++this.toastSeq, title, line, undo, xp };
     this.toastTimer = setTimeout(() => this.dismissToast(), TOAST_HOLD_MS);
+  }
+
+  holdToast(title: string, line: string, undo?: () => void, xp?: number): void {
+    this.heldToast = { title, line, undo, xp };
+  }
+
+  releaseToast(): void {
+    const t = this.heldToast;
+    this.heldToast = null;
+    if (t) this.showToast(t.title, t.line, t.undo, t.xp);
+  }
+
+  /**
+   * Another screen or account: a Level-up still open or waiting is dropped with its toast. One
+   * closed on the way here (Change game settings) leaves its toast for Today.
+   */
+  leaveScreen(): void {
+    if (this.levelUp || this.levelUpWait) this.heldToast = null;
+    this.levelUp = null;
+    this.levelUpWait = null;
+    this.levelUpOpener = null;
+  }
+
+  /** Everything of the game that is on screen or waiting, for sign-out. */
+  resetGame(): void {
+    this.heldToast = null;
+    this.welcome = false;
+    this.leaveScreen();
   }
 
   /** The error toast (P1-TickFailed): replaces any toast and stays until closed or replaced. */

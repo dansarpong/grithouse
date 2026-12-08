@@ -220,7 +220,7 @@ const pastDay = {
 const moodSheet = {
   file: 'P1-MoodEnergy.dc.html', title: 'Mood · add energy', w: 390, h: 844, row: 1,
   body: L.sheetScreen('Mood saved', `
-    <div style="display: flex; align-items: center; gap: 12px;"><span class="num" style="width: 52px; height: 52px; background: ${c('ink')}; color: ${c('inv')}; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800;">4</span><div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 17px; font-weight: 700;">Good</span>${small('Sunday 6 Dec · tap again to change')}</div></div>
+    <div style="display: flex; align-items: center; gap: 12px;"><span class="num" style="width: 52px; height: 52px; background: ${c('ink')}; color: ${c('inv')}; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800;">4</span><div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 17px; font-weight: 700;">Good</span>${small('Sunday 6 Dec')}</div></div>
     ${L.segmented(['Drained', 'Low', 'Steady', 'Good', 'High'], 2, { lbl: 'Energy (optional)', compact: false })}
     ${L.btnPrimary('Done', { ic: null })}
     <div style="display: flex; gap: 10px; align-items: flex-start;">${icon('lock', 16, 2, 'margin-top: 2px;')}${small('Mood stays in your account. It is never sent to analytics.')}</div>
@@ -234,7 +234,7 @@ const welcomeBack = {
     <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 24px;">
       ${label('12 days since your last check-in', `color: ${c('muted')};`)}
       ${h1('Welcome back.', 48)}
-      ${p('Nothing was reset. Your goals, XP and level are where you left them. This week starts fresh.')}
+      ${p('Nothing was reset. Everything you’ve logged is where you left it. This week starts fresh.')}
     </div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Still here')}
@@ -505,4 +505,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'), require('./phase1-m4.js'));
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'), require('./phase1-m4.js'), require('./phase1-m5.js'));

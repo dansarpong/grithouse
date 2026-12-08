@@ -112,10 +112,10 @@ Under the Today title. Row: "Level 6" (12/600) left, "1,240 / 1,500 XP" (12 mute
 2px ink box: "LEVEL" label over a 36px signal number on the left; level name (15/700), "260 XP to Level 7", 6px signal bar and "1,240 / 1,500 XP · +45 today" on the right. Replaces the level line. See `P2-TodayFull`.
 
 ## Level-up screen
-Full-screen dialog, signal ground, on-signal text: top bar with "LEVEL UP" and close, a 200px level number, the level name (28/800), one sentence saying where the XP came from, a full-width inverse button "Back to today" and a text link "Change game settings". Fades in over `--gh-level-up`; instant under reduced motion.
+Full-screen dialog, signal ground, on-signal text: top bar with "LEVEL UP" and close, a 200px level number, the level name (28/800), one sentence saying where the XP came from, a full-width inverse button "Back to today" and a text link "Change game settings". Fades in over `--gh-level-up`; instant under reduced motion. Focus starts on "Back to today"; on signal the focus ring is a 2px on-signal outline at 3px offset. Not shown when the game is off. Laptop: `L1-LevelUp`.
 
 ## Mood scale
-Five equal square buttons in a row sharing 2px ink borders, ≥56px tall: number (17/800) over a word (11px): Rough, Low, Okay, Good, Great. Selected = ink fill, `aria-pressed="true"`; tap again to clear. Never faces or emoji. After a pick, `P1-MoodEnergy` offers optional energy (Drained, Low, Steady, Good, High) as a segmented control.
+Five equal square buttons in a row sharing 2px ink borders, ≥56px tall: number (17/800) over a word (11px): Rough, Low, Okay, Good, Great. Selected = ink fill, `aria-pressed="true"`; tap again to clear (no toast, no Undo). Tapping another value replaces it and keeps energy. Never faces or emoji. After a pick, `P1-MoodEnergy` offers optional energy (Drained, Low, Steady, Good, High) as a segmented control, only when the day has none yet. Once a mood is set, the title row carries a 44px text button on the right, "Add energy" or "Energy · Steady", that opens the same sheet titled "Energy"; at large text it drops under the title. A failed save puts the scale back and shows the not-saved toast (`P1-MoodStates`). Mood is for today only. Each word keeps 4px each side. Large text (`P1-SegmentedReflow` 06): below 14.5em (em container query on the group) the scale stacks, one full-width button per row, 1 Rough at the top to 5 Great at the bottom, number (17/800) and word (14/600) on one line, left-aligned with 16px padding and 14px between, min height 56px, shared 2px borders, same selected fill.
 
 ## Area ring (M10)
 SVG ring, 60px on Today (112px on the area page), 6px stroke (10px large), track + fill, number centred (14/800), area name under it. Fill is ink; signal only at 100. `role="img"` with "Health 80% this week". The four rings sit in one 4-column row with 1px rules above and below, and link to `P2-Area`.
@@ -201,6 +201,7 @@ Grip handle (drag) · name · up and down arrow buttons (44×44; disabled at the
 | Moment | Duration | What happens |
 |---|---|---|
 | Tick | 120 ms | Box fills, tick draws, 10 ms haptic |
+| Level-up haptic | 120 ms | 30 ms buzz, 60 ms pause, 30 ms buzz; Haptics switch only |
 | Goal bar | 240 ms | Fill grows to the new value |
 | Toast | 180 ms in, 4 s hold | Slides up above the nav |
 | Weekly target hit | 400 ms | "N of N this week" turns signal |

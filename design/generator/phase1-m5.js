@@ -92,7 +92,7 @@ const lapLevelUp = {
         <span style="font-size: 40px; font-weight: 800; letter-spacing: -0.02em; padding-top: 16px;">Consistent</span>
         <p style="margin: 0; font-size: 18px; line-height: 1.45; max-width: 520px;">1,500 XP. It came from 61 ticks and 4 weekly targets over 23 days. XP never goes down.</p>
         <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding-top: 16px;">
-          <a href="L1-Today.dc.html" style="min-height: 52px; padding: 0 28px; background: ${c('onSignal')}; color: ${c('signal')}; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 15px; font-weight: 700; outline: 2px solid ${c('onSignal')}; outline-offset: 3px;">Back to today</a>
+          <a href="L1-Today.dc.html" style="min-height: 52px; padding: 0 28px; background: ${c('onSignal')}; color: ${c('signal')}; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 15px; font-weight: 700;">Back to today</a>
           <a href="L1-Settings.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: ${c('onSignal')};">Change game settings</a>
         </div>
       </div>
@@ -128,13 +128,16 @@ const lapWelcome = {
   file: 'L1-WelcomeBack.dc.html', title: 'Welcome back · laptop', w: 1280, h: 800, row: 15, expand: true,
   body: `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch;">
   ${L.sidebar('Today', SIDE_P1)}
-  <main style="flex: 999 1 560px; min-width: 0; padding: 64px 40px; display: flex; flex-wrap: wrap; gap: 40px 64px; align-content: flex-start;">
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; display: flex; flex-direction: column; gap: 32px;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 2px solid ${c('ink')}; padding-bottom: 12px;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('12 days since your last check-in', `color: ${c('muted')};`)}${h1('Welcome back.', 72, 'letter-spacing: -0.04em;')}</div>${L.helpBtnSimple()}</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 40px 64px; align-items: flex-start;">
     <div style="flex: 1 1 360px; max-width: 520px; display: flex; flex-direction: column; gap: 16px;">
-      ${label('12 days since your last check-in', `color: ${c('muted')};`)}${h1('Welcome back.', 72, 'letter-spacing: -0.04em;')}${p(WB_LINE, 'font-size: 16px;')}
+      ${p(WB_LINE, 'font-size: 16px;')}
       <div style="display: flex; gap: 12px; flex-wrap: wrap; padding-top: 8px;">${L.btnPrimary('Pick one habit for today', { href: 'L1-Today.dc.html', full: false })}${L.btnSecondary('Log days I missed', { href: 'L1-PastDay.dc.html', ic: 'calendar', full: false })}</div>
       ${small('You can log any of the last 7 days.')}
     </div>
-    <div style="flex: 1 1 300px; max-width: 400px; padding-top: 40px;">${still([stillRow('Get fit by March', '19/48'), stillRow('Ship GritHouse Phase 1', '5/12 wks'), stillRow('Read 5 nights a week', '3/8 wks'), moreRow(2), stillRow(...LEVEL, true)])}</div>
+    <div style="flex: 1 1 300px; max-width: 400px;">${still([stillRow('Get fit by March', '19/48'), stillRow('Ship GritHouse Phase 1', '5/12 wks'), stillRow('Read 5 nights a week', '3/8 wks'), moreRow(2), stillRow(...LEVEL, true)])}</div>
+    </div>
   </main>
 </div>`,
 };
@@ -177,4 +180,42 @@ const levelStates = {
   ]),
 };
 
-module.exports = [moodStates, lapEnergy, lapLevelUp, welcomeStates, lapWelcome, gameOff, levelStates];
+// ---------- #78, #80 large text, and the tick that levels up ----------
+const frame200 = (inner, { bg = null } = {}) => `<div style="display: flex; flex-direction: column; gap: 6px;"><span class="num" style="font-size: 12px; color: ${c('muted')};">320 px wide · 200% text</span><div style="width: 320px; box-sizing: border-box; border: 1px dashed ${c('muted')}; padding: 0 20px 20px; display: flex; flex-direction: column; gap: 16px; ${bg ? `background: ${bg}; color: ${c('onSignal')};` : ''}">${inner}</div></div>`;
+const bigLevelUp = `<div style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; border-bottom: 2px solid ${c('onSignal')};"><span style="${LABEL} font-size: 22px;">Level up</span><button aria-label="Close" style="width: 44px; height: 44px; margin-right: -10px; border: 0; background: transparent; color: ${c('onSignal')}; display: flex; align-items: center; justify-content: center;">${icon('x', 22, 2)}</button></div>
+  <div tabindex="-1" style="display: flex; flex-direction: column; gap: 4px; padding-top: 16px; outline: 2px solid ${c('onSignal')}; outline-offset: 4px;"><span class="num" aria-hidden="true" style="font-size: 200px; font-weight: 800; letter-spacing: -0.06em; line-height: 0.8;">7</span><span style="font-size: 48px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; padding-top: 12px;">Consistent</span></div>
+  <p style="margin: 0; font-size: 32px; line-height: 1.4;">1,500 XP. It came from 61 ticks, 4 weekly targets and 9 mood check-ins over 23 days. XP never goes down.</p>
+  <a href="#" style="min-height: 52px; background: ${c('onSignal')}; color: ${c('signal')}; display: flex; align-items: center; padding: 8px 18px; text-decoration: none; font-size: 30px; font-weight: 700; line-height: 1.2;">Back to today</a>
+  <a href="#" style="min-height: 44px; display: flex; align-items: center; font-size: 28px; font-weight: 600; line-height: 1.2; color: ${c('onSignal')};">Change game settings</a>`;
+const bigBtn = (t, { primary = false, ic = null } = {}) => `<a href="#" style="min-height: 52px; box-sizing: border-box; ${primary ? `background: ${c('ink')}; color: ${c('inv')};` : `color: ${c('ink')};`} border: 2px solid ${c('ink')}; display: flex; align-items: flex-start; ${primary ? 'justify-content: space-between;' : ''} gap: 12px; padding: 10px 16px; text-decoration: none; font-size: 30px; font-weight: 700; line-height: 1.2;">${ic ? icon(ic, 18, 2, 'flex: none; margin-top: 9px;') : ''}<span style="text-align: left;">${t}</span>${primary ? icon('arrowR', 18, 2.5, 'flex: none; margin-top: 9px;') : ''}</a>`;
+const bigStill = (a, b, last) => `<div class="num" style="display: flex; flex-direction: column; gap: 2px; padding: 12px 0; ${last ? '' : `border-bottom: 1px solid ${c('rule')};`}"><span style="font-size: 30px; line-height: 1.25;">${a}</span><span style="font-size: 30px; font-weight: 700; line-height: 1.25;">${b}</span></div>`;
+const bigWelcome = `<div style="display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 2px solid ${c('ink')};"><span style="${LABEL} font-size: 22px;">GritHouse</span>${L.helpBtnSimple()}</div>
+  <span style="${LABEL} font-size: 22px; color: ${c('muted')}; line-height: 1.3;">12 days since your last check-in</span>
+  <h1 style="margin: 0; font-size: 54px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.02;">Welcome back.</h1>
+  <p style="margin: 0; font-size: 30px; line-height: 1.4; color: ${c('ink2')};">${WB_LINE}</p>`;
+const largeStates = {
+  file: 'P1-GameLargeText.dc.html', title: 'Level up and Welcome back at large text; the level-up tick toast', w: 1200, h: 2160, row: 15,
+  body: board('Level up, Welcome back: large text', 'Requests #78, #80. The big number is a picture of the level, so it is sized to the screen, not the text. Everything else follows the 18em rule.', [
+    slice('01', 'Level up at 320 · 200%', frame200(bigLevelUp, { bg: c('signal') }), 'The number is min(12.5rem, 62.5vw, 30vh) on phone (200px here and on a 390 phone; smaller on short screens) and min(17.5rem, 35vh) on laptop. It doesn’t grow with text: it is aria-hidden, and the name line carries “Level 7, Consistent” for screen readers. The name is min(1.75rem, 15vw) (48px here; 28px at 100%), so “Consistent” stays whole in the wide Linux fonts; on laptop min(2.5rem, 15vw). When the rest is taller than the screen, the dialog scrolls as one column (top bar included).'),
+    slice('02', 'Focus on open', rules([
+      'Focus goes to the heading (the number and name, tabindex -1, outlined in on-signal), not to “Back to today”. The top of the dialog is then always in view, and screen readers hear the level first. This replaces “focus starts on Back to today” (#70) on phone and laptop.',
+      'Tab reaches Back to today, then Change game settings, then Close. Esc closes from anywhere.',
+      'At 100% text on a 390 phone and on laptop, everything fits without scrolling.',
+    ]), ''),
+    slice('03', 'Welcome back at 320 · 200%', frame200(`${bigWelcome}${bigBtn('Pick one habit for today', { primary: true })}${bigBtn('Log days I missed', { ic: 'calendar' })}`), 'Display H1s on phone are min(their size, 17vw): 48px on a 412 phone at 100%, about 61px at 360 · 150%, 54px at 320 · 200%. That holds “Welcome” whole even in the wide Linux fonts, and it is the same rule for every display H1 (it replaces the 1.5rem floor).'),
+    slice('04', 'Buttons that wrap', rules([
+      'A button whose label wraps keeps its label left-aligned. The icon belongs to the label: a leading icon (calendar) sits at the start of the first line, top-aligned; the Primary’s trailing arrow stays at the right, top-aligned with the first line.',
+      'Primary is left-aligned at every size (label left, arrow right), so it never switches to centred.',
+      'Secondary is centred while its label fits one line; once it wraps, the icon and label move to the left together. The button grows; min height 52px (48 for Secondary) stays.',
+    ]), ''),
+    slice('05', 'Still here at 320 · 200%', frame200(`${sectionHead('Still here')}${bigStill('Get fit by March', '19/48')}${bigStill('Ship GritHouse Phase 1', '5/12 wks')}${bigStill('Level', '8 · 2,005 XP', true)}`), 'The #77 rule: below 15.5em the value drops under the name, left-aligned, bold. It wraps only at its “ · ” (“2,005 XP” and “19/48” never split), so “8 · 2,005” / “XP” can’t happen.'),
+    slice('06', 'A tick that levels up (#80)', `${L.levelSubtle(7, 1500, 2100)}${L.toast(`<span style="font-size: 14px; font-weight: 700;">Weekly target hit</span><span class="num" style="font-size: 13px;">Code for an hour → Ship GritHouse Phase 1 · 6/12 wks</span>`, { xp: '+65 XP' })}`, 'The tick’s toast waits behind the Level-up screen and appears when it closes (Back to today, Close, Esc), with its full 4-second hold starting then. Undo works as usual: it unticks the habit, and the level stays, because XP never goes down. Change game settings goes to Settings; the toast shows on the way back to Today, like any toast still due.'),
+    slice('', 'Rules', rules([
+      'Order for a levelling tick: the box fills and buzzes, the Level-up screen opens, the toast waits. On close, focus returns to the tick box, then the toast appears and is announced.',
+      'Game off: no Level-up screen, so the toast shows at once (without its XP chip).',
+      'A levelling mood pick: the Mood saved sheet first, then the Level-up screen (P1-LevelUpStates).',
+    ]), ''),
+  ]),
+};
+
+module.exports = [moodStates, lapEnergy, lapLevelUp, welcomeStates, lapWelcome, gameOff, levelStates, largeStates];

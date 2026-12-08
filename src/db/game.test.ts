@@ -6,6 +6,7 @@ import {
   createHabit,
   loadGame,
   loadRecordContext,
+  markLevelSeen,
   markWelcomeSeen,
   setCheckin,
   type HabitInput,
@@ -145,5 +146,22 @@ describe('xp and welcome', () => {
     expect((await loadGame(db, USER, TODAY)).welcomeSeen).toBeNull();
     await markWelcomeSeen(db, '2026-11-20');
     expect((await loadGame(db, USER, TODAY)).welcomeSeen).toBe('2026-11-20');
+  });
+});
+
+describe('the level mark', () => {
+  it('is raised by the one call that raises it, never lowered', async () => {
+    const { db } = await setup();
+    expect(await markLevelSeen(db, 2)).toBe(true);
+    expect(await markLevelSeen(db, 2)).toBe(false);
+    expect(await markLevelSeen(db, 1)).toBe(false);
+    expect(await markLevelSeen(db, 3)).toBe(true);
+    expect((await loadGame(db, USER, TODAY)).levelSeen).toBe(3);
+  });
+
+  it('lets only one of two racing tabs show a level', async () => {
+    const { db } = await setup();
+    const shown = await Promise.all([markLevelSeen(db, 2), markLevelSeen(db, 2)]);
+    expect(shown.filter(Boolean)).toHaveLength(1);
   });
 });

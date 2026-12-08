@@ -1,24 +1,19 @@
 import { levelAt, type MoodCheckin } from '../core';
-import { markLevelSeen } from '../db/game';
 import { readLevelSeen, setGameOn, setMood, updateSettings } from '../db/game-settings';
 import type { GameSettings } from '../db/game';
 import { failureKind, habits, type SetDoneResult } from './habits.svelte';
-import { buzz } from './game';
 import { moodWord } from './mood';
 import { ui } from './ui.svelte';
 
 const same = (a: typeof habits.mood, b: typeof habits.mood) =>
   a?.mood === b?.mood && a?.energy === b?.energy;
 
-/** The level-up buzz: 30 ms, a 60 ms pause, 30 ms. */
-const LEVEL_BUZZ = [30, 60, 30];
-
 /**
- * After a tap earned `gain` XP on top of `before`: opens the level-up screen if that tap itself
+ * After a tap earned `gain` XP on top of `before`: asks for the level-up screen if that tap itself
  * crossed a level this device hasn't shown yet (one screen for the highest), unless the game is
  * off. With `wait` (a mood pick) it opens once the Mood saved sheet closes. Returns whether it
- * opened or is waiting. The high-water mark is read and raised inside the write chain, so two
- * taps, or two tabs, never show the same level twice.
+ * asked. This only looks at the high-water mark: the screen raises it when it renders
+ * (`markLevelSeen`), so a screen that never opens, or opens in another tab first, costs nothing.
  */
 export async function levelUpFor(
   before: number,
@@ -29,15 +24,9 @@ export async function levelUpFor(
   const from = levelAt(before).level;
   const level = levelAt(before + gain).level;
   if (!habits.settings.game || gain <= 0 || level <= from) return false;
-  let show = false;
-  await habits.enqueue(async (db) => {
-    const seen = (await readLevelSeen(db)) ?? from;
-    show = level > seen;
-    await markLevelSeen(db, level);
-  });
-  if (!show) return false;
+  const seen = await habits.enqueue((db) => readLevelSeen(db));
+  if (level <= (seen ?? from)) return false;
   ui.levelUpOpener = opener;
-  buzz(LEVEL_BUZZ);
   if (wait) ui.levelUpWait = level;
   else ui.levelUp = level;
   return true;

@@ -179,8 +179,13 @@
     };
     // A tick that levels up shows its toast once the Level-up screen has closed (#80).
     const crosses = gained > 0 && levelAt(xpBefore + gained).level > levelAt(xpBefore).level;
-    if (crosses && (await (await import('../lib/game-write')).levelUpFor(xpBefore, gained, opener)))
-      ui.holdToast(effect.title, effect.line, undo, gained);
+    // If the lazy file can't be had the celebration is skipped; the tick's toast is not.
+    const leveled =
+      crosses &&
+      (await import('../lib/game-write')
+        .then((m) => m.levelUpFor(xpBefore, gained, opener))
+        .catch(() => false));
+    if (leveled) ui.holdToast(effect.title, effect.line, undo, gained);
     else ui.showToast(effect.title, effect.line, undo, gained);
   }
 
@@ -189,9 +194,10 @@
   // Welcome back replaces Today once, on the first open after a gap of 7 days.
   let welcomeChecked = false;
   $effect(() => {
-    // Wait for a sync to have gone through (or for the device to be offline): until then the log may be stale.
+    // Wait for a pull to have finished in this session (or for the device to be offline): until
+    // then the log may be missing what other devices logged.
     if (!habits.ready || habits.welcomeSeen === undefined || welcomeChecked) return;
-    if (!habits.synced && navigator.onLine) return;
+    if (!habits.pulled && navigator.onLine) return;
     welcomeChecked = true;
     if (!welcomeDue(habits.lastCheckin, habits.today, habits.welcomeSeen)) return;
     ui.welcome = true;

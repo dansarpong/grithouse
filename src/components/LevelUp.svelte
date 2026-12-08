@@ -1,13 +1,17 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { markLevelSeen } from '../db/game';
   import { firstXpDay, xpSpanDays } from '../core';
   import { levelName } from '../core/level-names';
+  import { buzz } from '../lib/game';
   import { levelUpSentence } from '../lib/game-text';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
   import Icon from './Icon.svelte';
 
+  /** The level-up buzz: 30 ms, a 60 ms pause, 30 ms. */
+  const LEVEL_BUZZ = [30, 60, 30];
   let { level }: { level: number } = $props();
   const xp = habits.xp;
   const sentence = levelUpSentence({
@@ -20,11 +24,34 @@
   let dialog: HTMLElement | undefined = $state();
   let head: HTMLElement | undefined = $state();
 
+  // The device's mark is raised as the screen opens, and only by the call that raised it: another
+  // tab that showed this level first leaves this one with nothing to show. The buzz goes with it.
+  let shown = $state(false);
+  onMount(() => {
+    let gone = false;
+    void habits
+      .enqueue((db) => markLevelSeen(db, level))
+      .then((raised) => {
+        if (gone) return;
+        if (!raised) {
+          ui.levelUp = null;
+          ui.levelUpOpener = null;
+          return;
+        }
+        shown = true;
+        buzz(LEVEL_BUZZ);
+      });
+    return () => {
+      gone = true;
+    };
+  });
+
   // Focus starts on the heading so the bar, the close button and the number are in view (#78); the
   // rest of the page can't be reached while the dialog is open.
-  onMount(() => {
+  $effect(() => {
+    if (!shown || !dialog) return;
     head?.focus({ preventScroll: true });
-    const others = [...(dialog?.parentElement?.children ?? [])].filter(
+    const others = [...(dialog.parentElement?.children ?? [])].filter(
       (e): e is HTMLElement => e !== dialog && e instanceof HTMLElement && !e.inert,
     );
     for (const e of others) e.inert = true;
@@ -60,46 +87,48 @@
   }
 </script>
 
-<div
-  class="level-up"
-  role="dialog"
-  aria-modal="true"
-  aria-label="Level {level} reached"
-  data-surface="signal"
-  tabindex="-1"
-  bind:this={dialog}
-  {onkeydown}
->
-  <div class="lu-bar">
-    <span class="label">Level up</span>
-    <button type="button" class="lu-close" aria-label="Close" onclick={() => close()}>
-      <Icon name="close" size={22} stroke={2} />
-    </button>
-  </div>
-  <div class="lu-body">
-    <div class="lu-col">
-      <h2
-        class="lu-head"
-        tabindex="-1"
-        bind:this={head}
-        aria-label="Level {level}, {levelName(level)}"
-      >
-        <span class="lu-n num" aria-hidden="true">{level}</span>
-        <span class="lu-name" aria-hidden="true">{levelName(level)}</span>
-      </h2>
-      <p class="lu-line">{sentence}</p>
-      <div class="lu-actions">
-        <button type="button" class="lu-back" onclick={() => close()}> Back to today </button>
-        <a
-          class="lu-settings"
-          href="/settings"
-          onclick={(e) => {
-            close(() => router.click(e, '/settings'));
-          }}
+{#if shown}
+  <div
+    class="level-up"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Level {level} reached"
+    data-surface="signal"
+    tabindex="-1"
+    bind:this={dialog}
+    {onkeydown}
+  >
+    <div class="lu-bar">
+      <span class="label">Level up</span>
+      <button type="button" class="lu-close" aria-label="Close" onclick={() => close()}>
+        <Icon name="close" size={22} stroke={2} />
+      </button>
+    </div>
+    <div class="lu-body">
+      <div class="lu-col">
+        <h2
+          class="lu-head"
+          tabindex="-1"
+          bind:this={head}
+          aria-label="Level {level}, {levelName(level)}"
         >
-          Change game settings
-        </a>
+          <span class="lu-n num" aria-hidden="true">{level}</span>
+          <span class="lu-name" aria-hidden="true">{levelName(level)}</span>
+        </h2>
+        <p class="lu-line">{sentence}</p>
+        <div class="lu-actions">
+          <button type="button" class="lu-back" onclick={() => close()}> Back to today </button>
+          <a
+            class="lu-settings"
+            href="/settings"
+            onclick={(e) => {
+              close(() => router.click(e, '/settings'));
+            }}
+          >
+            Change game settings
+          </a>
+        </div>
       </div>
     </div>
   </div>
-</div>
+{/if}

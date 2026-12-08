@@ -89,11 +89,12 @@ class Ui {
   }
 
   /**
-   * Another screen or account: a Level-up still open or waiting is dropped with its toast. One
-   * closed on the way here (Change game settings) leaves its toast for Today.
+   * Another screen (Back, a link): a Level-up still open or waiting goes, and the tick toast it
+   * held shows now with its full hold. One closed on the way here (Change game settings) leaves
+   * its toast for Today.
    */
   leaveScreen(): void {
-    if (this.levelUp || this.levelUpWait) this.heldToast = null;
+    if (this.levelUp || this.levelUpWait) this.releaseToast();
     this.levelUp = null;
     this.levelUpWait = null;
     this.levelUpOpener = null;

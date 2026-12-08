@@ -48,6 +48,7 @@ import {
   setGoalStatus,
   setHabitGoals,
   updateGoal,
+  readLastPulled,
   readServerOffset,
   loadHabitData,
   loadRecordContext,
@@ -97,8 +98,13 @@ export class HabitsStore {
   xpData = $state.raw<XpData>({ ticks: [], schedules: [], links: [], moodDates: [] });
   /** The game, celebrations and haptics switches. */
   settings = $state<GameSettings>(DEFAULT_GAME_SETTINGS);
-  /** A sync has gone all the way through on this device: Welcome back and level-ups wait for it. */
+  /** A sync has gone all the way through on this device at some point (seeds the level mark). */
   synced = $state(false);
+  /**
+   * A pull that read every page finished since this store opened: Welcome back waits for it,
+   * because until then the log may be missing what other devices logged.
+   */
+  pulled = $state(false);
   /** The latest check-in date Welcome back was last shown for; undefined until read. */
   welcomeSeen = $state<string | null | undefined>(undefined);
   /** Today's mood and energy, as stored; null when none or cleared. */
@@ -114,8 +120,8 @@ export class HabitsStore {
   /** The day Today is showing: today, or a past day picked in the week strip. */
   selected = $state<LocalDate>(this.today);
 
-  /** This device opened with nothing logged and had not synced: its first sync fills it. */
-  private emptyAtOpen = false;
+  /** The pull token when this store opened: a different one means a pull finished since. */
+  private pullBaseline: string | null = null;
   private db: GritDb | null = null;
   private ctx: RecordContext | null = null;
   private userId = '';
@@ -131,6 +137,10 @@ export class HabitsStore {
     this.close();
     this.db = db;
     this.userId = userId;
+    // First, before a pull of this session can finish.
+    const baseline = await readLastPulled(db).catch(() => null);
+    if (this.db !== db) return () => {};
+    this.pullBaseline = baseline;
     const ctx = await loadRecordContext(db, userId);
     if (this.db !== db) return () => {};
     this.ctx = ctx;
@@ -156,10 +166,13 @@ export class HabitsStore {
       },
       error: () => undefined,
     });
-    // The first sync that goes through ends the wait Welcome back and level-ups keep.
-    const syncedWatch = liveQuery(() => db.meta.get('last_synced')).subscribe({
-      next: (row) => {
-        if (row && !this.synced) this.reload().catch(() => {});
+    // The first sync that goes through seeds the level mark, and the first pull of this session
+    // ends the wait Welcome back keeps.
+    const syncedWatch = liveQuery(() =>
+      Promise.all([db.meta.get('last_synced'), db.meta.get('last_pulled')]),
+    ).subscribe({
+      next: ([synced, pulled]) => {
+        if ((synced && !this.synced) || (pulled && !this.pulled)) this.reload().catch(() => {});
       },
       error: () => undefined,
     });
@@ -201,6 +214,7 @@ export class HabitsStore {
     this.mood = null;
     this.welcomeSeen = undefined;
     this.synced = false;
+    this.pulled = false;
     // Untracked: the effect that opens the store must not re-run when the game state changes.
     untrack(() => ui.resetGame());
     this.inflight = [];
@@ -252,9 +266,9 @@ export class HabitsStore {
       this.deletedSeen = seen;
       this.weekStart = data.weekStart;
       const firstSync = this.ready && !this.synced && game.synced;
-      if (!this.ready) this.emptyAtOpen = !game.synced && game.xp.ticks.length === 0;
       this.xpData = game.xp;
       this.synced = game.synced;
+      this.pulled = game.pulledToken !== null && game.pulledToken !== this.pullBaseline;
       this.settings = game.settings;
       this.mood = game.mood;
       this.welcomeSeen = game.welcomeSeen;
@@ -264,7 +278,6 @@ export class HabitsStore {
         const level = levelAt(this.xp.total).level;
         void this.enqueue((d) => markLevelSeen(d, level));
       }
-      if (firstSync && this.emptyAtOpen && this.lastCheckin) void this.markWelcome();
       return;
     }
   }

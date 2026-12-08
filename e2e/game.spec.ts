@@ -1,4 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import {
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
@@ -76,6 +83,12 @@ async function injectRows(
   rows: Record<string, unknown>[],
   welcomeSeen: string | null = null,
 ) {
+  // Let this load's first pull finish: one that lands after the rows would judge Welcome back on them.
+  await expect
+    .poll(async () =>
+      (await readTable<{ key: string }>(page, 'meta')).some((m) => m.key === 'last_pulled'),
+    )
+    .toBe(true);
   await page.evaluate(
     ({ name, table, rows, user, at, seen }) =>
       new Promise<void>((resolve, reject) => {
@@ -429,6 +442,59 @@ test.describe('Level up', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test('Back while the Level-up is open shows the held toast with its XP and Undo', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await addHabit(page, 'Stretch');
+    await injectTicks(page, await habitId(page, 'Stretch'), NINE);
+    await row(page, 'Stretch').click();
+    await expect(page.getByRole('dialog', { name: 'Level 2 reached' })).toBeVisible();
+    await expect(toast(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(toast(page).locator('.toast-xp')).toHaveText('+10 XP');
+    await expect(toast(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+    // The full hold, not what was left of one: still there well after a short one would have gone.
+    await page.waitForTimeout(2500);
+    await expect(toast(page).locator('.toast-xp')).toBeVisible();
+  });
+
+  test.describe('with the file blocked', () => {
+    // A service worker answers requests `page.route` can't abort.
+    test.use({ serviceWorkers: 'block' });
+    test('a level-up file that cannot load still leaves the tick its toast, chip and Undo', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await addHabit(page, 'Stretch');
+      await injectTicks(page, await habitId(page, 'Stretch'), NINE);
+      await page.route('**/assets/game-write-*.js', (route) => route.abort());
+      await row(page, 'Stretch').click();
+      await expect(toast(page)).toContainText('Stretch done');
+      await expect(toast(page).locator('.toast-xp')).toHaveText('+10 XP');
+      await expect(toast(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+  });
+
+  test('the level-up buzz comes when the screen opens, after the Mood saved sheet', async ({
+    page,
+  }) => {
+    await spyVibrate(page);
+    await page.goto('/');
+    await addHabit(page, 'Stretch');
+    await injectTicks(page, await habitId(page, 'Stretch'), NINE);
+    await injectRows(page, 'mood_checkin', [{ local_date: '2026-11-21', mood: 3, energy: null }]);
+    await seeded(page);
+    await mood(page).getByRole('button', { name: /Good/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Mood saved' })).toBeVisible();
+    expect(await buzzes(page)).not.toContainEqual([30, 60, 30]);
+    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('dialog', { name: 'Level 2 reached' })).toBeVisible();
+    await expect.poll(() => buzzes(page)).toContainEqual([30, 60, 30]);
+  });
+
   test('never opens with the game off, and the buzz follows Haptics only', async ({ page }) => {
     await spyVibrate(page);
     await page.goto('/');
@@ -561,6 +627,8 @@ test.describe('Settings › Game', () => {
     await addHabit(page, 'Stretch');
     await row(page, 'Stretch').click();
     await expect(level(page).locator('.level-xp')).toHaveText('10 / 100 XP');
+    // The tick is on screen at once; leave only when it is stored.
+    await expect.poll(async () => (await readTable(page, 'checkin')).length).toBe(1);
     await page.goto('/settings');
     await page.getByRole('switch', { name: 'Game layer' }).click();
     await expect(page.getByRole('switch', { name: 'Game layer' })).toHaveAttribute(
@@ -582,7 +650,15 @@ test.describe('Settings › Game', () => {
     expect(settings).toMatchObject({ game_intensity: 'off', id: USER.id });
     await page.goto('/');
     await expect(level(page)).toHaveCount(0);
+    await expect(row(page, 'Stretch')).toHaveAttribute('aria-pressed', 'true');
+    await seeded(page);
+    await expect
+      .poll(async () =>
+        (await readTable<{ key: string }>(page, 'meta')).some((m) => m.key === 'last_pulled'),
+      )
+      .toBe(true);
     await row(page, 'Stretch').click();
+    await expect(row(page, 'Stretch')).toHaveAttribute('aria-pressed', 'false');
     await row(page, 'Stretch').click();
     await expect(toast(page)).toContainText('Stretch done');
     await expect(toast(page).locator('.toast-xp')).toHaveCount(0);
@@ -854,15 +930,16 @@ test.describe('Mood', () => {
   test('+5 XP once for the day however the mood changes', async ({ page }) => {
     await page.goto('/');
     await addHabit(page, 'Stretch');
-    await expect(level(page).locator('.level-xp')).toHaveText('0 / 100 XP');
+    await row(page, 'Stretch').click();
+    await expect(toast(page).locator('.toast-xp')).toHaveText('+10 XP');
+    await expect(level(page).locator('.level-xp')).toHaveText('10 / 100 XP');
     await mood(page).getByRole('button', { name: /Good/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
-    await expect(level(page).locator('.level-xp')).toHaveText('5 / 100 XP');
+    await expect(level(page).locator('.level-xp')).toHaveText('15 / 100 XP');
     await mood(page).getByRole('button', { name: /Great/ }).click();
     await mood(page).getByRole('button', { name: /Great/ }).click();
     await mood(page).getByRole('button', { name: /Low/ }).click();
-    await expect(level(page).locator('.level-xp')).toHaveText('5 / 100 XP');
-    await expect(toast(page).locator('.toast-xp')).toHaveCount(0);
+    await expect(level(page).locator('.level-xp')).toHaveText('15 / 100 XP');
   });
 
   test('a mood that is not saved puts the scale back and says so', async ({ page }) => {
@@ -1133,6 +1210,165 @@ test.describe('Welcome back', () => {
     const w = page.viewportSize()!.width;
     const size = await h1.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     expect(size).toBeLessThanOrEqual(w * 0.17 + 0.5);
+  });
+
+  /**
+   * The first pull of the next page load answers with `rows` (then nothing), as a server holding
+   * other devices' history would. A page that is about to unload gets none, so it can't eat them.
+   */
+  async function pullAnswers(page: Page, rows: { t: string; r: Record<string, unknown> }[]) {
+    let armed = false;
+    let served = false;
+    page.once('framenavigated', () => (armed = true));
+    await page.route('**/rest/v1/rpc/pull_changes', (route) => {
+      const list =
+        served || !armed
+          ? []
+          : rows.map((x, i) => ({ ...x, ts: `2026-12-06T10:00:00.00000${i}Z` }));
+      if (armed) served = true;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ now: '2026-12-06T10:00:01.000000Z', rows: list }),
+      });
+    });
+  }
+  const serverCheckin = (habit_id: string, local_date: string, n: number) => ({
+    t: 'checkin',
+    r: {
+      id: `0190cccc-0000-7000-8000-${String(n).padStart(12, '0')}`,
+      user_id: USER.id,
+      created_hlc: `${(FIXED_NOW.getTime() - 3_600_000 + n).toString(16).padStart(12, '0')}-0000-srv`,
+      updated_hlc: `${(FIXED_NOW.getTime() - 3_600_000 + n).toString(16).padStart(12, '0')}-0000-srv`,
+      device_id: 'srv',
+      deleted_at: null,
+      habit_id,
+      local_date,
+      value: 1,
+      action: 'add',
+    },
+  });
+  async function forgetMeta(page: Page, keys: string[]) {
+    await page.evaluate(
+      ({ name, keys }) =>
+        new Promise<void>((resolve) => {
+          const open = indexedDB.open(name);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('meta', 'readwrite');
+            for (const k of keys) tx.objectStore('meta').delete(k);
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+          };
+        }),
+      { name: `grithouse-${USER.id}`, keys },
+    );
+  }
+
+  test('a device that synced before, with a stale local log, shows nothing once the pull brings newer days', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await addHabit(page, 'Stretch');
+    const id = await habitId(page, 'Stretch');
+    await injectTicks(page, id, ['2026-11-26']);
+    await forgetMeta(page, ['welcome_seen']);
+    await pullAnswers(page, [serverCheckin(id, '2026-12-05', 1)]);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect
+      .poll(async () =>
+        (await readTable<{ key: string }>(page, 'meta')).some((m) => m.key === 'last_pulled'),
+      )
+      .toBe(true);
+    await expect.poll(async () => (await readTable(page, 'checkin')).length).toBe(2);
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toHaveCount(0);
+    expect(
+      (await readTable<{ key: string }>(page, 'meta')).some((m) => m.key === 'welcome_seen'),
+    ).toBe(false);
+  });
+
+  async function freshDevice(
+    browser: Browser,
+    page: Page,
+    last: string,
+  ): Promise<{ fresh: Page; context: BrowserContext }> {
+    await page.goto('/');
+    await addHabit(page, 'Stretch');
+    const habit = (await readTable(page, 'habit'))[0]!;
+    const schedule = (await readTable(page, 'habit_schedule'))[0]!;
+    const context = await browser.newContext({ timezoneId: 'Africa/Accra' });
+    const fresh = await context.newPage();
+    await fresh.clock.setFixedTime(FIXED_NOW);
+    await seedSession(fresh);
+    await pullAnswers(fresh, [
+      { t: 'habit', r: habit },
+      { t: 'habit_schedule', r: schedule },
+      serverCheckin(String(habit.id), last, 2),
+    ]);
+    await fresh.goto('/');
+    return { fresh, context };
+  }
+
+  test('a fresh device whose pulled history is 10 days old shows it once', async ({
+    page,
+    browser,
+  }) => {
+    const { fresh, context } = await freshDevice(browser, page, '2026-11-26');
+    await expect(fresh.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
+    await expect(
+      fresh.getByText('10 days since your last check-in').filter({ visible: true }),
+    ).toBeVisible();
+    await fresh.reload();
+    await expect(fresh.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await fresh.waitForTimeout(500);
+    await expect(fresh.getByRole('heading', { level: 1, name: 'Welcome back.' })).toHaveCount(0);
+    await context.close();
+  });
+
+  test('a fresh device whose pulled history is recent shows nothing', async ({ page, browser }) => {
+    const { fresh, context } = await freshDevice(browser, page, '2026-12-05');
+    await expect(fresh.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect.poll(async () => (await readTable(fresh, 'checkin')).length).toBe(1);
+    await fresh.waitForTimeout(500);
+    await expect(fresh.getByRole('heading', { level: 1, name: 'Welcome back.' })).toHaveCount(0);
+    await context.close();
+  });
+
+  test('on a laptop both columns start 32px under the title rule, icons centred on a one-line label', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await pastCheckin(page, 'Stretch', '2026-11-20');
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
+    const rule = await page
+      .locator('.title-row.span')
+      .evaluate(
+        (e) => e.getBoundingClientRect().bottom + parseFloat(getComputedStyle(e).marginBottom),
+      );
+    const body = (await page.locator('.welcome .body').boundingBox())!;
+    const still = (await page.locator('.still .section-head').boundingBox())!;
+    expect(Math.abs(body.y - still.y)).toBeLessThan(2);
+    expect(body.y - rule).toBeGreaterThanOrEqual(19);
+    const btn = page.locator('.welcome-actions .btn-primary');
+    const b = (await btn.boundingBox())!;
+    const icon = (await btn.locator('svg').boundingBox())!;
+    expect(Math.abs(icon.y + icon.height / 2 - (b.y + b.height / 2))).toBeLessThan(1);
+    const other = page.locator('.welcome-actions .btn-secondary');
+    const o = (await other.boundingBox())!;
+    const oi = (await other.locator('svg').boundingBox())!;
+    expect(Math.abs(oi.y + oi.height / 2 - (o.y + o.height / 2))).toBeLessThan(1);
+  });
+
+  test('on a phone the actions sit at the bottom of a short screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await pastCheckin(page, 'Stretch', '2026-11-20');
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
+    const tip = (await page.locator('.welcome-tip').boundingBox())!;
+    expect(tip.y + tip.height).toBeGreaterThan(900 - 80);
   });
 
   test('buttons and values reflow at 200 px wide', async ({ page }) => {

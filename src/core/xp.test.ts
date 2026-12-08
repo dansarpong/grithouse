@@ -277,6 +277,68 @@ describe('computeXp', () => {
   });
 });
 
+describe('computeXp across devices and at scale', () => {
+  const st = (n: number) => `${n.toString(16).padStart(12, '0')}-0000-x`;
+  const stamped = (n: number, stamp: number): TickDay => ({
+    habit_id: 'h',
+    local_date: day(n),
+    created_hlc: st(stamp),
+  });
+
+  it('an earlier-stamped target raise from another device, pulled later, re-judges the week', () => {
+    const s1 = sched('times_per_week', { created_hlc: st(1), times_per_week: 1 });
+    const raise = sched('times_per_week', {
+      id: 'r',
+      created_hlc: st(5),
+      effective_from: day(0),
+      times_per_week: 3,
+    });
+    const run = (versions: ScheduleVersion[]) =>
+      computeXp(input({ ticks: [stamped(0, 9)], schedulesOf: () => versions, today: day(0) }))
+        .total;
+    // The documented exception: this is the one way a total can go down besides a purge.
+    expect(run([s1])).toBe(60);
+    expect(run([s1, raise])).toBe(10);
+  });
+
+  it('an earlier-stamped unlink from another device, pulled later, takes the link bonus back', () => {
+    const open = link('h', day(0));
+    const run = (links: ReturnType<typeof link>[]) =>
+      computeXp(
+        input({
+          ticks: [stamped(2, 9)],
+          schedulesOf: () => [sched('times_per_week', { created_hlc: st(1), times_per_week: 5 })],
+          links,
+          today: day(2),
+        }),
+      ).total;
+    expect(run([open])).toBe(15);
+    expect(run([{ ...open, unlinked_on: day(1) }])).toBe(10);
+  });
+
+  it('many schedule versions over years of ticks stay fast', () => {
+    const versions = Array.from({ length: 400 }, (_, i) =>
+      sched('times_per_week', {
+        id: `v${i}`,
+        created_hlc: st(i + 1),
+        effective_from: addDays('2024-01-01', i * 2),
+        times_per_week: 1 + (i % 5),
+      }),
+    );
+    const ticks: TickDay[] = Array.from({ length: 1000 }, (_, i) => ({
+      habit_id: 'h',
+      local_date: addDays('2024-01-01', i),
+      created_hlc: st(500 + i),
+    }));
+    const t0 = performance.now();
+    const r = computeXp(
+      input({ ticks, schedulesOf: () => versions, today: addDays('2024-01-01', 1100) }),
+    );
+    expect(performance.now() - t0).toBeLessThan(50);
+    expect(r.ticks).toBe(1000);
+  });
+});
+
 describe('levels', () => {
   it('starts each level where the curve says', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8].map(levelStart)).toEqual([

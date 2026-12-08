@@ -1,5 +1,6 @@
 import type { LinkLike } from './goals';
 import {
+  addDays,
   daysBetween,
   weekStartOf,
   weeklyProgress,
@@ -59,7 +60,10 @@ export interface XpTotals {
  * - a habit's week earns 50 once the ticks ever added meet that week's target (the rule
  *   `weeklyProgress` uses), once per habit and week;
  * - a day with a mood earns 5, once per day.
- * Only deleting the data itself (after its 30 days) lowers it.
+ * Nothing one device does lowers it; only deleting the data itself (after its 30 days) does, and
+ * one exception: two devices' offline edits merging out of stamp order (an earlier-stamped target
+ * raise or unlink from the other device, pulled after this one's tick) re-judge a week or a link
+ * and can lower the total. That is accepted, not stored away.
  * Weeks are bucketed by `weekStart`: M6's editable week start re-buckets them, so it must come with a
  * rule for weeks already paid.
  */
@@ -94,13 +98,48 @@ export function computeXp(input: XpInput): XpTotals {
     else byWeek.set(wk, { habit: t.habit, week, ticks: [t] });
   }
   let weeks = 0;
+  // Per habit, newest rule first: what is in force on a day is the first one that began by then
+  // (a later stamp breaking a tie), so a week needs only the rules that began in it and the first
+  // earlier one that was known at the moment judged.
+  const ordered = new Map<string, ScheduleVersion[]>();
+  const rulesOf = (habit: string) => {
+    let list = ordered.get(habit);
+    if (!list) {
+      list = input
+        .schedulesOf(habit)
+        .filter((v) => !v.deleted_at)
+        .sort(
+          (x, y) =>
+            (x.effective_from < y.effective_from
+              ? 1
+              : x.effective_from > y.effective_from
+                ? -1
+                : 0) ||
+            (x.created_hlc < y.created_hlc ? 1 : x.created_hlc > y.created_hlc ? -1 : 0),
+        );
+      ordered.set(habit, list);
+    }
+    return list;
+  };
   for (const { habit, week, ticks } of byWeek.values()) {
-    const all = input.schedulesOf(habit);
+    const last = addDays(week, 6);
+    const rules = rulesOf(habit);
+    // A rule that takes effect after the week ends can't change its answer.
+    const from = rules.findIndex((v) => v.effective_from <= last);
+    const upto = from < 0 ? rules.length : from;
+    const rel = rules.slice(upto);
+    const inWeek = rel.filter((v) => v.effective_from >= week);
+    const before = rel.slice(inWeek.length);
+    ticks.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+    const firstTick = ticks[0]!.at;
     // A week counts if it hit at any moment: judged by the rules and the ticks logged up to that
     // moment (their stamps order them), so raising the target or adding a set day afterwards
-    // never un-hits it. Only a tick or a new rule can change the answer, so those are the moments.
-    const moments = new Set<string>([...ticks.map((t) => t.at), ...all.map((v) => v.created_hlc)]);
-    for (const at of moments) {
+    // never un-hits it. Only a tick or a new rule can change the answer, so those are the moments,
+    // and none before the week's first tick can.
+    const moments = new Set<string>(ticks.map((t) => t.at));
+    for (const v of rel) if (v.created_hlc >= firstTick) moments.add(v.created_hlc);
+    let hit = false;
+    for (const at of [...moments].sort()) {
       const events: CheckinEvent[] = ticks
         .filter((t) => t.at <= at)
         .map((t) => ({
@@ -111,13 +150,15 @@ export function computeXp(input: XpInput): XpTotals {
           created_hlc: '',
           deleted_at: null,
         }));
-      if (events.length === 0) continue;
-      const versions = all.filter((v) => v.created_hlc <= at);
+      const known = inWeek.filter((v) => v.created_hlc <= at);
+      const earlier = before.find((v) => v.created_hlc <= at);
+      const versions = earlier ? [...known, earlier] : known;
       if (weeklyProgress(versions, events, habit, week, input.weekStart, input.today).hit) {
-        weeks += 1;
+        hit = true;
         break;
       }
     }
+    if (hit) weeks += 1;
   }
   const moodDays = new Set(input.moodDates);
   const total =

@@ -57,8 +57,10 @@ export interface GameData {
   welcomeSeen: LocalDate | null;
   /** The highest level this device has shown or been seeded with; null until the first full sync. */
   levelSeen: number | null;
-  /** A sync has gone all the way through on this device. */
+  /** A sync has gone all the way through on this device, ever. */
   synced: boolean;
+  /** Changes with every pull that read every page; null before the first. */
+  pulledToken: string | null;
 }
 
 /**
@@ -70,7 +72,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
     'r',
     [db.checkin, db.habit_schedule, db.habit_goal_link, db.mood_checkin, db.user_settings, db.meta],
     async () => {
-      const [adds, schedules, links, moods, row, seen, level, synced] = await Promise.all([
+      const [adds, schedules, links, moods, row, seen, level, synced, pulled] = await Promise.all([
         db.checkin.filter((c) => c.action === 'add' && !c.deleted_at).toArray(),
         db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
         db.habit_goal_link.filter((l) => !l.deleted_at).toArray(),
@@ -79,6 +81,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         db.meta.get(WELCOME_KEY),
         db.meta.get(LEVEL_SEEN_KEY),
         db.meta.get('last_synced'),
+        db.meta.get('last_pulled'),
       ]);
       const on = row && !row.deleted_at;
       return {
@@ -97,6 +100,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         welcomeSeen: (seen?.value as LocalDate | undefined) ?? null,
         levelSeen: typeof level?.value === 'number' ? level.value : null,
         synced: typeof synced?.value === 'string',
+        pulledToken: typeof pulled?.value === 'string' ? pulled.value : null,
       };
     },
   );
@@ -106,11 +110,15 @@ export async function markWelcomeSeen(db: GritDb, last: LocalDate): Promise<void
   await db.meta.put({ key: WELCOME_KEY, value: last });
 }
 
-/** Raise the device's level high-water mark; it never goes down. */
-export async function markLevelSeen(db: GritDb, level: number): Promise<void> {
-  await db.transaction('rw', db.meta, async () => {
+/**
+ * Raise the device's level high-water mark (it never goes down). The answer is whether this call
+ * raised it: the one that did shows the Level-up screen, so two tabs never both show a level.
+ */
+export async function markLevelSeen(db: GritDb, level: number): Promise<boolean> {
+  return db.transaction('rw', db.meta, async () => {
     const cur = (await db.meta.get(LEVEL_SEEN_KEY))?.value;
-    if (typeof cur !== 'number' || cur < level)
-      await db.meta.put({ key: LEVEL_SEEN_KEY, value: level });
+    const raise = typeof cur !== 'number' || cur < level;
+    if (raise) await db.meta.put({ key: LEVEL_SEEN_KEY, value: level });
+    return raise;
   });
 }

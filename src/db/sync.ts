@@ -22,6 +22,7 @@ import type { GritDb, OutboxEntry } from './schema';
 
 const CURSOR_KEY = 'pull_cursor';
 const LAST_SYNCED_KEY = 'last_synced';
+export const LAST_PULLED_KEY = 'last_pulled';
 /** Bumped whenever a pull changed stored rows; every tab watches it to reload what it shows. */
 export const PULL_REV_KEY = 'pull_rev';
 
@@ -63,6 +64,19 @@ export async function writeCursor(db: GritDb, cursor: PullCursor): Promise<void>
 /** ISO time of the last sync that went all the way through, or null on a device that never synced. */
 export async function readLastSynced(db: GritDb): Promise<string | null> {
   const value = (await db.meta.get(LAST_SYNCED_KEY))?.value;
+  return typeof value === 'string' ? value : null;
+}
+
+/**
+ * A pull that read every page has finished. The value is a fresh token, not a time: a tab tells
+ * "pulled since I opened" by the token having changed, whatever the clocks say.
+ */
+export async function writeLastPulled(db: GritDb): Promise<void> {
+  await db.meta.put({ key: LAST_PULLED_KEY, value: `${Date.now()}-${Math.random()}` });
+}
+
+export async function readLastPulled(db: GritDb): Promise<string | null> {
+  const value = (await db.meta.get(LAST_PULLED_KEY))?.value;
   return typeof value === 'string' ? value : null;
 }
 

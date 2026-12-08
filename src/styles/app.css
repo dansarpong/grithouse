@@ -1884,7 +1884,9 @@ button.pill {
     margin-top: 0.25em;
   }
 }
-.toast-region {
+/* One container per toast, made with it: a region that stays on the page keeps a stale answer when the
+   text size changes under it, and the toast then doesn't reflow. */
+.toast-box {
   container-type: inline-size;
 }
 @container (width < 15.5em) {
@@ -3108,8 +3110,6 @@ button.pill {
   }
   .lu-back {
     padding: 0 28px;
-    outline: 2px solid var(--gh-on-signal);
-    outline-offset: 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3193,7 +3193,7 @@ button.pill {
 }
 .welcome-actions .btn svg {
   flex: none;
-  margin-block: calc((1.25em - 24px) / 2);
+  margin-block: calc((1.25em - 18px) / 2);
 }
 @media (max-width: 1023.98px) {
   /* Phone: the actions and the footer sit at the bottom, and flow in place when the content is taller. */
@@ -3217,6 +3217,7 @@ button.pill {
     margin-top: 0;
     flex-direction: row;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: 12px;
     padding-top: 8px;
   }
@@ -3228,7 +3229,6 @@ button.pill {
     text-align: left;
   }
   .col-aside .still {
-    padding-top: 40px;
     max-width: 400px;
   }
 }

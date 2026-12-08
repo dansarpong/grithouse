@@ -1,14 +1,14 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { AuthRefreshDiscardedError } from '@supabase/auth-js';
 import { describe, expect, it } from 'vitest';
-import { supabaseRemote } from './remote';
+import { supabaseRemote, type RemoteClient } from './remote';
 
-function clientWith(data: unknown, calls: { fn: string; args: unknown }[] = []): SupabaseClient {
+function clientWith(data: unknown, calls: { fn: string; args: unknown }[] = []): RemoteClient {
   return {
     rpc(fn: string, args: unknown) {
       calls.push({ fn, args });
       return { abortSignal: () => Promise.resolve({ data, error: null, status: 200 }) };
     },
-  } as unknown as SupabaseClient;
+  } as unknown as RemoteClient;
 }
 
 describe('supabaseRemote', () => {
@@ -47,5 +47,16 @@ describe('supabaseRemote', () => {
         failure: { status: 502 },
       });
     }
+  });
+
+  it('retries rather than expires when another tab refreshed first', async () => {
+    const client = {
+      auth: {
+        getSession: () => Promise.resolve({ data: { session: null } }),
+        refreshSession: () =>
+          Promise.resolve({ data: { session: null }, error: new AuthRefreshDiscardedError() }),
+      },
+    } as unknown as RemoteClient;
+    expect(await supabaseRemote(client).refresh()).toBe('network');
   });
 });

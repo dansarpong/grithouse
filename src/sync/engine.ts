@@ -30,6 +30,7 @@ import {
   requeueQuarantined,
   restampStored,
   writeCursor,
+  writeLastPulled,
   writeLastSynced,
   writeServerOffset,
   type GritDb,
@@ -408,6 +409,7 @@ export class SyncEngine {
         }
         this.lastPullAt = this.now();
         pulled = true;
+        await writeLastPulled(this.db);
       }
       if (blocked) throw blocked;
       if (this.stopped) return;

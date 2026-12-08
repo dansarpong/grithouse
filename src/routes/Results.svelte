@@ -107,8 +107,18 @@
   </div>
 {/snippet}
 
-{#if habits.ready && !range}
-  <AppShell title="Results" label={`This week · ${weekRange(fromLocalDate(habits.today))}`}>
+<AppShell
+  title={!range ? 'Results' : week === range.last ? 'Last week' : 'Results'}
+  label={!habits.ready
+    ? ''
+    : !range || !week
+      ? `This week · ${weekRange(fromLocalDate(habits.today))}`
+      : weekLabel(week, addDays(week, 6))}
+  action={range ? nav : undefined}
+>
+  {#if !habits.ready}
+    <div class="page-body"></div>
+  {:else if !range}
     <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
       <div class="empty">
         <h2 class="title2">Nothing to count yet.</h2>
@@ -129,13 +139,7 @@
       </div>
       <a class="btn btn-secondary" href="/" onclick={goHome}><span>Go to Today</span></a>
     </div>
-  </AppShell>
-{:else if week && range}
-  <AppShell
-    title={week === range.last ? 'Last week' : 'Results'}
-    label={weekLabel(week, addDays(week, 6))}
-    action={nav}
-  >
+  {:else}
     {#if res}
       <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
         {#if res.linked > 0}
@@ -199,7 +203,5 @@
         </div>
       </div>
     {/if}
-  </AppShell>
-{:else}
-  <AppShell title="Results" label=""><div class="page-body"></div></AppShell>
-{/if}
+  {/if}
+</AppShell>

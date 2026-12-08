@@ -51,7 +51,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Offline pill: "Offline · N waiting"; saved: "Saved on this phone"
 - **"phone" or "device":** every string that says "this phone" (pill, sync sheet, errors) says "this device" on anything that isn't a phone: tablets and computers. "Saved on this device", "This device and your account match.", "Your data is safe on this device."
 - Sync notices: "Your freeze balance changed after syncing. One freeze spent on Tue was undone." · "“<Entry>” was edited on two devices. Both versions are kept."
-- Errors: "That sign-in link has expired. Links last 15 minutes." · "Export needs a connection. Your data is safe on this phone."
+- Errors: "That sign-in link has expired. Links last 15 minutes."
 - Sign-in (`P1-SignInStates`):
   - Busy button: "Sending link…"
   - Invalid email (field): "Enter a full email address, like name@example.com."
@@ -160,3 +160,14 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Level-up sentence: "<1,500> XP. It came from <61 ticks>, <4 weekly targets> and <9 mood check-ins> over <23> days. XP never goes down." · one day: "It came from <10 ticks>, all today." · singulars "1 tick", "1 weekly target", "1 mood check-in", "1 weekly review"
 - Level names (default, editable in M14): Starter (1–2), Regular (3–4), Steady (5–6), Consistent (7–9), Seasoned (10+).
 - Reminder pattern: "<Habit>: <cue>." e.g. "Workout: after work, 6 pm." Sunday: "Your week is ready to review."
+
+## Results and export (M6)
+
+- H1: "This week" (Results opened on a Sunday, the week ending today), "Last week", then "2 weeks ago", "3 weeks ago"… Date label above it: "23 – 29 November", "30 November – 6 December"; the year on both ends only when either end isn't in the current year ("29 December 2025 – 4 January 2026").
+- Summary label: "A goal-consistent week" (every linked habit hit) · "Linked habits" · "Your week" (no linked habit; counts every habit: "2 of 3 habits hit their weekly target.").
+- Summary line: "3 of 4 linked habits hit their weekly target." · singular "1 of 1 linked habit hit its weekly target."
+- Goal sentences: "Workout moved Get fit by March from 16 to 19." · "Workout and Stretch moved…" · "Workout, Stretch and Run moved…". At most three, then "2 more goals moved." (singular "1 more goal moved.").
+- No habit that week: "No habits ran that week." / "Weeks before your first habit, or when every habit was paused, have nothing to count."
+- Mood note: "Average 3.7 (Good)." · none logged: "No mood logged this week."
+- Footer: "Reviewed on Sunday · +25 XP" · game off "Reviewed on Sunday" · late "Reviewed on Tuesday" · not reviewed: no line.
+- Export: busy "Preparing…" · toast "Export ready" / "grithouse-2026-12-06.json" (CSV "grithouse-2026-12-06-csv.zip") · failure banner "The export couldn’t be made: GritHouse couldn’t read your data on this device. Tap JSON or CSV to try again." Never a connection message.

@@ -393,7 +393,7 @@ const results = {
   file: 'P1-Results.dc.html', title: 'Weekly results', w: 390, h: 1120, row: 3,
   body: phone(`
     ${topBar('GritHouse')}
-    <div style="display: flex; justify-content: space-between; align-items: flex-end;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('23 – 29 November', `color: ${c('muted')};`)}${h1('Last week', 44)}</div><div style="display: flex;"><button aria-label="Previous week" style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('chevL', 20, 2)}</button><button aria-label="Next week" style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; margin-left: -2px; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('chevR', 20, 2)}</button></div></div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end;"><div style="display: flex; flex-direction: column; gap: 4px;">${label('30 November – 6 December', `color: ${c('muted')};`)}${h1('This week', 44)}</div><div style="display: flex;"><button aria-label="Previous week" style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('chevL', 20, 2)}</button><button aria-label="Next week" aria-disabled="true" style="width: 44px; height: 44px; border: 2px solid ${c('rule')}; margin-left: -2px; background: transparent; color: ${c('muted')}; display: flex; align-items: center; justify-content: center;">${icon('chevR', 20, 2)}</button></div></div>
     <div style="background: ${c('ink')}; color: ${c('inv')}; padding: 16px; display: flex; flex-direction: column; gap: 6px;">
       <span style="${LABEL}">A goal-consistent week</span>
       <span class="num" style="font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1;">3 of 4</span>
@@ -410,7 +410,7 @@ const results = {
     <div style="display: flex; flex-direction: column; gap: 10px;">
       ${sectionHead('Mood', '6 of 7 days')}
       <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;">${[['M', 3], ['T', 4], ['W', 4], ['T', 2], ['F', 4], ['S', 5], ['S', 0]].map(([d, v]) => `<div style="display: flex; flex-direction: column; align-items: center; gap: 4px;"><span class="num" style="width: 100%; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; ${v ? `background: ${c('ink')}; color: ${c('inv')};` : `border: 1px dashed ${c('muted')}; color: ${c('muted')}; box-sizing: border-box;`}">${v || '–'}</span><span style="font-size: 11px; color: ${c('muted')};">${d}</span></div>`).join('')}</div>
-      ${small('Average 3.7 · Good on the days you worked out.')}
+      ${small('Average 3.7 (Good).')}
     </div>
     <div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid ${c('rule')}; padding-top: 12px;">${icon('star', 18, 2)}<span style="flex-grow: 1; font-size: 13px; color: ${c('ink2')};">Reviewed on Sunday · +25 XP</span>${L.btnText('Export', { href: 'P1-Settings.dc.html' })}</div>
   `, { nav: 'Results' }),
@@ -431,8 +431,7 @@ const settings = {
       ${sectionHead('Your data')}
       ${L.listRow('Sync', { sub: 'Synced', right: '2 min ago', ic: 'sync', href: 'P1-SyncStates.dc.html' })}
       <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid ${c('rule')};"><span style="display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600;">${icon('download', 20, 2)}Export everything</span><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">${L.btnSecondary('JSON', { full: true })}${L.btnSecondary('CSV', { full: true })}</div></div>
-      ${L.listRow('Recently deleted', { sub: 'Kept for 30 days', ic: 'restore', right: '2', href: 'P1-Deleted.dc.html' })}
-      ${L.listRow('Week starts on', { ic: 'calendar', right: 'Monday', last: true })}
+      ${L.listRow('Recently deleted', { sub: 'Kept for 30 days', ic: 'restore', right: '2', href: 'P1-Deleted.dc.html', last: true })}
     </div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Account')}
@@ -505,4 +504,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'), require('./phase1-m4.js'), require('./phase1-m5.js'));
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'), require('./phase1-m4.js'), require('./phase1-m5.js'), require('./phase1-m6.js'));

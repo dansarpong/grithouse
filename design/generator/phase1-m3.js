@@ -121,8 +121,7 @@ const lapSettings = {
       ${sectionHead('Your data')}
       ${L.listRow('Sync', { sub: 'Synced', right: '2 min ago', ic: 'sync', href: 'P1-SyncStates.dc.html' })}
       <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid ${c('rule')};"><span style="flex-grow: 1; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600;">${icon('download', 20, 2)}Export everything</span><div style="display: flex; gap: 8px;">${L.btnSecondary('JSON', { full: false, extra: 'min-height: 44px;' })}${L.btnSecondary('CSV', { full: false, extra: 'min-height: 44px;' })}</div></div>
-      ${L.listRow('Recently deleted', { sub: 'Kept for 30 days', ic: 'restore', right: '2', href: 'L1-Deleted.dc.html' })}
-      ${L.listRow('Week starts on', { ic: 'calendar', right: 'Monday', last: true })}
+      ${L.listRow('Recently deleted', { sub: 'Kept for 30 days', ic: 'restore', right: '2', href: 'L1-Deleted.dc.html', last: true })}
     </div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Account')}

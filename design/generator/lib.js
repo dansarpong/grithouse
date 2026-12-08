@@ -248,7 +248,7 @@ function toast(main, { xp = '+15 XP', undo = true } = {}) {
 
 // ---------- nav ----------
 const NAV_P1 = [['Today', 'home', 'P1-Today.dc.html'], ['Goals', 'flag', 'P1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'P1-Settings.dc.html']];
-const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['Settings', 'gear', 'L1-Settings.dc.html']];
+const SIDE_P1 = [['Today', 'home', 'L1-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Results', 'chart', 'L1-Results.dc.html'], ['Settings', 'gear', 'L1-Settings.dc.html']];
 const NAV_P2 = [['Today', 'home', 'P2-Today.dc.html'], ['Goals', 'flag', 'P1-Goals.dc.html'], ['Tasks', 'list', 'P2-Tasks.dc.html'], ['Journal', 'pen', 'P2-Journal.dc.html'], ['More', 'more', 'P2-More.dc.html']];
 function navPhone(active, items = NAV_P1) {
   const links = items.map(([t, ic, href]) => {

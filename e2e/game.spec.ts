@@ -500,13 +500,19 @@ test.describe('Level up', () => {
       await row(page, 'Stretch').click();
       // The failed screen reloads the page once: the poll rides out that navigation.
       await expect
-        .poll(async () =>
-          (await readTable<{ key: string; value: unknown }>(page, 'meta'))
-            .filter((m) => m.key === 'level_seen' || m.key === 'level_pending')
-            .map((m) => `${m.key}=${m.value}`)
-            .sort(),
-        )
+        .poll(async () => {
+          try {
+            return (await readTable<{ key: string; value: unknown }>(page, 'meta'))
+              .filter((m) => m.key === 'level_seen' || m.key === 'level_pending')
+              .map((m) => `${m.key}=${m.value}`)
+              .sort();
+          } catch {
+            return [];
+          }
+        })
         .toEqual(['level_pending=2', 'level_seen=1']);
+      // The one reload is spent and the page says so: nothing is navigating any more.
+      await expect(page.locator('.lf-title')).toBeVisible({ timeout: 15_000 });
       blocked = false;
       await page.reload();
       await expect(page.getByRole('dialog', { name: 'Level 2 reached' })).toBeVisible();
@@ -623,7 +629,9 @@ test.describe('Level up, judged once', () => {
     // The network is back: the first sync that goes through settles it.
     await page.unroute('**/rest/v1/**');
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 });
 

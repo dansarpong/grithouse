@@ -28,6 +28,8 @@ class Ui {
   /** Opened from a button; focus goes back to it on close. */
   opener: HTMLElement | null = null;
   laptop = $state(false);
+  /** A screen's file couldn't be loaded and the one reload is spent: the page shows LoadFailed. */
+  loadFailed = $state<{ offline: boolean } | null>(null);
   /** The habit the link sheet is for. */
   linkHabit = $state<string | null>(null);
   /** The goal the link-habits sheet is for. */

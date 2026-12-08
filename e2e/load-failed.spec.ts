@@ -1,0 +1,191 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoAxeViolations, expectNoHorizontalOverflow, seedSession } from './helpers';
+
+const SETTINGS = /\/assets\/Settings-[^/]+\.js$/;
+const SIGN_IN = /\/assets\/SignIn-[^/]+\.js$/;
+const HELP = /\/assets\/HelpSheet-[^/]+\.js$/;
+
+const broken = async (page: Page, file: RegExp) => {
+  const state = { down: true };
+  await page.route(file, (route) => (state.down ? route.abort('failed') : route.continue()));
+  return state;
+};
+const goOffline = (page: Page) =>
+  page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }));
+
+const h1 = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+
+test.describe('a screen that cannot load', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('signed in, online: the page says so, offers Try again and Go to Today', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await broken(page, SETTINGS);
+    await page.goto('/settings');
+    await expect(h1(page, 'This screen couldn’t load.')).toBeFocused();
+    await expect(page).toHaveTitle('Couldn’t load · GritHouse');
+    await expect(
+      page.getByText('Something went wrong while downloading it. Try again in a moment.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByText('Nothing you’ve logged is affected.')).toBeVisible();
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Help' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Go to Today' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(h1(page, 'Today')).toBeVisible();
+  });
+
+  test('signed in, offline: the offline copy, with no reload', async ({ page }) => {
+    await seedSession(page);
+    await goOffline(page);
+    await broken(page, SETTINGS);
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations += 1;
+    });
+    await page.goto('/settings');
+    await expect(h1(page, 'This screen isn’t on this device yet.')).toBeFocused();
+    await expect(
+      page.getByText(
+        'GritHouse saves each screen for offline use after it first downloads, and this one hasn’t yet. Connect to the internet, then try again.',
+      ),
+    ).toBeVisible();
+    expect(navigations).toBe(1);
+    await expectNoAxeViolations(page);
+  });
+
+  test('signed out: Try again only', async ({ page }) => {
+    await seedSession(page, { withSession: false });
+    await broken(page, SIGN_IN);
+    await page.goto('/');
+    await expect(h1(page, 'This screen couldn’t load.')).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to Today' })).toHaveCount(0);
+    await expect(page.getByText('Nothing you’ve logged is affected.')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('Try again reloads the same address, and a permanent failure never loops', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    const file = await broken(page, SETTINGS);
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations += 1;
+    });
+    await page.goto('/settings');
+    await expect(h1(page, 'This screen couldn’t load.')).toBeVisible();
+    await page.waitForTimeout(3000);
+    expect(navigations).toBeLessThanOrEqual(2);
+    file.down = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(h1(page, 'Settings')).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/settings');
+  });
+
+  test('a Help sheet opens with an alert and a focused Try again, keeping what is typed', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    const file = await broken(page, HELP);
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Half typed');
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations += 1;
+    });
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Help · New habit' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('alert')).toContainText('This couldn’t load.');
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused();
+    await page.waitForTimeout(1500);
+    expect(navigations).toBe(0);
+    await expect(page.getByLabel('Name')).toHaveValue('Half typed');
+    await expectNoAxeViolations(page);
+    file.down = false;
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await page.waitForLoadState();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the sheet says so offline', async ({ page }) => {
+    await seedSession(page);
+    await goOffline(page);
+    await broken(page, HELP);
+    await page.goto('/habits/new');
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const alert = page.getByRole('dialog').getByRole('alert');
+    await expect(alert).toContainText('This isn’t on this device yet.');
+    await expect(alert).toContainText('Connect to the internet, then try again.');
+  });
+
+  test('a screen preloaded in the background that is missing never reloads over typed input', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await page.route(/\/assets\/Results-[^/]+\.js$/, (route) =>
+      route.fulfill({ status: 404, body: 'gone' }),
+    );
+    await page.goto('/habits/new');
+    let navigations = 0;
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame()) navigations += 1;
+    });
+    await page.getByLabel('Name').pressSequentially('Morning run');
+    await page.waitForTimeout(2000);
+    expect(navigations).toBe(0);
+    await expect(page.getByLabel('Name')).toHaveValue('Morning run');
+  });
+
+  test.describe('at 320px with 200% text', () => {
+    test.use({ viewport: { width: 320, height: 700 } });
+    test('nothing runs off the page and the buttons stack', async ({ page }) => {
+      await seedSession(page);
+      await broken(page, SETTINGS);
+      await page.goto('/settings');
+      await expect(h1(page, 'This screen couldn’t load.')).toBeVisible();
+      await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+      await expectNoHorizontalOverflow(page, 'load failed');
+      const a = (await page.getByRole('button', { name: 'Try again' }).boundingBox())!;
+      const b = (await page.getByRole('link', { name: 'Go to Today' }).boundingBox())!;
+      expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+      expect(a.x + a.width).toBeLessThanOrEqual(320);
+    });
+  });
+
+  test('the laptop layout follows L1-ScreenLoad @laptop', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'a laptop layout');
+    await seedSession(page);
+    await broken(page, SETTINGS);
+    await page.goto('/settings');
+    const title = h1(page, 'This screen couldn’t load.');
+    await expect(title).toBeVisible();
+    const g = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.lf-actions .btn')].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      return {
+        head: r('.lf-head').height,
+        h1: getComputedStyle(document.querySelector('h1')!).fontSize,
+        bodyWidth: r('.lf-body').width,
+        left: r('.lf-body').left,
+        buttons: buttons.map((b) => ({ x: b.x, y: b.y, w: b.width })),
+      };
+    });
+    expect(g.head).toBeGreaterThanOrEqual(64);
+    expect(g.h1).toBe('40px');
+    expect(g.left).toBe(0);
+    expect(g.bodyWidth).toBeLessThanOrEqual(640);
+    expect(Math.abs(g.buttons[0]!.y - g.buttons[1]!.y)).toBeLessThan(8);
+    expect(g.buttons[1]!.x).toBeGreaterThan(g.buttons[0]!.x + g.buttons[0]!.w);
+    expect(g.buttons[0]!.w).toBeLessThan(300);
+    await expectNoAxeViolations(page);
+  });
+});

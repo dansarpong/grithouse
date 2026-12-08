@@ -11,6 +11,7 @@
   import { supabaseRemote } from './sync/remote';
   import { supabase } from './lib/supabase';
   import SyncSheet from './components/SyncSheet.svelte';
+  import LoadFailed from './components/LoadFailed.svelte';
   import DataError from './components/DataError.svelte';
   import { ui } from './lib/ui.svelte';
   import { habits } from './lib/habits.svelte';
@@ -90,7 +91,13 @@
     return checkEmailFor ? 'Check your email' : 'Sign in';
   });
   $effect(() => {
-    if (screen !== 'loading') document.title = pageTitle(name);
+    if (screen !== 'loading') document.title = pageTitle(ui.loadFailed ? 'Couldn’t load' : name);
+  });
+
+  const linkTitle = $derived.by(() => {
+    const goal = ui.linkGoal ? habits.goal(ui.linkGoal) : undefined;
+    const habit = ui.linkHabit ? habits.habit(ui.linkHabit) : undefined;
+    return goal ? `Link habits to “${goal.name}”` : habit ? `Link “${habit.name}”` : 'Link';
   });
 
   const help = $derived.by((): { screen: HelpScreen; title: string } => {
@@ -182,60 +189,67 @@
   });
 </script>
 
-{#if auth.status === 'signed-in' && dataError}
-  <DataError />
-{:else if auth.status === 'signed-in'}
-  {#if router.route === '/goals/new' || router.goalEditing}
-    {#if habits.ready}
-      {#key router.route}
-        <Lazy load={() => import('./routes/GoalEditor.svelte')} />
-      {/key}
+{#if ui.loadFailed}
+  <LoadFailed />
+{:else}
+  {#if auth.status === 'signed-in' && dataError}
+    <DataError />
+  {:else if auth.status === 'signed-in'}
+    {#if router.route === '/goals/new' || router.goalEditing}
+      {#if habits.ready}
+        {#key router.route}
+          <Lazy load={() => import('./routes/GoalEditor.svelte')} />
+        {/key}
+      {/if}
+    {:else if router.route.startsWith('/goals')}
+      <Lazy load={() => import('./routes/Goals.svelte')} />
+    {:else if router.route === '/results'}
+      <Lazy load={() => import('./routes/Results.svelte')} />
+    {:else if router.route === '/settings'}
+      <Lazy load={() => import('./routes/Settings.svelte')} />
+    {:else if router.route === '/settings/deleted'}
+      {#if habits.ready}<Lazy load={() => import('./routes/Deleted.svelte')} />{/if}
+    {:else if router.route === '/habits'}
+      {#if habits.ready}<Lazy load={() => import('./routes/Habits.svelte')} />{/if}
+    {:else if router.route === '/habits/new' || router.habitId}
+      {#if habits.ready}
+        {#key router.route}<Lazy load={() => import('./routes/HabitEditor.svelte')} />{/key}
+      {/if}
+    {:else}
+      <Today />
     {/if}
-  {:else if router.route.startsWith('/goals')}
-    <Lazy load={() => import('./routes/Goals.svelte')} />
-  {:else if router.route === '/results'}
-    <Lazy load={() => import('./routes/Results.svelte')} />
-  {:else if router.route === '/settings'}
-    <Lazy load={() => import('./routes/Settings.svelte')} />
-  {:else if router.route === '/settings/deleted'}
-    {#if habits.ready}<Lazy load={() => import('./routes/Deleted.svelte')} />{/if}
-  {:else if router.route === '/habits'}
-    {#if habits.ready}<Lazy load={() => import('./routes/Habits.svelte')} />{/if}
-  {:else if router.route === '/habits/new' || router.habitId}
-    {#if habits.ready}
-      {#key router.route}<Lazy load={() => import('./routes/HabitEditor.svelte')} />{/key}
+  {:else if auth.status === 'signed-out'}
+    {#if checkEmailFor}
+      <Lazy
+        load={() => import('./routes/CheckEmail.svelte')}
+        email={checkEmailFor}
+        onback={() => {
+          auth.forgetPendingEmail();
+          sentTo = null;
+          auth.linkError = null;
+        }}
+      />
+    {:else}
+      <Lazy
+        load={() => import('./routes/SignIn.svelte')}
+        onsent={(email: string) => (sentTo = email)}
+      />
     {/if}
-  {:else}
-    <Today />
   {/if}
-{:else if auth.status === 'signed-out'}
-  {#if checkEmailFor}
-    <Lazy
-      load={() => import('./routes/CheckEmail.svelte')}
-      email={checkEmailFor}
-      onback={() => {
-        auth.forgetPendingEmail();
-        sentTo = null;
-        auth.linkError = null;
-      }}
-    />
-  {:else}
-    <Lazy
-      load={() => import('./routes/SignIn.svelte')}
-      onsent={(email: string) => (sentTo = email)}
-    />
-  {/if}
-{/if}
 
-{#if ui.panel === 'help'}
-  <Lazy
-    reload={false}
-    load={() => import('./components/HelpSheet.svelte')}
-    screen={help.screen}
-    title={help.title}
-  />
-{:else if ui.panel === 'sync'}
-  <SyncSheet />
-{:else if ui.panel === 'link'}
-  <Lazy reload={false} load={() => import('./components/LinkSheet.svelte')} />
+  {#if ui.panel === 'help'}
+    <Lazy
+      sheet={{ title: `Help · ${help.title}`, closeLabel: ui.laptop ? 'Close help' : 'Close' }}
+      load={() => import('./components/HelpSheet.svelte')}
+      screen={help.screen}
+      title={help.title}
+    />
+  {:else if ui.panel === 'sync'}
+    <SyncSheet />
+  {:else if ui.panel === 'link'}
+    <Lazy
+      sheet={{ title: linkTitle, modal: true }}
+      load={() => import('./components/LinkSheet.svelte')}
+    />
+  {/if}
 {/if}

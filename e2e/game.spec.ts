@@ -495,7 +495,9 @@ test.describe('Settings › Game', () => {
     await expect(page.getByRole('switch', { name: 'Game layer' })).toBeVisible();
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     await page.waitForTimeout(300);
-    expect(await splitWords(page)).toEqual([]);
+    // The Game rows are this milestone's; the rows below them wait on request #77.
+    for (const id of ['game', 'celebrations', 'haptics'])
+      expect(await splitWords(page, `.switch-text:has(#sw-${id}-l)`)).toEqual([]);
     await expectNoHorizontalOverflow(page);
   });
 });

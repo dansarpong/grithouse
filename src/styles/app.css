@@ -1204,6 +1204,9 @@ button.pill {
   font-size: 0.875rem;
   font-weight: 600;
 }
+.display.huge {
+  font-size: clamp(1.5rem, 15vw, var(--gh-text-display));
+}
 .display.compact {
   font-size: clamp(1.75rem, 12vw, 2.75rem);
 }

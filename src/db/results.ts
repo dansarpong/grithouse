@@ -14,8 +14,8 @@ import { appendRecord } from './write';
 export interface WeekData {
   checkins: CheckinEvent[];
   moods: Record<LocalDate, MoodCheckin['mood']>;
-  /** A Sunday review was recorded for this week. */
-  reviewed: boolean;
+  /** The day this week's review was recorded on; null when it wasn't. */
+  reviewedOn: LocalDate | null;
 }
 
 /** What one week of Results reads that the store doesn't hold: its check-ins, moods and review. */
@@ -28,7 +28,11 @@ export async function loadWeekData(db: GritDb, week: LocalDate): Promise<WeekDat
         .between(week, last, true, true)
         .filter((c) => !c.deleted_at)
         .toArray(),
-      db.mood_checkin.where('local_date').between(week, last, true, true).toArray(),
+      db.mood_checkin
+        .where('local_date')
+        .between(week, last, true, true)
+        .filter((m) => !m.deleted_at)
+        .toArray(),
       db.activity_event.where('[kind+ref_id]').equals(['results_viewed', week]).first(),
     ]);
     const byDay = new Map<LocalDate, MoodCheckin[]>();
@@ -38,12 +42,16 @@ export async function loadWeekData(db: GritDb, week: LocalDate): Promise<WeekDat
       const mood = latestMood(events);
       if (mood) out[date] = mood.mood;
     }
-    return { checkins, moods: out, reviewed: !!review && !review.deleted_at };
+    return {
+      checkins,
+      moods: out,
+      reviewedOn: review && !review.deleted_at ? review.local_date : null,
+    };
   });
 }
 
 /**
- * Record the Sunday review of `week`: one `results_viewed` event per week, keyed by the week's
+ * Record the review of `week`: one `results_viewed` event per week, keyed by the week's
  * first day. True when this call made it, false when it was there already (another tab or device).
  */
 export async function recordReview(

@@ -1,12 +1,16 @@
 import { liveQuery } from 'dexie';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { resultsRange } from '../core/results';
+import { routeOf } from './route';
 import { ui } from './ui.svelte';
 import {
   canLogOn,
   computeXp,
   levelAt,
   levelStart,
+  weekdayOf,
+  xpAtLevel,
   dayState,
   effectiveStatus,
   goalMoves,
@@ -319,7 +323,7 @@ export class HabitsStore {
       if (
         !this.ready &&
         typeof location !== 'undefined' &&
-        (location.pathname.replace(/\/+$/, '') || '/') === '/' &&
+        routeOf(location.pathname) === '/' &&
         game.synced &&
         game.settings.game &&
         game.levelSeen !== null &&
@@ -478,31 +482,24 @@ export class HabitsStore {
 
   /**
    * The XP a level screen describes: what the log held when `level` was reached, not what it holds
-   * now (a pending level is shown at a later open). Ticks are replayed in stamp order up to the one
+   * now (a pending level is shown at a later open). The log is replayed in day order up to the event
    * that reached the level's start; a log that has not reached it yet gives the XP so far.
    */
   xpAtLevel(level: number): { totals: XpTotals; endDay: LocalDate } {
-    const now = this.xp;
-    if (now.total < levelStart(level)) return { totals: now, endDay: this.today };
-    const sorted = [...this.xpData.ticks].sort((a, b) =>
-      (a.created_hlc ?? '') < (b.created_hlc ?? '') ? -1 : 1,
+    const d = this.xpData;
+    const { totals, endDay } = xpAtLevel(
+      {
+        ticks: d.ticks,
+        schedulesOf: (id) => d.schedules.filter((s) => s.habit_id === id),
+        links: d.links,
+        moodDates: d.moodDates,
+        reviews: d.reviews,
+        weekStart: this.weekStart,
+        today: this.today,
+      },
+      levelStart(level),
     );
-    const upTo = (k: number) => this.xpOf([], [], sorted.slice(0, k));
-    let lo = 0;
-    let hi = sorted.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (upTo(mid).total >= levelStart(level)) hi = mid;
-      else lo = mid + 1;
-    }
-    // The span ends at the last day that earned any of it: the last tick replayed or the latest mood.
-    const days = [sorted[lo - 1]?.local_date, ...this.xpData.moodDates].filter(
-      (d): d is LocalDate => d !== undefined,
-    );
-    return {
-      totals: upTo(lo),
-      endDay: days.reduce((a, b) => (b > a ? b : a), days[0] ?? this.today),
-    };
+    return { totals, endDay: endDay ?? this.today };
   }
 
   /** XP so far, counted from everything ever logged plus ticks in flight (never shrinks). */
@@ -521,6 +518,29 @@ export class HabitsStore {
   habit(id: string): Habit | undefined {
     return this.habits.find((h) => h.id === id);
   }
+
+  /** The day the earliest habit still listed began: Results' first week. */
+  firstHabitDay = $derived.by((): LocalDate | null => {
+    const ids = this.habits.map((h) => h.id);
+    let first: LocalDate | null = null;
+    for (const s of this.schedules)
+      if (ids.includes(s.habit_id) && (first === null || s.effective_from < first))
+        first = s.effective_from;
+    return first;
+  });
+
+  /** The week Results opens on, or null while it has nothing to show. */
+  resultsWeek = $derived.by((): LocalDate | null => {
+    const range = resultsRange(this.firstHabitDay, this.today, this.weekStart);
+    return range ? range.last : null;
+  });
+
+  /** It's Sunday and the week ending today hasn't been reviewed (here or on another device). */
+  reviewDue = $derived(
+    weekdayOf(this.today) === 7 &&
+      this.resultsWeek !== null &&
+      !this.xpData.reviews.includes(this.resultsWeek),
+  );
 
   schedulesOf(habitId: string): HabitSchedule[] {
     return this.schedules.filter((s) => s.habit_id === habitId);

@@ -109,7 +109,7 @@ const resultsEmpty = {
   file: 'P1-ResultsEmpty.dc.html', title: 'Results · nothing yet', w: 390, h: 844, row: 6,
   body: phone(`
     ${topBar('GritHouse')}
-    <div style="display: flex; flex-direction: column; gap: 4px;">${label('This week · 30 Nov – 6 Dec', `color: ${c('muted')};`)}${h1('Results', 48)}</div>
+    <div style="display: flex; flex-direction: column; gap: 4px;">${label('30 November – 6 December', `color: ${c('muted')};`)}${h1('Results', 48)}</div>
     <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 8px;">
       ${h2('Nothing to count yet.')}
       ${p('Each week, this shows how every habit did against its weekly target, Monday to Sunday. Your first check-in starts it.')}

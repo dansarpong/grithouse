@@ -69,8 +69,8 @@ describe('the Sunday review', () => {
   it('is read back for the week it was made for', async () => {
     const { db, ctx } = await setup();
     await recordReview(db, ctx, WEEK, TODAY);
-    expect((await loadWeekData(db, WEEK)).reviewed).toBe(true);
-    expect((await loadWeekData(db, '2026-11-30')).reviewed).toBe(false);
+    expect((await loadWeekData(db, WEEK)).reviewedOn).toBe(TODAY);
+    expect((await loadWeekData(db, '2026-11-30')).reviewedOn).toBeNull();
   });
 });
 

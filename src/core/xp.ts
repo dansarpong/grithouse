@@ -215,3 +215,57 @@ export function levelAt(xp: number): Level {
   while (levelStart(level + 1) <= xp) level += 1;
   return { level, start: levelStart(level), next: levelStart(level + 1) };
 }
+
+type Replayed =
+  | { kind: 0; day: LocalDate; tick: TickDay }
+  | { kind: 1; day: LocalDate }
+  | { kind: 2; day: LocalDate; week: string };
+
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The XP a level was reached with: the log replayed in day order (a tick on its day, a mood on its
+ * day, a review on its week's last day, ties by tick stamp) up to the event that reached the
+ * level's start. `endDay` is that event's day; null when the log hasn't reached it (then `totals`
+ * is everything so far). Moods and reviews after the span aren't counted.
+ */
+export function xpAtLevel(
+  input: XpInput,
+  start: number,
+): { totals: XpTotals; endDay: LocalDate | null } {
+  const now = computeXp(input);
+  if (now.total < start) return { totals: now, endDay: null };
+  const events: Replayed[] = [
+    ...input.ticks.map((tick): Replayed => ({ kind: 0, day: tick.local_date, tick })),
+    ...[...new Set(input.moodDates)].map((day): Replayed => ({ kind: 1, day })),
+    ...[...new Set(input.reviews ?? [])].map((week): Replayed => ({
+      kind: 2,
+      day: addDays(week, 6),
+      week,
+    })),
+  ].sort(
+    (a, b) =>
+      cmp(a.day, b.day) ||
+      a.kind - b.kind ||
+      (a.kind === 0 && b.kind === 0
+        ? cmp(a.tick.created_hlc ?? LATEST, b.tick.created_hlc ?? LATEST)
+        : 0),
+  );
+  const upTo = (k: number) => {
+    const part = events.slice(0, k);
+    return computeXp({
+      ...input,
+      ticks: part.flatMap((e) => (e.kind === 0 ? [e.tick] : [])),
+      moodDates: part.flatMap((e) => (e.kind === 1 ? [e.day] : [])),
+      reviews: part.flatMap((e) => (e.kind === 2 ? [e.week] : [])),
+    });
+  };
+  let lo = 0;
+  let hi = events.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (upTo(mid).total >= start) hi = mid;
+    else lo = mid + 1;
+  }
+  return { totals: upTo(lo), endDay: events[lo - 1]?.day ?? null };
+}

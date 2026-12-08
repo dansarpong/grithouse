@@ -1,32 +1,9 @@
-export type Route =
-  | '/'
-  | '/goals'
-  | '/goals/new'
-  | `/goals/${string}`
-  | '/results'
-  | '/settings'
-  | '/settings/deleted'
-  | '/habits'
-  | '/habits/new'
-  | `/habits/${string}`;
+import { routeOf, type Route } from './route';
 
-const ROUTES: string[] = [
-  '/',
-  '/goals',
-  '/goals/new',
-  '/results',
-  '/settings',
-  '/settings/deleted',
-  '/habits',
-  '/habits/new',
-];
+export type { Route };
 
 function current(): Route {
-  const p = location.pathname.replace(/\/+$/, '') || '/';
-  if (ROUTES.includes(p)) return p as Route;
-  if (/^\/habits\/[^/]+$/.test(p)) return p as Route;
-  if (/^\/goals\/[^/]+(\/edit)?$/.test(p)) return p as Route;
-  return '/';
+  return routeOf(location.pathname);
 }
 
 class Router {

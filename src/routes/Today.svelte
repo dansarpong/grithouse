@@ -15,7 +15,6 @@
     isDue,
     levelAt,
     lastLoggableDay,
-    weekdayOf,
     weeklyProgress,
     type ScheduledHabit,
   } from '../core';
@@ -203,6 +202,8 @@
 
   // Welcome back replaces Today once, on the first open after a gap of 7 days.
   let welcomeChecked = false;
+  // False until the welcome decision is made, so a pending Level-up never shows beside it.
+  let welcomeDecided = $state(false);
   $effect(() => {
     // Wait for a pull to have finished in this session (or for the device to be offline): until
     // then the log may be missing what other devices logged.
@@ -212,11 +213,16 @@
     if (!habits.visible) return;
     welcomeChecked = true;
     const seenBefore = habits.welcomeSeen;
-    if (!welcomeDue(habits.lastCheckin, habits.today, seenBefore)) return;
+    if (!welcomeDue(habits.lastCheckin, habits.today, seenBefore)) {
+      welcomeDecided = true;
+      return;
+    }
     // Only the tab whose write set the mark shows it, and only if the gap still stands when it
     // lands (a tick in the meantime ends it).
     void habits.markWelcome().then((won) => {
-      if (won && welcomeDue(habits.lastCheckin, habits.today, seenBefore)) ui.welcome = true;
+      if (won && welcomeDue(habits.lastCheckin, habits.today, seenBefore) && !ui.levelUp)
+        ui.welcome = true;
+      welcomeDecided = true;
     });
   });
   // A level this device crossed whose screen never showed is offered on the first load, on Today
@@ -224,6 +230,10 @@
   let levelChecked = false;
   $effect(() => {
     if (!habits.ready || levelChecked) return;
+    // Welcome back and a Level-up never show together: when a welcome may be due the level waits
+    // for its decision, and stays pending for the next open if the welcome shows.
+    if (!welcomeDecided && welcomeDue(habits.lastCheckin, habits.today, habits.welcomeSeen ?? null))
+      return;
     levelChecked = true;
     const level = habits.takePendingLevel();
     if (level === null) return;
@@ -240,7 +250,7 @@
     if (ui.heldToast && !ui.levelUp) ui.releaseToast();
   });
   const showMood = $derived(habits.ready && !empty && !past);
-  const sunday = $derived(weekdayOf(habits.today) === 7);
+  const sunday = $derived(habits.reviewDue);
   const showAside = $derived(empty || feeding.length > 0 || (ui.laptop && showMood));
 </script>
 

@@ -1,4 +1,5 @@
 import { levelAt, type MoodCheckin } from '../core';
+import { setLevelPending } from '../db/game';
 import { readLevelSeen, setGameOn, setMood, updateSettings } from '../db/game-settings';
 import type { GameSettings } from '../db/game';
 import { failureKind, habits, type SetDoneResult } from './habits.svelte';
@@ -26,6 +27,8 @@ export async function levelUpFor(
   if (!habits.settings.game || gain <= 0 || level <= from) return false;
   const seen = await habits.enqueue((db) => readLevelSeen(db));
   if (level <= (seen ?? from)) return false;
+  // Recorded before the screen is asked for, so a chunk that fails to load loses nothing.
+  await habits.enqueue((db) => setLevelPending(db, level, from));
   ui.levelUpOpener = opener;
   if (wait) ui.levelUpWait = level;
   else ui.levelUp = level;

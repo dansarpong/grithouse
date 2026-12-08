@@ -75,7 +75,7 @@ test.describe('Goals list and editor', () => {
     await expect(page).toHaveTitle('New goal · GritHouse');
     await expect(page.getByText('Optional. Empty: it counts from now.')).toBeVisible();
     await expect(page.getByText('Optional. Empty: no end date.')).toBeVisible();
-    await expect(page.getByText('Ticks in total, from the habits that feed it.')).toBeVisible();
+    await expect(page.getByText('How many ticks in all, from every habit above.')).toBeVisible();
     await expect(page.getByText('No habits yet.').filter({ visible: true })).toBeVisible();
     await expectNoAxeViolations(page);
 

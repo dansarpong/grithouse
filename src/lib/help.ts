@@ -179,6 +179,10 @@ const GOAL_EDITOR: HelpEntry[] = [
     q: 'Can I change it later?',
     a: 'Yes. Use “Edit goal” on the goal’s page.',
   },
+  {
+    q: 'What is a habit’s weekly target?',
+    a: 'It’s the How often you set on the habit: 4 times a week means 4 ticks between Monday and Sunday. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal.',
+  },
 ];
 
 const HABITS: HelpEntry[] = [

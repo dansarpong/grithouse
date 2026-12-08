@@ -53,6 +53,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 - **Total or Consistency?** Same answer as on Goals. _Needs: goals_
 - **Can I change it later?** Yes. Use “Edit goal” on the goal's page. _Needs: goals_
+- **What is a habit's weekly target?** It's the How often you set on the habit: 4 times a week means 4 ticks between Monday and Sunday. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal. _Needs: goals_
 
 ## Habit editor · P1-HabitEditor
 

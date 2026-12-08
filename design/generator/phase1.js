@@ -344,24 +344,18 @@ const goalDetail = {
   `, { nav: 'Goals' }),
 };
 
+const GE = require('./goal-editor-parts.js');
 const goalEditor = {
-  file: 'P1-GoalEditor.dc.html', title: 'New goal', w: 390, h: 1160, row: 2,
+  file: 'P1-GoalEditor.dc.html', title: 'New goal', w: 390, h: 1100, row: 2,
   body: phone(`
     ${topBar('New goal', { sync: null, back: 'P1-Goals.dc.html' })}
     ${L.field('Goal', 'Get fit by March', { id: 'ge-name' })}
-    <div style="display: flex; flex-direction: column; gap: 10px;">
-      ${L.segmented(['Total', 'Consistency'], 0, { lbl: 'How habits count' })}
-      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: ${c('ink')}; border: 1px solid ${c('ink')};">
-        <div style="background: ${c('ink')}; color: ${c('inv')}; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;"><b style="font-size: 13px;">Total</b><span style="font-size: 12px; line-height: 1.35;">Each tick adds 1. “Exercise 48 times by end of Feb.”</span></div>
-        <div style="background: ${c('paper')}; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;"><b style="font-size: 13px;">Consistency</b><span style="font-size: 12px; line-height: 1.35; color: ${c('ink2')};">Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”</span></div>
-      </div>
-    </div>
-    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">${L.field('Target', '48', { id: 'ge-target', mono: true, hint: 'Ticks in total, from the habits that feed it.' })}${L.field('Unit', 'workouts', { id: 'ge-unit', hint: 'What one tick is, like “workouts”. Empty: “ticks”.' })}</div>
+    ${GE.typePick(0)}
+    ${GE.feeds([['Workout', '3 times a week', true], ['Stretch, 10 min', 'Daily', false]])}
+    ${GE.suffixField('Target', '48', 'workouts', { id: 'ge-target', hint: GE.HINT_TOTAL })}
+    ${L.field('Unit', 'workouts', { id: 'ge-unit', hint: GE.HINT_UNIT })}
     <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">${L.field('Starts', '', { id: 'ge-start', type: 'date', hint: 'Optional. Empty: it counts from now.' })}${L.field('Ends', '2027-02-28', { id: 'ge-end', type: 'date', hint: 'Optional. Empty: no end date.' })}</div>
-    <div style="display: flex; flex-direction: column;">
-      ${sectionHead('Habits that feed it')}
-      ${[['Workout', true], ['Stretch, 10 min', false]].map(([n, on], i) => `<label style="display: flex; align-items: center; gap: 12px; min-height: 52px; ${i < 1 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><input type="checkbox" ${on ? 'checked' : ''} style="width: 24px; height: 24px; margin: 0; accent-color: ${c('ink')};"><span style="font-size: 15px; font-weight: 600;">${n}</span></label>`).join('')}
-    </div>
+    ${GE.readBack([GE.RB.total])}
     <div style="margin-top: auto;">${L.btnPrimary('Create goal', { ic: null })}</div>
   `, { pad: '0 20px 28px' }),
 };
@@ -504,4 +498,4 @@ const lapGoals = {
 </div>`,
 };
 
-module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'), require('./phase1-m4.js'), require('./phase1-m5.js'), require('./phase1-m6.js'));
+module.exports = [].concat([signIn, checkEmail, todayEmpty, today, todayTick, pastDay, moodSheet, welcomeBack, habitEditor, linkGoal, goals, goalDetail, goalEditor, levelUp, results, settings, deleted, lapToday, lapGoals], require('./phase1-requests.js'), require('./phase1-m2.js'), require('./phase1-m3.js'), require('./phase1-m4.js'), require('./phase1-m5.js'), require('./phase1-m6.js'), require('./phase1-m4-editor.js'));

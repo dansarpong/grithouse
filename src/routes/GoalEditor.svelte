@@ -4,7 +4,8 @@
   import FieldError from '../components/FieldError.svelte';
   import Icon from '../components/Icon.svelte';
   import { isRealDate, MAX_DATE, MAX_TARGET, MAX_UNIT, MIN_DATE, type GoalInput } from '../db';
-  import { scheduleText } from '../lib/habit-text';
+  import { readBack } from '../lib/goal-guide-text';
+  import { scheduleText, weeklyTargetText } from '../lib/habit-text';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
@@ -54,13 +55,49 @@
   const targetNumber = $derived(Number(target.trim()));
   const dateOk = (d: string) => isRealDate(d) && d >= MIN_DATE && d <= MAX_DATE;
   const TYPES = [
-    { type: 'total', title: 'Total', text: 'Each tick adds 1. “Exercise 48 times by end of Feb.”' },
+    {
+      type: 'total',
+      title: 'Total',
+      text: 'Adds up ticks.',
+      example: 'Workout ticked 3 times this week: +3.',
+    },
     {
       type: 'consistency',
       title: 'Consistency',
-      text: 'Each week a habit hits its target counts 1. “4 sessions a week for 12 weeks.”',
+      text: 'Adds up weeks.',
+      example: 'Code for an hour hits its 4 a week: that week +1.',
     },
   ] as const;
+  const HINT_TOTAL = 'How many ticks in all, from every habit above.';
+  const HINT_CONSISTENCY =
+    'How many weeks should count. A week counts when any one habit above hits its own weekly target.';
+  const targetValid = $derived(
+    /^\d+$/.test(target.trim()) && targetNumber >= 1 && targetNumber <= MAX_TARGET,
+  );
+  const unitWord = $derived(
+    type === 'consistency'
+      ? targetValid && targetNumber === 1
+        ? 'week'
+        : 'weeks'
+      : unit.trim() || (targetValid && targetNumber === 1 ? 'tick' : 'ticks'),
+  );
+  const pickedNames = $derived(candidates.filter((h) => picked.includes(h.id)).map((h) => h.name));
+  const back = $derived(
+    readBack(
+      {
+        type,
+        target: targetValid ? targetNumber : null,
+        starts: dateOk(starts) ? starts : null,
+        ends: dateOk(ends) ? ends : null,
+        today: habits.today,
+        weekStart: habits.weekStart,
+        editing: !!goal,
+        count: goal ? (habits.movesOf(goal.id).at(-1)?.total ?? 0) : 0,
+      },
+      pickedNames,
+      type === 'total' ? unit.trim() : '',
+    ),
+  );
   const END_BEFORE = 'The end can’t be before the start.';
   const DATE_RANGE = 'Enter a date from 2000 to 9999.';
   const DATE_UNFINISHED = 'Finish the date, or clear it.';
@@ -138,7 +175,11 @@
         <input type="checkbox" bind:group={picked} value={h.id} />
         <span class="check-text">
           <span class="check-name">{h.name}</span>
-          <span class="check-sub num">{scheduleText(habits.schedulesOf(h.id), habits.today)}</span>
+          <span class="check-sub num">
+            {type === 'consistency'
+              ? weeklyTargetText(habits.schedulesOf(h.id), habits.today)
+              : scheduleText(habits.schedulesOf(h.id), habits.today)}
+          </span>
         </span>
       </label>
     {:else}
@@ -158,10 +199,23 @@
   </div>
 {/snippet}
 
+{#snippet guide()}
+  <div class="read-back" aria-live="polite">
+    <span class="label">This goal</span>
+    {#each back.lines as line, n (n)}
+      {#if back.warn && n === back.lines.length - 1}
+        <p class="warn"><Icon name="alert" size={16} stroke={2} /><span>{line}</span></p>
+      {:else}
+        <p class:lead={n === 0}>{line}</p>
+      {/if}
+    {/each}
+  </div>
+{/snippet}
+
 {#if !editingId || goal}
   <AppShell
     editor
-    aside={habitsFeed}
+    aside={guide}
     title={editingId ? 'Edit goal' : 'New goal'}
     back={{ label: 'Goals', to: editingId ? `/goals/${editingId}` : '/goals' }}
   >
@@ -223,7 +277,8 @@
             {#each TYPES as t (t.type)}
               <div class:on={type === t.type}>
                 <b>{t.title}</b>
-                <span>{t.text}</span>
+                <span class="what">{t.text}</span>
+                <span class="example">{t.example}</span>
               </div>
             {/each}
           </div>
@@ -231,15 +286,17 @@
             {#each TYPES as t (t.type)}
               <button type="button" aria-pressed={type === t.type} onclick={() => (type = t.type)}>
                 <b>{t.title}</b>
-                <span>{t.text}</span>
+                <span class="what">{t.text}</span>
+                <span class="example">{t.example}</span>
               </button>
             {/each}
           </div>
         {/if}
       </div>
-      <div class="two-fields" class:single={type !== 'total'}>
-        <div class="field">
-          <label for="ge-target">Target</label>
+      {@render habitsFeed()}
+      <div class="field">
+        <label for="ge-target">Target</label>
+        <div class="suffix">
           <input
             id="ge-target"
             class="num"
@@ -247,39 +304,39 @@
             inputmode="numeric"
             autocomplete="off"
             aria-invalid={targetInvalid ? 'true' : undefined}
-            aria-describedby={targetInvalid ? 'ge-target-err' : 'ge-target-hint'}
+            aria-describedby={targetInvalid
+              ? 'ge-target-u ge-target-err'
+              : 'ge-target-u ge-target-hint'}
             bind:value={target}
             bind:this={targetInput}
             oninput={() => (targetInvalid = false)}
           />
-          {#if targetInvalid}
-            <FieldError id="ge-target-err" text="Enter a whole number from 1 to 1,000,000." />
-          {/if}
-          {#if !targetInvalid}
-            <span class="hint" id="ge-target-hint">
-              {type === 'total'
-                ? 'Ticks in total, from the habits that feed it.'
-                : 'Weeks in which a habit that feeds it hits its weekly target.'}
-            </span>
-          {/if}
+          <span class="suffix-word" id="ge-target-u">{unitWord}</span>
         </div>
-        {#if type === 'total'}
-          <div class="field">
-            <label for="ge-unit">Unit</label>
-            <input
-              id="ge-unit"
-              type="text"
-              autocomplete="off"
-              maxlength={MAX_UNIT}
-              aria-describedby="ge-unit-hint"
-              bind:value={unit}
-            />
-            <span class="hint" id="ge-unit-hint">
-              What one tick is, like “workouts”. Empty: “ticks”.
-            </span>
-          </div>
+        {#if targetInvalid}
+          <FieldError id="ge-target-err" text="Enter a whole number from 1 to 1,000,000." />
+        {:else}
+          <span class="hint" id="ge-target-hint">
+            {type === 'total' ? HINT_TOTAL : HINT_CONSISTENCY}
+          </span>
         {/if}
       </div>
+      {#if type === 'total'}
+        <div class="field">
+          <label for="ge-unit">Unit</label>
+          <input
+            id="ge-unit"
+            type="text"
+            autocomplete="off"
+            maxlength={MAX_UNIT}
+            aria-describedby="ge-unit-hint"
+            bind:value={unit}
+          />
+          <span class="hint" id="ge-unit-hint">
+            What one tick is, like “workouts”. Empty: “ticks”.
+          </span>
+        </div>
+      {/if}
       <div class="two-fields">
         <div class="field">
           <label for="ge-start">Starts</label>
@@ -320,7 +377,7 @@
           {/if}
         </div>
       </div>
-      <div class="counts-towards phone-only">{@render habitsFeed()}</div>
+      <div class="phone-only">{@render guide()}</div>
       <div class="editor-actions">
         {#if saveError}
           <div class="banner plain fail-banner" role="alert">

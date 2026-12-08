@@ -170,10 +170,7 @@ export function habitWeekFigure(
       counting.push(d);
     }
   }
-  const target =
-    ref.rule === 'times_per_week'
-      ? Math.min(Math.max(1, ref.times_per_week ?? 1), part.length)
-      : due;
+  const target = ref.rule === 'times_per_week' ? Math.min(fullWeekTarget(ref), part.length) : due;
   return {
     done,
     target,
@@ -182,6 +179,18 @@ export function habitWeekFigure(
     partFrom: part[0]! > week ? part[0]! : null,
     partTo: part[part.length - 1]! < dates[6]! ? part[part.length - 1]! : null,
   };
+}
+
+/**
+ * What a habit's rule asks of a whole week: "times a week" its N, set days each of them, daily 7.
+ * A week cut short asks for less (`habitWeekFigure`).
+ */
+export function fullWeekTarget(
+  rule: Pick<ScheduleVersion, 'rule' | 'times_per_week' | 'days'>,
+): number {
+  if (rule.rule === 'times_per_week') return Math.max(1, rule.times_per_week ?? 1);
+  if (rule.rule === 'set_days') return (rule.days ?? []).length;
+  return 7;
 }
 
 /** The most weeks a Consistency goal walks: a start date years back never freezes the page. */
@@ -334,13 +343,17 @@ export function effectiveStatus(goal: GoalLike, count: number, today: LocalDate)
 }
 
 /** Weeks from today to the end date, rounded up; 0 once it has passed; null without an end date. */
-export function weeksLeft(goal: GoalLike, today: LocalDate): number | null {
+export function weeksLeft(goal: Pick<GoalLike, 'ends_on'>, today: LocalDate): number | null {
   if (!goal.ends_on) return null;
   return Math.max(0, Math.ceil(daysBetween(today, goal.ends_on) / 7));
 }
 
 /** What it takes each week from now on to reach the target by the end date; null with no weeks left or no end. */
-export function paceNeeded(goal: GoalLike, count: number, today: LocalDate): number | null {
+export function paceNeeded(
+  goal: Pick<GoalLike, 'ends_on' | 'target'>,
+  count: number,
+  today: LocalDate,
+): number | null {
   const weeks = weeksLeft(goal, today);
   if (weeks === null || weeks === 0) return null;
   return Math.round((Math.max(0, goal.target - count) / weeks) * 10) / 10;

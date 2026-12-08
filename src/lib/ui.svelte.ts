@@ -45,7 +45,7 @@ class Ui {
     if (typeof document !== 'undefined') {
       const note = (e: Event) => {
         const t = e.target as Element | null;
-        if (t?.closest?.('.sheet')) return;
+        if (t?.closest?.('.sheet') || !t?.closest?.('form')) return;
         if (e.type === 'click' && !t?.closest?.('[aria-pressed]')) return;
         this.edited = true;
       };

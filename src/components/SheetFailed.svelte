@@ -4,11 +4,7 @@
   import { ui } from '../lib/ui.svelte';
   import Icon from './Icon.svelte';
 
-  let {
-    offline: initial,
-    again,
-    reloadKey,
-  }: { offline: boolean; again: () => Promise<void>; reloadKey: string } = $props();
+  let { offline: initial, again }: { offline: boolean; again: () => Promise<void> } = $props();
   let seenOffline = $state<boolean | null>(null);
   const offline = $derived(seenOffline ?? initial);
   let busy = $state(false);
@@ -65,7 +61,7 @@
     class="btn btn-primary btn-center"
     type="button"
     bind:this={reloadButton}
-    onclick={() => retry(reloadKey)}
+    onclick={() => retry()}
   >
     <span>Reload page</span>
   </button>

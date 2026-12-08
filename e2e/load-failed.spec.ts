@@ -175,6 +175,41 @@ test.describe('a screen that cannot load', () => {
     await expect(dialog.getByRole('alert')).toContainText('will be cleared');
   });
 
+  test('a tick on Today is not unsaved input', async ({ page }) => {
+    await seedSession(page);
+    await broken(page, HELP);
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Stretch');
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await page.getByRole('button', { name: /^Stretch,/ }).click();
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Reloading the page usually fixes it.');
+    await expect(dialog.getByRole('alert')).not.toContainText('cleared');
+  });
+
+  test('the sheet’s Reload page leaves the guard alone, so another screen still reloads once', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await broken(page, HELP);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await dialog.getByRole('button', { name: 'Reload page' }).click();
+    await expect(h1(page, 'Today')).toBeVisible();
+    let hits = 0;
+    await page.route(/\/assets\/Results-[^/]+\.js$/, (route) => {
+      hits += 1;
+      return hits === 1 ? route.abort('failed') : route.continue();
+    });
+    await page.getByRole('link', { name: 'Results' }).filter({ visible: true }).click();
+    await expect(h1(page, 'Results')).toBeVisible();
+    expect(hits).toBe(2);
+  });
+
   test('a Sign in the app filled in itself does not warn', async ({ page }) => {
     await seedSession(page, { withSession: false });
     await page.addInitScript(() => {

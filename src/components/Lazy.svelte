@@ -59,7 +59,7 @@
     <recovered.default {...props} />
   {:else if sheet}
     <Sheet title={sheet.title} closeLabel={sheet.closeLabel} modal={sheet.modal}>
-      <SheetFailed {offline} {again} reloadKey={String(load)} />
+      <SheetFailed {offline} {again} />
     </Sheet>
   {/if}
 {/await}

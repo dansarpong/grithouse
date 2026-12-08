@@ -30,9 +30,10 @@ export function chunkLoaded(key: string): void {
 }
 
 /** Try again: a tap is a deliberate reload. It stamps the guard with the chunk that failed (the next good load of it clears it), so a file that is still missing shows the state after this one reload. */
-export function retry(key = ''): void {
+export function retry(key?: string): void {
+  reloading = true;
   try {
-    sessionStorage.setItem(KEY, `${Date.now()}|${key}`);
+    if (key !== undefined) sessionStorage.setItem(KEY, `${Date.now()}|${key}`);
   } catch {
     /* storage is blocked */
   }

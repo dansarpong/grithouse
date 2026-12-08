@@ -1,5 +1,6 @@
 <script lang="ts">
   import { daysLeft, PURGE_AFTER_DAYS } from '../core';
+  import { moreDaysText } from '../lib/deleted-text';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
@@ -14,8 +15,10 @@
     const seen = habits.deletedSeen[`${kind}:${id}`] ?? null;
     const left =
       seen === null ? PURGE_AFTER_DAYS : daysLeft(seen, new Date(Date.now() + habits.serverOffset));
-    return Math.max(1, left);
+    return left;
   });
+
+  const forText = $derived(moreDaysText(days));
 
   $effect(() => {
     ui.nameOverride = 'Not found';
@@ -34,8 +37,7 @@
     {#if gone}
       <h1 class="title2" tabindex="-1">This {kind} was deleted.</h1>
       <p class="body" style="font-size: 0.875rem;">
-        “{name}” is in Recently deleted for {days} more {days === 1 ? 'day' : 'days'}. Restore it to
-        bring it back.
+        “{name}” is in Recently deleted {forText}. Restore it to bring it back.
       </p>
       <a
         class="btn btn-primary"

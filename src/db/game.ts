@@ -19,6 +19,8 @@ export interface XpData {
   schedules: HabitSchedule[];
   links: HabitGoalLink[];
   moodDates: LocalDate[];
+  /** Week starts reviewed on a Sunday (`results_viewed` events' `ref_id`). */
+  reviews: string[];
 }
 
 export interface GameSettings {
@@ -73,14 +75,26 @@ export interface GameData {
 export async function loadGame(db: GritDb, userId: string, today: LocalDate): Promise<GameData> {
   return db.transaction(
     'r',
-    [db.checkin, db.habit_schedule, db.habit_goal_link, db.mood_checkin, db.user_settings, db.meta],
+    [
+      db.checkin,
+      db.habit_schedule,
+      db.habit_goal_link,
+      db.mood_checkin,
+      db.activity_event,
+      db.user_settings,
+      db.meta,
+    ],
     async () => {
-      const [adds, schedules, links, moods, row, seen, level, synced, pulled, pending] =
+      const [adds, schedules, links, moods, reviews, row, seen, level, synced, pulled, pending] =
         await Promise.all([
           db.checkin.filter((c) => c.action === 'add' && !c.deleted_at).toArray(),
           db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
           db.habit_goal_link.filter((l) => !l.deleted_at).toArray(),
           db.mood_checkin.filter((m) => !m.deleted_at).toArray(),
+          db.activity_event
+            .where('[kind+ref_id]')
+            .between(['results_viewed', ''], ['results_viewed', '\uffff'])
+            .toArray(),
           db.user_settings.get(settingsId(userId)),
           db.meta.get(WELCOME_KEY),
           db.meta.get(LEVEL_SEEN_KEY),
@@ -95,6 +109,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
           schedules,
           links,
           moodDates: moods.filter((m) => m.mood !== null).map((m) => m.local_date),
+          reviews: reviews.filter((e) => !e.deleted_at).map((e) => e.ref_id),
         },
         settings: {
           game: !on || row.game_intensity !== 'off',

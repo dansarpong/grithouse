@@ -17,6 +17,7 @@ export type HelpScreen =
   | 'goals-empty'
   | 'goal-detail'
   | 'goal-editor'
+  | 'results'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -60,8 +61,8 @@ const SIGN_IN_CODE: HelpEntry[] = [
 const SIGN_IN = EMAIL_CODE ? SIGN_IN_CODE : SIGN_IN_LINK;
 
 // Each answer is shown only once its feature has shipped (reference/help.md): habits, check-ins,
-// past-day logging and the editor ship in M2, goals and goal links in M4; results, game and export
-// don't yet, so their answers are left out.
+// past-day logging and the editor ship in M2, goals and goal links in M4, the game in M5, results
+// and export in M6.
 const OTHER: HelpEntry[] = [
   {
     q: 'Is my data safe offline?',
@@ -191,6 +192,28 @@ const HABITS: HelpEntry[] = [
   },
 ];
 
+const RESULTS: HelpEntry[] = [
+  {
+    q: 'What’s a goal-consistent week?',
+    a: 'It counts how many of your goal-linked habits hit their weekly target that week.',
+  },
+  {
+    q: 'What does “2 short” mean?',
+    a: 'That habit was 2 check-ins under its weekly target. Missed days can still be logged if they’re in the last 7 days.',
+  },
+  { q: 'When does a week end?', a: 'Sunday night. The review is ready on Sunday.' },
+];
+
+const GAME_HELP: HelpEntry = {
+  q: 'What does Game change?',
+  a: 'Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message.',
+};
+
+const EXPORT_HELP: HelpEntry = {
+  q: 'What does Export give me?',
+  a: 'Everything you’ve logged, as JSON or CSV.',
+};
+
 const DELETED_HELP: HelpEntry = {
   q: 'What’s Recently deleted?',
   a: 'Things you delete stay there for 30 days, so you can restore them.',
@@ -203,7 +226,7 @@ export function helpEntries(screen: HelpScreen): HelpEntry[] {
     case 'signin':
       return SIGN_IN;
     case 'settings':
-      return [STORED, DELETED_HELP, ...OTHER];
+      return [STORED, GAME_HELP, DELETED_HELP, EXPORT_HELP, ...OTHER];
     case 'today':
       return [...TODAY, CHANGE_HABIT];
     case 'today-empty':
@@ -221,6 +244,8 @@ export function helpEntries(screen: HelpScreen): HelpEntry[] {
       return GOAL_DETAIL;
     case 'goal-editor':
       return GOAL_EDITOR;
+    case 'results':
+      return RESULTS;
     default:
       return OTHER;
   }

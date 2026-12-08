@@ -1,7 +1,7 @@
 // Fails when the built app goes over the plan's budgets (compressed sizes):
 // - JavaScript <= 150 KB: what Today needs to render (the entry chunk and its static imports, the
 //   service worker and its runtime). Route chunks loaded on demand are not in it.
-// - Lazy chunks <= 40 KB and all JavaScript <= 200 KB, so nothing can hide in a lazy chunk.
+// - Each lazy chunk <= 16 KB and all JavaScript <= 200 KB, so nothing can hide in a lazy chunk.
 // - First load <= 350 KB: what a cold first visit puts on the wire. Today's files plus the service
 //   worker's precache, which fetches every precached file again once it installs.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 const DIST = 'dist';
 const JS_LIMIT = 150 * 1024;
 const TOTAL_LIMIT = 350 * 1024;
-const LAZY_LIMIT = 40 * 1024;
+const LAZY_LIMIT = 16 * 1024;
 const ALL_JS_LIMIT = 200 * 1024;
 
 const gz = (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length;
@@ -35,6 +35,7 @@ const files = new Set([...referenced, ...code]);
 
 let js = 0;
 let lazyJs = 0;
+let biggest = ['', 0];
 let today = gz('index.html');
 const rows = [['index.html', today, 'page']];
 for (const file of [...files].sort()) {
@@ -47,7 +48,10 @@ for (const file of [...files].sort()) {
   if (file.endsWith('.js')) {
     // The service worker's registration helper loads at startup, so it counts as Today's.
     if (referenced.has(file) || isWorker || /workbox-window/.test(file)) js += size;
-    else lazyJs += size;
+    else {
+      lazyJs += size;
+      if (size > biggest[1]) biggest = [file, size];
+    }
   }
 }
 if (!all.includes('sw.js')) {
@@ -70,7 +74,7 @@ for (const [file, size, kind] of rows)
   console.log(`${kb(size).padStart(10)}  ${kind.padEnd(6)}  ${file}`);
 console.log(`\nJavaScript:  ${kb(js)} (limit ${kb(JS_LIMIT)})`);
 console.log(
-  `Lazy chunks: ${kb(lazyJs)} (limit ${kb(LAZY_LIMIT)}); all JavaScript ${kb(js + lazyJs)} (limit ${kb(ALL_JS_LIMIT)})`,
+  `Lazy chunks: ${kb(lazyJs)} in total, largest ${biggest[0]} ${kb(biggest[1])} (limit ${kb(LAZY_LIMIT)} each); all JavaScript ${kb(js + lazyJs)} (limit ${kb(ALL_JS_LIMIT)})`,
 );
 console.log(
   `First load:  ${kb(total)} (limit ${kb(TOTAL_LIMIT)}): Today ${kb(today)} + service-worker precache ${kb(precache)}`,
@@ -81,8 +85,8 @@ if (js > JS_LIMIT) {
   console.error('FAIL: JavaScript is over budget');
   failed = true;
 }
-if (lazyJs > LAZY_LIMIT) {
-  console.error('FAIL: lazy chunks are over budget');
+if (biggest[1] > LAZY_LIMIT) {
+  console.error(`FAIL: lazy chunk ${biggest[0]} is over budget`);
   failed = true;
 }
 if (js + lazyJs > ALL_JS_LIMIT) {

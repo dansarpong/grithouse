@@ -582,7 +582,9 @@ test.describe('signed in', () => {
     const help = page.getByRole('dialog', { name: 'Help · Settings' });
     await expect(help.locator('dt')).toHaveText([
       'What do you store about me?',
+      'What does Game change?',
       'What’s Recently deleted?',
+      'What does Export give me?',
       'Is my data safe offline?',
       'Does missing a day reset anything?',
     ]);
@@ -661,7 +663,7 @@ test.describe('signed in', () => {
     await page.goto('/settings');
     await expect(page.getByText('Account')).toBeVisible();
     await expect(page.getByText('Game', { exact: true })).toBeVisible();
-    await expect(page.getByText('Export everything')).toHaveCount(0);
+    await expect(page.getByText('Export everything')).toBeVisible();
     await expect(page.getByText('Week starts on')).toHaveCount(0);
   });
 

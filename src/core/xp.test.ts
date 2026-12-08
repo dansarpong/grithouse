@@ -57,6 +57,7 @@ describe('computeXp', () => {
       linked: 0,
       weeks: 0,
       moods: 0,
+      reviews: 0,
     });
   });
 
@@ -112,6 +113,19 @@ describe('computeXp', () => {
     const r = computeXp(input({ schedulesOf: () => [], ticks: [tick('a', 0)] }));
     expect(r.weeks).toBe(0);
     expect(r.total).toBe(10);
+  });
+
+  it('pays 25 for each week reviewed on a Sunday, once per week', () => {
+    const r = computeXp(input({ reviews: [day(-7), day(-7), day(0)] }));
+    expect(r.reviews).toBe(2);
+    expect(r.total).toBe(50);
+  });
+
+  it('keeps a review paid whatever the week start, and adds nothing without one', () => {
+    const reviews = [day(-7)];
+    expect(computeXp(input({ reviews, weekStart: 1 })).total).toBe(25);
+    expect(computeXp(input({ reviews, weekStart: 7 })).total).toBe(25);
+    expect(computeXp(input({})).reviews).toBe(0);
   });
 
   it('pays 5 for each day with a mood, once', () => {

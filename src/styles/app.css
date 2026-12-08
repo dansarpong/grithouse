@@ -3234,3 +3234,217 @@ button.pill {
     max-width: 400px;
   }
 }
+
+/* Settings: Export everything (P1-Settings, L1-Settings) */
+.export-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.export-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.export-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 1024px) {
+  .export-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .export-title {
+    flex-grow: 1;
+  }
+  .export-btns {
+    display: flex;
+    gap: 8px;
+  }
+  .export-btns .btn {
+    width: auto;
+    min-height: 44px;
+  }
+}
+
+/* The Sunday review banner (P1-Today, L1-Today): the one signal-filled banner */
+.banner.signal {
+  background: var(--gh-signal);
+  color: var(--gh-on-signal);
+  border-color: var(--gh-signal);
+}
+
+/* Results (P1-Results) */
+.res-nav {
+  display: flex;
+}
+.res-nav button {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--gh-ink);
+  background: transparent;
+  color: var(--gh-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.res-nav button + button {
+  margin-left: -2px;
+}
+.res-sum {
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.res-sum .big {
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.res-sum p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.res-table {
+  display: flex;
+  flex-direction: column;
+}
+.res-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(58px, auto) minmax(62px, auto);
+  gap: 8px;
+  align-items: center;
+  padding: 11px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.res-row.head {
+  padding: 4px 0 6px;
+  border-bottom: var(--gh-rule-strong);
+}
+.res-row:last-child {
+  border-bottom: 0;
+}
+.res-row.head:last-child {
+  border-bottom: var(--gh-rule-strong);
+}
+.res-name {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.res-name b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.res-name b i {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+}
+.res-name span {
+  font-size: var(--gh-text-small);
+  color: var(--gh-muted);
+  overflow-wrap: break-word;
+}
+.res-days {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-align: right;
+}
+.res-target {
+  font-size: var(--gh-text-small);
+  font-weight: 600;
+  text-align: right;
+  color: var(--gh-muted);
+}
+.res-target.hit {
+  color: var(--gh-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.res-mood {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.res-cells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.res-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.res-cell .sq {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.res-cell .sq.none {
+  background: transparent;
+  border: 1px dashed var(--gh-muted);
+  color: var(--gh-muted);
+}
+.res-cell .d {
+  font-size: var(--gh-text-label);
+  color: var(--gh-muted);
+}
+.res-note {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--gh-muted);
+}
+.res-foot {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-top: var(--gh-rule-list);
+  padding-top: 12px;
+}
+.res-foot span {
+  flex-grow: 1;
+  font-size: 0.8125rem;
+  color: var(--gh-ink2);
+}
+.res-foot a {
+  min-height: var(--gh-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gh-ink);
+  text-underline-offset: 3px;
+}

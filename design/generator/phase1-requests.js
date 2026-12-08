@@ -163,7 +163,7 @@ const notBuilt = {
   <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px;">
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Settings rows by milestone')}
-      ${[['M1', 'Account (email, Sign out) · privacy line and version'], ['M3', 'Your data › Sync · Recently deleted'], ['M5', 'Game section (Game layer, Celebrations, Haptics)'], ['M6', 'Your data › Export everything · Week starts on']].map(([m, t], i, a) => `<div style="display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 10px 0; ${i < a.length - 1 ? `border-bottom: 1px solid ${c('rule')};` : ''} font-size: 14px;"><b class="num">${m}</b><span>${t}</span></div>`).join('')}
+      ${[['M1', 'Account (email, Sign out) · privacy line and version'], ['M3', 'Your data › Sync · Recently deleted'], ['M5', 'Game section (Game layer, Celebrations, Haptics)'], ['M6', 'Your data › Export everything']].map(([m, t], i, a) => `<div style="display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 10px 0; ${i < a.length - 1 ? `border-bottom: 1px solid ${c('rule')};` : ''} font-size: 14px;"><b class="num">${m}</b><span>${t}</span></div>`).join('')}
       ${small('Section order is fixed as on P1-Settings: Game, Your data, Account. A section with no rows yet is left out entirely.', 'padding-top: 10px;')}
     </div>
     <div style="display: flex; flex-direction: column; gap: 10px;">

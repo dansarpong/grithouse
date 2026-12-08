@@ -107,6 +107,7 @@
     const route = router.route;
     if (route === '/settings') return { screen: 'settings', title };
     if (route === '/habits') return { screen: 'habits', title };
+    if (route === '/results') return { screen: 'results', title };
     if (route === '/habits/new' || router.habitId) return { screen: 'habit-editor', title };
     if (route === '/goals/new' || router.goalEditing) return { screen: 'goal-editor', title };
     if (route.startsWith('/goals')) {

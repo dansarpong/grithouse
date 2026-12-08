@@ -6,8 +6,12 @@ import {
   createHabit,
   loadGame,
   loadRecordContext,
+  claimLevel,
+  clearLevelPending,
+  giveBackLevel,
   markLevelSeen,
   markWelcomeSeen,
+  setLevelPending,
   setCheckin,
   type HabitInput,
   type XpData,
@@ -144,8 +148,19 @@ describe('xp and welcome', () => {
   it('remembers which gap Welcome back was shown for', async () => {
     const { db } = await setup();
     expect((await loadGame(db, USER, TODAY)).welcomeSeen).toBeNull();
-    await markWelcomeSeen(db, '2026-11-20');
+    expect(await markWelcomeSeen(db, '2026-11-20')).toBe(true);
     expect((await loadGame(db, USER, TODAY)).welcomeSeen).toBe('2026-11-20');
+  });
+
+  it('lets only one of two racing tabs set the same gap', async () => {
+    const { db } = await setup();
+    const won = await Promise.all([
+      markWelcomeSeen(db, '2026-11-20'),
+      markWelcomeSeen(db, '2026-11-20'),
+    ]);
+    expect(won.filter(Boolean)).toHaveLength(1);
+    expect(await markWelcomeSeen(db, '2026-11-20')).toBe(false);
+    expect(await markWelcomeSeen(db, '2026-12-01')).toBe(true);
   });
 });
 
@@ -163,5 +178,33 @@ describe('the level mark', () => {
     const { db } = await setup();
     const shown = await Promise.all([markLevelSeen(db, 2), markLevelSeen(db, 2)]);
     expect(shown.filter(Boolean)).toHaveLength(1);
+  });
+});
+
+describe('the pending level', () => {
+  it('keeps the highest level, and is cleared only by a screen that reached it', async () => {
+    const { db } = await setup();
+    expect((await loadGame(db, USER, TODAY)).levelPending).toBeNull();
+    await setLevelPending(db, 3);
+    await setLevelPending(db, 2);
+    expect((await loadGame(db, USER, TODAY)).levelPending).toBe(3);
+    await clearLevelPending(db, 2);
+    expect((await loadGame(db, USER, TODAY)).levelPending).toBe(3);
+    await clearLevelPending(db, 3);
+    expect((await loadGame(db, USER, TODAY)).levelPending).toBeNull();
+  });
+
+  it('a claim raises the mark once and can be given back', async () => {
+    const { db } = await setup();
+    expect(await claimLevel(db, 2)).toEqual({ raised: true, prev: null });
+    expect(await claimLevel(db, 2)).toEqual({ raised: false, prev: 2 });
+    await giveBackLevel(db, 2, null);
+    expect((await loadGame(db, USER, TODAY)).levelSeen).toBeNull();
+    await markLevelSeen(db, 2);
+    expect(await claimLevel(db, 3)).toEqual({ raised: true, prev: 2 });
+    await giveBackLevel(db, 3, 2);
+    expect((await loadGame(db, USER, TODAY)).levelSeen).toBe(2);
+    await giveBackLevel(db, 5, 1);
+    expect((await loadGame(db, USER, TODAY)).levelSeen).toBe(2);
   });
 });

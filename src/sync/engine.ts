@@ -95,7 +95,7 @@ const EMPTY: SyncSnapshot = {
 
 type ChannelMessage =
   | { kind: 'snap'; snap: SyncSnapshot }
-  | { kind: 'poke'; reason: 'online' | 'visible' }
+  | { kind: 'poke'; reason: 'online' | 'visible' | 'open' }
   /** A waiting tab says whether it is on screen, so the leader polls at the visible rate for it. */
   | { kind: 'vis'; tab: string; visible: boolean }
   /** A new leader asks every waiting tab to say again. */
@@ -182,6 +182,8 @@ export class SyncEngine {
       channel.onmessage = (e: MessageEvent<ChannelMessage | SyncSnapshot>) => this.heard(e.data);
       this.channel = channel;
       this.announce();
+      // A visible tab opening beside a leader asks it to pull now, not at its next poll.
+      if (this.ownVisible()) this.nudge('open');
     }
     // Every tab watches the connection and its own visibility: the leader acts on it, a follower
     // asks the leader (which may be hidden, and would not otherwise know a visible tab wants fresh data).
@@ -325,13 +327,14 @@ export class SyncEngine {
   }
 
   /** This tab came online or became visible: the leader acts, a follower tells the leader. */
-  private nudge(reason: 'online' | 'visible'): void {
+  private nudge(reason: 'online' | 'visible' | 'open'): void {
     if (this.leaderNow) this.wakeFor(reason);
     else this.channel?.postMessage({ kind: 'poke', reason } satisfies ChannelMessage);
   }
 
-  private wakeFor(reason: 'online' | 'visible'): void {
-    if (reason === 'online') this.poke({ pull: true, resetBackoff: true });
+  private wakeFor(reason: 'online' | 'visible' | 'open'): void {
+    // A tab that has just opened wants fresh data now, whatever the focus window says.
+    if (reason !== 'visible') this.poke({ pull: true, resetBackoff: true });
     else this.poke({ pull: this.now() - this.lastPullAt > FOCUS_PULL_MS, resetBackoff: true });
   }
 

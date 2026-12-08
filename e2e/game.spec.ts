@@ -76,6 +76,18 @@ async function seeded(page: Page) {
     .toBe(true);
 }
 
+/** The token every complete pull leaves in meta: a new one means a pull finished since. */
+const pulledToken = async (page: Page) =>
+  (await readTable<{ key: string; value: unknown }>(page, 'meta')).find(
+    (m) => m.key === 'last_pulled',
+  )?.value;
+
+/** Reloads, then waits for the pull that load makes to finish (the token is new). */
+async function reloadAndPull(page: Page, before: unknown) {
+  await page.reload();
+  await expect.poll(() => pulledToken(page)).not.toBe(before);
+}
+
 /** Rows written straight into IndexedDB (older than the strip can log), then a reload. */
 async function injectRows(
   page: Page,
@@ -83,12 +95,10 @@ async function injectRows(
   rows: Record<string, unknown>[],
   welcomeSeen: string | null = null,
 ) {
-  // Let this load's first pull finish: one that lands after the rows would judge Welcome back on them.
-  await expect
-    .poll(async () =>
-      (await readTable<{ key: string }>(page, 'meta')).some((m) => m.key === 'last_pulled'),
-    )
-    .toBe(true);
+  // Let this load's first pull finish, then wait out the reload's: one landing after the rows
+  // would judge Welcome back on them.
+  await expect.poll(() => pulledToken(page)).toBeDefined();
+  const before = await pulledToken(page);
   await page.evaluate(
     ({ name, table, rows, user, at, seen }) =>
       new Promise<void>((resolve, reject) => {
@@ -126,7 +136,7 @@ async function injectRows(
       seen: welcomeSeen,
     },
   );
-  await page.reload();
+  await reloadAndPull(page, before);
 }
 
 /** Welcome back is marked seen for these days unless `welcome` is true (the Welcome back tests). */
@@ -476,6 +486,43 @@ test.describe('Level up', () => {
       await expect(toast(page).getByRole('button', { name: 'Undo' })).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
+
+    test('a level-up that never showed is offered again on the next load, once', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await addHabit(page, 'Stretch');
+      await injectTicks(page, await habitId(page, 'Stretch'), NINE);
+      let blocked = true;
+      await page.route('**/assets/LevelUp-*.js', (route) =>
+        blocked ? route.abort() : route.continue(),
+      );
+      await row(page, 'Stretch').click();
+      // The failed screen reloads the page once: the poll rides out that navigation.
+      await expect
+        .poll(async () =>
+          (await readTable<{ key: string; value: unknown }>(page, 'meta'))
+            .filter((m) => m.key === 'level_seen' || m.key === 'level_pending')
+            .map((m) => `${m.key}=${m.value}`)
+            .sort(),
+        )
+        .toEqual(['level_pending=2', 'level_seen=1']);
+      blocked = false;
+      await page.reload();
+      await expect(page.getByRole('dialog', { name: 'Level 2 reached' })).toBeVisible();
+      await expect
+        .poll(async () =>
+          (await readTable<{ key: string; value: unknown }>(page, 'meta'))
+            .filter((m) => m.key === 'level_seen' || m.key === 'level_pending')
+            .map((m) => `${m.key}=${m.value}`),
+        )
+        .toEqual(['level_seen=2']);
+      await page.getByRole('button', { name: 'Close' }).click();
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
   });
 
   test('the level-up buzz comes when the screen opens, after the Mood saved sheet', async ({
@@ -648,15 +695,13 @@ test.describe('Settings › Game', () => {
       'user_settings',
     );
     expect(settings).toMatchObject({ game_intensity: 'off', id: USER.id });
+    const before = await pulledToken(page);
     await page.goto('/');
     await expect(level(page)).toHaveCount(0);
     await expect(row(page, 'Stretch')).toHaveAttribute('aria-pressed', 'true');
     await seeded(page);
-    await expect
-      .poll(async () =>
-        (await readTable<{ key: string }>(page, 'meta')).some((m) => m.key === 'last_pulled'),
-      )
-      .toBe(true);
+    // This load's pull has finished (the token is new): XP is settled and a tick is judged.
+    await expect.poll(() => pulledToken(page)).not.toBe(before);
     await row(page, 'Stretch').click();
     await expect(row(page, 'Stretch')).toHaveAttribute('aria-pressed', 'false');
     await row(page, 'Stretch').click();
@@ -1338,6 +1383,99 @@ test.describe('Welcome back', () => {
     await context.close();
   });
 
+  /**
+   * A device (one browser context) with `count` tabs whose first pull answers with a habit and
+   * a check-in on `last`, once across all of them, as a server holding another device's history.
+   */
+  async function freshTabs(browser: Browser, page: Page, last: string, count: number) {
+    await page.goto('/');
+    await addHabit(page, 'Stretch');
+    const habit = (await readTable(page, 'habit'))[0]!;
+    const schedule = (await readTable(page, 'habit_schedule'))[0]!;
+    const rows = [
+      { t: 'habit', r: habit },
+      { t: 'habit_schedule', r: schedule },
+      serverCheckin(String(habit.id), last, 2),
+    ];
+    const context = await browser.newContext({ timezoneId: 'Africa/Accra' });
+    let served = false;
+    const pages: Page[] = [];
+    for (let i = 0; i < count; i++) {
+      const tab = await context.newPage();
+      await tab.clock.setFixedTime(FIXED_NOW);
+      await seedSession(tab);
+      await tab.route('**/rest/v1/rpc/pull_changes', (route) => {
+        const list = served
+          ? []
+          : rows.map((x, j) => ({ ...x, ts: `2026-12-06T10:00:00.00000${j}Z` }));
+        served = true;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ now: '2026-12-06T10:00:01.000000Z', rows: list }),
+        });
+      });
+      pages.push(tab);
+    }
+    return { context, pages };
+  }
+  const welcomeHeading = (p: Page) => p.getByRole('heading', { level: 1, name: 'Welcome back.' });
+  const welcomeShown = async (pages: Page[]) =>
+    (await Promise.all(pages.map((p) => welcomeHeading(p).count()))).reduce((a, b) => a + b, 0);
+
+  test('two tabs opened together on a fresh device: one greets the gap, once', async ({
+    page,
+    browser,
+  }) => {
+    const { context, pages } = await freshTabs(browser, page, '2026-11-26', 2);
+    await Promise.all(pages.map((p) => p.goto('/')));
+    await expect.poll(() => welcomeShown(pages), { timeout: 15_000 }).toBeGreaterThan(0);
+    await pages[0]!.waitForTimeout(1500);
+    expect(await welcomeShown(pages)).toBe(1);
+    await context.close();
+  });
+
+  test('a second tab opened on Today beside a tab on Settings shows it within seconds, once in total', async ({
+    page,
+    browser,
+  }) => {
+    const { context, pages } = await freshTabs(browser, page, '2026-11-26', 2);
+    const [first, second] = pages as [Page, Page];
+    await first.goto('/settings');
+    await expect(first.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect.poll(() => pulledToken(first)).toBeDefined();
+    await second.goto('/');
+    await expect(welcomeHeading(second)).toBeVisible({ timeout: 8_000 });
+    await first.bringToFront();
+    await first.getByRole('link', { name: 'Today' }).filter({ visible: true }).first().click();
+    await expect(first.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await first.waitForTimeout(1500);
+    expect(await welcomeShown(pages)).toBe(1);
+    await first.reload();
+    await expect(first.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await first.waitForTimeout(1000);
+    expect(await welcomeShown(pages)).toBe(1);
+    await context.close();
+  });
+
+  test('two tabs reloaded together after the mark was forgotten: one greets the gap', async ({
+    page,
+    browser,
+  }) => {
+    const { context, pages } = await freshTabs(browser, page, '2026-11-26', 2);
+    const [first, second] = pages as [Page, Page];
+    await first.goto('/');
+    await expect(welcomeHeading(first)).toBeVisible();
+    await second.goto('/');
+    await expect(second.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await forgetMeta(first, ['welcome_seen']);
+    await Promise.all([first.reload(), second.reload()]);
+    await expect.poll(() => welcomeShown(pages), { timeout: 15_000 }).toBeGreaterThan(0);
+    await first.waitForTimeout(1500);
+    expect(await welcomeShown(pages)).toBe(1);
+    await context.close();
+  });
+
   test('on a laptop both columns start 32px under the title rule, icons centred on a one-line label', async ({
     page,
   }) => {
@@ -1361,6 +1499,8 @@ test.describe('Welcome back', () => {
     const o = (await other.boundingBox())!;
     const oi = (await other.locator('svg').boundingBox())!;
     expect(Math.abs(oi.y + oi.height / 2 - (o.y + o.height / 2))).toBeLessThan(1);
+    expect(o.height).toBe(b.height);
+    expect(o.y).toBe(b.y);
   });
 
   test('on a phone the actions sit at the bottom of a short screen', async ({ page }) => {

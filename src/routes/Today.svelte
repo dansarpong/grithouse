@@ -185,6 +185,8 @@
       (await import('../lib/game-write')
         .then((m) => m.levelUpFor(xpBefore, gained, opener))
         .catch(() => false));
+    // Signed out while the file loaded: the toast names the account that left.
+    if (!habits.ready) return;
     if (leveled) ui.holdToast(effect.title, effect.line, undo, gained);
     else ui.showToast(effect.title, effect.line, undo, gained);
   }
@@ -200,8 +202,10 @@
     if (!habits.pulled && navigator.onLine) return;
     welcomeChecked = true;
     if (!welcomeDue(habits.lastCheckin, habits.today, habits.welcomeSeen)) return;
-    ui.welcome = true;
-    void habits.markWelcome();
+    // Only the tab whose write set the mark shows it.
+    void habits.markWelcome().then((won) => {
+      if (won) ui.welcome = true;
+    });
   });
   onDestroy(() => (ui.welcome = false));
   // A toast held for a Level-up appears once the screen is closed and Today is showing.

@@ -103,6 +103,7 @@ class Ui {
   /** Everything of the game that is on screen or waiting, for sign-out. */
   resetGame(): void {
     this.heldToast = null;
+    this.dismissToast();
     this.welcome = false;
     this.leaveScreen();
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import authPkg from '../../node_modules/@supabase/auth-js/package.json?raw';
-import postgrestPkg from '../../node_modules/@supabase/postgrest-js/package.json?raw';
-import supabasePkg from '../../node_modules/@supabase/supabase-js/package.json?raw';
+import authPkg from '@supabase/auth-js/package.json?raw';
+import postgrestPkg from '@supabase/postgrest-js/package.json?raw';
+import supabasePkg from '@supabase/supabase-js/package.json?raw';
 import rootPkg from '../../package.json?raw';
 import { createAppClient } from './supabase';
 
@@ -64,6 +64,28 @@ describe('the app client sends the right headers', () => {
     await client.rpc('pull_changes', { max_rows: 1 });
     expect(seen[0]!.headers.get('apikey')).toBe(ANON);
     expect(seen[0]!.headers.get('authorization')).toBe(`Bearer ${ANON}`);
+  });
+
+  it('a publishable key is sent as apikey only, with no Bearer fallback signed out', async () => {
+    const key = 'sb_publishable_test-placeholder';
+    const seen: Headers[] = [];
+    const doFetch = (async (_: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers));
+      return new Response('{"rows":[],"now":null}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    const client = createAppClient(BASE, key, { fetch: doFetch, storage, autoRefreshToken: false });
+    await client.rpc('pull_changes', { max_rows: 1 });
+    expect(seen[0]!.get('apikey')).toBe(key);
+    expect(seen[0]!.get('authorization')).toBeNull();
   });
 });
 

@@ -120,8 +120,12 @@ export class HabitsStore {
   /** The day Today is showing: today, or a past day picked in the week strip. */
   selected = $state<LocalDate>(this.today);
 
-  /** The pull token when this store opened: a different one means a pull finished since. */
-  private pullBaseline: string | null = null;
+  /**
+   * The pull token when this store opened: a different one means a pull finished since. Undefined
+   * when it couldn't be read, which keeps `pulled` false.
+   */
+  private pullBaseline: string | null | undefined = undefined;
+  private levelOffered = false;
   private db: GritDb | null = null;
   private ctx: RecordContext | null = null;
   private userId = '';
@@ -138,7 +142,7 @@ export class HabitsStore {
     this.db = db;
     this.userId = userId;
     // First, before a pull of this session can finish.
-    const baseline = await readLastPulled(db).catch(() => null);
+    const baseline = await readLastPulled(db).catch(() => undefined);
     if (this.db !== db) return () => {};
     this.pullBaseline = baseline;
     const ctx = await loadRecordContext(db, userId);
@@ -174,10 +178,16 @@ export class HabitsStore {
       next: ([synced, pulled]) => {
         if (synced && !this.synced) this.reload().catch(() => {});
         // Only the XP behind Welcome back is read again: a pull that changed rows reloads the rest.
-        else if (pulled && !this.pulled && pulled.value !== this.pullBaseline)
-          void this.refreshXp(db).then(() => {
-            if (this.db === db) this.pulled = true;
-          });
+        else if (pulled && !this.pulled && this.pulledSince(String(pulled.value)))
+          void this.settlePull(db);
+      },
+      error: () => undefined,
+    });
+    // Another tab shows Welcome back: this one learns it and stays quiet.
+    const welcomeWatch = liveQuery(() => db.meta.get('welcome_seen')).subscribe({
+      next: (row) => {
+        if (this.db === db && this.welcomeSeen !== undefined)
+          this.welcomeSeen = (row?.value as string | undefined) ?? null;
       },
       error: () => undefined,
     });
@@ -196,6 +206,7 @@ export class HabitsStore {
       clearInterval(timer);
       pulled.unsubscribe();
       syncedWatch.unsubscribe();
+      welcomeWatch.unsubscribe();
       offsetWatch.unsubscribe();
     };
   }
@@ -220,6 +231,8 @@ export class HabitsStore {
     this.welcomeSeen = undefined;
     this.synced = false;
     this.pulled = false;
+    this.pullBaseline = undefined;
+    this.levelOffered = false;
     // Untracked: the effect that opens the store must not re-run when the game state changes.
     untrack(() => ui.resetGame());
     this.inflight = [];
@@ -273,10 +286,24 @@ export class HabitsStore {
       const firstSync = this.ready && !this.synced && game.synced;
       this.xpData = game.xp;
       this.synced = game.synced;
-      this.pulled = game.pulledToken !== null && game.pulledToken !== this.pullBaseline;
+      this.pulled = this.pulledSince(game.pulledToken);
       this.settings = game.settings;
       this.mood = game.mood;
       this.welcomeSeen = game.welcomeSeen;
+      // A level this device's own tap crossed whose screen never showed (the file failed to load):
+      // offered once more. A level that only arrived with a pull is never pending.
+      if (
+        game.synced &&
+        game.settings.game &&
+        game.levelSeen !== null &&
+        game.levelPending !== null &&
+        game.levelPending > game.levelSeen &&
+        !this.levelOffered &&
+        !ui.levelUp
+      ) {
+        this.levelOffered = true;
+        ui.levelUp = game.levelPending;
+      }
       // What a sync brought is not this device's to celebrate: the level it holds is the starting
       // point, and a device that had nothing before it doesn't greet the account's old history.
       if (game.synced && (firstSync || game.levelSeen === null)) {
@@ -376,11 +403,29 @@ export class HabitsStore {
     return last;
   });
 
-  /** Record that Welcome back showed for the current latest check-in. */
-  async markWelcome(): Promise<void> {
+  /**
+   * Claim Welcome back for the current latest check-in. True only for the call that set it, so one
+   * tab of several shows it.
+   */
+  async markWelcome(): Promise<boolean> {
     const last = this.lastCheckin;
+    if (!last) return false;
     this.welcomeSeen = last;
-    if (last) await this.enqueue((db) => markWelcomeSeen(db, last));
+    return (await this.enqueue((db) => markWelcomeSeen(db, last))) === true;
+  }
+
+  private pulledSince(token: string | null): boolean {
+    return token !== null && this.pullBaseline !== undefined && token !== this.pullBaseline;
+  }
+
+  /** The first pull of this session finished: XP is read again, in line with the taps, then Welcome may judge. */
+  private async settlePull(db: GritDb): Promise<void> {
+    const ok = await this.enqueue(async (d) => {
+      const game = await loadGame(d, this.userId, this.today);
+      if (this.db === db) this.xpData = game.xp;
+      return true;
+    });
+    if (ok === true && this.db === db) this.pulled = true;
   }
 
   /** XP counting some extra ticks or mood days too: what a tap is about to earn. */

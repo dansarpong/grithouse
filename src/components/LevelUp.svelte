@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { markLevelSeen } from '../db/game';
+  import { claimLevel, clearLevelPending, giveBackLevel } from '../db/game';
   import { firstXpDay, xpSpanDays } from '../core';
   import { levelName } from '../core/level-names';
   import { buzz } from '../lib/game';
@@ -25,21 +25,28 @@
   let head: HTMLElement | undefined = $state();
 
   // The device's mark is raised as the screen opens, and only by the call that raised it: another
-  // tab that showed this level first leaves this one with nothing to show. The buzz goes with it.
+  // tab that showed this level first leaves this one with nothing to show. If this screen is gone
+  // before the write resolves the claim is given back and the pending level waits for the next load.
   let shown = $state(false);
   onMount(() => {
     let gone = false;
     void habits
-      .enqueue((db) => markLevelSeen(db, level))
-      .then((raised) => {
-        if (gone) return;
-        if (!raised) {
-          ui.levelUp = null;
-          ui.levelUpOpener = null;
+      .enqueue((db) => claimLevel(db, level))
+      .then((claim) => {
+        if (!claim?.raised) {
+          if (!gone) {
+            ui.levelUp = null;
+            ui.levelUpOpener = null;
+          }
+          return;
+        }
+        if (gone) {
+          void habits.enqueue((db) => giveBackLevel(db, level, claim.prev));
           return;
         }
         shown = true;
         buzz(LEVEL_BUZZ);
+        void habits.enqueue((db) => clearLevelPending(db, level));
       });
     return () => {
       gone = true;

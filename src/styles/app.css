@@ -3217,12 +3217,14 @@ button.pill {
     margin-top: 0;
     flex-direction: row;
     flex-wrap: wrap;
-    align-items: flex-start;
     gap: 12px;
     padding-top: 8px;
   }
   .welcome-actions .btn {
     width: auto;
+  }
+  .welcome-actions .btn-secondary {
+    padding-block: calc(24px - 0.625em);
   }
   .welcome-tip {
     flex-basis: 100%;

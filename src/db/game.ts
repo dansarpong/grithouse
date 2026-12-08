@@ -10,6 +10,7 @@ import type { GritDb } from './schema';
 
 const WELCOME_KEY = 'welcome_seen';
 export const LEVEL_SEEN_KEY = 'level_seen';
+export const LEVEL_PENDING_KEY = 'level_pending';
 
 /** What XP is counted from: everything ever logged, so undoing or unlinking later takes nothing away. */
 export interface XpData {
@@ -57,6 +58,8 @@ export interface GameData {
   welcomeSeen: LocalDate | null;
   /** The highest level this device has shown or been seeded with; null until the first full sync. */
   levelSeen: number | null;
+  /** The level this device's own tap crossed and has not shown yet, if any. */
+  levelPending: number | null;
   /** A sync has gone all the way through on this device, ever. */
   synced: boolean;
   /** Changes with every pull that read every page; null before the first. */
@@ -72,17 +75,19 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
     'r',
     [db.checkin, db.habit_schedule, db.habit_goal_link, db.mood_checkin, db.user_settings, db.meta],
     async () => {
-      const [adds, schedules, links, moods, row, seen, level, synced, pulled] = await Promise.all([
-        db.checkin.filter((c) => c.action === 'add' && !c.deleted_at).toArray(),
-        db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
-        db.habit_goal_link.filter((l) => !l.deleted_at).toArray(),
-        db.mood_checkin.filter((m) => !m.deleted_at).toArray(),
-        db.user_settings.get(settingsId(userId)),
-        db.meta.get(WELCOME_KEY),
-        db.meta.get(LEVEL_SEEN_KEY),
-        db.meta.get('last_synced'),
-        db.meta.get('last_pulled'),
-      ]);
+      const [adds, schedules, links, moods, row, seen, level, synced, pulled, pending] =
+        await Promise.all([
+          db.checkin.filter((c) => c.action === 'add' && !c.deleted_at).toArray(),
+          db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
+          db.habit_goal_link.filter((l) => !l.deleted_at).toArray(),
+          db.mood_checkin.filter((m) => !m.deleted_at).toArray(),
+          db.user_settings.get(settingsId(userId)),
+          db.meta.get(WELCOME_KEY),
+          db.meta.get(LEVEL_SEEN_KEY),
+          db.meta.get('last_synced'),
+          db.meta.get('last_pulled'),
+          db.meta.get(LEVEL_PENDING_KEY),
+        ]);
       const on = row && !row.deleted_at;
       return {
         xp: {
@@ -99,6 +104,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         mood: latestMood(moods.filter((m) => m.local_date === today)),
         welcomeSeen: (seen?.value as LocalDate | undefined) ?? null,
         levelSeen: typeof level?.value === 'number' ? level.value : null,
+        levelPending: typeof pending?.value === 'number' ? pending.value : null,
         synced: typeof synced?.value === 'string',
         pulledToken: typeof pulled?.value === 'string' ? pulled.value : null,
       };
@@ -106,8 +112,17 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
   );
 }
 
-export async function markWelcomeSeen(db: GritDb, last: LocalDate): Promise<void> {
-  await db.meta.put({ key: WELCOME_KEY, value: last });
+/**
+ * Record that Welcome back is being shown for this latest check-in. The answer is whether this
+ * call set it: only the tab that did shows it, so two tabs never both greet.
+ */
+export async function markWelcomeSeen(db: GritDb, last: LocalDate): Promise<boolean> {
+  return db.transaction('rw', db.meta, async () => {
+    const cur = (await db.meta.get(WELCOME_KEY))?.value;
+    if (cur === last) return false;
+    await db.meta.put({ key: WELCOME_KEY, value: last });
+    return true;
+  });
 }
 
 /**
@@ -120,5 +135,47 @@ export async function markLevelSeen(db: GritDb, level: number): Promise<boolean>
     const raise = typeof cur !== 'number' || cur < level;
     if (raise) await db.meta.put({ key: LEVEL_SEEN_KEY, value: level });
     return raise;
+  });
+}
+
+/** A level this device's own tap crossed and has yet to show. Never lowers an earlier, higher one. */
+export async function setLevelPending(db: GritDb, level: number): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    const cur = (await db.meta.get(LEVEL_PENDING_KEY))?.value;
+    if (typeof cur !== 'number' || cur < level)
+      await db.meta.put({ key: LEVEL_PENDING_KEY, value: level });
+  });
+}
+
+/**
+ * The Level-up screen's claim: raise the mark and say what it was (`prev`), or `raised: false` when
+ * another tab already showed this level. `giveBackLevel` undoes a claim whose screen never showed.
+ */
+export async function claimLevel(
+  db: GritDb,
+  level: number,
+): Promise<{ raised: boolean; prev: number | null }> {
+  return db.transaction('rw', db.meta, async () => {
+    const cur = (await db.meta.get(LEVEL_SEEN_KEY))?.value;
+    const prev = typeof cur === 'number' ? cur : null;
+    if (prev !== null && prev >= level) return { raised: false, prev };
+    await db.meta.put({ key: LEVEL_SEEN_KEY, value: level });
+    return { raised: true, prev };
+  });
+}
+
+export async function giveBackLevel(db: GritDb, level: number, prev: number | null): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    if ((await db.meta.get(LEVEL_SEEN_KEY))?.value !== level) return;
+    if (prev === null) await db.meta.delete(LEVEL_SEEN_KEY);
+    else await db.meta.put({ key: LEVEL_SEEN_KEY, value: prev });
+  });
+}
+
+/** The screen showed: the pending level is done with. */
+export async function clearLevelPending(db: GritDb, level: number): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    const cur = (await db.meta.get(LEVEL_PENDING_KEY))?.value;
+    if (typeof cur === 'number' && cur <= level) await db.meta.delete(LEVEL_PENDING_KEY);
   });
 }

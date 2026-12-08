@@ -1,4 +1,5 @@
 import { levelAt, type MoodCheckin } from '../core';
+import { setLevelPending } from '../db/game';
 import { readLevelSeen, setGameOn, setMood, updateSettings } from '../db/game-settings';
 import type { GameSettings } from '../db/game';
 import { failureKind, habits, type SetDoneResult } from './habits.svelte';
@@ -13,7 +14,7 @@ const same = (a: typeof habits.mood, b: typeof habits.mood) =>
  * crossed a level this device hasn't shown yet (one screen for the highest), unless the game is
  * off. With `wait` (a mood pick) it opens once the Mood saved sheet closes. Returns whether it
  * asked. This only looks at the high-water mark: the screen raises it when it renders
- * (`markLevelSeen`), so a screen that never opens, or opens in another tab first, costs nothing.
+ * (`claimLevel`), so a screen that never opens, or opens in another tab first, costs nothing.
  */
 export async function levelUpFor(
   before: number,
@@ -24,8 +25,14 @@ export async function levelUpFor(
   const from = levelAt(before).level;
   const level = levelAt(before + gain).level;
   if (!habits.settings.game || gain <= 0 || level <= from) return false;
-  const seen = await habits.enqueue((db) => readLevelSeen(db));
-  if (level <= (seen ?? from)) return false;
+  // The level is kept as pending until the screen has shown it, so a screen that fails to load is
+  // offered again on the next load (never for a level the device only pulled).
+  const show = await habits.enqueue(async (db) => {
+    if (level <= ((await readLevelSeen(db)) ?? from)) return false;
+    await setLevelPending(db, level);
+    return true;
+  });
+  if (!show) return false;
   ui.levelUpOpener = opener;
   if (wait) ui.levelUpWait = level;
   else ui.levelUp = level;

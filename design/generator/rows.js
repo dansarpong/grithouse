@@ -18,6 +18,7 @@ module.exports = {
     14: 'M4 · a screen that can’t load (#65)',
     15: 'M5 · mood, energy, level up, welcome back, game off (#68–#73)',
     16: 'M6 · results, export (#81–#86)',
+    17: 'M4 · goal editor, made plain (#89)',
   },
   phase2: {
     0: 'M7–M10 · Today grows: tasks, areas, freezes',

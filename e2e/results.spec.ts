@@ -14,7 +14,7 @@ test.use({ timezoneId: 'Africa/Accra' });
 
 // Sunday 6 December 2026: the week that ended is 23 – 29 November.
 const SUNDAY = FIXED_NOW;
-const MONDAY = new Date('2026-12-07T10:00:00Z');
+const SATURDAY = new Date('2026-12-05T10:00:00Z');
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(SUNDAY);
@@ -106,6 +106,8 @@ async function seedWeeks(page: Page, now: Date, earlier = false) {
     { local_date: '2026-11-25', mood: 4, energy: null },
     { local_date: '2026-11-26', mood: 2, energy: null },
   ]);
+  // Leave the app before the clock jumps: an open session would see its token expire and refresh it.
+  await page.goto('about:blank');
   await page.clock.setFixedTime(now);
 }
 
@@ -181,10 +183,10 @@ test.describe('Results', () => {
   });
 
   test('on any other day it shows the week and earns nothing', async ({ page }) => {
-    await seedWeeks(page, MONDAY);
+    await seedWeeks(page, SATURDAY);
     await page.goto('/results');
     await expect(h1(page, 'Last week')).toBeVisible();
-    await expect(page.getByText('30 November – 6 December')).toBeVisible();
+    await expect(page.getByText('23 – 29 November')).toBeVisible();
     await expect(page.getByText('Reviewed on Sunday')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Export' })).toBeVisible();
     await page.waitForTimeout(400);
@@ -219,7 +221,7 @@ test.describe('Results', () => {
   });
 
   test('the Export link goes to Settings', async ({ page }) => {
-    await seedWeeks(page, MONDAY);
+    await seedWeeks(page, SATURDAY);
     await page.goto('/results');
     await page.getByRole('link', { name: 'Export' }).click();
     await expect(h1(page, 'Settings')).toBeVisible();
@@ -268,7 +270,7 @@ test.describe('the Sunday banner', () => {
   });
 
   test('is left out on any other day and on a past day', async ({ page }) => {
-    await seedWeeks(page, MONDAY);
+    await seedWeeks(page, SATURDAY);
     await page.goto('/');
     await expect(page.getByRole('button', { name: /^Stretch,/ })).toBeVisible();
     await expect(page.locator('.banner.signal')).toHaveCount(0);

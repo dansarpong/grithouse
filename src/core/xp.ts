@@ -13,6 +13,7 @@ export const XP_TICK = 10;
 export const XP_TICK_LINKED = 15;
 export const XP_WEEK_TARGET = 50;
 export const XP_MOOD = 5;
+export const XP_REVIEW = 25;
 
 /** A (habit, day) that a check-in was ever added for, undone or not. */
 export interface TickDay {
@@ -38,6 +39,8 @@ export interface XpInput {
   links: readonly (LinkLike & { habit_id: string })[];
   /** Every day a mood was ever set (a clear or a change later doesn't remove it). */
   moodDates: readonly LocalDate[];
+  /** The `ref_id` (the reviewed week's first day) of every Sunday review ever recorded. */
+  reviews?: readonly string[];
   weekStart: IsoWeekday;
   today: LocalDate;
 }
@@ -51,6 +54,8 @@ export interface XpTotals {
   /** Habit-weeks whose target was met by the ticks ever added. */
   weeks: number;
   moods: number;
+  /** Distinct weeks reviewed on a Sunday. */
+  reviews: number;
 }
 
 /**
@@ -59,13 +64,15 @@ export interface XpTotals {
  * - a tick earns 10, or 15 when a link was in force on that day, once per (habit, day);
  * - a habit's week earns 50 once the ticks ever added meet that week's target (the rule
  *   `weeklyProgress` uses), once per habit and week;
- * - a day with a mood earns 5, once per day.
+ * - a day with a mood earns 5, once per day;
+ * - a week reviewed on a Sunday (an `activity_event`, unique per week) earns 25, and its event is
+ *   never removed, so a later change of week start can't take it back.
  * Nothing one device does lowers it; only deleting the data itself (after its 30 days) does, and
  * one exception: two devices' offline edits merging out of stamp order (an earlier-stamped target
  * raise or unlink from the other device, pulled after this one's tick) re-judge a week or a link
  * and can lower the total. That is accepted, not stored away.
- * Weeks are bucketed by `weekStart`: M6's editable week start re-buckets them, so it must come with a
- * rule for weeks already paid.
+ * Weeks are bucketed by `weekStart`; the week start is fixed at Monday until a rule exists for weeks
+ * already paid (a different start would re-bucket them).
  */
 export function computeXp(input: XpInput): XpTotals {
   // One entry per (habit, day), stamped with its earliest add.
@@ -161,12 +168,21 @@ export function computeXp(input: XpInput): XpTotals {
     if (hit) weeks += 1;
   }
   const moodDays = new Set(input.moodDates);
+  const reviewWeeks = new Set(input.reviews ?? []);
   const total =
     (days.size - linked) * XP_TICK +
     linked * XP_TICK_LINKED +
     weeks * XP_WEEK_TARGET +
-    moodDays.size * XP_MOOD;
-  return { total, ticks: days.size, linked, weeks, moods: moodDays.size };
+    moodDays.size * XP_MOOD +
+    reviewWeeks.size * XP_REVIEW;
+  return {
+    total,
+    ticks: days.size,
+    linked,
+    weeks,
+    moods: moodDays.size,
+    reviews: reviewWeeks.size,
+  };
 }
 
 /** The earliest day anything earned XP, for the level-up sentence's span. */

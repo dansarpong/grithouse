@@ -21,6 +21,7 @@
       ticks: xp.ticks,
       weeks: xp.weeks,
       moods: xp.moods,
+      reviews: xp.reviews,
       days: xpSpanDays(firstXpDay(habits.xpData), endDay),
     });
   }

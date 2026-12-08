@@ -15,6 +15,7 @@
     isDue,
     levelAt,
     lastLoggableDay,
+    weekdayOf,
     weeklyProgress,
     type ScheduledHabit,
   } from '../core';
@@ -239,6 +240,7 @@
     if (ui.heldToast && !ui.levelUp) ui.releaseToast();
   });
   const showMood = $derived(habits.ready && !empty && !past);
+  const sunday = $derived(weekdayOf(habits.today) === 7);
   const showAside = $derived(empty || feeding.length > 0 || (ui.laptop && showMood));
 </script>
 
@@ -287,9 +289,20 @@
   </div>
 {/snippet}
 
+{#snippet sundayBanner()}
+  <div class="banner signal">
+    <Icon name="results" size={18} />
+    <span>It’s Sunday. Your week is ready to review.</span>
+    <a class="banner-action" href="/results" onclick={(e) => router.click(e, '/results')}>
+      Review
+    </a>
+  </div>
+{/snippet}
+
 {#snippet todayAside()}
   <div class="aside-stack">
     {#if showMood && ui.laptop}
+      {#if sunday}{@render sundayBanner()}{/if}
       {#if habits.settings.game}<LevelLine />{/if}
       <MoodScale />
     {/if}
@@ -374,6 +387,7 @@
       {/if}
       {#if showMood && !ui.laptop}
         {#if habits.settings.game}<LevelLine />{/if}
+        {#if sunday}{@render sundayBanner()}{/if}
         <MoodScale />
       {/if}
       <div class="habit-list">

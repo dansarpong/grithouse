@@ -16,6 +16,7 @@ export function preloadNow(): void {
     () => import('../routes/Settings.svelte'),
     () => import('../components/HelpSheet.svelte'),
     () => import('../lib/game-write'),
+    () => import('../lib/export'),
   ])
     void load().catch(() => {
       // Offline or a stale build: the screen loads (or fails) when it is opened.

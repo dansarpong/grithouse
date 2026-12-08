@@ -71,3 +71,13 @@ export function fullDate(date: string): string {
 export function dayMonth(date: string): string {
   return fromLocalDate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
+
+/** "23 – 29 November" for a week inside one month, "30 November – 6 December" across two. */
+export function weekLabel(first: string, last: string): string {
+  const a = fromLocalDate(first);
+  const b = fromLocalDate(last);
+  const month = (d: Date) => d.toLocaleDateString('en-GB', { month: 'long' });
+  return a.getMonth() === b.getMonth()
+    ? `${a.getDate()} – ${b.getDate()} ${month(b)}`
+    : `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)}`;
+}

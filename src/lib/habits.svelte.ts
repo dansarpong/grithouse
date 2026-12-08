@@ -96,7 +96,7 @@ export class HabitsStore {
   /** Deleted goals inside their 30 days, most recently deleted first. */
   deletedGoals = $state<Goal[]>([]);
   /** What XP is counted from (all history): see `xp`. */
-  xpData = $state.raw<XpData>({ ticks: [], schedules: [], links: [], moodDates: [] });
+  xpData = $state.raw<XpData>({ ticks: [], schedules: [], links: [], moodDates: [], reviews: [] });
   /** The game, celebrations and haptics switches. */
   settings = $state<GameSettings>(DEFAULT_GAME_SETTINGS);
   /** A sync has gone all the way through on this device at some point (seeds the level mark). */
@@ -247,7 +247,7 @@ export class HabitsStore {
     this.links = [];
     this.goalCheckins = [];
     this.deletedGoals = [];
-    this.xpData = { ticks: [], schedules: [], links: [], moodDates: [] };
+    this.xpData = { ticks: [], schedules: [], links: [], moodDates: [], reviews: [] };
     this.settings = DEFAULT_GAME_SETTINGS;
     this.mood = null;
     this.welcomeSeen = undefined;
@@ -470,6 +470,7 @@ export class HabitsStore {
       schedulesOf: (id) => d.schedules.filter((s) => s.habit_id === id),
       links: d.links,
       moodDates: [...d.moodDates, ...moodDates],
+      reviews: d.reviews,
       weekStart: this.weekStart,
       today: this.today,
     });

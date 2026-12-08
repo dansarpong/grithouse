@@ -21,6 +21,18 @@
   const sync = $derived(status.view(auth.identity?.email ?? '', now));
 
   const deletedValue = $derived(habits.ready ? String(habits.deleted.length || 'None') : '');
+  let exporting = false;
+  async function exportAs(kind: 'json' | 'csv') {
+    if (exporting) return;
+    exporting = true;
+    try {
+      await (await import('../lib/export')).downloadExport(kind, habits.today);
+    } catch {
+      // No design for an export that fails yet (request #85): nothing is shown.
+    } finally {
+      exporting = false;
+    }
+  }
   const device = isPhone() ? 'phone' : 'device';
   // The Haptics row is left out on a device that can't vibrate.
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
@@ -46,7 +58,7 @@
   </div>
 {/snippet}
 
-<!-- Rows are added as their features ship (P1-NotBuiltYet): M6 Export and Week starts on. -->
+<!-- Rows are added as their features ship (P1-NotBuiltYet): Week starts on is left out (request #86). -->
 <AppShell title="Settings" wide>
   <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
     <div>
@@ -86,6 +98,17 @@
           <span class="row-right num">{sync.lastSynced}</span>
           <Icon name="chevron-right" size={18} />
         </button>
+      </div>
+      <div class="export-row">
+        <span class="export-title"><Icon name="download" size={20} />Export everything</span>
+        <div class="export-btns">
+          <button class="btn btn-secondary" type="button" onclick={() => exportAs('json')}>
+            <span>JSON</span>
+          </button>
+          <button class="btn btn-secondary" type="button" onclick={() => exportAs('csv')}>
+            <span>CSV</span>
+          </button>
+        </div>
       </div>
       <div class="row-box">
         <a

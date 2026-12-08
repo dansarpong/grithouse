@@ -1,4 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { isAuthRefreshDiscardedError } from '@supabase/auth-js';
+import type { AppClient } from '../lib/supabase';
 import {
   canonicalTs,
   TABLE_KINDS,
@@ -64,7 +65,12 @@ function failure(status: number, error: PgError): RemoteError {
   });
 }
 
-export function supabaseRemote(client: SupabaseClient): Remote {
+/** What the remote uses of the client. */
+export type RemoteClient = Pick<AppClient, 'rpc' | 'from'> & {
+  auth: Pick<AppClient['auth'], 'getSession' | 'refreshSession'>;
+};
+
+export function supabaseRemote(client: RemoteClient): Remote {
   return {
     async userId() {
       const { data } = await client.auth.getSession();
@@ -127,6 +133,8 @@ export function supabaseRemote(client: SupabaseClient): Remote {
         error: { name: 'AuthRetryableFetchError', message: String(e) },
       }));
       if (data.session) return 'ok';
+      // Another tab refreshed first and its tokens won: ask again rather than call it expired.
+      if (isAuthRefreshDiscardedError(error)) return 'network';
       return error?.name === 'AuthRetryableFetchError' ? 'network' : 'expired';
     },
   };

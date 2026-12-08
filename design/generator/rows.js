@@ -16,6 +16,7 @@ module.exports = {
     12: 'M4 · tick toasts with goals, linking, deleting goals (#44–#48)',
     13: 'M4 · large text: segmented controls, goal screens, bottom nav (#49, #60, #61)',
     14: 'M4 · a screen that can’t load (#65)',
+    15: 'M5 · mood, energy, level up, welcome back, game off (#68–#73)',
   },
   phase2: {
     0: 'M7–M10 · Today grows: tasks, areas, freezes',

@@ -22,7 +22,8 @@
     "db:test": "supabase test db"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/auth-js": "2.120.0",
+    "@supabase/postgrest-js": "2.120.0",
     "dexie": "^4.4.7"
   },
   "devDependencies": {
@@ -30,6 +31,7 @@
     "@eslint/js": "^10.0.1",
     "@lhci/cli": "^0.16.1",
     "@playwright/test": "^1.65.2",
+    "@supabase/supabase-js": "2.120.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",

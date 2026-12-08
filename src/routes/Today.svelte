@@ -1,5 +1,11 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import Lazy from '../components/Lazy.svelte';
+  import LevelLine from '../components/LevelLine.svelte';
+  import MoodScale from '../components/MoodScale.svelte';
+  import { buzz, TICK_BUZZ } from '../lib/game';
+  import { setLevelPending } from '../db/game';
+  import { welcomeDue } from '../lib/welcome';
   import AppShell from '../components/AppShell.svelte';
   import HabitRow from '../components/HabitRow.svelte';
   import Icon from '../components/Icon.svelte';
@@ -7,6 +13,7 @@
   import {
     daysBetween,
     isDue,
+    levelAt,
     lastLoggableDay,
     weeklyProgress,
     type ScheduledHabit,
@@ -126,6 +133,9 @@
     };
     // Tapping the same box again is the retry: its failure toast is done with.
     if (ui.toast?.error && ui.toast.key === `${id}|${date}`) ui.dismissToast();
+    const xpBefore = habits.xp.total;
+    const gain = wasDone ? 0 : habits.gainOf({ habit_id: id, local_date: date });
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const result = await habits.toggle(id, date);
     if (!result.ok) {
       notSaved(id, name, date, wasDone, result.kind);
@@ -137,6 +147,7 @@
       if (!ui.toast?.error) ui.dismissToast();
       return;
     }
+    buzz(TICK_BUZZ);
     const effect = tickEffect(
       name,
       { done: n, target: row.progress.target, hit },
@@ -159,16 +170,76 @@
         hotGoals = [];
       }, TOAST_HOLD_MS);
     }
-    ui.showToast(effect.title, effect.line, () => {
+    const gained = habits.settings.game ? gain : 0;
+    const undo = () => {
       if (hitId === id) hitId = null;
       hotGoals = [];
       void habits.setDone(id, date, false).then((r) => {
         if (!r.ok) notSaved(id, name, date, true, r.kind);
       });
-    });
+    };
+    // A tick that levels up shows its toast once the Level-up screen has closed (#80).
+    const crosses = gained > 0 && levelAt(xpBefore + gained).level > levelAt(xpBefore).level;
+    // Recorded before the file is asked for, so a file that fails to load loses nothing: the next
+    // open on Today offers the level (this device's own tap only, never a pulled level).
+    if (crosses)
+      await habits.enqueue((db) =>
+        setLevelPending(db, levelAt(xpBefore + gained).level, levelAt(xpBefore).level),
+      );
+    // If the lazy file can't be had the celebration is skipped; the tick's toast is not.
+    const leveled =
+      crosses &&
+      (await import('../lib/game-write')
+        .then((m) => m.levelUpFor(xpBefore, gained, opener))
+        .catch(() => false));
+    // Signed out while the file loaded: the toast names the account that left.
+    if (!habits.ready) return;
+    if (leveled) ui.holdToast(effect.title, effect.line, undo, gained);
+    else ui.showToast(effect.title, effect.line, undo, gained);
   }
 
   const todayDate = $derived(fromLocalDate(habits.today));
+
+  // Welcome back replaces Today once, on the first open after a gap of 7 days.
+  let welcomeChecked = false;
+  $effect(() => {
+    // Wait for a pull to have finished in this session (or for the device to be offline): until
+    // then the log may be missing what other devices logged.
+    if (!habits.ready || habits.welcomeSeen === undefined || welcomeChecked) return;
+    if (!habits.pulled && navigator.onLine) return;
+    // A tab nobody is looking at waits: it is judged when it becomes visible (the store reloads).
+    if (!habits.visible) return;
+    welcomeChecked = true;
+    const seenBefore = habits.welcomeSeen;
+    if (!welcomeDue(habits.lastCheckin, habits.today, seenBefore)) return;
+    // Only the tab whose write set the mark shows it, and only if the gap still stands when it
+    // lands (a tick in the meantime ends it).
+    void habits.markWelcome().then((won) => {
+      if (won && welcomeDue(habits.lastCheckin, habits.today, seenBefore)) ui.welcome = true;
+    });
+  });
+  // A level this device crossed whose screen never showed is offered on the first load, on Today
+  // only. The file is fetched first and a failure is silent: the level stays pending for the next open.
+  let levelChecked = false;
+  $effect(() => {
+    if (!habits.ready || levelChecked) return;
+    levelChecked = true;
+    const level = habits.takePendingLevel();
+    if (level === null) return;
+    void import('../components/LevelUp.svelte').then(
+      () => {
+        if (habits.ready && router.route === '/' && !ui.levelUp && !ui.welcome) ui.levelUp = level;
+      },
+      () => {},
+    );
+  });
+  onDestroy(() => (ui.welcome = false));
+  // A toast held for a Level-up appears once the screen is closed and Today is showing.
+  $effect(() => {
+    if (ui.heldToast && !ui.levelUp) ui.releaseToast();
+  });
+  const showMood = $derived(habits.ready && !empty && !past);
+  const showAside = $derived(empty || feeding.length > 0 || (ui.laptop && showMood));
 </script>
 
 {#snippet howItWorks()}
@@ -200,139 +271,164 @@
 {/snippet}
 
 {#snippet goalsThisWeek()}
-  <div class="section-head"><span class="label">Goals this week</span></div>
-  {#each feeding as g (g.id)}
-    <div class="aside-goal">
-      <GoalLine
-        id={g.id}
-        name={g.name}
-        text={countText(g, habits.progressOf(g).count)}
-        pct={habits.progressOf(g).pct}
-        hot={hotGoals.includes(g.id)}
-      />
-    </div>
-  {/each}
+  <div class="aside-goals">
+    <div class="section-head"><span class="label">Goals this week</span></div>
+    {#each feeding as g (g.id)}
+      <div class="aside-goal">
+        <GoalLine
+          id={g.id}
+          name={g.name}
+          text={countText(g, habits.progressOf(g).count)}
+          pct={habits.progressOf(g).pct}
+          hot={hotGoals.includes(g.id)}
+        />
+      </div>
+    {/each}
+  </div>
 {/snippet}
 
-<AppShell
-  title={past && habits.ready ? weekdayName(day) : 'Today'}
-  dateRight={empty ? shortDate(todayDate) : ''}
-  dateLabel={empty ? longDate(todayDate) : ''}
-  label={habits.ready && !empty
-    ? past
-      ? `${ago} ${ago === 1 ? 'day' : 'days'} ago`
-      : longDate(todayDate)
-    : ''}
-  status={habits.ready && rows.length ? `${doneCount} of ${rows.length} done` : ''}
-  compact={past && habits.ready}
-  aside={empty ? howItWorks : feeding.length ? goalsThisWeek : undefined}
->
-  {#if empty}
-    <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
-      <div class="empty">
-        <h2 class="title2">Start with one habit you already half-do.</h2>
-        <p class="body">Link it to a goal you care about. Every tick then shows that goal move.</p>
-      </div>
-      <div class="example-row" aria-hidden="true">
-        <span class="example-box"></span>
-        <div class="example-body">
-          <span class="row-title">Read 20 pages</span>
-          <span class="when">In bed, before lights out</span>
-          <span class="goal-line">
-            <Icon name="arrow-right" size={12} stroke={2.5} />Read 12 books in 2027 · 0/12
-          </span>
-        </div>
-      </div>
-      <div class="empty-actions">
-        <a
-          class="btn btn-primary btn-inline"
-          href="/habits/new"
-          onclick={(e) => router.click(e, '/habits/new')}
-        >
-          <span>Add a habit</span><Icon name="plus" stroke={2.5} />
-        </a>
-        <a
-          class="btn btn-secondary btn-inline"
-          href="/goals/new"
-          onclick={(e) => router.click(e, '/goals/new')}
-        >
-          <span>Set a goal first</span>
-        </a>
-        {#if archivedCount > 0}
-          <div class="center-action">
-            <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
-              All habits · {archivedCount} archived
-            </a>
-          </div>
-        {/if}
-      </div>
-      <span class="tip phone-only">
-        Tip: a habit with a “when” works better than one without. “After dinner” beats “sometime”.
-      </span>
-    </div>
-  {:else if habits.ready}
-    <div class="strip-wrap"><WeekStrip {scheduled} /></div>
-    {#if past}
-      <div class="banner past">
-        <Icon name="calendar" />
-        <span>Logging for <b>{dayWithMonth(day)}</b></span>
-        <button type="button" onclick={() => (habits.selected = habits.today)}>
-          Back to today
-        </button>
-      </div>
+{#snippet todayAside()}
+  <div class="aside-stack">
+    {#if showMood && ui.laptop}
+      {#if habits.settings.game}<LevelLine />{/if}
+      <MoodScale />
     {/if}
-    <div class="habit-list">
-      <div class="section-head">
-        <span class="label">{past ? 'Scheduled that day' : 'Habits'}</span>
-        <span class="label muted num">{rows.length}{past ? '' : ' today'}</span>
-      </div>
-      {#each rows as r (r.habit.id)}
-        <HabitRow
-          habit={r.habit}
-          done={r.done}
-          progress={r.progress}
-          when={past ? `on ${weekdayName(day)}` : 'today'}
-          {past}
-          justHit={hitId === r.habit.id && r.done}
-          goals={goalsOf(r.habit.id)}
-          hotGoal={hotGoals}
-          ontoggle={() => toggle(r.habit.id)}
-          onlink={(opener) => {
-            ui.linkHabit = r.habit.id;
-            ui.toggle('link', opener);
-          }}
-        />
-      {:else}
-        <div class="empty-day">
-          {#if past}
-            <span class="a">Nothing was scheduled on {weekdayName(day)}.</span>
-            <span class="b">
-              Habits count only on their set days, and only from the day they were added.
+    {#if feeding.length}{@render goalsThisWeek()}{/if}
+  </div>
+{/snippet}
+
+{#if ui.welcome}
+  <Lazy
+    load={() => import('../components/WelcomeBack.svelte')}
+    ondone={() => (ui.welcome = false)}
+  />
+{:else}
+  <AppShell
+    title={past && habits.ready ? weekdayName(day) : 'Today'}
+    dateRight={empty ? shortDate(todayDate) : ''}
+    dateLabel={empty ? longDate(todayDate) : ''}
+    label={habits.ready && !empty
+      ? past
+        ? `${ago} ${ago === 1 ? 'day' : 'days'} ago`
+        : longDate(todayDate)
+      : ''}
+    status={habits.ready && rows.length ? `${doneCount} of ${rows.length} done` : ''}
+    compact={past && habits.ready}
+    aside={empty ? howItWorks : showAside ? todayAside : undefined}
+  >
+    {#if empty}
+      <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="empty">
+          <h2 class="title2">Start with one habit you already half-do.</h2>
+          <p class="body">
+            Link it to a goal you care about. Every tick then shows that goal move.
+          </p>
+        </div>
+        <div class="example-row" aria-hidden="true">
+          <span class="example-box"></span>
+          <div class="example-body">
+            <span class="row-title">Read 20 pages</span>
+            <span class="when">In bed, before lights out</span>
+            <span class="goal-line">
+              <Icon name="arrow-right" size={12} stroke={2.5} />Read 12 books in 2027 · 0/12
             </span>
-          {:else}
-            <span class="a">Nothing due today.</span>
-            <span class="b">Your habits are set for other days.</span>
+          </div>
+        </div>
+        <div class="empty-actions">
+          <a
+            class="btn btn-primary btn-inline"
+            href="/habits/new"
+            onclick={(e) => router.click(e, '/habits/new')}
+          >
+            <span>Add a habit</span><Icon name="plus" stroke={2.5} />
+          </a>
+          <a
+            class="btn btn-secondary btn-inline"
+            href="/goals/new"
+            onclick={(e) => router.click(e, '/goals/new')}
+          >
+            <span>Set a goal first</span>
+          </a>
+          {#if archivedCount > 0}
+            <div class="center-action">
+              <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
+                All habits · {archivedCount} archived
+              </a>
+            </div>
           {/if}
         </div>
-      {/each}
-    </div>
-    {#if !past}
-      <div class="habit-actions">
-        <a class="btn-text" href="/habits/new" onclick={(e) => router.click(e, '/habits/new')}>
-          + Add a habit
-        </a>
-        <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
-          All habits
-        </a>
+        <span class="tip phone-only">
+          Tip: a habit with a “when” works better than one without. “After dinner” beats “sometime”.
+        </span>
       </div>
-    {/if}
-    <span class="tip foot">
+    {:else if habits.ready}
+      <div class="strip-wrap"><WeekStrip {scheduled} /></div>
       {#if past}
-        {weekdayName(day)} is judged by the schedule you had on {weekdayName(day)}. You can log it
-        until {dayWithMonth(lastLoggableDay(day))}.
-      {:else}
-        Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets.
+        <div class="banner past">
+          <Icon name="calendar" />
+          <span>Logging for <b>{dayWithMonth(day)}</b></span>
+          <button type="button" onclick={() => (habits.selected = habits.today)}>
+            Back to today
+          </button>
+        </div>
       {/if}
-    </span>
-  {/if}
-</AppShell>
+      {#if showMood && !ui.laptop}
+        {#if habits.settings.game}<LevelLine />{/if}
+        <MoodScale />
+      {/if}
+      <div class="habit-list">
+        <div class="section-head">
+          <span class="label">{past ? 'Scheduled that day' : 'Habits'}</span>
+          <span class="label muted num">{rows.length}{past ? '' : ' today'}</span>
+        </div>
+        {#each rows as r (r.habit.id)}
+          <HabitRow
+            habit={r.habit}
+            done={r.done}
+            progress={r.progress}
+            when={past ? `on ${weekdayName(day)}` : 'today'}
+            {past}
+            justHit={hitId === r.habit.id && r.done}
+            goals={goalsOf(r.habit.id)}
+            hotGoal={hotGoals}
+            ontoggle={() => toggle(r.habit.id)}
+            onlink={(opener) => {
+              ui.linkHabit = r.habit.id;
+              ui.toggle('link', opener);
+            }}
+          />
+        {:else}
+          <div class="empty-day">
+            {#if past}
+              <span class="a">Nothing was scheduled on {weekdayName(day)}.</span>
+              <span class="b">
+                Habits count only on their set days, and only from the day they were added.
+              </span>
+            {:else}
+              <span class="a">Nothing due today.</span>
+              <span class="b">Your habits are set for other days.</span>
+            {/if}
+          </div>
+        {/each}
+      </div>
+      {#if !past}
+        <div class="habit-actions">
+          <a class="btn-text" href="/habits/new" onclick={(e) => router.click(e, '/habits/new')}>
+            + Add a habit
+          </a>
+          <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
+            All habits
+          </a>
+        </div>
+      {/if}
+      <span class="tip foot">
+        {#if past}
+          {weekdayName(day)} is judged by the schedule you had on {weekdayName(day)}. You can log it
+          until {dayWithMonth(lastLoggableDay(day))}.
+        {:else}
+          Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets.
+        {/if}
+      </span>
+    {/if}
+  </AppShell>
+{/if}

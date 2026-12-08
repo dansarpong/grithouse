@@ -30,6 +30,7 @@ import {
   requeueQuarantined,
   restampStored,
   writeCursor,
+  writeLastPulled,
   writeLastSynced,
   writeServerOffset,
   type GritDb,
@@ -94,7 +95,7 @@ const EMPTY: SyncSnapshot = {
 
 type ChannelMessage =
   | { kind: 'snap'; snap: SyncSnapshot }
-  | { kind: 'poke'; reason: 'online' | 'visible' }
+  | { kind: 'poke'; reason: 'online' | 'visible' | 'open' }
   /** A waiting tab says whether it is on screen, so the leader polls at the visible rate for it. */
   | { kind: 'vis'; tab: string; visible: boolean }
   /** A new leader asks every waiting tab to say again. */
@@ -123,6 +124,7 @@ export class SyncEngine {
   private lastPullAt = 0;
   private wake: (() => void) | null = null;
   private pokeNext = false;
+  private resetRequested = false;
   private forcePull = false;
   private leaderAbort = new AbortController();
   private channel: BroadcastChannel | null = null;
@@ -181,6 +183,8 @@ export class SyncEngine {
       channel.onmessage = (e: MessageEvent<ChannelMessage | SyncSnapshot>) => this.heard(e.data);
       this.channel = channel;
       this.announce();
+      // A visible tab opening beside a leader asks it to pull now, not at its next poll.
+      if (this.ownVisible()) this.nudge('open');
     }
     // Every tab watches the connection and its own visibility: the leader acts on it, a follower
     // asks the leader (which may be hidden, and would not otherwise know a visible tab wants fresh data).
@@ -232,7 +236,11 @@ export class SyncEngine {
   /** Ask for a pass soon (a local write, the connection coming back). */
   poke(options: { pull?: boolean; resetBackoff?: boolean } = {}): void {
     if (options.pull) this.forcePull = true;
-    if (options.resetBackoff) this.failures = 0;
+    if (options.resetBackoff) {
+      this.failures = 0;
+      // A pass that is running will fail into `failures += 1`: remember the reset to survive it.
+      if (this.running) this.resetRequested = true;
+    }
     this.pokeNext = true;
     this.wake?.();
   }
@@ -324,13 +332,14 @@ export class SyncEngine {
   }
 
   /** This tab came online or became visible: the leader acts, a follower tells the leader. */
-  private nudge(reason: 'online' | 'visible'): void {
+  private nudge(reason: 'online' | 'visible' | 'open'): void {
     if (this.leaderNow) this.wakeFor(reason);
     else this.channel?.postMessage({ kind: 'poke', reason } satisfies ChannelMessage);
   }
 
-  private wakeFor(reason: 'online' | 'visible'): void {
-    if (reason === 'online') this.poke({ pull: true, resetBackoff: true });
+  private wakeFor(reason: 'online' | 'visible' | 'open'): void {
+    // A tab that has just opened wants fresh data now, whatever the focus window says.
+    if (reason !== 'visible') this.poke({ pull: true, resetBackoff: true });
     else this.poke({ pull: this.now() - this.lastPullAt > FOCUS_PULL_MS, resetBackoff: true });
   }
 
@@ -391,6 +400,7 @@ export class SyncEngine {
 
   private async pass(pull: boolean): Promise<void> {
     if (this.stopped) return;
+    this.resetRequested = false;
     this.set({ running: true });
     try {
       await this.checkAccount();
@@ -408,6 +418,7 @@ export class SyncEngine {
         }
         this.lastPullAt = this.now();
         pulled = true;
+        await writeLastPulled(this.db);
       }
       if (blocked) throw blocked;
       if (this.stopped) return;
@@ -436,7 +447,14 @@ export class SyncEngine {
         void this.stop();
         return;
       }
-      this.failures += 1;
+      // A reset asked for during this pass (online, back to a tab, a tab opening) is not a failure
+      // to back off from: the next pass is at once.
+      if (this.resetRequested) {
+        this.resetRequested = false;
+        this.failures = 0;
+        this.forcePull = true;
+        this.pokeNext = true;
+      } else this.failures += 1;
       this.set({
         running: false,
         failure: failure ?? 'transient',

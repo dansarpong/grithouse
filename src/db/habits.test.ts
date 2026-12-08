@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  createSettings,
   dayState,
   formatHlc,
   isDue,
@@ -9,6 +8,7 @@ import {
   weeklyProgress,
   type IsoWeekday,
 } from '../core';
+import { createSettings } from '../core/settings';
 import {
   createDb,
   createHabit,

@@ -349,6 +349,8 @@ test.describe('Progress', () => {
     await expect(toast(page)).toContainText('Weekly target hit');
     await expect(toast(page)).toContainText('Code → Ship it · 1/4 wks');
     await row(page, 'Read').click();
+    // The second tick reaches level 2: its toast waits until the Level-up screen closes.
+    await page.getByRole('button', { name: 'Back to today' }).click();
     await expect(toast(page)).toContainText('Ship it · this week already counts · 1/4 wks');
     await page.goto(`/goals/${await goalIdOf(page, 'Ship it')}`);
     await expect(page.locator('.gd-big .big')).toHaveText('1');

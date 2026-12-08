@@ -164,3 +164,42 @@ describe('habit writes', () => {
     expect(await store.setArchived('missing', true)).toBeNull();
   });
 });
+
+describe('a write asked for while the store is still opening', () => {
+  it('waits for the open, in order, then runs', async () => {
+    const db = createDb(`store-${n++}`);
+    dbs.push(db);
+    const store = new HabitsStore();
+    stores.push(store);
+    const order: number[] = [];
+    const opening = store.open(db, USER);
+    const a = store.enqueue(async () => void order.push(1));
+    const b = store.enqueue(async () => void order.push(2));
+    await opening;
+    await Promise.all([a, b]);
+    expect(order).toEqual([1, 2]);
+  });
+
+  it('fails when the store closes first, and never counts as saved', async () => {
+    const db = createDb(`store-${n++}`);
+    dbs.push(db);
+    const store = new HabitsStore();
+    stores.push(store);
+    let ran = false;
+    const opening = store.open(db, USER);
+    const quiet = store.enqueue(async () => void (ran = true));
+    const loud = store.enqueue(async () => void (ran = true), true);
+    const rejected = expect(loud).rejects.toThrow();
+    store.close();
+    await opening;
+    expect(await quiet).toBeUndefined();
+    await rejected;
+    expect(ran).toBe(false);
+  });
+
+  it('fails on a store that was never opened', async () => {
+    const store = new HabitsStore();
+    expect(await store.enqueue(async () => 1)).toBeUndefined();
+    await expect(store.enqueue(async () => 1, true)).rejects.toThrow();
+  });
+});

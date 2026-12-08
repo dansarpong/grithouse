@@ -64,6 +64,36 @@ test.describe('at 320px with 200% text', () => {
     await expectNoHorizontalOverflow(page, 'top bar at 200%');
   });
 
+  test('a tick toast with an XP chip puts the chip and Undo on their own line, no word split', async ({
+    page,
+  }) => {
+    await page.goto('/habits/new');
+    await page.getByLabel('Name').fill('Stretch');
+    await page.getByRole('button', { name: 'Times a week', exact: true }).click();
+    await page.getByRole('button', { name: 'Fewer' }).click();
+    await page.getByRole('button', { name: 'Fewer' }).click();
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await largeText(page);
+    await page.getByRole('button', { name: /^Stretch,/ }).click();
+    const t = toast(page);
+    await expect(t).toContainText('Weekly target hit');
+    await expect(t.locator('.toast-xp')).toBeVisible();
+    await page
+      .locator('.toast')
+      .evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)));
+    const line = await box(page.locator('.toast-line'));
+    const chip = await box(t.locator('.toast-xp'));
+    const undo = await box(t.getByRole('button', { name: 'Undo' }));
+    const toastBox = await box(page.locator('.toast'));
+    expect(chip.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+    expect(undo.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+    expect(Math.abs(chip.y + chip.height / 2 - (undo.y + undo.height / 2))).toBeLessThan(24);
+    expect(chip.x).toBeLessThan(undo.x);
+    expect(undo.x + undo.width).toBeGreaterThan(toastBox.x + toastBox.width - 24);
+    expect(await splitWords(page)).toEqual([]);
+  });
+
   test('the delete toast puts Undo on its own line, right-aligned, whole', async ({ page }) => {
     await page.goto('/');
     await addHabit(page, 'Meditate');

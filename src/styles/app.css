@@ -189,7 +189,7 @@ b,
   overflow-wrap: normal;
 }
 .display {
-  font-size: clamp(2rem, 15vw, var(--gh-text-display));
+  font-size: min(var(--gh-text-display), 17vw);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.02;
@@ -552,6 +552,30 @@ b,
   font-size: var(--gh-text-meta);
   color: var(--gh-muted);
   text-align: right;
+}
+.row-box {
+  container-type: inline-size;
+}
+.row-inline {
+  display: none;
+}
+/* Below 15.5em a trailing value joins the subline after " · " (P1-ReflowStates 04). */
+@container (width < 15.5em) {
+  .list-row .row-right {
+    display: none;
+  }
+  .row-inline {
+    display: inline;
+  }
+  .list-row {
+    align-items: flex-start;
+  }
+  .list-row > svg:last-child {
+    align-self: center;
+  }
+  .list-row .row-title {
+    overflow-wrap: break-word;
+  }
 }
 
 /* Recently deleted */
@@ -1692,6 +1716,13 @@ button.pill {
   background: transparent;
   color: var(--gh-inv);
 }
+.toast-xp {
+  flex-shrink: 0;
+  border: 1px solid var(--gh-inv);
+  padding: 2px 6px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
 .toast-undo {
   flex-shrink: 0;
   min-height: var(--gh-target);
@@ -1853,7 +1884,9 @@ button.pill {
     margin-top: 0.25em;
   }
 }
-.toast-region {
+/* One container per toast, made with it: a region that stays on the page keeps a stale answer when the
+   text size changes under it, and the toast then doesn't reflow. */
+.toast-box {
   container-type: inline-size;
 }
 @container (width < 15.5em) {
@@ -1882,6 +1915,13 @@ button.pill {
     margin-left: auto;
     margin-top: 0;
     justify-content: flex-end;
+  }
+  .toast-xp {
+    order: 2;
+    margin-left: auto;
+  }
+  .toast-xp + .toast-undo {
+    margin-left: 0;
   }
 }
 .deleted-list {
@@ -2705,5 +2745,492 @@ button.pill {
   }
   .lf-actions .btn {
     width: auto;
+  }
+}
+
+/* Mood scale, level line, Energy sheet (M5) */
+.level-line {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--gh-ink);
+  text-decoration: none;
+}
+.level-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--gh-text-small);
+}
+.level-name {
+  font-weight: 600;
+}
+.level-xp {
+  color: var(--gh-muted);
+}
+.level-bar i {
+  background: var(--gh-signal);
+}
+.mood {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mood-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 20px;
+}
+.mood-energy {
+  margin: -12px 0;
+  min-height: var(--gh-target);
+  font-size: var(--gh-text-meta);
+}
+@container (width < 15.5em) {
+  .mood-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.mood {
+  container-type: inline-size;
+}
+.mood-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.mood-scale button {
+  min-height: 56px;
+  min-width: 0;
+  border: 2px solid var(--gh-ink);
+  background: transparent;
+  color: var(--gh-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 0;
+}
+.mood-scale button + button {
+  margin-left: -2px;
+}
+.mood-scale button[aria-pressed='true'] {
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.mood-n {
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+.mood-w {
+  font-size: var(--gh-text-label);
+  max-width: 100%;
+  padding: 0 4px;
+  overflow-wrap: break-word;
+}
+/* Five 11px words no longer fit a row: one full-width button each (P1-SegmentedReflow). */
+@container (width < 14.5em) {
+  .mood-scale {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mood-scale button {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 0 16px;
+  }
+  .mood-scale button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+  .mood-w {
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0;
+  }
+}
+.mood-saved {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mood-value {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.mood-saved-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mood-saved-word {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.privacy-line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.privacy-line svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.segmented.five button {
+  padding: 0 4px;
+}
+@container (width < 20.5em) {
+  .segmented.stack-energy button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-energy button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
+.aside-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.aside-goals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Settings switches: 52x32, square 24px knob */
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.switch-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.switch-text .row-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.switch-text .row-sub {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+  line-height: 1.35;
+}
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 2px;
+  display: flex;
+  justify-content: flex-start;
+  border: 2px solid var(--gh-ink);
+  background: transparent;
+}
+.switch span {
+  width: 24px;
+  height: 24px;
+  background: var(--gh-ink);
+}
+.switch[aria-checked='true'] {
+  background: var(--gh-ink);
+  justify-content: flex-end;
+}
+.switch[aria-checked='true'] span {
+  background: var(--gh-inv);
+}
+/* The switch's target is the whole 44px height around it. */
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+
+/* Celebrations off: the tick, the goal bar and the level-up fade run instantly */
+[data-calm] {
+  --gh-tick: 0ms;
+  --gh-bar-grow: 0ms;
+  --gh-level-up: 0ms;
+}
+
+/* Level-up: a signal-ground dialog over everything (P1-LevelUp, L1-LevelUp) */
+.level-up {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--gh-signal);
+  color: var(--gh-on-signal);
+  animation: lu-in var(--gh-level-up) var(--gh-ease);
+}
+@keyframes lu-in {
+  from {
+    opacity: 0;
+  }
+}
+.level-up :focus-visible {
+  outline-width: 2px;
+}
+.lu-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  margin: 0 var(--gh-gutter, 20px);
+  border-bottom: 2px solid var(--gh-on-signal);
+}
+.lu-close {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  margin-right: -10px;
+  border: 0;
+  background: transparent;
+  color: var(--gh-on-signal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lu-body {
+  flex-grow: 1;
+  display: flex;
+  padding: 0 20px 28px;
+}
+.lu-col {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lu-n {
+  display: block;
+  margin-top: 40px;
+  font-size: min(12.5rem, 62.5vw, 30vh);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.8;
+  overflow-wrap: anywhere;
+}
+.lu-name {
+  display: block;
+  padding-top: 16px;
+  font-size: min(1.75rem, 15vw);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-top: -12px;
+}
+.lu-head {
+  margin: 0;
+  font: inherit;
+}
+.lu-line {
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.lu-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lu-back {
+  min-height: 52px;
+  border: 0;
+  background: var(--gh-on-signal);
+  color: var(--gh-signal);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.lu-settings {
+  min-height: var(--gh-target);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gh-on-signal);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (min-width: 1024px) {
+  .lu-bar {
+    min-height: 64px;
+    margin: 0;
+    padding: 0 40px;
+  }
+  .lu-body {
+    justify-content: center;
+    padding: 56px 40px;
+  }
+  .lu-col {
+    max-width: 640px;
+    gap: 16px;
+  }
+  .lu-n {
+    margin-top: 0;
+    font-size: min(17.5rem, 35vh);
+  }
+  .lu-name {
+    font-size: min(2.5rem, 15vw);
+  }
+  .lu-line {
+    font-size: 1.125rem;
+    max-width: 520px;
+  }
+  .lu-actions {
+    margin-top: 0;
+    padding-top: 16px;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .lu-back {
+    padding: 0 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-up {
+    animation: none;
+  }
+}
+
+/* Welcome back */
+.welcome {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.still {
+  container-type: inline-size;
+}
+.still-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: var(--gh-rule-list);
+  font-size: var(--gh-text-body);
+}
+.still-row:last-child {
+  border-bottom: 0;
+}
+.still-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.still-row b {
+  flex: none;
+  max-width: 60%;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.still-row .nw {
+  white-space: nowrap;
+}
+/* Below 15.5em the value drops under the name and wraps only at " · " (#78). */
+@container (width < 15.5em) {
+  .still-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .still-row b {
+    max-width: none;
+    text-align: left;
+    overflow-wrap: normal;
+  }
+}
+.still-more {
+  padding: 12px 0;
+  border-bottom: var(--gh-rule-list);
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+}
+.welcome-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.welcome-tip {
+  text-align: center;
+}
+/* A label that wraps stays left-aligned beside its icon, top-aligned with the first line (#78). */
+.welcome-actions .btn {
+  align-items: flex-start;
+  line-height: 1.25;
+  text-align: left;
+}
+.welcome-actions .btn-primary {
+  padding-block: calc(24px - 0.625em);
+}
+.welcome-actions .btn-secondary {
+  padding-block: calc(22px - 0.625em);
+}
+.welcome-actions .btn svg {
+  flex: none;
+  margin-block: calc((1.25em - 18px) / 2);
+}
+@media (max-width: 1023.98px) {
+  /* Phone: the actions and the footer sit at the bottom, and flow in place when the content is taller. */
+  .cols.pin,
+  .cols.pin .col-main {
+    flex: 1;
+  }
+}
+@media (min-width: 1024px) {
+  .title-row.span {
+    margin-bottom: 12px;
+  }
+  .display.huge {
+    font-size: 4.5rem;
+  }
+  .welcome {
+    max-width: 520px;
+    flex-grow: 0;
+  }
+  .welcome-actions {
+    margin-top: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 8px;
+  }
+  .welcome-actions .btn {
+    width: auto;
+  }
+  .welcome-actions .btn-secondary {
+    padding-block: calc(24px - 0.625em);
+  }
+  .welcome-tip {
+    flex-basis: 100%;
+    text-align: left;
+  }
+  .col-aside .still {
+    max-width: 400px;
   }
 }

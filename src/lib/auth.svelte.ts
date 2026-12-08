@@ -1,4 +1,4 @@
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@supabase/auth-js';
 import { createDb, dbNameFor, pendingCount } from '../db';
 import { clearIdentity, readIdentity, writeIdentity, type Identity } from './identity';
 import { authErrorCode, hasLinkCode, OTHER_BROWSER } from './magic-link';

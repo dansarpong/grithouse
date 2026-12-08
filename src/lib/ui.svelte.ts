@@ -1,6 +1,6 @@
 import type { Route } from './router.svelte';
 
-export type Panel = 'help' | 'sync' | 'link' | null;
+export type Panel = 'help' | 'sync' | 'link' | 'energy' | null;
 
 export interface Toast {
   id: number;
@@ -14,6 +14,8 @@ export interface Toast {
   action?: { label: string; to: Route };
   /** What the error is about, so retrying that same thing clears it and nothing else does. */
   key?: string;
+  /** XP this tick earned, shown as a chip before Undo (0 or absent: no chip). */
+  xp?: number;
 }
 
 /** How long a toast holds before it goes (components.md, Tick toast). */
@@ -38,6 +40,17 @@ class Ui {
   linkGoal = $state<string | null>(null);
   /** The filter the goals list opens on (after deleting a goal it returns to Dropped). */
   goalsFilter = $state<'active' | 'achieved' | 'dropped'>('active');
+  /** The Energy sheet's heading: after a mood pick, or opened from the energy button. */
+  energyFrom: 'pick' | 'button' = 'pick';
+  levelUp = $state<number | null>(null);
+  /** A level reached on a mood pick opens once the Mood saved sheet closes. */
+  levelUpWait: number | null = null;
+  /** Where focus returns when the level-up screen closes: the tick that caused it. */
+  levelUpOpener: HTMLElement | null = null;
+  /** The tick's toast, held while its Level-up screen is open and shown once it closes (#80). */
+  heldToast: Omit<Toast, 'id'> | null = $state(null);
+  /** The Welcome back screen is showing in place of Today. */
+  welcome = $state(false);
   /** Set when "+ New goal" is chosen from a habit: the goal editor starts with that habit checked. */
   newGoalFor: string | null = null;
 
@@ -59,10 +72,39 @@ class Ui {
     });
   }
 
-  showToast(title: string, line: string, undo?: () => void): void {
+  showToast(title: string, line: string, undo?: () => void, xp?: number): void {
     clearTimeout(this.toastTimer);
-    this.toast = { id: ++this.toastSeq, title, line, undo };
+    this.toast = { id: ++this.toastSeq, title, line, undo, xp };
     this.toastTimer = setTimeout(() => this.dismissToast(), TOAST_HOLD_MS);
+  }
+
+  holdToast(title: string, line: string, undo?: () => void, xp?: number): void {
+    this.heldToast = { title, line, undo, xp };
+  }
+
+  releaseToast(): void {
+    const t = this.heldToast;
+    this.heldToast = null;
+    if (t) this.showToast(t.title, t.line, t.undo, t.xp);
+  }
+
+  /**
+   * Another screen (Back, a link): a Level-up still open or waiting goes, and the tick toast it
+   * held shows now with its full hold. One closed on the way here (Change game settings) leaves
+   * its toast for Today.
+   */
+  leaveScreen(): void {
+    if (this.levelUp || this.levelUpWait) this.releaseToast();
+    this.levelUp = null;
+    this.levelUpWait = null;
+    this.levelUpOpener = null;
+  }
+
+  /** Everything of the game that is on screen or waiting, for sign-out. */
+  resetGame(): void {
+    this.heldToast = null;
+    this.welcome = false;
+    this.leaveScreen();
   }
 
   /** The error toast (P1-TickFailed): replaces any toast and stays until closed or replaced. */
@@ -91,6 +133,11 @@ class Ui {
     this.linkGoal = null;
     const opener = this.opener;
     this.opener = null;
+    if (this.levelUpWait) {
+      this.levelUp = this.levelUpWait;
+      this.levelUpWait = null;
+      return;
+    }
     opener?.focus();
   }
 }

@@ -805,7 +805,7 @@ test.describe('Tick toast', () => {
     const t = toast(page);
     await expect(t).toContainText('Stretch done');
     await expect(t).toContainText('Not counting towards a goal yet');
-    await expect(t).not.toContainText('XP');
+    await expect(t.locator('.toast-xp')).toHaveText('+10 XP');
     const style = await t.locator('.toast').evaluate((el) => {
       const cs = getComputedStyle(el);
       return { bg: cs.backgroundColor, h: el.getBoundingClientRect().height };

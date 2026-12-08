@@ -3,7 +3,7 @@
 All drawn at real size on the **Components** board (`#artboard-Components`). Tokens are from `tokens.css`; "ink" means `var(--gh-ink)` and so on.
 
 ## Reflow at large text
-One rule for every line that pairs text with a trailing control: the top bar, toasts, banners with an action, rows with a button. **When the line's content box gets too narrow, the control moves under the text: the top bar below 18em, toasts, banners and rows below 15.5em** (`P1-ReflowStates`). Use an em-based container query on the line itself, like the day toggles (21em), so it follows text size, not screen width. At 100% text on a 390px phone, and on every laptop, everything stays on one line; at 320px with 100% text only the top bar takes two (a banner's content there is 16em, a row's 17.5em).
+One rule for every line that pairs text with a trailing control: the top bar, toasts, banners with an action, rows with a button. **When the line's content box gets too narrow, the control moves under the text: the top bar below 18em, toasts, banners, rows with a button and list rows with a trailing value below 15.5em** (`P1-ReflowStates`). Use an em-based container query on the line itself, like the day toggles (21em), so it follows text size, not screen width. At 100% text on a 390px phone, and on every laptop, everything stays on one line; at 320px with 100% text only the top bar takes two (a banner's content there is 16em, a row's 17.5em).
 - Goal screens (`P1-GoalReflow`): a Goals list card's status tag moves under the name; editor pairs (Target + Unit, Starts + Ends) stack once a column would be under 7em; a Fed by figure moves under the habit below 17em (20em for "Not counting", "Counts from next week", "No due day before it ends"); per-week chart labels drop the one before "This" under 19em (labels stay 8px or more apart; raise it if the test fails) and keep only the first and "This" under 12em, and a label too wide for its bar's column wraps at its space at every size. The first label aligns to the chart's left edge and "This" to its right edge (a single word wider than its column spills inward over the empty column beside it); middle labels stay centred. No label crosses the chart's edge. The thresholds follow the chart's own width, on the laptop pane too. The e2e no-split test (320 · 200%, 360 · 150%, 412 · 100%, Linux fonts too) is the check.
 - Only text grows. Icons, borders and 44px targets keep their px size.
 - Never clip, truncate, abbreviate or ellipsise, and never break inside a word (no `word-break`, no hyphenation). "Undo" stays "Undo".
@@ -112,10 +112,10 @@ Under the Today title. Row: "Level 6" (12/600) left, "1,240 / 1,500 XP" (12 mute
 2px ink box: "LEVEL" label over a 36px signal number on the left; level name (15/700), "260 XP to Level 7", 6px signal bar and "1,240 / 1,500 XP · +45 today" on the right. Replaces the level line. See `P2-TodayFull`.
 
 ## Level-up screen
-Full-screen dialog, signal ground, on-signal text: top bar with "LEVEL UP" and close, a 200px level number, the level name (28/800), one sentence saying where the XP came from, a full-width inverse button "Back to today" and a text link "Change game settings". Fades in over `--gh-level-up`; instant under reduced motion.
+Full-screen dialog, signal ground, on-signal text: top bar with "LEVEL UP" and close, a 200px level number, the level name (28/800), one sentence saying where the XP came from, a full-width inverse button "Back to today" and a text link "Change game settings". Fades in over `--gh-level-up`; instant under reduced motion. Focus starts on the heading (number and name, `tabindex="-1"`), so the top is always in view; Tab reaches "Back to today", then "Change game settings", then Close. On signal the focus ring is a 2px on-signal outline. The number is a picture of the level: `aria-hidden`, sized to the screen, not the text: `min(12.5rem, 62.5vw, 30vh)` on phone, `min(17.5rem, 35vh)` on laptop. The name is `min(1.75rem, 15vw)` on phone (`min(2.5rem, 15vw)` laptop) and carries "Level 7, Consistent" for screen readers. When the content is taller than the screen the dialog scrolls as one column. A tick that levels up holds its toast until the screen closes; the toast then gets its full hold (`P1-GameLargeText`). Not shown when the game is off. Laptop: `L1-LevelUp`.
 
 ## Mood scale
-Five equal square buttons in a row sharing 2px ink borders, ≥56px tall: number (17/800) over a word (11px): Rough, Low, Okay, Good, Great. Selected = ink fill, `aria-pressed="true"`; tap again to clear. Never faces or emoji. After a pick, `P1-MoodEnergy` offers optional energy (Drained, Low, Steady, Good, High) as a segmented control.
+Five equal square buttons in a row sharing 2px ink borders, ≥56px tall: number (17/800) over a word (11px): Rough, Low, Okay, Good, Great. Selected = ink fill, `aria-pressed="true"`; tap again to clear (no toast, no Undo). Tapping another value replaces it and keeps energy. Never faces or emoji. After a pick, `P1-MoodEnergy` offers optional energy (Drained, Low, Steady, Good, High) as a segmented control, only when the day has none yet. Once a mood is set, the title row carries a 44px text button on the right, "Add energy" or "Energy · Steady", that opens the same sheet titled "Energy"; at large text it drops under the title. A failed save puts the scale back and shows the not-saved toast (`P1-MoodStates`). Mood is for today only. Each word keeps 4px each side. Large text (`P1-SegmentedReflow` 06): below 14.5em (em container query on the group) the scale stacks, one full-width button per row, 1 Rough at the top to 5 Great at the bottom, number (17/800) and word (14/600) on one line, left-aligned with 16px padding and 14px between, min height 56px, shared 2px borders, same selected fill.
 
 ## Area ring (M10)
 SVG ring, 60px on Today (112px on the area page), 6px stroke (10px large), track + fill, number centred (14/800), area name under it. Fill is ink; signal only at 100. `role="img"` with "Health 80% this week". The four rings sit in one 4-column row with 1px rules above and below, and link to `P2-Area`.
@@ -125,6 +125,8 @@ SVG ring, 60px on Today (112px on the area page), 6px stroke (10px large), track
 |---|---|---|
 | Primary | 52px, full width, ink fill, inverse 15/700 text, optional trailing 18px icon (space-between) | One per screen: the main action |
 | Secondary | 48px, 2px ink border, transparent, 15/600, optional leading icon | Other actions |
+
+A label that wraps (large text) stays left-aligned with its icon: a leading icon sits at the start of the first line, top-aligned; the Primary's trailing arrow stays right, top-aligned with the first line. Primary is left-aligned at every size; Secondary is centred only while its label fits one line (`P1-GameLargeText`).
 | Text | 44px target, 14/600 ink, underlined | Tertiary ("Not now", "Send it again") |
 | Text, waiting | 44px target, 14/600 **muted**, no underline, tabular countdown; a `<button aria-disabled="true">`, not a link | A text action the server makes the user wait for ("Send again in 0:52"). At 0:00 it turns back into the Text style. Announce only the start and the end |
 | Icon | 44×44, no border unless it is an ink square (capture, add) | Back, close, help, add |
@@ -160,7 +162,7 @@ Equal columns sharing 2px ink borders, 44px (40 compact), 14/600 labels with 8px
 11px label left, optional count right (muted), `border-bottom: 2px solid ink`, 4px/6px padding. Starts every list.
 
 ## List row
-≥52px link row: optional 20px icon, title (15/600) with optional subline (13 muted), optional right value (13 muted, tabular), chevron. 1px rule between rows.
+≥52px link row: optional 20px icon, title (15/600) with optional subline (13 muted), optional right value (13 muted, tabular), chevron. 1px rule between rows. Large text (`P1-ReflowStates` 04): below 15.5em the right value joins the end of the subline after " · " (or becomes the subline when there is none), so the title gets the full width and wraps only between words; the icon stays top-aligned with the title, the chevron at the right, centred.
 
 A row that ends in a button (Restore on Recently deleted) follows Reflow: below 15.5em the name and meta take the full width and the button sits under them, left-aligned, at its content width.
 
@@ -201,6 +203,7 @@ Grip handle (drag) · name · up and down arrow buttons (44×44; disabled at the
 | Moment | Duration | What happens |
 |---|---|---|
 | Tick | 120 ms | Box fills, tick draws, 10 ms haptic |
+| Level-up haptic | 120 ms | 30 ms buzz, 60 ms pause, 30 ms buzz; Haptics switch only |
 | Goal bar | 240 ms | Fill grows to the new value |
 | Toast | 180 ms in, 4 s hold | Slides up above the nav |
 | Weekly target hit | 400 ms | "N of N this week" turns signal |

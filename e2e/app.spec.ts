@@ -660,7 +660,9 @@ test.describe('signed in', () => {
     await expect(page.getByRole('link', { name: 'Go to Today' })).toBeVisible();
     await page.goto('/settings');
     await expect(page.getByText('Account')).toBeVisible();
-    await expect(page.getByText('Game', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Game', { exact: true })).toBeVisible();
+    await expect(page.getByText('Export everything')).toHaveCount(0);
+    await expect(page.getByText('Week starts on')).toHaveCount(0);
   });
 
   test('laptop first run shows How it works beside the list @laptop', async ({

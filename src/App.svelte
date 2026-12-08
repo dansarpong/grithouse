@@ -82,6 +82,7 @@
       habits.selected !== habits.today,
   );
   const name = $derived.by((): ScreenName => {
+    if (ui.welcome && auth.status === 'signed-in' && router.route === '/') return 'Welcome back';
     if (pastDay) return shortDate(fromLocalDate(habits.selected));
     if (auth.status === 'signed-in') {
       const goal = router.goalId && !router.goalEditing ? habits.goal(router.goalId) : undefined;
@@ -122,6 +123,11 @@
     void auth.init();
   });
 
+  // Celebrations off: the tick, the goal bar and the level-up fade run instantly.
+  $effect(() => {
+    document.documentElement.toggleAttribute('data-calm', !habits.settings.celebrations);
+  });
+
   $effect(() => {
     if (auth.status === 'signed-in' && habits.ready) preloadScreens();
   });
@@ -136,6 +142,9 @@
     void router.route;
     void auth.status;
     ui.panel = null;
+    // A Level-up left open by another screen takes its toast with it; one closed on the way here
+    // (Change game settings) leaves the toast for Today.
+    untrack(() => ui.leaveScreen());
     ui.loadFailed = null;
     ui.edited = false;
   });
@@ -145,6 +154,10 @@
   $effect(() => {
     const id = userId;
     if (!id) return;
+    return untrack(() => openAccount(id));
+  });
+
+  function openAccount(id: string): () => void {
     dataError = false;
     const db: GritDb = createDb(dbNameFor(id));
     let stopStatus = status.start(db, null);
@@ -188,7 +201,7 @@
       stopStatus();
       db.close();
     };
-  });
+  }
 </script>
 
 {#if ui.loadFailed}
@@ -248,10 +261,19 @@
     />
   {:else if ui.panel === 'sync'}
     <SyncSheet />
+  {:else if ui.panel === 'energy'}
+    <Lazy
+      sheet={{ title: 'Mood saved', modal: true }}
+      load={() => import('./components/EnergySheet.svelte')}
+    />
   {:else if ui.panel === 'link'}
     <Lazy
       sheet={{ title: linkTitle, modal: true }}
       load={() => import('./components/LinkSheet.svelte')}
     />
   {/if}
+{/if}
+
+{#if ui.levelUp && auth.status === 'signed-in'}
+  <Lazy load={() => import('./components/LevelUp.svelte')} level={ui.levelUp} />
 {/if}

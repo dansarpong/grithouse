@@ -47,7 +47,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Unlinked chip: "Not counting towards anything" · "Link to goal"
 - Goal without habits: "No habits feed this yet · Link a habit" (active); achieved or dropped: "No habits fed this", no link
 - Toast titles: "<Habit> done" ("<Habit> done for Thursday" in past-day mode) / "Weekly target hit" / "Target reached"; unlinked effect: "Not counting towards a goal yet"; already counted: "<Goal> · this week already counts · n/N wks"; more goals: " · and N more"
-- Welcome back: "Welcome back." / "Nothing was reset. Your goals, XP and level are where you left them. This week starts fresh."
+- Welcome back: "Welcome back." / "Nothing was reset. Everything you’ve logged is where you left it. This week starts fresh." (the same in every case) · label "N days since your last check-in" · "Still here" · over three goals "N more goals" · "Level" row "6 · 1,240 XP"
 - Offline pill: "Offline · N waiting"; saved: "Saved on this phone"
 - **"phone" or "device":** every string that says "this phone" (pill, sync sheet, errors) says "this device" on anything that isn't a phone: tablets and computers. "Saved on this device", "This device and your account match.", "Your data is safe on this device."
 - Sync notices: "Your freeze balance changed after syncing. One freeze spent on Tue was undone." · "“<Entry>” was edited on two devices. Both versions are kept."
@@ -149,5 +149,14 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Link sheet: Primary "Link goals" / "Link 1 goal" / "Link N goals" (habits: "Link habits to “<Goal>”", "Link 1 habit") · none picked "Pick a goal to link, or tap Not now." · no goals "No goals yet." / "Make one and this habit will count towards it from today." + "New goal" · failed "This link couldn’t be saved on this device. Tap Link 1 goal to try again." (storage full: "This link wasn’t saved: this device is out of storage. Free up some space, then try again."; "These links …" for more) · closed goal "Also linked to <Goal>, which is dropped. It counts again if you reopen the goal."
   - Delete: "<Goal> deleted" / "Restore it from Recently deleted within 30 days" + Undo · restored "<Goal> restored" / "Back in Goals, dropped" (or "Back in Goals") · row meta "Goal · deleted Thu 3 Dec · N days left" · Recently deleted footnote once goals ship: "Restoring brings it back exactly as it was, with its history and links."
 - Mood words: Rough, Low, Okay, Good, Great. Energy: Drained, Low, Steady, Good, High.
+- Mood (`P1-MoodStates`):
+  - Row title "How’s today?" · energy button "Add energy" / "Energy · <Steady>" (accessible name "Energy, <Steady>. Change")
+  - Sheet titles: "Mood saved" (after a pick) · "Energy" (from the button) · "Energy (optional)" · "Done" · "Mood stays in your account. It is never sent to analytics."
+  - Live messages: "Mood changed to <Great>" · "Mood cleared"
+  - Not saved (error toast): "Your mood wasn’t saved" (clear: "Your mood is still <Good>") · storage full "This device is out of storage. Free up some space, then tap it again." · other "That change wasn’t saved on this device. Tap it again to try again."
+  - Energy not saved (banner above the control): "Energy wasn’t saved: this device is out of storage. Free up some space, then pick it again." · other "Energy wasn’t saved on this device. Pick it again to try again."
+- Settings › Game: "Game layer" / "XP and levels as feedback on progress. Goal progress shows either way." · "Celebrations" / "Tick and level-up animations. Off automatically when your phone asks for reduced motion." (game off: "The tick animation. Off automatically when your phone asks for reduced motion.") · "Haptics" / "A short buzz on each tick."
+- Settings switch not saved (error toast): "<Switch> is still on" / "… is still off" · storage full "This device is out of storage. Free up some space, then try again." · other "That change wasn’t saved on this device. Tap the switch to try again."
+- Level-up sentence: "<1,500> XP. It came from <61 ticks>, <4 weekly targets> and <9 mood check-ins> over <23> days. XP never goes down." · one day: "It came from <10 ticks>, all today." · singulars "1 tick", "1 weekly target", "1 mood check-in", "1 weekly review"
 - Level names (default, editable in M14): Starter (1–2), Regular (3–4), Steady (5–6), Consistent (7–9), Seasoned (10+).
 - Reminder pattern: "<Habit>: <cue>." e.g. "Workout: after work, 6 pm." Sunday: "Your week is ready to review."

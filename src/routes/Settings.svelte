@@ -3,6 +3,8 @@
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
   import { auth } from '../lib/auth.svelte';
+  import { isPhone } from '../lib/device-label';
+  import { flipSwitch } from '../lib/game-write';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
   import { status } from '../lib/status.svelte';
@@ -17,43 +19,92 @@
     return () => clearInterval(timer);
   });
   const sync = $derived(status.view(auth.identity?.email ?? '', now));
+
+  const deletedValue = $derived(habits.ready ? String(habits.deleted.length || 'None') : '');
+  const device = isPhone() ? 'phone' : 'device';
+  // The Haptics row is left out on a device that can't vibrate.
+  const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
 </script>
 
-<!-- Rows are added as their features ship (P1-NotBuiltYet): M5 Game, M6 Export and Week starts on. -->
+{#snippet toggle(id: 'game' | 'celebrations' | 'haptics', label: string, desc: string)}
+  <div class="switch-row">
+    <div class="switch-text">
+      <label for="sw-{id}" id="sw-{id}-l" class="row-title">{label}</label>
+      <span class="row-sub">{desc}</span>
+    </div>
+    <button
+      id="sw-{id}"
+      type="button"
+      class="switch"
+      role="switch"
+      aria-labelledby="sw-{id}-l"
+      aria-checked={habits.settings[id]}
+      onclick={() => flipSwitch(id, label)}
+    >
+      <span></span>
+    </button>
+  </div>
+{/snippet}
+
+<!-- Rows are added as their features ship (P1-NotBuiltYet): M6 Export and Week starts on. -->
 <AppShell title="Settings" wide>
   <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
     <div>
+      <div class="section-head"><span class="label">Game</span></div>
+      {@render toggle(
+        'game',
+        'Game layer',
+        'XP and levels as feedback on progress. Goal progress shows either way.',
+      )}
+      {@render toggle(
+        'celebrations',
+        'Celebrations',
+        `${habits.settings.game ? 'Tick and level-up animations' : 'The tick animation'}. Off automatically when your ${device} asks for reduced motion.`,
+      )}
+      {#if canVibrate}
+        {@render toggle('haptics', 'Haptics', 'A short buzz on each tick.')}
+      {/if}
+    </div>
+    <div>
       <div class="section-head"><span class="label">Your data</span></div>
-      <button
-        class="list-row"
-        type="button"
-        data-testid="settings-sync"
-        aria-haspopup="dialog"
-        aria-expanded={ui.panel === 'sync'}
-        onclick={(e) => ui.toggle('sync', e.currentTarget)}
-      >
-        <Icon name="sync" size={20} />
-        <span class="row-main">
-          <span class="row-title">Sync</span>
-          <span class="row-sub">{sync.pill}</span>
-        </span>
-        <span class="row-right num">{sync.lastSynced}</span>
-        <Icon name="chevron-right" size={18} />
-      </button>
-      <a
-        class="list-row"
-        href="/settings/deleted"
-        style="border-bottom: 0;"
-        onclick={(e) => router.click(e, '/settings/deleted')}
-      >
-        <Icon name="restore" size={20} />
-        <span class="row-main">
-          <span class="row-title">Recently deleted</span>
-          <span class="row-sub">Kept for 30 days</span>
-        </span>
-        <span class="row-right num">{habits.ready ? habits.deleted.length || 'None' : ''}</span>
-        <Icon name="chevron-right" size={18} />
-      </a>
+      <div class="row-box">
+        <button
+          class="list-row"
+          type="button"
+          data-testid="settings-sync"
+          aria-haspopup="dialog"
+          aria-expanded={ui.panel === 'sync'}
+          onclick={(e) => ui.toggle('sync', e.currentTarget)}
+        >
+          <Icon name="sync" size={20} />
+          <span class="row-main">
+            <span class="row-title">Sync</span>
+            <span class="row-sub">
+              {sync.pill}<span class="row-inline">{' · ' + sync.lastSynced}</span>
+            </span>
+          </span>
+          <span class="row-right num">{sync.lastSynced}</span>
+          <Icon name="chevron-right" size={18} />
+        </button>
+      </div>
+      <div class="row-box">
+        <a
+          class="list-row"
+          href="/settings/deleted"
+          style="border-bottom: 0;"
+          onclick={(e) => router.click(e, '/settings/deleted')}
+        >
+          <Icon name="restore" size={20} />
+          <span class="row-main">
+            <span class="row-title">Recently deleted</span>
+            <span class="row-sub">
+              Kept for 30 days<span class="row-inline">{' · ' + deletedValue}</span>
+            </span>
+          </span>
+          <span class="row-right num">{deletedValue}</span>
+          <Icon name="chevron-right" size={18} />
+        </a>
+      </div>
     </div>
     <div>
       <div class="section-head"><span class="label">Account</span></div>

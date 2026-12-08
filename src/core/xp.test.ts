@@ -7,6 +7,7 @@ import {
   firstXpDay,
   levelAt,
   levelStart,
+  xpAtLevel,
   xpSpanDays,
   type TickDay,
   type XpInput,
@@ -418,3 +419,29 @@ function mulberry(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+describe('xpAtLevel', () => {
+  const nine = Array.from({ length: 9 }, (_, i) => tick(`h${i}`, 0));
+  it('replays only up to the event that reached the level and ends the span there', () => {
+    const ticks = [...nine, tick('h9', 0), tick('h10', 4)];
+    const r = xpAtLevel(
+      input({ ticks, moodDates: [day(1), day(5)], reviews: [MON], today: day(20) }),
+      levelStart(2),
+    );
+    expect(r.endDay).toBe(day(0));
+    expect(r.totals).toMatchObject({ ticks: 10, moods: 0, reviews: 0, total: 100 });
+  });
+  it("ends the span on the review week's last day when a review crossed the level", () => {
+    const r = xpAtLevel(
+      input({ ticks: nine, moodDates: [day(1), day(8)], reviews: [MON], today: day(20) }),
+      levelStart(2),
+    );
+    expect(r.endDay).toBe(day(6));
+    expect(r.totals).toMatchObject({ ticks: 9, moods: 1, reviews: 1, total: 120 });
+  });
+  it('gives everything so far when the level was not reached', () => {
+    const r = xpAtLevel(input({ ticks: nine }), levelStart(2));
+    expect(r.endDay).toBeNull();
+    expect(r.totals.total).toBe(90);
+  });
+});

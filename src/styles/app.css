@@ -889,11 +889,13 @@ b,
   padding: 0 18px;
   font-variant-numeric: tabular-nums;
 }
-.btn-primary svg.spin {
+.btn-primary svg.spin,
+.btn-secondary svg.spin {
   animation: spin 1s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn-primary svg.spin {
+  .btn-primary svg.spin,
+  .btn-secondary svg.spin {
     animation: none;
   }
 }
@@ -1071,6 +1073,9 @@ button.pill {
   line-height: 1.4;
   color: var(--gh-ink2);
 }
+.skeleton-box {
+  container-type: inline-size;
+}
 .skeleton-table {
   display: flex;
   flex-direction: column;
@@ -1104,6 +1109,15 @@ button.pill {
 }
 .skeleton-row .r {
   text-align: right;
+}
+@container (width < 18em) {
+  .skeleton-row:not(.head) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .skeleton-row:not(.head) i:nth-child(n) {
+    justify-self: start;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -3237,6 +3251,7 @@ button.pill {
 
 /* Settings: Export everything (P1-Settings, L1-Settings) */
 .export-row {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3254,6 +3269,16 @@ button.pill {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+.export-btns .btn[aria-disabled='true'] {
+  color: var(--gh-muted);
+  border-color: var(--gh-rule);
+}
+/* Below 15.5em of row width the buttons stack, JSON above CSV (P1-ExportStates 05). */
+@container (width < 15.5em) {
+  .export-btns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (min-width: 1024px) {
   .export-row {
@@ -3319,13 +3344,16 @@ button.pill {
   font-size: 0.875rem;
   line-height: 1.4;
 }
+.res-table-box {
+  container-type: inline-size;
+}
 .res-table {
   display: flex;
   flex-direction: column;
 }
 .res-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(58px, auto) minmax(62px, auto);
+  grid-template-columns: minmax(0, 1fr) 3.5em 4.5em;
   gap: 8px;
   align-items: center;
   padding: 11px 0;
@@ -3335,31 +3363,38 @@ button.pill {
   padding: 4px 0 6px;
   border-bottom: var(--gh-rule-strong);
 }
+.res-row.head .r {
+  text-align: right;
+}
 .res-row:last-child {
   border-bottom: 0;
 }
 .res-row.head:last-child {
   border-bottom: var(--gh-rule-strong);
 }
+/* The colour square sits in its own column, level with the name's first line. */
 .res-name {
+  display: grid;
+  grid-template-columns: 0.5rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  min-width: 0;
+}
+.res-name i {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: calc((1.3 * 0.9375rem - 0.5rem) / 2);
+}
+.res-name div {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
 .res-name b {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-size: 0.9375rem;
   font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: break-word;
-  min-width: 0;
-}
-.res-name b i {
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
 }
 .res-name span {
   font-size: var(--gh-text-small);
@@ -3370,6 +3405,9 @@ button.pill {
   font-size: 0.9375rem;
   font-weight: 700;
   text-align: right;
+}
+.res-word {
+  display: none;
 }
 .res-target {
   font-size: var(--gh-text-small);
@@ -3383,6 +3421,64 @@ button.pill {
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
+}
+.res-none {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.res-none b {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.res-none span {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--gh-muted);
+}
+/* Below 18em of table width each habit stacks: name, goal, then "4/5 days · Hit" (P1-ResultsReflow). */
+@container (width < 18em) {
+  .res-row.head {
+    display: none;
+  }
+  .res-row {
+    grid-template-columns: 1rem auto minmax(0, 1fr);
+    column-gap: 0;
+    row-gap: 3px;
+    align-items: baseline;
+  }
+  .res-name {
+    grid-column: 1 / -1;
+  }
+  .res-days {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: var(--gh-text-small);
+    text-align: left;
+  }
+  .res-word {
+    display: inline;
+    font-weight: 400;
+  }
+  .res-target {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: start;
+    text-align: left;
+  }
+  .res-target::before {
+    content: '·' / '';
+    margin-inline: 0.4em;
+    font-weight: 400;
+  }
+  .res-target.hit {
+    justify-content: flex-start;
+  }
+  .skeleton-row.head {
+    display: none;
+  }
 }
 .res-mood {
   display: flex;
@@ -3426,6 +3522,9 @@ button.pill {
   line-height: 1.4;
   color: var(--gh-muted);
 }
+.res-foot-box {
+  container-type: inline-size;
+}
 .res-foot {
   display: flex;
   gap: 10px;
@@ -3433,10 +3532,20 @@ button.pill {
   border-top: var(--gh-rule-list);
   padding-top: 12px;
 }
-.res-foot span {
-  flex-grow: 1;
+.res-rev {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   font-size: 0.8125rem;
+  line-height: 1.4;
   color: var(--gh-ink2);
+}
+/* The star sits level with the first line of text. */
+.res-rev svg {
+  flex: none;
+  margin-top: max(0px, calc((1.4 * 0.8125rem - 18px) / 2));
 }
 .res-foot a {
   min-height: var(--gh-target);
@@ -3447,4 +3556,55 @@ button.pill {
   font-weight: 600;
   color: var(--gh-ink);
   text-underline-offset: 3px;
+}
+/* Below 15.5em the Export link drops under the text, right-aligned (P1-ResultsStates 08). */
+@container (width < 15.5em) {
+  .res-foot {
+    flex-wrap: wrap;
+  }
+  .res-rev {
+    flex-basis: 100%;
+  }
+  .res-foot a {
+    margin-left: auto;
+  }
+}
+.res-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.res-left,
+.res-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .res-body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 40px;
+    align-items: flex-start;
+  }
+  .res-left {
+    flex: 3 1 480px;
+    max-width: 720px;
+    gap: 20px;
+  }
+  .res-aside {
+    flex: 2 1 300px;
+    max-width: 400px;
+    gap: 28px;
+  }
+  .res-today {
+    align-self: flex-start;
+    width: auto;
+    padding-inline: 24px;
+  }
+}
+.res-nav button[aria-disabled='true'] {
+  border-color: var(--gh-rule);
+  color: var(--gh-muted);
 }

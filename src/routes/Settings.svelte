@@ -21,16 +21,20 @@
   const sync = $derived(status.view(auth.identity?.email ?? '', now));
 
   const deletedValue = $derived(habits.ready ? String(habits.deleted.length || 'None') : '');
-  let exporting = false;
+  // Which export is being made; the other button waits, and a second tap does nothing.
+  let exporting = $state<'json' | 'csv' | null>(null);
+  let exportFailed = $state(false);
   async function exportAs(kind: 'json' | 'csv') {
     if (exporting) return;
-    exporting = true;
+    exporting = kind;
+    exportFailed = false;
     try {
-      await (await import('../lib/export')).downloadExport(kind, habits.today);
+      const name = await (await import('../lib/export')).downloadExport(kind, habits.today);
+      ui.showToast('Export ready', name);
     } catch {
-      // No design for an export that fails yet (request #85): nothing is shown.
+      exportFailed = true;
     } finally {
-      exporting = false;
+      exporting = null;
     }
   }
   const device = isPhone() ? 'phone' : 'device';
@@ -101,13 +105,31 @@
       </div>
       <div class="export-row">
         <span class="export-title"><Icon name="download" size={20} />Export everything</span>
+        {#if exportFailed}
+          <div class="banner plain fail-banner" role="alert">
+            <Icon name="alert" size={18} />
+            <span>
+              The export couldn’t be made: GritHouse couldn’t read your data on this device. Tap
+              JSON or CSV to try again.
+            </span>
+          </div>
+        {/if}
         <div class="export-btns">
-          <button class="btn btn-secondary" type="button" onclick={() => exportAs('json')}>
-            <span>JSON</span>
-          </button>
-          <button class="btn btn-secondary" type="button" onclick={() => exportAs('csv')}>
-            <span>CSV</span>
-          </button>
+          {#each [['json', 'JSON'], ['csv', 'CSV']] as const as [kind, name] (kind)}
+            <button
+              class="btn btn-secondary"
+              type="button"
+              aria-busy={exporting === kind}
+              aria-disabled={exporting !== null && exporting !== kind}
+              onclick={() => exportAs(kind)}
+            >
+              {#if exporting === kind}
+                <Icon name="sync" size={18} class="spin" /><span>Preparing…</span>
+              {:else}
+                <span>{name}</span>
+              {/if}
+            </button>
+          {/each}
         </div>
       </div>
       <div class="row-box">
@@ -151,7 +173,7 @@
     <div style="display: flex; gap: 10px; align-items: flex-start;">
       <Icon name="shield" size={16} class="shield" />
       <span class="tip" style="margin: 0;">
-        No ads, no trackers, data never sold. GritHouse {version}
+        No ads, no trackers, data never sold. GritHouse {version} · Phase 1
       </span>
     </div>
   </div>

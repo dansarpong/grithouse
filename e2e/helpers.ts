@@ -32,7 +32,8 @@ export async function seedSession(page: Page, { withSession = true } = {}) {
           refresh_token: 'e2e-refresh',
           token_type: 'bearer',
           expires_in: 3600,
-          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          // Far ahead, so a test that sets the clock to another day never finds the session expired.
+          expires_at: Math.floor(Date.now() / 1000) + 10 * 365 * 24 * 3600,
           user: {
             id: user.id,
             email: user.email,

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { CheckinEvent, ScheduleVersion } from './habits';
 import type { GoalMove } from './goals';
-import { lastWeekOf, resultsRange, weekResults, type ResultsInput } from './results';
+import {
+  lastWeekOf,
+  openWeekOf,
+  resultsRange,
+  reviewable,
+  weekResults,
+  weeksAgo,
+  type ResultsInput,
+} from './results';
 
 // 2026-11-23 is a Monday.
 const MON = '2026-11-23';
@@ -71,8 +79,8 @@ function input(over: Partial<ResultsInput> = {}): ResultsInput {
     weekStart: 1,
     today: day(10),
     habits: [
-      { id: 'a', name: 'Workout', color: 'clay', archived: false },
-      { id: 'b', name: 'Read', color: 'plum', archived: false },
+      { id: 'a', name: 'Workout', color: 'clay', archived: false, archivedOn: null },
+      { id: 'b', name: 'Read', color: 'plum', archived: false, archivedOn: null },
     ],
     schedulesOf: (id) => [
       id === 'a' ? sched('times_per_week', { times_per_week: 3 }) : sched('daily'),
@@ -87,15 +95,35 @@ function input(over: Partial<ResultsInput> = {}): ResultsInput {
 }
 
 describe('range', () => {
-  it('opens on the last week that ended', () => {
+  it('finds the week before the current one', () => {
     expect(lastWeekOf('2026-12-06')).toBe('2026-11-23');
     expect(lastWeekOf('2026-12-07')).toBe('2026-11-30');
     expect(lastWeekOf('2026-12-06', 7)).toBe('2026-11-29');
   });
-  it('has no weeks until one has ended with something logged', () => {
+  it('opens on the week ending today on a Sunday, otherwise on the last week', () => {
+    expect(openWeekOf('2026-12-06')).toBe('2026-11-30');
+    expect(openWeekOf('2026-12-07')).toBe('2026-11-30');
+    expect(openWeekOf('2026-12-12')).toBe('2026-11-30');
+    expect(openWeekOf('2026-12-13')).toBe('2026-12-07');
+    expect(openWeekOf('2026-12-12', 7)).toBe('2026-12-06');
+    expect(openWeekOf('2026-12-06', 7)).toBe('2026-11-29');
+  });
+  it('counts weeks back from the week containing today', () => {
+    expect(weeksAgo('2026-11-30', '2026-12-06')).toBe(0);
+    expect(weeksAgo('2026-11-23', '2026-12-06')).toBe(1);
+    expect(weeksAgo('2026-11-30', '2026-12-07')).toBe(1);
+    expect(weeksAgo('2026-11-09', '2026-12-07')).toBe(4);
+  });
+  it('lets a week be reviewed from its last day through the next 6', () => {
+    expect(reviewable('2026-11-30', '2026-12-05')).toBe(false);
+    expect(reviewable('2026-11-30', '2026-12-06')).toBe(true);
+    expect(reviewable('2026-11-30', '2026-12-12')).toBe(true);
+    expect(reviewable('2026-11-30', '2026-12-13')).toBe(false);
+  });
+  it('has no weeks until the first habit has reached the week Results opens on', () => {
     expect(resultsRange(null, '2026-12-06')).toBeNull();
-    expect(resultsRange('2026-12-01', '2026-12-06')).toBeNull();
-    expect(resultsRange('2026-12-01', '2026-12-07')).toEqual({
+    expect(resultsRange('2026-12-07', '2026-12-06')).toBeNull();
+    expect(resultsRange('2026-12-01', '2026-12-06')).toEqual({
       first: '2026-11-30',
       last: '2026-11-30',
     });
@@ -159,20 +187,32 @@ describe('weekResults', () => {
     expect(r.rows[0]!.target).toBe(2);
   });
 
-  it('leaves out a habit with no schedule yet, and an archived one with nothing ticked', () => {
+  it('leaves out a habit with no schedule yet and one archived before the week, keeps one archived later', () => {
     const r = weekResults(
       input({
         schedulesOf: (id) =>
           id === 'a' ? [sched('daily', { effective_from: day(8) })] : [sched('daily')],
         habits: [
-          { id: 'a', name: 'Workout', color: 'clay', archived: false },
-          { id: 'b', name: 'Read', color: 'plum', archived: true },
-          { id: 'c', name: 'Old', color: 'plum', archived: true },
+          { id: 'a', name: 'Workout', color: 'clay', archived: false, archivedOn: null },
+          { id: 'b', name: 'Read', color: 'plum', archived: true, archivedOn: day(20) },
+          { id: 'c', name: 'Old', color: 'plum', archived: true, archivedOn: day(-1) },
         ],
         checkins: [add('b', 0)],
       }),
     );
     expect(r.rows.map((x) => x.id)).toEqual(['b']);
+  });
+
+  it('keeps an archived habit that ran in the week even when nothing was ticked', () => {
+    const r = weekResults(
+      input({
+        habits: [{ id: 'b', name: 'Read', color: 'plum', archived: true, archivedOn: day(3) }],
+        checkins: [],
+        links: [link('b', 'g')],
+      }),
+    );
+    expect(r.rows).toMatchObject([{ id: 'b', days: 0, hit: false, goal: 'Goal g' }]);
+    expect(r.linked).toBe(1);
   });
 
   it('says what moved each goal, from the count before the week to the count at its end', () => {

@@ -10,23 +10,51 @@ import {
 import { goalWindow, linkCovers, type GoalLike, type GoalMove, type LinkLike } from './goals';
 import type { IsoWeekday, LocalDate, MoodCheckin } from './types';
 
-/** The latest week that has ended: the one Results opens on. */
+/** The weekday a week ends on: Sunday for weeks that start on Monday. */
+export function weekEndDay(weekStart: IsoWeekday = 1): IsoWeekday {
+  return (weekStart === 1 ? 7 : weekStart - 1) as IsoWeekday;
+}
+
+/** The week that ended before this one began. */
 export function lastWeekOf(today: LocalDate, weekStart: IsoWeekday = 1): LocalDate {
   return addDays(weekStartOf(today, weekStart), -7);
 }
 
 /**
- * The weeks Results can show, first to last, or null while none has ended with anything logged in
- * it (nothing yet, or the first check-in is this week's).
+ * The week Results opens on: the one ending today on the last day of a week (Sunday), otherwise
+ * the one that ended most recently. Today's part-week is never shown.
+ */
+export function openWeekOf(today: LocalDate, weekStart: IsoWeekday = 1): LocalDate {
+  return weekdayOf(today) === weekEndDay(weekStart)
+    ? weekStartOf(today, weekStart)
+    : lastWeekOf(today, weekStart);
+}
+
+/** How many weeks before the one containing `today` this week began: 0 "This week", 1 "Last week". */
+export function weeksAgo(week: LocalDate, today: LocalDate, weekStart: IsoWeekday = 1): number {
+  const a = Date.parse(`${weekStartOf(today, weekStart)}T00:00:00Z`);
+  const b = Date.parse(`${week}T00:00:00Z`);
+  return Math.round((a - b) / (7 * 86_400_000));
+}
+
+/** A week can be reviewed from its last day through the 6 days after it. */
+export function reviewable(week: LocalDate, today: LocalDate): boolean {
+  const end = addDays(week, 6);
+  return today >= end && today <= addDays(end, 6);
+}
+
+/**
+ * The weeks Results can show, first to last, or null while the first habit's week is still ahead
+ * (no habit yet, or its first week hasn't reached the week Results opens on).
  */
 export function resultsRange(
-  firstTick: LocalDate | null,
+  firstHabit: LocalDate | null,
   today: LocalDate,
   weekStart: IsoWeekday = 1,
 ): { first: LocalDate; last: LocalDate } | null {
-  if (firstTick === null) return null;
-  const first = weekStartOf(firstTick, weekStart);
-  const last = lastWeekOf(today, weekStart);
+  if (firstHabit === null) return null;
+  const first = weekStartOf(firstHabit, weekStart);
+  const last = openWeekOf(today, weekStart);
   return first > last ? null : { first, last };
 }
 
@@ -34,6 +62,8 @@ export interface ResultsHabitInput {
   id: string;
   name: string;
   color: string;
+  /** The day it was archived; null when live or when the day isn't known. */
+  archivedOn: LocalDate | null;
   archived: boolean;
 }
 
@@ -97,13 +127,15 @@ export interface WeekResults {
   moodDays: number;
   /** The mean of the logged moods, to one decimal; null with none. */
   moodAverage: string | null;
+  /** The mean's nearest whole mood, 1 to 5; null with none. */
+  moodNearest: 1 | 2 | 3 | 4 | 5 | null;
 }
 
 const LETTERS = 'MTWTFSS';
 
 /**
  * One week of results, derived from the log: nothing here is stored. A habit is listed when a
- * schedule was in force by the week's end (archived ones only if something was ticked), is judged
+ * schedule was in force by the week's end (archived ones in every week before their archive day), is judged
  * by `weeklyProgress` like Today, and is "linked" when a goal counted it on any day of the week
  * (a link in force inside the goal's dates).
  */
@@ -122,7 +154,8 @@ export function weekResults(input: ResultsInput): WeekResults {
       input.weekStart,
       input.today,
     );
-    if (p.target <= 0 || (h.archived && p.done === 0)) continue;
+    if (p.target <= 0 || (h.archived && h.archivedOn !== null && input.week > h.archivedOn))
+      continue;
     const counted = input.links
       .filter((l) => {
         const goal = goalName.get(l.goal_id);
@@ -181,5 +214,8 @@ export function weekResults(input: ResultsInput): WeekResults {
     mood,
     moodDays: logged.length,
     moodAverage: logged.length ? (Math.round(mean * 10) / 10).toFixed(1) : null,
+    moodNearest: logged.length
+      ? (Math.min(5, Math.max(1, Math.round(mean))) as 1 | 2 | 3 | 4 | 5)
+      : null,
   };
 }

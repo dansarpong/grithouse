@@ -800,10 +800,11 @@ test.describe('signed in', () => {
     test.skip(!!isMobile, 'laptop layout only');
     const spots: string[] = [];
     // Single-list pages (Settings, All habits, Recently deleted, Goals with no goals) share another place, checked in reflow.spec.ts and goals.spec.ts.
+    // Results' title row spans the main area (L1-Results), so Help sits at its right end: the same line, not the same column.
     for (const path of ['/', '/results']) {
       await page.goto(path);
       const box = await page.getByLabel('Help').filter({ visible: true }).boundingBox();
-      spots.push(`${path} ${Math.round(box!.x)},${Math.round(box!.y)}`);
+      spots.push(`${path} ${Math.round(box!.y)}`);
     }
     expect(new Set(spots.map((s) => s.split(' ')[1])).size, spots.join(' | ')).toBe(1);
   });

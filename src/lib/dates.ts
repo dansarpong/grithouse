@@ -72,12 +72,20 @@ export function dayMonth(date: string): string {
   return fromLocalDate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-/** "23 – 29 November" for a week inside one month, "30 November – 6 December" across two. */
-export function weekLabel(first: string, last: string): string {
+/**
+ * "23 – 29 November" for a week inside one month, "30 November – 6 December" across two. A year is
+ * added when either end is outside `today`'s year: "29 December 2025 – 4 January 2026".
+ */
+export function weekLabel(first: string, last: string, today?: string): string {
   const a = fromLocalDate(first);
   const b = fromLocalDate(last);
+  const year = today === undefined ? null : Number(today.slice(0, 4));
+  const withYear = year !== null && (a.getFullYear() !== year || b.getFullYear() !== year);
   const month = (d: Date) => d.toLocaleDateString('en-GB', { month: 'long' });
+  if (a.getFullYear() !== b.getFullYear())
+    return `${a.getDate()} ${month(a)} ${a.getFullYear()} – ${b.getDate()} ${month(b)} ${b.getFullYear()}`;
+  const tail = withYear ? ` ${b.getFullYear()}` : '';
   return a.getMonth() === b.getMonth()
-    ? `${a.getDate()} – ${b.getDate()} ${month(b)}`
-    : `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)}`;
+    ? `${a.getDate()} – ${b.getDate()} ${month(b)}${tail}`
+    : `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)}${tail}`;
 }

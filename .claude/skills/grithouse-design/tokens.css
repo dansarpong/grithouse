@@ -27,6 +27,7 @@
   /* Type: system fonts only (plan perf budget) */
   --gh-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --gh-text-display: 3rem;    /* 48 / 800 / -0.03em / 1.0  - Today, Goals */
+  /* Phone display H1s use min(var(--gh-text-display), 17vw) so the longest word ("Welcome") stays whole at 320 px and 200% text in wide fonts. */
   --gh-text-title1: 2.5rem;   /* 40 / 800 / -0.03em / 1.02 */
   --gh-text-title2: 1.375rem; /* 22 / 700 / -0.02em / 1.15 */
   --gh-text-row: 1rem;        /* 16 / 600 - habit and list row titles */

@@ -511,7 +511,8 @@ test.describe('Today actions and All habits', () => {
       'This device is out of storage. Free up some space, then unarchive it.',
     );
     const link = alert.getByRole('link', { name: 'All habits' });
-    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // A 44px target can measure 43.9999 once a fractional layout rounds.
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.9);
     await page.waitForTimeout(4600);
     await expect(alert).toBeVisible();
     await link.click();

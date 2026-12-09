@@ -1,0 +1,188 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { requireAuth } from './mail-helpers';
+import { createAccount, seedAccount, serverRows } from './sync-helpers';
+
+// Two devices of one account against the local Supabase stack: the server only ever holds ciphertext.
+requireAuth();
+
+const PASS = 'rain on the tin roof';
+const pill = (page: Page) => page.getByTestId('sync-pill').filter({ visible: true });
+
+// eslint-disable-next-line no-empty-pattern
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'one project is enough for two-device sync');
+});
+
+async function go(page: Page, path: string) {
+  await page.evaluate((p) => {
+    history.pushState({}, '', p);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+}
+
+/** The sync pill is in the top bar of the list, not of an entry. */
+async function synced(page: Page) {
+  await go(page, '/journal');
+  await expect(pill(page)).toHaveText('Synced', { timeout: 20_000 });
+}
+
+/** A device pulls when it comes online or is shown: the nudge a test sends instead of waiting for the poll. */
+const nudge = (page: Page) => page.evaluate(() => dispatchEvent(new Event('online')));
+
+async function devices(
+  browser: import('@playwright/test').Browser,
+  request: import('@playwright/test').APIRequestContext,
+  label: string,
+) {
+  const account = await createAccount(request, label);
+  const open = async (): Promise<[BrowserContext, Page]> => {
+    const context = await browser.newContext({ viewport: { width: 412, height: 915 } });
+    await seedAccount(context, request, account);
+    const page = await context.newPage();
+    await page.goto('/journal');
+    return [context, page];
+  };
+  const [ctxA, a] = await open();
+  const [ctxB, b] = await open();
+  return { account, ctxA, a, ctxB, b };
+}
+
+async function turnOn(page: Page) {
+  await page.getByLabel('Passphrase', { exact: true }).fill(PASS);
+  await page.getByLabel('Type it again').fill(PASS);
+  await page.getByLabel('I understand a lost passphrase means a lost journal').check();
+  await page.getByRole('button', { name: 'Turn on journal' }).click();
+  await expect(page.getByText('Nothing written yet.')).toBeVisible({ timeout: 20_000 });
+}
+
+async function unlock(page: Page, pass = PASS) {
+  // The key check arrives with the first pull: until then there is nothing to unlock.
+  await page.getByRole('button', { name: 'Unlock' }).waitFor({ timeout: 20_000 });
+  await page.getByLabel('Passphrase', { exact: true }).fill(pass);
+  await page.getByRole('button', { name: 'Unlock' }).click();
+}
+
+async function write(page: Page, title: string, body: string) {
+  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('Body').fill(body);
+  await expect(page.getByText('Saved, encrypted')).toBeVisible();
+}
+
+test('the server holds ciphertext; a new device unlocks it with the passphrase', async ({
+  browser,
+  request,
+}) => {
+  const { account, ctxA, a, ctxB, b } = await devices(browser, request, 'jr1');
+  await turnOn(a);
+  await a.getByRole('link', { name: 'Write the first entry' }).click();
+  await write(a, 'Sunday notes', 'Good week for code.');
+  await synced(a);
+
+  const rows = await serverRows<{ body: string; tags: string[]; deleted_at: string | null }>(
+    request,
+    account,
+    'journal_entry',
+  );
+  expect(rows).toHaveLength(1);
+  expect(JSON.stringify(rows)).not.toContain('Sunday notes');
+  expect(JSON.stringify(rows)).not.toContain('Good week');
+  const settings = await serverRows<{ journal_key: { verifier: string } | null }>(
+    request,
+    account,
+    'user_settings',
+  );
+  expect(JSON.stringify(settings)).not.toContain(PASS);
+
+  // Device B has never unlocked it: it asks for the passphrase once, and a wrong one says so.
+  await b.reload();
+  await expect(b.getByText('Unlock your journal on this device')).toBeVisible({ timeout: 20_000 });
+  await expect(b.getByText(/1 entry is here\./)).toBeVisible();
+  await unlock(b, 'not the passphrase');
+  await expect(b.getByText('That isn’t the passphrase. Check it and try again.')).toBeVisible();
+  await unlock(b);
+  await expect(b.getByRole('link', { name: /Sunday notes/ })).toBeVisible();
+  await expect(b.getByText('Good week for code.')).toBeVisible();
+  await Promise.all([ctxA.close(), ctxB.close()]);
+});
+
+test('two devices edit one entry offline: both versions are kept and can be reviewed', async ({
+  browser,
+  request,
+}) => {
+  const { ctxA, a, ctxB, b } = await devices(browser, request, 'jr2');
+  await turnOn(a);
+  await a.getByRole('link', { name: 'Write the first entry' }).click();
+  await write(a, 'Sunday notes', 'Start.');
+  await synced(a);
+  await b.reload();
+  await unlock(b);
+  await expect(b.getByRole('link', { name: /Sunday notes/ })).toBeVisible({ timeout: 20_000 });
+
+  await ctxA.setOffline(true);
+  await ctxB.setOffline(true);
+  await go(a, '/journal');
+  await a.getByRole('link', { name: /Sunday notes/ }).click();
+  await write(a, 'Sunday notes', 'Edited on the first device.');
+  await b.getByRole('link', { name: /Sunday notes/ }).click();
+  await write(b, 'Sunday notes', 'Edited on the second device.');
+  await ctxA.setOffline(false);
+  await ctxB.setOffline(false);
+  await synced(a);
+  await synced(b);
+
+  for (const page of [a, b]) {
+    await go(page, '/journal');
+    await expect(async () => {
+      await nudge(page);
+      await expect(page.getByText('Edited on two devices')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 40_000 });
+  }
+  await go(b, '/journal');
+  await b
+    .getByRole('link', { name: /Sunday notes/ })
+    .first()
+    .click();
+  await b.getByRole('button', { name: 'Review' }).click();
+  await expect(b.getByText('Current · this device')).toBeVisible();
+  await expect(b.getByText('Other version · another device')).toBeVisible();
+  await b.getByRole('button', { name: 'Keep both as separate entries' }).click();
+  await expect(b.locator('.toast-region')).toContainText('Kept both');
+  await go(b, '/journal');
+  await expect(b.getByRole('link', { name: /Sunday notes/ })).toHaveCount(2);
+  await expect(b.getByRole('link', { name: /\(other version\)/ })).toHaveCount(1);
+  await Promise.all([ctxA.close(), ctxB.close()]);
+});
+
+test('a passphrase changed on one device locks the other until it has the new one', async ({
+  browser,
+  request,
+}) => {
+  const { ctxA, a, ctxB, b } = await devices(browser, request, 'jr3');
+  await turnOn(a);
+  await a.getByRole('link', { name: 'Write the first entry' }).click();
+  await write(a, 'Sunday notes', 'Body.');
+  await synced(a);
+  await b.reload();
+  await unlock(b);
+  await expect(b.getByRole('link', { name: /Sunday notes/ })).toBeVisible({ timeout: 20_000 });
+
+  await go(a, '/settings/journal/change');
+  await a.getByLabel('Current passphrase').fill(PASS);
+  await a.getByLabel('New passphrase').fill('a brand new passphrase');
+  await a.getByLabel('Type it again').fill('a brand new passphrase');
+  await a.getByRole('button', { name: 'Change passphrase' }).click();
+  await expect(a.locator('.toast-region')).toContainText('Passphrase changed');
+  await synced(a);
+
+  await expect(async () => {
+    await nudge(b);
+    await expect(
+      b.getByText('Your passphrase was changed on another device. Enter the new one.'),
+    ).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 40_000 });
+  await unlock(b, PASS);
+  await expect(b.getByText('That isn’t the passphrase. Check it and try again.')).toBeVisible();
+  await unlock(b, 'a brand new passphrase');
+  await expect(b.getByRole('link', { name: /Sunday notes/ })).toBeVisible();
+  await Promise.all([ctxA.close(), ctxB.close()]);
+});

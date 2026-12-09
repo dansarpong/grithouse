@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  navLabels,
+  openLow,
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
   seedSession,
@@ -294,8 +296,10 @@ test.describe('signed out', () => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
     await expect(page).toHaveTitle('Today · GritHouse');
-    for (const name of ['Goals', 'Results', 'Settings']) {
-      await nav.getByRole('link', { name }).click();
+    await nav.getByRole('link', { name: 'Goals' }).click();
+    await expect(page).toHaveTitle('Goals · GritHouse');
+    for (const name of ['Results', 'Settings'] as const) {
+      await openLow(page, name);
       await expect(page).toHaveTitle(`${name} · GritHouse`);
     }
   });
@@ -696,17 +700,14 @@ test.describe('signed in', () => {
   }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
-    await expect(nav.getByRole('link')).toHaveText([
-      'Today',
-      'Goals',
-      'Tasks',
-      'Results',
-      'Settings',
-    ]);
-    for (const name of ['Goals', 'Tasks', 'Results', 'Settings']) {
-      await nav.getByRole('link', { name }).click();
+    await expect(nav.getByRole('link')).toHaveText(navLabels(isMobile));
+    for (const name of ['Goals', 'Tasks', 'Results', 'Settings'] as const) {
+      if (name === 'Results' || name === 'Settings') await openLow(page, name);
+      else await nav.getByRole('link', { name }).click();
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-      await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+      // A phone keeps Results and Settings under More.
+      const tab = isMobile && (name === 'Results' || name === 'Settings') ? 'More' : name;
+      await expect(nav.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page');
       await expectNoAxeViolations(page);
     }
     await expect(page).toHaveURL(/\/settings$/);
@@ -719,8 +720,10 @@ test.describe('signed in', () => {
   test('moves focus to the new h1 when the screen changes', async ({ page }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
-    for (const name of ['Goals', 'Results', 'Settings']) {
-      await nav.getByRole('link', { name }).click();
+    await nav.getByRole('link', { name: 'Goals' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeFocused();
+    for (const name of ['Results', 'Settings'] as const) {
+      await openLow(page, name);
       await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
     }
   });
@@ -794,7 +797,7 @@ test.describe('signed in', () => {
       }),
     );
     expect(lines).toEqual(
-      ['Today', 'Goals', 'Tasks', 'Results', 'Settings'].map((label) => ({
+      ['Today', 'Goals', 'Tasks', 'Journal', 'More'].map((label) => ({
         label,
         lines: 1,
         inside: true,
@@ -868,11 +871,7 @@ test.describe('offline', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-    await page
-      .getByRole('navigation', { name: 'Main' })
-      .filter({ visible: true })
-      .getByRole('link', { name: 'Settings' })
-      .click();
+    await openLow(page, 'Settings');
     await expect(page.getByText(USER.email)).toBeVisible();
     await context.setOffline(false);
   });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations, expectNoHorizontalOverflow, seedSession } from './helpers';
+import { expectNoAxeViolations, expectNoHorizontalOverflow, openLow, seedSession } from './helpers';
 
 const SETTINGS = /\/assets\/Settings-[^/]+\.js$/;
 const SIGN_IN = /\/assets\/SignIn-[^/]+\.js$/;
@@ -205,7 +205,7 @@ test.describe('a screen that cannot load', () => {
       hits += 1;
       return hits === 1 ? route.abort('failed') : route.continue();
     });
-    await page.getByRole('link', { name: 'Results' }).filter({ visible: true }).click();
+    await openLow(page, 'Results');
     await expect(h1(page, 'Results')).toBeVisible();
     expect(hits).toBe(2);
   });
@@ -241,7 +241,7 @@ test.describe('a screen that cannot load', () => {
       hits += 1;
       return hits === 1 ? route.abort('failed') : route.continue();
     });
-    await page.getByRole('link', { name: 'Results' }).filter({ visible: true }).click();
+    await openLow(page, 'Results');
     await expect(h1(page, 'Results')).toBeVisible();
     expect(hits).toBe(2);
   });
@@ -265,10 +265,12 @@ test.describe('a screen that cannot load', () => {
     await broken(page, SETTINGS);
     await page.goto('/');
     await expect(h1(page, 'Today')).toBeVisible();
-    await page.getByRole('link', { name: 'Settings' }).filter({ visible: true }).click();
+    await page.getByRole('link', { name: 'More' }).filter({ visible: true }).click();
+    await expect(h1(page, 'More')).toBeVisible();
+    await page.getByRole('link', { name: /Game, data and account/ }).click();
     await expect(h1(page, 'This screen couldn’t load.')).toBeVisible();
     await page.goBack();
-    await expect(h1(page, 'Today')).toBeVisible();
+    await expect(h1(page, 'More')).toBeVisible();
   });
 
   test('a screen preloaded in the background that is missing never reloads over typed input', async ({

@@ -83,8 +83,8 @@ test('the nav has Tasks third and the five tabs fit', async ({ page }) => {
     'Today',
     'Goals',
     'Tasks',
-    'Results',
-    'Settings',
+    'Journal',
+    'More',
   ]);
   await nav(page).getByRole('link', { name: 'Tasks' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();

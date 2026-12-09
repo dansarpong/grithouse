@@ -28,7 +28,7 @@ const feeds = (items, { cap = CAP_GOAL } = {}) => `<div style="display: flex; fl
 const readBack = (lines, { warn = false } = {}) => `<div aria-live="polite" style="display: flex; flex-direction: column; gap: 6px; border-top: 2px solid ${c('ink')}; padding-top: 10px;">${label('This goal')}${lines.map((t, i) => i === 0 ? `<p style="margin: 0; font-size: 15px; line-height: 1.45;">${t}</p>` : `<p style="margin: 0; font-size: 13px; line-height: 1.45; color: ${c('ink2')}; ${warn && i === lines.length - 1 ? `display: flex; gap: 6px; font-weight: 600; color: ${c('ink')};` : ''}">${warn && i === lines.length - 1 ? icon('alert', 16, 2, 'flex: none; margin-top: 1px;') : ''}<span>${t}</span></p>`).join('')}</div>`;
 
 const RB = {
-  total: 'Every tick of Workout counts, from today to Sunday 28 February 2027. Aim: 48 workouts, about 4 a week.',
+  total: 'Every tick of Workout counts, from today to 28 February 2027. Aim: 48 workouts, about 4 a week.',
   cons: 'A week counts when Code for an hour or Run hits its weekly target. Aim: 10 of the 12 weeks from 4 January 2027 to 28 March 2027: 2 weeks to spare.',
 };
 

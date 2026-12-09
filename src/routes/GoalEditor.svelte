@@ -39,11 +39,12 @@
   let targetInput: HTMLInputElement | undefined = $state();
   let startsInput: HTMLInputElement | undefined = $state();
   let endsInput: HTMLInputElement | undefined = $state();
+  /** A date field holds something half-typed (its bound value is empty then). */
+  let startsPartial = $state(false);
+  let endsPartial = $state(false);
 
   onMount(() => {
     ui.newGoalFor = null;
-    // Editing a goal that isn't there (an old link, or another account) goes back to Goals.
-    if (editingId && !goal) router.go('/goals');
     if (goal && starts && ends && dateOk(starts) && dateOk(ends) && ends < starts)
       endsError = END_BEFORE;
   });
@@ -93,6 +94,11 @@
         weekStart: habits.weekStart,
         editing: !!goal,
         count: goal ? (habits.movesOf(goal.id).at(-1)?.total ?? 0) : 0,
+        datesBad:
+          startsPartial ||
+          endsPartial ||
+          (!!starts && !dateOk(starts)) ||
+          (!!ends && !dateOk(ends)),
       },
       pickedNames,
       type === 'total' ? unit.trim() : '',
@@ -349,7 +355,10 @@
             aria-describedby={startsError ? 'ge-start-err' : 'ge-start-hint'}
             bind:value={starts}
             bind:this={startsInput}
-            oninput={() => (startsError = '')}
+            oninput={(e) => {
+              startsError = '';
+              startsPartial = e.currentTarget.validity.badInput;
+            }}
           />
           {#if startsError}
             <FieldError id="ge-start-err" text={startsError} />
@@ -368,7 +377,10 @@
             aria-describedby={endsError ? 'ge-end-err' : 'ge-end-hint'}
             bind:value={ends}
             bind:this={endsInput}
-            oninput={() => (endsError = '')}
+            oninput={(e) => {
+              endsError = '';
+              endsPartial = e.currentTarget.validity.badInput;
+            }}
           />
           {#if endsError}
             <FieldError id="ge-end-err" text={endsError} />

@@ -1,11 +1,15 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack, type Component } from 'svelte';
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
   import { preloadNow, preloadScreens } from './lib/preload';
+  import { chunkLoaded, reloadOnce } from './lib/reload';
   import CaptureSheet from './components/CaptureSheet.svelte';
   import Lazy from './components/Lazy.svelte';
   import { router } from './lib/router.svelte';
+  import { idsOf, type Route } from './lib/route';
+  import NotFound from './components/NotFound.svelte';
+  import TitleOnly from './components/TitleOnly.svelte';
   import { status } from './lib/status.svelte';
   import { createDb, dbNameFor, loadRecordContext, type GritDb } from './db';
   import { SyncEngine } from './sync/engine';
@@ -55,10 +59,14 @@
       sentTo = auth.pendingEmail;
   });
 
+  // The screen on show: the route once its file has arrived (below).
+  let shownRoute = $state<Route | null>(null);
+  let waited = $state(false);
+
   // Move focus to the new screen's h1 when the screen changes (not on first load).
   const screen = $derived(
     auth.status === 'signed-in'
-      ? router.route
+      ? (shownRoute ?? 'loading')
       : auth.status === 'signed-out'
         ? checkEmailFor
           ? 'check-email'
@@ -88,13 +96,17 @@
     if (auth.status === 'signed-in') {
       if (ui.nameOverride) return ui.nameOverride;
       const goal = router.goalId && !router.goalEditing ? habits.goal(router.goalId) : undefined;
-      if (router.goalId && !router.goalEditing && habits.ready && !goal) return 'Goal not found';
       return goal ? goal.name : routeName(router.route);
     }
-    return checkEmailFor ? 'Check your email' : 'Sign in';
+    return checkEmailFor
+      ? 'Check your email'
+      : router.route === '/not-found'
+        ? 'Not found'
+        : 'Sign in';
   });
   $effect(() => {
-    if (screen !== 'loading') document.title = pageTitle(ui.loadFailed ? 'Couldn’t load' : name);
+    if (auth.status !== 'loading')
+      document.title = pageTitle(ui.loadFailed ? 'Couldn’t load' : name);
   });
 
   const linkTitle = $derived.by(() => {
@@ -107,6 +119,7 @@
     const title = name;
     if (auth.status !== 'signed-in') return { screen: 'signin', title };
     const route = router.route;
+    if (ui.noTab) return { screen: 'today', title };
     if (route === '/settings') return { screen: 'settings', title };
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
@@ -127,6 +140,115 @@
 
   onMount(() => {
     void auth.init();
+  });
+
+  // The boot row from index.html goes as soon as the app knows who is here.
+  $effect(() => {
+    if (auth.status !== 'loading') document.getElementById('boot')?.remove();
+  });
+
+  type View =
+    | 'today'
+    | 'goal-editor'
+    | 'goals'
+    | 'tasks'
+    | 'task'
+    | 'project-editor'
+    | 'project'
+    | 'results'
+    | 'settings'
+    | 'deleted'
+    | 'habits'
+    | 'habit-editor'
+    | 'not-found';
+
+  function viewOf(route: Route, laptop: boolean): View {
+    const ids = idsOf(route);
+    if (route === '/not-found') return 'not-found';
+    if (route === '/goals/new' || ids.goalEditing) return 'goal-editor';
+    if (route.startsWith('/goals')) return 'goals';
+    if (route === '/tasks' || (ids.taskId && laptop)) return 'tasks';
+    if (ids.taskId) return 'task';
+    if (route === '/projects/new' || ids.projectEditing) return 'project-editor';
+    if (ids.projectId) return 'project';
+    if (route === '/results') return 'results';
+    if (route === '/settings') return 'settings';
+    if (route === '/settings/deleted') return 'deleted';
+    if (route === '/habits') return 'habits';
+    if (route === '/habits/new' || ids.habitId) return 'habit-editor';
+    return 'today';
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Chunk = () => Promise<{ default: Component<any> }>;
+  const CHUNKS: Partial<Record<View, Chunk>> = {
+    'goal-editor': () => import('./routes/GoalEditor.svelte'),
+    goals: () => import('./routes/Goals.svelte'),
+    tasks: () => import('./routes/Tasks.svelte'),
+    task: () => import('./routes/TaskScreen.svelte'),
+    'project-editor': () => import('./routes/ProjectEditor.svelte'),
+    project: () => import('./routes/Project.svelte'),
+    results: () => import('./routes/Results.svelte'),
+    settings: () => import('./routes/Settings.svelte'),
+    deleted: () => import('./routes/Deleted.svelte'),
+    habits: () => import('./routes/Habits.svelte'),
+    'habit-editor': () => import('./routes/HabitEditor.svelte'),
+  };
+
+  // A screen's first visit (#94): the old screen stays until the new one's file has arrived; after
+  // 300 ms only the new screen's title row shows. Nothing before that, never a spinner.
+  $effect(() => {
+    const route = router.route;
+    if (auth.status !== 'signed-in') {
+      shownRoute = null;
+      return;
+    }
+    const load = CHUNKS[viewOf(route, ui.laptop)];
+    if (!load) {
+      shownRoute = route;
+      waited = false;
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      if (live) waited = true;
+    }, 300);
+    const settle = () => {
+      if (!live) return;
+      chunkLoaded(String(load));
+      clearTimeout(timer);
+      waited = false;
+      shownRoute = route;
+    };
+    load().then(settle, () => {
+      if (!live) return;
+      clearTimeout(timer);
+      waited = false;
+      // As a screen's own Lazy would: one reload to fetch the new build, then the failed screen.
+      const offline = !navigator.onLine;
+      if (!reloadOnce(String(load))) ui.loadFailed = { offline, key: String(load) };
+    });
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      waited = false;
+    };
+  });
+
+  /** A habit or goal editor's subject is stored (or was, since this screen opened: deleting it from its own editor must not flash Not found). */
+  function stored(route: Route): boolean {
+    const ids = idsOf(route);
+    if (ids.habitId) return !!habits.habit(ids.habitId);
+    if (ids.goalEditing) return !!habits.goal(ids.goalId!);
+    return true;
+  }
+  let latchedFor = $state<Route | null>(null);
+  $effect(() => {
+    const r = shownRoute;
+    untrack(() => {
+      if (latchedFor !== null && latchedFor !== r) latchedFor = null;
+    });
+    if (r && stored(r)) untrack(() => (latchedFor = r));
   });
 
   // Celebrations off: the tick, the goal bar and the level-up fade run instantly.
@@ -217,41 +339,36 @@
   {#if auth.status === 'signed-in' && dataError}
     <DataError />
   {:else if auth.status === 'signed-in'}
-    {#if router.route === '/goals/new' || router.goalEditing}
-      {#if habits.ready}
-        {#key router.route}
-          <Lazy load={() => import('./routes/GoalEditor.svelte')} />
-        {/key}
+    {#if waited}
+      <TitleOnly route={router.route} />
+    {:else if shownRoute}
+      {@const route = shownRoute}
+      {@const ids = idsOf(route)}
+      {@const view = viewOf(route, ui.laptop)}
+      {#if view === 'today'}
+        <Today />
+      {:else if view === 'not-found'}
+        <NotFound kind="page" />
+      {:else if view === 'goals' || view === 'results' || view === 'settings'}
+        <Lazy load={CHUNKS[view]!} />
+      {:else if habits.ready}
+        {#if view === 'habit-editor' || view === 'goal-editor' || view === 'project-editor'}
+          {#if view === 'habit-editor' && ids.habitId && !stored(route) && latchedFor !== route}
+            <NotFound kind="habit" id={ids.habitId} {route} />
+          {:else if view === 'goal-editor' && ids.goalEditing && !stored(route) && latchedFor !== route}
+            <NotFound kind="goal" id={ids.goalId!} {route} />
+          {:else}
+            {#key route}<Lazy load={CHUNKS[view]!} />{/key}
+          {/if}
+        {:else}
+          <Lazy load={CHUNKS[view]!} />
+        {/if}
       {/if}
-    {:else if router.route.startsWith('/goals')}
-      <Lazy load={() => import('./routes/Goals.svelte')} />
-    {:else if router.route === '/tasks' || (router.taskId && ui.laptop)}
-      {#if habits.ready}<Lazy load={() => import('./routes/Tasks.svelte')} />{/if}
-    {:else if router.taskId}
-      {#if habits.ready}<Lazy load={() => import('./routes/TaskScreen.svelte')} />{/if}
-    {:else if router.route === '/projects/new' || router.projectEditing}
-      {#if habits.ready}
-        {#key router.route}<Lazy load={() => import('./routes/ProjectEditor.svelte')} />{/key}
-      {/if}
-    {:else if router.projectId}
-      {#if habits.ready}<Lazy load={() => import('./routes/Project.svelte')} />{/if}
-    {:else if router.route === '/results'}
-      <Lazy load={() => import('./routes/Results.svelte')} />
-    {:else if router.route === '/settings'}
-      <Lazy load={() => import('./routes/Settings.svelte')} />
-    {:else if router.route === '/settings/deleted'}
-      {#if habits.ready}<Lazy load={() => import('./routes/Deleted.svelte')} />{/if}
-    {:else if router.route === '/habits'}
-      {#if habits.ready}<Lazy load={() => import('./routes/Habits.svelte')} />{/if}
-    {:else if router.route === '/habits/new' || router.habitId}
-      {#if habits.ready}
-        {#key router.route}<Lazy load={() => import('./routes/HabitEditor.svelte')} />{/key}
-      {/if}
-    {:else}
-      <Today />
     {/if}
   {:else if auth.status === 'signed-out'}
-    {#if checkEmailFor}
+    {#if router.route === '/not-found' && !checkEmailFor}
+      <NotFound kind="page" />
+    {:else if checkEmailFor}
       <Lazy
         load={() => import('./routes/CheckEmail.svelte')}
         email={checkEmailFor}

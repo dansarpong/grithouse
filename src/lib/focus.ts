@@ -5,7 +5,7 @@ let stop: ReturnType<typeof setTimeout> | undefined;
 /** The phone and laptop layouts each carry an h1; the hidden one can't take focus. */
 function focusHeading(): boolean {
   const visible = [...document.querySelectorAll<HTMLElement>('h1')].find(
-    (h) => h.getClientRects().length > 0,
+    (h) => h.getClientRects().length > 0 && !h.closest('[data-wait]'),
   );
   if (!visible) return false;
   // The user moved focus on to something still on screen: leave it. A removed control (the link

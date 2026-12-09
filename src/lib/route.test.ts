@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { routeOf } from './route';
+import { idsOf, routeOf } from './route';
 
 describe('routeOf', () => {
-  it('maps paths that show Today to the root', () => {
-    for (const p of ['/', '', '/index.html', '/nowhere', '//']) expect(routeOf(p)).toBe('/');
+  it('maps the root and /index.html to Today', () => {
+    for (const p of ['/', '', '/index.html', '//']) expect(routeOf(p)).toBe('/');
+  });
+  it('sends any other unknown address to not found', () => {
+    for (const p of ['/nowhere', '/foo', '/goals/x/y', '/goals/x/edit/z', '/tasks/a/b'])
+      expect(routeOf(p)).toBe('/not-found');
   });
   it('keeps known routes, with or without a trailing slash', () => {
     expect(routeOf('/results/')).toBe('/results');
@@ -12,5 +16,13 @@ describe('routeOf', () => {
     expect(routeOf('/tasks/abc')).toBe('/tasks/abc');
     expect(routeOf('/projects/abc/edit')).toBe('/projects/abc/edit');
     expect(routeOf('/projects/new')).toBe('/projects/new');
+  });
+
+  it('reads the ids a route carries', () => {
+    expect(idsOf('/habits/h1')).toMatchObject({ habitId: 'h1' });
+    expect(idsOf('/habits/new').habitId).toBeNull();
+    expect(idsOf('/goals/g1/edit')).toMatchObject({ goalId: 'g1', goalEditing: true });
+    expect(idsOf('/projects/p1')).toMatchObject({ projectId: 'p1', projectEditing: false });
+    expect(idsOf('/tasks/t1').taskId).toBe('t1');
   });
 });

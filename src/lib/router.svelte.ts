@@ -1,4 +1,4 @@
-import { routeOf, type Route } from './route';
+import { idsOf, routeOf, type Route } from './route';
 
 export type { Route };
 
@@ -13,34 +13,30 @@ class Router {
 
   /** The habit being edited, when on its editor. */
   get habitId(): string | null {
-    const m = /^\/habits\/([^/]+)$/.exec(this.route);
-    return m && m[1] !== 'new' ? m[1]! : null;
+    return idsOf(this.route).habitId;
   }
 
   /** The goal shown on its page (or selected on a laptop), when on one. */
   get goalId(): string | null {
-    const m = /^\/goals\/([^/]+)(?:\/edit)?$/.exec(this.route);
-    return m && m[1] !== 'new' ? m[1]! : null;
+    return idsOf(this.route).goalId;
   }
 
   get goalEditing(): boolean {
-    return /^\/goals\/[^/]+\/edit$/.test(this.route);
+    return idsOf(this.route).goalEditing;
   }
 
   /** The task open in its editor (a screen on a phone, the right panel on a laptop). */
   get taskId(): string | null {
-    const m = /^\/tasks\/([^/]+)$/.exec(this.route);
-    return m ? m[1]! : null;
+    return idsOf(this.route).taskId;
   }
 
   /** The project shown on its page, or being edited. */
   get projectId(): string | null {
-    const m = /^\/projects\/([^/]+)(?:\/edit)?$/.exec(this.route);
-    return m && m[1] !== 'new' ? m[1]! : null;
+    return idsOf(this.route).projectId;
   }
 
   get projectEditing(): boolean {
-    return /^\/projects\/[^/]+\/edit$/.test(this.route);
+    return idsOf(this.route).projectEditing;
   }
 
   constructor() {

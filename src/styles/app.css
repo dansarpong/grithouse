@@ -1793,7 +1793,11 @@ button.pill {
     left: 40px;
     right: auto;
     bottom: 16px;
-    width: min(480px, calc(100% - 80px));
+    width: min(480px, var(--gh-toast-w, 100%), calc(100% - 80px));
+  }
+  /* Never under a right panel: the width is capped to the space left of it. */
+  body:has(.sheet) .toast-region {
+    width: min(480px, var(--gh-toast-w, 100%), max(0px, calc(100vw - 300px - min(400px, 100vw))));
   }
 }
 
@@ -2690,9 +2694,14 @@ button.pill {
 @media (min-width: 1024px) {
   .col-aside:has(.read-back) {
     max-width: 400px;
+    align-self: flex-start;
+  }
+}
+/* Sticky only beside the form: below this width the columns wrap and the aside drops under it (L1-EditorStates). */
+@media (min-width: 1120px) {
+  .col-aside:has(.read-back) {
     position: sticky;
     top: 32px;
-    align-self: flex-start;
   }
 }
 
@@ -2809,6 +2818,10 @@ button.pill {
   }
   .lf-title {
     font-size: 2.5rem;
+  }
+  /* Signed-out Not found (#114): a 480px column at the top left. */
+  .nf-out .lf-body {
+    max-width: 560px;
   }
   .lf-actions {
     align-self: flex-start;

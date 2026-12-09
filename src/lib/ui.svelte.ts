@@ -79,6 +79,8 @@ class Ui {
   }
   /** A "kind:id" the Recently deleted screen focuses on arrival (from a not-found page). */
   focusDeleted = $state<string | null>(null);
+  /** A not-found screen is showing: no tab of the navigation is current. */
+  noTab = $state(false);
   /** A screen's own name for the page title, when it differs from its route's. */
   nameOverride = $state<string | null>(null);
   tasksTab = $state<'inbox' | 'today' | 'upcoming' | 'projects'>('inbox');
@@ -129,9 +131,24 @@ class Ui {
     });
   }
 
+  /** A modal panel is open on a laptop (the link, energy, confirm and picker panels): a toast waits for it to close. */
+  get toastBlocked(): boolean {
+    return this.laptop && this.panel !== null && this.panel !== 'help' && this.panel !== 'sync';
+  }
+
   showToast(title: string, line: string, undo?: () => void, xp?: number): void {
     clearTimeout(this.toastTimer);
     this.toast = { id: ++this.toastSeq, title, line, undo, xp };
+    this.toastArmed = false;
+    if (!this.toastBlocked) this.armToast();
+  }
+
+  private toastArmed = true;
+  /** Starts the 4 s hold of a toast that waited for a modal panel, once it shows. */
+  armToast(): void {
+    if (this.toastArmed || !this.toast || this.toast.error) return;
+    this.toastArmed = true;
+    clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => this.dismissToast(), TOAST_HOLD_MS);
   }
 

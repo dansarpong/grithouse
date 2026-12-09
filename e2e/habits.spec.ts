@@ -158,9 +158,10 @@ test.describe('Habit editor', () => {
     expect(await readTable(page, 'checkin')).toHaveLength(1);
   });
 
-  test('an unknown habit goes back to Today', async ({ page }) => {
+  test('an unknown habit says so and offers Today', async ({ page }) => {
     await page.goto('/habits/does-not-exist');
-    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This habit isn’t here.' })).toBeVisible();
+    await expect(page).toHaveTitle('Not found · GritHouse');
   });
 });
 
@@ -171,6 +172,13 @@ test.describe('Today with habits', () => {
     // The server isn't answering, so the writes stay in the outbox where this test reads them.
     await page.route(`${SUPABASE_URL}/rest/v1/**`, (route) =>
       route.fulfill({ status: 503, body: '' }),
+    );
+    await page.route(`${SUPABASE_URL}/rest/v1/rpc/pull_changes`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '{"now":"2026-12-06T10:00:00.000000Z","rows":[]}',
+      }),
     );
     await page.goto('/');
     await addHabit(page, { name: 'Exercise', often: 'Times a week', cue: 'After work' });
@@ -478,7 +486,7 @@ test.describe('Today actions and All habits', () => {
     await page.getByRole('button', { name: 'Unarchive habit' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     await expect(toast(page)).toContainText('Meditate is back on Today');
-    await expect(toast(page)).toContainText('0 of 1 this week');
+    await expect(toast(page)).toContainText('Counts from today');
     await expect(toast(page).getByRole('button', { name: 'Undo' })).toHaveCount(0);
     await expect(row(page, 'Meditate')).toBeVisible();
     const [saved] = await readTable<{ archived: boolean }>(page, 'habit');

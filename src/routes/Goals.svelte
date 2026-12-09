@@ -2,6 +2,7 @@
   import AppShell from '../components/AppShell.svelte';
   import GoalBar from '../components/GoalBar.svelte';
   import GoalDetail from '../components/GoalDetail.svelte';
+  import NotFound from '../components/NotFound.svelte';
   import HelpButton from '../components/HelpButton.svelte';
   import Icon from '../components/Icon.svelte';
   import StatusTag from '../components/StatusTag.svelte';
@@ -53,7 +54,17 @@
     return (shown[i + 1] ?? shown[i - 1])?.id ?? null;
   };
 
-  const missing = $derived(habits.ready && router.goalId !== null && !habits.goal(router.goalId));
+  // A goal deleted from its own page leaves for the list: that moment isn't Not found.
+  let seenId = $state<string | null>(null);
+  $effect(() => {
+    if (router.goalId && habits.goal(router.goalId)) seenId = router.goalId;
+  });
+  const missing = $derived(
+    habits.ready &&
+      router.goalId !== null &&
+      !habits.goal(router.goalId) &&
+      seenId !== router.goalId,
+  );
 </script>
 
 {#snippet add()}
@@ -92,33 +103,7 @@
 {/snippet}
 
 {#if missing}
-  <AppShell title="Goal not found" back={{ label: 'Goals', to: '/goals' }} sub bare>
-    <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
-      <Icon name="flag" size={32} stroke={2} />
-      <h1 class="title2" tabindex="-1">This goal isn’t here.</h1>
-      <p class="body" style="font-size: 0.875rem;">
-        It may have been deleted, or it belongs to another account. Deleted goals stay in Recently
-        deleted for 30 days.
-      </p>
-      <a
-        class="btn btn-primary"
-        style="justify-content: center;"
-        href="/goals"
-        onclick={(e) => router.click(e, '/goals')}
-      >
-        <span>Go to Goals</span>
-      </a>
-      <div style="display: flex; justify-content: center;">
-        <a
-          class="btn-text"
-          href="/settings/deleted"
-          onclick={(e) => router.click(e, '/settings/deleted')}
-        >
-          Recently deleted
-        </a>
-      </div>
-    </div>
-  </AppShell>
+  <NotFound kind="goal" id={router.goalId!} route={router.route} />
 {:else if detailPage && selected}
   <AppShell title={selected.name} back={{ label: 'Goals', to: '/goals' }} sub lead={tagLine}>
     <div class="page-body goal-page"><GoalDetail goal={selected} /></div>

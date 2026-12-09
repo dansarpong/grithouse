@@ -160,6 +160,8 @@ export interface EntryPatch {
   /** The whole new text with its tags; omitted when only the date changes. */
   text?: EntryText;
   local_date?: LocalDate;
+  /** Resolving a conflict is not writing: it earns nothing. */
+  noXp?: boolean;
 }
 
 /**
@@ -184,7 +186,7 @@ export async function updateJournalEntry(
     const seen = await db.journal_entry.get(id);
     if (!seen || seen.deleted_at) return null;
     const sealed = patch.text
-      ? await encryptEntry(key, patch.text, id, nextVector(vectorOf(seen), ctx.deviceId))
+      ? await encryptEntry(key, patch.text, id, nextVector(vectorOf(seen), ctx.deviceId), kid)
       : null;
     if (sealed && sealed.body.length > MAX_CIPHERTEXT)
       throw new RangeError('The entry is too long');
@@ -200,7 +202,7 @@ export async function updateJournalEntry(
           ...(sealed && current.conflict_of !== null ? { conflict_of: null } : {}),
         }),
       );
-      if (patch.text && hasText(patch.text)) await recordEntryXp(db, ctx, id, today);
+      if (patch.text && !patch.noXp && hasText(patch.text)) await recordEntryXp(db, ctx, id, today);
       return record;
     });
     if (saved === 'gone') return null;

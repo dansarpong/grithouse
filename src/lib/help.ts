@@ -21,6 +21,7 @@ export type HelpScreen =
   | 'tasks'
   | 'task'
   | 'project'
+  | 'journal'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -248,6 +249,29 @@ const PROJECT: HelpEntry[] = [
   },
 ];
 
+const JOURNAL: HelpEntry[] = [
+  {
+    q: 'Who can read my journal?',
+    a: 'Only you. Each entry is encrypted on this device with your passphrase before it syncs, tags included; the server keeps text it can’t read.',
+  },
+  {
+    q: 'What if I forget my passphrase?',
+    a: 'Nobody can open the journal without it, including us. “Forgot your passphrase?” lets you start again, which deletes every entry.',
+  },
+  {
+    q: 'Why does it lock?',
+    a: 'When GritHouse closes, or after 15 minutes in the background, so a phone left open doesn’t show it. Unlocking takes about a second.',
+  },
+  {
+    q: 'What does “Edited on two devices” mean?',
+    a: 'The entry changed on two devices before they synced. The later one is current and the other is kept; review them when you like.',
+  },
+];
+const JOURNAL_XP: HelpEntry = {
+  q: 'Does writing earn XP?',
+  a: '5 XP once a day, the first time you write that day.',
+};
+
 const GAME_HELP: HelpEntry = {
   q: 'What does Game change?',
   a: 'Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message.',
@@ -296,6 +320,8 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return TASK;
     case 'project':
       return PROJECT;
+    case 'journal':
+      return game ? [JOURNAL[0]!, JOURNAL[1]!, JOURNAL[2]!, JOURNAL_XP, JOURNAL[3]!] : JOURNAL;
     default:
       return OTHER;
   }

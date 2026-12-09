@@ -6,9 +6,16 @@
   import { isPhone } from '../lib/device-label';
   import { flipSwitch } from '../lib/game-write';
   import { habits } from '../lib/habits.svelte';
+  import { journal } from '../lib/journal.svelte';
   import { router } from '../lib/router.svelte';
   import { status } from '../lib/status.svelte';
   import { ui } from '../lib/ui.svelte';
+
+  $effect(() => {
+    if (habits.ready) journal.use();
+  });
+  const journalValue = $derived(journal.settled ? (journal.on ? 'On' : 'Off') : '');
+  const journalHref = $derived(journal.on ? '/settings/journal' : '/journal');
 
   const version = __APP_VERSION__.replace(/\.0$/, '');
 
@@ -140,6 +147,15 @@
             </button>
           {/each}
         </div>
+        {#if journal.phase === 'unlocked'}
+          <span class="tip">
+            Includes your journal as plain text. Keep the file somewhere safe.
+          </span>
+        {:else if journal.phase === 'locked'}
+          <span class="tip">
+            Your journal is locked, so it’s left out. Unlock it to include it.
+          </span>
+        {/if}
       </div>
       <div class="row-box">
         <a
@@ -160,6 +176,27 @@
         </a>
       </div>
     </div>
+    {#if journal.settled}
+      <div>
+        <div class="section-head"><span class="label">Journal</span></div>
+        <div class="row-box">
+          <a
+            class="list-row"
+            href={journalHref}
+            style="border-bottom: 0;"
+            onclick={(e) => router.click(e, journalHref)}
+          >
+            <Icon name="pen" size={20} />
+            <span class="row-main">
+              <span class="row-title">Journal</span>
+              <span class="row-sub"><span class="row-inline">{journalValue}</span></span>
+            </span>
+            <span class="row-right num">{journalValue}</span>
+            <Icon name="chevron-right" size={18} />
+          </a>
+        </div>
+      </div>
+    {/if}
     <div>
       <div class="section-head"><span class="label">Account</span></div>
       <div class="list-row">

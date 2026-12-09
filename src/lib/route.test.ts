@@ -16,6 +16,9 @@ describe('routeOf', () => {
     expect(routeOf('/tasks/abc')).toBe('/tasks/abc');
     expect(routeOf('/projects/abc/edit')).toBe('/projects/abc/edit');
     expect(routeOf('/projects/new')).toBe('/projects/new');
+    expect(routeOf('/journal/abc/review')).toBe('/journal/abc/review');
+    expect(routeOf('/settings/journal/change')).toBe('/settings/journal/change');
+    expect(routeOf('/more')).toBe('/more');
   });
 
   it('reads the ids a route carries', () => {
@@ -24,5 +27,10 @@ describe('routeOf', () => {
     expect(idsOf('/goals/g1/edit')).toMatchObject({ goalId: 'g1', goalEditing: true });
     expect(idsOf('/projects/p1')).toMatchObject({ projectId: 'p1', projectEditing: false });
     expect(idsOf('/tasks/t1').taskId).toBe('t1');
+    expect(idsOf('/journal/j1')).toMatchObject({ journalId: 'j1', journalReviewing: false });
+    expect(idsOf('/journal/j1/review')).toMatchObject({ journalId: 'j1', journalReviewing: true });
+    expect(idsOf('/journal/new').journalId).toBe('new');
+    expect(idsOf('/journal/forgot').journalId).toBeNull();
+    expect(idsOf('/journal').journalId).toBeNull();
   });
 });

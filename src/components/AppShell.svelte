@@ -28,6 +28,7 @@
     huge = false,
     nonav = false,
     nosync = false,
+    nocapture = false,
     spanTitle = false,
     guard,
   }: {
@@ -66,6 +67,8 @@
     nonav?: boolean;
     /** No sync pill in the phone top bar (Not found). */
     nosync?: boolean;
+    /** No capture + in the top bar: a writing or one-job screen (the journal's entry, unlock and passphrase screens). */
+    nocapture?: boolean;
     /** Laptop: the title row spans the whole main area, with the columns under its rule (L1-WelcomeBack). */
     spanTitle?: boolean;
     /** Asked before Back leaves: true means it asked a question instead (an unsaved editor). */
@@ -110,7 +113,7 @@
     {#if action}<div class="title-action">{@render action()}</div>{/if}
     <div class="head-right laptop-only">
       {#if status}<span class="status num">{status}</span>{/if}
-      {#if !editor && !nonav}{@render captureButton()}{/if}
+      {#if !editor && !nonav && !nocapture}{@render captureButton()}{/if}
       {#if !(split && aside)}<HelpButton />{/if}
     </div>
   </div>
@@ -146,7 +149,7 @@
           </div>
           <div class="topbar-right">
             {#if !editor && !nosync}<SyncPill />{/if}
-            {#if !editor && !nonav}<span class="phone-only">
+            {#if !editor && !nonav && !nocapture}<span class="phone-only">
                 {@render captureButton()}
               </span>{/if}<HelpButton />
           </div>

@@ -5,13 +5,21 @@
 
   let { variant }: { variant: 'bottom' | 'side' } = $props();
 
-  const ITEMS: { path: Route; label: string; icon: IconName }[] = [
+  type Item = { path: Route; label: string; icon: IconName };
+  const HIGH: Item[] = [
     { path: '/', label: 'Today', icon: 'today' },
     { path: '/goals', label: 'Goals', icon: 'goals' },
     { path: '/tasks', label: 'Tasks', icon: 'tasks' },
+    { path: '/journal', label: 'Journal', icon: 'pen' },
+  ];
+  // The phone folds Results and Settings into More; the sidebar keeps them under a rule (P2-NavM8).
+  const LOW: Item[] = [
     { path: '/results', label: 'Results', icon: 'results' },
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ];
+  const ITEMS = $derived(
+    variant === 'bottom' ? [...HIGH, { path: '/more', label: 'More', icon: 'more' } as Item] : HIGH,
+  );
 
   // Today stays current on the screens it leads to: All habits and the habit editor. Tasks covers a task and its projects.
   const current = (path: Route) =>
@@ -23,9 +31,15 @@
           ? router.route.startsWith('/goals')
           : path === '/tasks'
             ? router.route.startsWith('/tasks') || router.route.startsWith('/projects')
-            : path === '/settings'
-              ? router.route.startsWith('/settings')
-              : router.route === path;
+            : path === '/journal'
+              ? router.route.startsWith('/journal')
+              : path === '/settings'
+                ? router.route.startsWith('/settings')
+                : path === '/more'
+                  ? router.route === '/more' ||
+                    router.route === '/results' ||
+                    router.route.startsWith('/settings')
+                  : router.route === path;
 
   function go(e: MouseEvent, path: Route) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -34,7 +48,7 @@
   }
 </script>
 
-{#each ITEMS as item (item.path)}
+{#snippet link(item: Item)}
   <a
     href={item.path}
     aria-current={current(item.path) ? 'page' : undefined}
@@ -46,4 +60,10 @@
       stroke={current(item.path) && variant === 'bottom' ? 2.4 : 2}
     />{item.label}
   </a>
-{/each}
+{/snippet}
+
+{#each ITEMS as item (item.path)}{@render link(item)}{/each}
+{#if variant === 'side'}
+  <span class="nav-rule" aria-hidden="true"></span>
+  {#each LOW as item (item.path)}{@render link(item)}{/each}
+{/if}

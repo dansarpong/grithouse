@@ -48,12 +48,19 @@
           back: { label: 'Settings', to: '/settings' },
           sub: true,
         };
+      if (route.startsWith('/settings/journal'))
+        return { title: 'Journal', back: { label: 'Settings', to: '/settings' }, sub: true };
       if (route === '/habits') return { title: 'Habits', back: { label: 'Today', to: '/' } };
       return {
         title:
-          { '/goals': 'Goals', '/tasks': 'Tasks', '/results': 'Results', '/settings': 'Settings' }[
-            route
-          ] ?? 'Today',
+          {
+            '/goals': 'Goals',
+            '/tasks': 'Tasks',
+            '/results': 'Results',
+            '/settings': 'Settings',
+            '/journal': 'Journal',
+            '/more': 'More',
+          }[route] ?? 'Today',
       };
     },
   );

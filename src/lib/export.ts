@@ -1,5 +1,6 @@
 import { exportCsvZip, exportJson, EXPORT_TABLES, type ExportTables } from '../core/export';
 import { habits } from './habits.svelte';
+import { journal } from './journal.svelte';
 
 export type ExportKind = 'json' | 'csv';
 
@@ -15,6 +16,14 @@ export async function dumpAll(): Promise<{ tables: ExportTables; userId: string 
     return { tables, userId: ctx.userId };
   }, true);
   if (!dump) throw new Error('The store is closed');
+  // The journal is exported as readable text when it is unlocked, and never as ciphertext.
+  dump.tables.journal_entry = journal.rows
+    .filter((r) => r.text)
+    .map(({ entry, text }) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { enc, ...rest } = entry;
+      return { ...rest, title: text!.title, body: text!.body, tags: text!.tags };
+    });
   return dump;
 }
 

@@ -39,6 +39,14 @@ class Router {
     return idsOf(this.route).projectEditing;
   }
 
+  get journalId(): string | null {
+    return idsOf(this.route).journalId;
+  }
+
+  get journalReviewing(): boolean {
+    return idsOf(this.route).journalReviewing;
+  }
+
   constructor() {
     addEventListener('popstate', () => {
       this.route = current();

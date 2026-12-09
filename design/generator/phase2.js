@@ -132,14 +132,15 @@ const freeze = {
 
 // ---------------- Row 1: Journal ----------------
 const journal = {
-  file: 'P2-Journal.dc.html', title: 'Journal', w: 390, h: 900, row: 1,
+  file: 'P2-Journal.dc.html', title: 'Journal', w: 390, h: 960, row: 1,
   body: phone(`
     ${topBar('GritHouse')}
-    <div style="display: flex; justify-content: space-between; align-items: flex-end;">${h1('Journal', 48)}<a href="P2-JournalEntry.dc.html" aria-label="New entry" style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('pen', 20, 2)}</a></div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end;">${h1('Journal', 48)}<div style="display: flex; gap: 8px;"><a href="P2-JournalUnlock.dc.html" aria-label="Lock journal" style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('lock', 20, 2)}</a><a href="P2-JournalEntry.dc.html" aria-label="New entry" style="width: 44px; height: 44px; border: 2px solid ${c('ink')}; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('pen', 20, 2)}</a></div></div>
     <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: ${c('muted')};">${icon('lock', 14, 2)}Encrypted on this device before it syncs</div>
     <div style="display: flex; flex-wrap: wrap; gap: 6px;">${['All', 'work', 'health', 'ideas', 'people'].map((t, i) => `<button aria-pressed="${i === 0}" style="min-height: 36px; padding: 0 12px; border: 1px solid ${c('ink')}; background: ${i === 0 ? c('ink') : 'transparent'}; color: ${i === 0 ? c('inv') : c('ink')}; font-size: 13px; font-weight: 600;">${t}</button>`).join('')}</div>
     <div style="display: flex; flex-direction: column;">
-      ${[['Sun 6 Dec', 'Sunday notes', 'Good week for code. Reading slipped midweek because of the late calls; moving it before dinner might work better.', 'work · Mood 4'], ['Thu 3 Dec', 'Calls ran late', 'Skipped the read, logged it Friday morning. Felt fine about it.', 'Mood 2'], ['Mon 30 Nov', 'New week', 'Three things: the sync tests, two workouts before Wednesday, call Ama.', 'people · health · Mood 3']].map(([d, t, b, m], i) => `<a href="P2-JournalEntry.dc.html" style="display: flex; flex-direction: column; gap: 6px; padding: 14px 0; ${i < 2 ? `border-bottom: 1px solid ${c('rule')};` : ''} text-decoration: none; color: ${c('ink')};"><span class="num" style="${LABEL} color: ${c('muted')};">${d}</span><span style="font-size: 17px; font-weight: 700;">${t}</span><span style="font-size: 14px; line-height: 1.45; color: ${c('ink2')}; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${b}</span><span style="font-size: 12px; color: ${c('muted')};">${m}</span></a>`).join('')}
+      ${sectionHead('December 2026')}
+      ${[['Sun 6 Dec', 'Sunday notes', 'Good week for code. Reading slipped midweek because of the late calls; moving it before dinner might work better.', 'work · Mood 4'], ['Thu 3 Dec', 'Calls ran late', 'Skipped the read, logged it Friday morning. Felt fine about it.', 'Mood 2'], ['Tue 1 Dec', 'New week', 'Three things: the sync tests, two workouts before Wednesday, call Ama.', 'people · health · Mood 3']].map(([d, t, b, m], i) => `<a href="P2-JournalEntry.dc.html" style="display: flex; flex-direction: column; gap: 6px; padding: 14px 0; ${i < 2 ? `border-bottom: 1px solid ${c('rule')};` : ''} text-decoration: none; color: ${c('ink')};"><span class="num" style="${LABEL} color: ${c('muted')};">${d}</span><span style="font-size: 17px; font-weight: 700;">${t}</span><span style="font-size: 14px; line-height: 1.45; color: ${c('ink2')}; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${b}</span><span style="font-size: 12px; color: ${c('muted')};">${m}</span></a>`).join('')}
     </div>
   `, { nav: 'Journal', navItems: NAV }),
 };
@@ -148,7 +149,7 @@ const journalEntry = {
   file: 'P2-JournalEntry.dc.html', title: 'Journal entry', w: 390, h: 844, row: 1,
   body: phone(`
     ${topBar('Journal', { back: 'P2-Journal.dc.html', noCapture: true })}
-    <div style="display: flex; justify-content: space-between; align-items: baseline;">${label('Sunday 6 December', `color: ${c('muted')};`)}<span style="font-size: 12px; color: ${c('muted')}; display: flex; align-items: center; gap: 6px;">${icon('lock', 12, 2)}Saved, encrypted</span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center;"><button aria-label="Date: Sunday 6 December. Change" style="min-height: 44px; border: 0; background: transparent; padding: 0; color: ${c('muted')}; display: inline-flex; align-items: center; gap: 6px; ${LABEL}">Sunday 6 December${icon('chevD', 14, 2)}</button><span style="font-size: 12px; color: ${c('muted')}; display: flex; align-items: center; gap: 6px;">${icon('lock', 12, 2)}Saved, encrypted</span></div>
     <label for="je-title" style="position: absolute; left: -9999px;">Title</label>
     <input id="je-title" value="Sunday notes" style="border: 0; border-bottom: 2px solid ${c('ink')}; background: transparent; color: ${c('ink')}; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; padding: 4px 0 8px; border-radius: 0;">
     <label for="je-body" style="position: absolute; left: -9999px;">Entry</label>
@@ -158,7 +159,7 @@ Reading slipped midweek because of the late calls. Moving it before dinner might
 
 Next week: two workouts before Wednesday.</textarea>
     <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">${['work', 'health'].map((t) => `<span style="min-height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid ${c('ink')}; font-size: 13px; font-weight: 600;">${t}<button aria-label="Remove tag ${t}" style="width: 24px; height: 24px; border: 0; background: transparent; color: ${c('ink')}; padding: 0; display: flex; align-items: center; justify-content: center;">${icon('x', 12, 2.5)}</button></span>`).join('')}<button style="min-height: 32px; padding: 0 10px; border: 1px dashed ${c('muted')}; background: transparent; color: ${c('ink')}; font-size: 13px;">+ Tag</button></div>
-    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid ${c('rule')}; padding-top: 10px;">${small('+5 XP for today’s entry')}${L.btnText('Delete')}</div>
+    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid ${c('rule')}; padding-top: 10px;">${small('+5 XP earned today')}${L.btnText('Delete')}</div>
   `, { pad: '0 20px 20px' }),
 };
 
@@ -180,12 +181,12 @@ const journalConflict = {
   body: phone(`
     ${topBar('Journal', { back: 'P2-Journal.dc.html', noCapture: true })}
     ${h1('Edited on two devices', 36)}
-    ${p('“Sunday notes” changed on your phone and your laptop while one was offline. The later version is current. The other is kept here; nothing was lost.', 'font-size: 14px;')}
+    ${p('“Sunday notes” changed on this device and another one while one was offline. The later version is current. The other is kept here; nothing was lost.', 'font-size: 14px;')}
     <div style="display: flex; flex-direction: column; gap: 12px;">
-      <div style="border: 2px solid ${c('ink')}; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;"><div style="display: flex; justify-content: space-between; align-items: center;">${label('Current · laptop')}<span class="num" style="font-size: 12px; color: ${c('muted')};">Sun 21:42</span></div><span style="font-size: 14px; line-height: 1.5;">Good week for code. Four sessions, and the sync tests are finally sketched out. Reading slipped midweek…</span></div>
-      <div style="border: 1px dashed ${c('muted')}; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;"><div style="display: flex; justify-content: space-between; align-items: center;">${label('Other version · phone', `color: ${c('muted')};`)}<span class="num" style="font-size: 12px; color: ${c('muted')};">Sun 21:15</span></div><span style="font-size: 14px; line-height: 1.5; color: ${c('ink2')};">Good week for code. Reading slipped. Try reading on the bus on Tuesday and Thursday…</span></div>
+      <div style="border: 2px solid ${c('ink')}; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;"><div style="display: flex; justify-content: space-between; align-items: center;">${label('Current · this device')}<span class="num" style="font-size: 12px; color: ${c('muted')};">Sun 6 Dec, 21:42</span></div><span style="font-size: 14px; line-height: 1.5;">Good week for code. Four sessions, and the sync tests are finally sketched out. Reading slipped midweek…</span></div>
+      <div style="border: 1px dashed ${c('muted')}; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;"><div style="display: flex; justify-content: space-between; align-items: center;">${label('Other version · another device', `color: ${c('muted')};`)}<span class="num" style="font-size: 12px; color: ${c('muted')};">Sun 6 Dec, 21:15</span></div><span style="font-size: 14px; line-height: 1.5; color: ${c('ink2')};">Good week for code. Reading slipped. Try reading on the bus on Tuesday and Thursday…</span></div>
     </div>
-    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: auto;">${L.btnPrimary('Keep current', { ic: null })}${L.btnSecondary('Use the phone version')}${L.btnText('Keep both as separate entries')}</div>
+    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: auto;">${L.btnPrimary('Keep current', { ic: null })}${L.btnSecondary('Use the other version')}${L.btnText('Keep both as separate entries')}</div>
   `, { pad: '0 20px 28px' }),
 };
 
@@ -410,4 +411,4 @@ const lapToday2 = {
 </div>`,
 };
 
-module.exports = [today2, capture, tasks, project, area, freeze, journal, journalEntry, journalLock, journalConflict, reminders, goalTypes, achievements, quests, lists, more, customize, appearance, trends, todayFull, lapToday2].concat(require('./phase2-m7.js'));
+module.exports = [today2, capture, tasks, project, area, freeze, journal, journalEntry, journalLock, journalConflict, reminders, goalTypes, achievements, quests, lists, more, customize, appearance, trends, todayFull, lapToday2].concat(require('./phase2-m7.js')).concat(require('./phase2-m8.js'));

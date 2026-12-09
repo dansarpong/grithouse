@@ -163,10 +163,20 @@ Nav at M7: Today · Goals · Tasks · Results · Settings (`P2-NavM7`; three ove
 **P2-Freeze**: sheet: freezes left; what a freeze does (the day counts as covered for streak goals and the area score; nothing is marked done); Primary "Use 1 freeze"; text link "Log Friday as done instead". When an offline merge spends more freezes than the balance, the latest spends are reversed and a banner says so (States board).
 
 ### M8 · Journal
-**P2-Journal**: H1 + new-entry button; lock line "Encrypted on this device before it syncs"; tag filters; entries (date label, title, 2-line excerpt, tags and mood).
-**P2-JournalEntry**: borderless title input with a 2px rule, body textarea (16/1.6), removable tag chips + "+ Tag", "+5 XP for today's entry", Delete. Saves on every pause; the status reads "Saved, encrypted".
+**P2-Journal**: H1 + Lock and New entry buttons; lock line "Encrypted on this device before it syncs"; tag filters; month headings; entries (date label, title, 2-line excerpt, tags and mood).
+**P2-JournalEntry**: borderless title input with a 2px rule, body textarea (16/1.6), removable tag chips + "+ Tag", "+5 XP earned today", Delete; the date label is a button that changes the date. Saves on every pause; the status reads "Saved, encrypted".
 **P2-JournalLock**: first use: set a passphrase twice, warning box "If you forget it, your journal is lost.", required acknowledgement checkbox, Primary "Turn on journal".
-**P2-JournalConflict**: two versions: current (2px ink frame) and the other device's (dashed); Primary "Keep current", Secondary "Use the phone version", text "Keep both as separate entries".
+**P2-JournalConflict**: two versions: current (2px ink frame) and the other device's (dashed); Primary "Keep current", Secondary "Use the other version", text "Keep both as separate entries"; cards labelled "Current · this device" / "Other version · another device" with date and time.
+**P2-JournalUnlock**, **P2-JournalUnlockStates**: the locked Journal tab (count only, passphrase with Show, Unlock, "Forgot your passphrase?"); Unlocking busy until 20 entries are readable; wrong passphrase (no lockout); locks on close/reload or 15 min hidden, Lock now in the header; a locked entry link; a new device; before the key check arrives; passphrase changed elsewhere; Start again (type "delete") with busy and failures (#118, #119).
+**P2-JournalLockStates**: set-a-passphrase states: under 8 characters, not matching, Show, unticked box, Turning on…, needs a connection once, failed, turned on (toast, empty journal), laptop and large text (#120).
+**P2-JournalSettings**, **P2-JournalSettingsStates**: Settings › Journal (Change passphrase, Turn off journal); change with re-encrypting count, interrupted (Finish banner), changed toast; turn off (type "delete"); export lines; the Settings row (#125).
+**P2-JournalListStates**: empty, months and order, untitled/long/RTL rows, tag filters (7 + "More tags · N"), a filter with nothing left, an entry that can't be read, the two-devices marker, loading and "Show 50 older" (#121).
+**P2-JournalEntryStates**: new entry, status line, title/body only, 300,000-character limit, date change (backdating), delete and restore, deleted elsewhere and not found, XP line (+5 once a day), Back and locking (#122, #127).
+**P2-JournalTags**: inline tag field with suggestions, limits (30 characters, 10 per entry), case and duplicates, removing, large text; tags are encrypted with the entry (#123).
+**P2-JournalConflictStates**: the Review banner, version labels, Show all, the three outcomes with toasts, three or more versions, an unreadable version, locked/laptop/large text (#124).
+**P2-NavM8**, **P2-MoreM8**: phone nav Today · Goals · Tasks · Journal · More; More at M8 (Weekly results; Game, data and account); laptop sidebar Today, Goals, Tasks, Journal, rule, Results, Settings; page titles; capture on the list only (#126).
+**P2-JournalFailures**: loading, a browser that can't encrypt, a key check from a newer version, a damaged key check, storage, signed out, not found (#128).
+**L2-Journal**, **L2-JournalStates**: laptop list column (360px) beside the writing column (680px text); forms alone in the main column; review cards side by side; new, empty, delete, focus order, below 1000px (#129).
 
 ### M9, M11–M13
 **P2-Reminders**: iPhone Home Screen banner; per-habit rows (name, cue, time button, switch); "Sunday review nudge" switch (Sunday 19:00). Reminder text never mentions misses.

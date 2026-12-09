@@ -1,4 +1,4 @@
-import type { CheckinEvent, ScheduleVersion } from '../core/habits';
+import { addDays, type CheckinEvent, type ScheduleVersion } from '../core/habits';
 import {
   SUNDAY_NUDGE_TIME,
   dueReminders,
@@ -41,7 +41,11 @@ export interface SweepStore {
   /** Each user's settings; a user with no row is absent (nudge off, week starts Monday). */
   settings(
     userIds: string[],
-  ): Promise<Map<string, { sunday_nudge: boolean; week_start: IsoWeekday }>>;
+  ): Promise<
+    Map<string, { sunday_nudge: boolean; sunday_nudge_time: string; week_start: IsoWeekday }>
+  >;
+  /** The `ref_id`s (a week's first day) of the weeks each user already reviewed in Results. */
+  reviewed(userIds: string[], weeks: string[]): Promise<{ user_id: string; ref_id: string }[]>;
   schedules(habitIds: string[]): Promise<(ScheduleVersion & { habit_id: string })[]>;
   /** Check-ins of these habits on or between two dates. */
   events(habitIds: string[], from: string, to: string): Promise<CheckinEvent[]>;
@@ -58,11 +62,7 @@ export interface Notification {
   ttl: number;
 }
 
-/**
- * What to send for a reminder, or null to send nothing and claim nothing. The notification's
- * words and tap target come from the design (requests #139 and #140): until they are Done this
- * answers null, so the sweep finds, and drops, nothing.
- */
+/** What to send for a reminder, or null to send nothing and claim nothing. */
 export type NotificationFor = (
   reminder: Reminder,
   habit: HabitRow | null,
@@ -118,19 +118,39 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
     ? await Promise.all([store.schedules(ids), store.events(ids, from, to)])
     : [[], []];
 
+  // The weeks whose Sunday nudge could go out now, to skip the ones already reviewed.
+  const nudgeWeeks = new Map<string, string[]>();
+  const nudgeTime = (userId: string) =>
+    settings.get(userId)?.sunday_nudge_time ?? SUNDAY_NUDGE_TIME;
+  for (const s of subs) {
+    if (settings.get(s.user_id)?.sunday_nudge !== true) continue;
+    for (const d of windowDates(now, s.timezone, nudgeTime(s.user_id)))
+      nudgeWeeks.set(s.user_id, [...(nudgeWeeks.get(s.user_id) ?? []), addDays(d, -6)]);
+  }
+  const reviewed = new Set<string>();
+  if (nudgeWeeks.size > 0) {
+    const weeks = [...new Set([...nudgeWeeks.values()].flat())];
+    for (const r of await store.reviewed([...nudgeWeeks.keys()], weeks))
+      reviewed.add(`${r.user_id}:${r.ref_id}`);
+  }
+
   for (const s of subs) {
     const mine: ReminderHabit[] = habits
       .filter((h) => h.user_id === s.user_id && open.has(h.id))
       .map((h) => ({ ...h, schedules: schedules.filter((v) => v.habit_id === h.id) }));
     const nudge =
       settings.get(s.user_id)?.sunday_nudge === true &&
-      windowDates(now, s.timezone, SUNDAY_NUDGE_TIME).length > 0;
+      windowDates(now, s.timezone, nudgeTime(s.user_id)).length > 0;
     const due = dueReminders({
       now,
       timeZone: s.timezone,
       habits: mine,
       events,
       sundayNudge: nudge,
+      sundayTime: nudgeTime(s.user_id),
+      reviewedWeeks: new Set(
+        (nudgeWeeks.get(s.user_id) ?? []).filter((w) => reviewed.has(`${s.user_id}:${w}`)),
+      ),
       weekStart: settings.get(s.user_id)?.week_start ?? 1,
       subscriptionId: s.id,
     });

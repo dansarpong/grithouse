@@ -129,6 +129,10 @@ export interface DueInput {
   /** Check-ins of the habits, at least for the candidate days. */
   events: readonly CheckinEvent[];
   sundayNudge: boolean;
+  /** The nudge's time of day on the local Sunday; 19:00 by default. */
+  sundayTime?: string;
+  /** First days (Monday) of the weeks already reviewed in Results: that week's nudge is skipped. */
+  reviewedWeeks?: ReadonlySet<LocalDate>;
   /** The user's week start, 1 = Monday (settings); Monday when they have no settings row. */
   weekStart?: IsoWeekday;
   /** Ledger keys already claimed (`reminderKey`). */
@@ -142,7 +146,18 @@ export interface DueInput {
  * not already in the ledger. A times-a-week habit whose target for the week is met gets none for the rest of that week. The Sunday nudge is due on a local Sunday from its time, by the same rule.
  */
 export function dueReminders(input: DueInput): Reminder[] {
-  const { now, timeZone, habits, events, sundayNudge, sent, subscriptionId, weekStart = 1 } = input;
+  const {
+    now,
+    timeZone,
+    habits,
+    events,
+    sundayNudge,
+    sundayTime = SUNDAY_NUDGE_TIME,
+    reviewedWeeks,
+    sent,
+    subscriptionId,
+    weekStart = 1,
+  } = input;
   const out: Reminder[] = [];
   const dates = candidateDates(now, timeZone);
   const claimed = (r: Reminder) => sent?.has(reminderKey(subscriptionId, r)) ?? false;
@@ -166,7 +181,8 @@ export function dueReminders(input: DueInput): Reminder[] {
     if (
       sundayNudge &&
       (weekdayOf(localDate) as IsoWeekday) === 7 &&
-      inWindow(now.getTime(), localDate, SUNDAY_NUDGE_TIME, timeZone)
+      inWindow(now.getTime(), localDate, sundayTime, timeZone) &&
+      !reviewedWeeks?.has(addDays(localDate, -6))
     ) {
       const r: Reminder = { kind: 'sunday', refId: 'sunday', localDate };
       if (!claimed(r)) out.push(r);

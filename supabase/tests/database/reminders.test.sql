@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(17);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -14,6 +14,14 @@ select throws_ok(
   $$insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
     values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'https://push.example.test/2', 'k', 'a', '')$$,
   '23514', null, 'an empty time zone is refused');
+
+-- The Sunday review time defaults to 19:00 and only takes a real time of day; a subscription starts with no last-seen day.
+insert into public.user_settings (id, user_id, created_hlc, updated_hlc, device_id)
+values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid());
+select is((select sunday_nudge_time from public.user_settings), '19:00', 'the Sunday review time defaults to 19:00');
+select lives_ok($$update public.user_settings set sunday_nudge_time = '07:05'$$, 'a real time of day is accepted');
+select throws_ok($$update public.user_settings set sunday_nudge_time = '24:00'$$, '23514', null, 'an hour past 23 is refused');
+select is((select last_seen_on from public.push_subscription), null, 'a subscription has no last-seen day until the app records one');
 
 -- The ledger: the first claim wins, a repeat for the same device, kind, habit and day does not.
 select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000001', 'habit', 'h1', '2026-12-09'), true, 'the first claim wins');

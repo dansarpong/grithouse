@@ -48,12 +48,30 @@ export function postgrestStore(
     settings: async (userIds) =>
       new Map(
         (
-          await gather<{ id: string; sunday_nudge: boolean; week_start: IsoWeekday }>(
+          await gather<{
+            id: string;
+            sunday_nudge: boolean;
+            sunday_nudge_time: string;
+            week_start: IsoWeekday;
+          }>(
             userIds,
             (ids) =>
-              `user_settings?id=${ids}&deleted_at=is.null&select=id,sunday_nudge,week_start&order=id`,
+              `user_settings?id=${ids}&deleted_at=is.null&select=id,sunday_nudge,sunday_nudge_time,week_start&order=id`,
           )
-        ).map((r) => [r.id, { sunday_nudge: r.sunday_nudge, week_start: r.week_start }]),
+        ).map((r) => [
+          r.id,
+          {
+            sunday_nudge: r.sunday_nudge,
+            sunday_nudge_time: r.sunday_nudge_time,
+            week_start: r.week_start,
+          },
+        ]),
+      ),
+    reviewed: (userIds, weeks) =>
+      gather(
+        userIds,
+        (ids) =>
+          `activity_event?user_id=${ids}&kind=eq.results_viewed&ref_id=${list(weeks)}&deleted_at=is.null&select=user_id,ref_id&order=id`,
       ),
     schedules: (habitIds) =>
       gather(

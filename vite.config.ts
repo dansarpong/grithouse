@@ -52,6 +52,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,webmanifest}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        importScripts: ['push-sw.js'],
         skipWaiting: true,
         clientsClaim: true,
       },

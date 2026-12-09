@@ -48,7 +48,7 @@ const rows = [['index.html', today, 'page']];
 for (const file of [...files].sort()) {
   if (!existsSync(join(DIST, file))) continue;
   const size = gz(file);
-  const isWorker = file === 'sw.js' || /^workbox-.*\.js$/.test(file);
+  const isWorker = file === 'sw.js' || file === 'push-sw.js' || /^workbox-.*\.js$/.test(file);
   const kind = isWorker ? 'worker' : referenced.has(file) ? 'entry' : 'lazy';
   rows.push([file, size, kind]);
   if (kind !== 'lazy' || /workbox-window/.test(file)) {

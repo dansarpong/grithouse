@@ -9,14 +9,10 @@ export interface ReadBack {
   warn: boolean;
 }
 
-const MONTH = (d: LocalDate, year: boolean, weekday = false) =>
+/** "28 February 2027": day, month and year, never a weekday (#113). */
+const DATE = (d: LocalDate) =>
   fromLocalDate(d)
-    .toLocaleDateString('en-GB', {
-      weekday: weekday ? 'long' : undefined,
-      day: 'numeric',
-      month: 'long',
-      year: year ? 'numeric' : undefined,
-    })
+    .toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
     .replace(',', '');
 
 const num = (n: number) => n.toLocaleString('en-GB');
@@ -36,7 +32,11 @@ const PASSED =
   'The end date has passed, so nothing more will count. Move it, or leave it to keep the goal as it ended.';
 const DAY = (d: LocalDate) => fromLocalDate(d).toLocaleDateString('en-GB', { weekday: 'long' });
 const spareText = (n: number) =>
-  n === 0 ? 'every week has to count' : `${plural(n, 'week', 'weeks')} to spare`;
+  n === 0
+    ? 'every week has to count'
+    : n < 0
+      ? `${plural(-n, 'week', 'weeks')} short`
+      : `${plural(n, 'week', 'weeks')} to spare`;
 
 /**
  * The editor's "This goal" read-back (requests #89 to #92): what counts, the dates, the Aim, then at
@@ -44,14 +44,12 @@ const spareText = (n: number) =>
  */
 export function readBack(i: GuideInput, names: readonly string[], unit: string): ReadBack {
   const f = guideFacts(i);
-  const year = (d: LocalDate) => d.slice(0, 4) !== i.today.slice(0, 4);
   const cons = i.type === 'consistency';
   const list = habitList(names, cons ? 'or' : 'and');
   const bad = !!i.datesBad || (!!i.starts && !!i.ends && i.starts > i.ends);
   const start = i.starts;
   const end = i.ends;
-  const both = (start ? year(start) : false) || (end ? year(end) : false);
-  const span = start && end ? `${MONTH(start, both)} to ${MONTH(end, both)}` : '';
+  const span = start && end ? `${DATE(start)} to ${DATE(end)}` : '';
 
   let lead: string;
   if (names.length === 0) lead = NOTHING;
@@ -59,12 +57,8 @@ export function readBack(i: GuideInput, names: readonly string[], unit: string):
   else {
     let range = '';
     if (!bad) {
-      const from = i.editing ? 'the day it was linked' : 'today';
-      if (start) range = end ? `, from ${span}` : `, from ${MONTH(start, year(start))}`;
-      else if (end) {
-        const plain = f.passed || f.reached;
-        range = `, from ${from} to ${plain ? MONTH(end, true) : MONTH(end, year(end), true)}`;
-      } else range = `, from ${from}`;
+      const from = start ? DATE(start) : i.editing ? 'the day it was linked' : 'today';
+      range = `, from ${from}${end ? ` to ${DATE(end)}` : ''}`;
     }
     lead = `Every tick of ${list} counts${range}.`;
   }
@@ -86,15 +80,28 @@ export function readBack(i: GuideInput, names: readonly string[], unit: string):
       if (f.spare! < 0)
         warn = `Aim: ${plural(n, 'week', 'weeks')}, but ${span} holds ${f.weeks === 1 ? '1 week' : num(f.weeks)}. Lower the target or move the end date.`;
       else if (f.weeks === 1)
-        aim = ` Aim: the one week from ${MONTH(start, both)} to ${MONTH(end, both)}, so it has to count.`;
+        aim = ` Aim: the one week from ${DATE(start)} to ${DATE(end)}, so it has to count.`;
       else
         aim = ` Aim: ${num(n)} of the ${num(f.weeks)} weeks from ${span}: ${spareText(f.spare!)}.`;
     } else if (!start) {
-      if (i.editing && i.count > 0) {
-        if (f.left && f.left.spare >= 0)
-          aim = ` Aim: ${plural(n, 'week', 'weeks')}. ${num(i.count)} counted so far and ${plural(f.left.weeks, 'week', 'weeks')} left to ${MONTH(end, year(end))}: ${spareText(f.left.spare)}.`;
-      } else if (f.weeksFromNow !== null && f.weeksFromNow >= 2 && f.weeksFromNow >= n)
-        aim = ` Aim: ${num(n)} of the ${num(f.weeksFromNow)} weeks from this week to ${MONTH(end, year(end))}: ${spareText(f.weeksFromNow - n)}.`;
+      // No start date: the weeks run from this week.
+      const heads = plural(n, 'week', 'weeks');
+      if (f.reached) {
+        aim = ` Aim: ${heads}; ${num(i.count)} counted already.`;
+        if (f.passed) warn = PASSED;
+      } else if (f.passed) {
+        aim = ` Aim: ${heads}, to ${DATE(end)}.`;
+        warn = PASSED;
+      } else if (i.editing && i.count > 0 && f.left) {
+        aim = ` Aim: ${heads}. ${num(i.count)} counted so far and ${plural(f.left.weeks, 'week', 'weeks')} left to ${DATE(end)}: ${spareText(f.left.spare)}.`;
+      } else if (f.weeksFromNow !== null) {
+        if (n > f.weeksFromNow)
+          warn = `Aim: ${heads}, but this week to ${DATE(end)} holds ${f.weeksFromNow === 1 ? '1 week' : num(f.weeksFromNow)}. Lower the target or move the end date.`;
+        else if (f.weeksFromNow === 1)
+          aim = ` Aim: the one week from this week to ${DATE(end)}, so it has to count.`;
+        else
+          aim = ` Aim: ${num(n)} of the ${num(f.weeksFromNow)} weeks from this week to ${DATE(end)}: ${spareText(f.weeksFromNow - n)}.`;
+      }
     }
   }
 

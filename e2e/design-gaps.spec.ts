@@ -296,6 +296,22 @@ test.describe('Waiting states (#94)', () => {
     ).toBeVisible();
   });
 
+  test('a first sync that fails online keeps the heading and says the account cannot be reached', async ({
+    page,
+  }) => {
+    await page.route(`${SUPABASE_URL}/rest/v1/rpc/pull_changes`, (route) =>
+      route.fulfill({ status: 503, body: '' }),
+    );
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Getting your habits from your account…' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Your account can’t be reached right now. GritHouse keeps trying.'),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Add a habit' })).toHaveCount(0);
+  });
+
   test('offline before anything arrived, Today says the habits will appear online', async ({
     page,
     context,

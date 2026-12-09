@@ -36,7 +36,7 @@ export interface GuideFacts {
   reached: boolean;
   /** Consistency with an end date and no start: weeks from this week to the end date. */
   weeksFromNow: number | null;
-  /** Consistency, editing something that has counted, no start: weeks left to the end date and what is spare. */
+  /** Consistency, no start, an end date not yet passed: weeks left to it and what is spare (negative: short) once the target is not yet reached. */
   left: { weeks: number; spare: number } | null;
 }
 
@@ -69,7 +69,6 @@ export function guideFacts(i: GuideInput): GuideFacts {
   const weeksFromNow = fromNow ? weeksTouched(i.today, fromNow, i.weekStart) : null;
   const toGo = i.target === null ? null : i.target - i.count;
   const wl = fromNow ? weeksLeft({ ends_on: fromNow }, i.today) : null;
-  const counted = i.editing && i.count > 0;
   return {
     weeks,
     spare: cons && weeks !== null && i.target !== null ? weeks - i.target : null,
@@ -79,7 +78,6 @@ export function guideFacts(i: GuideInput): GuideFacts {
     passed: !!i.ends && i.ends < i.today,
     reached: i.editing && i.target !== null && i.count >= i.target,
     weeksFromNow,
-    left:
-      counted && wl !== null && toGo !== null && toGo > 0 ? { weeks: wl, spare: wl - toGo } : null,
+    left: wl !== null && toGo !== null && toGo > 0 ? { weeks: wl, spare: wl - toGo } : null,
   };
 }

@@ -110,6 +110,13 @@ test('a server that is not answering keeps "Saved on this phone" and says when i
   await page.route(`${SUPABASE_URL}/rest/v1/**`, (route) =>
     route.fulfill({ status: 503, body: '' }),
   );
+  await page.route(`${SUPABASE_URL}/rest/v1/rpc/pull_changes`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{"now":"2026-12-06T10:00:00.000000Z","rows":[]}',
+    }),
+  );
   await page.goto('/');
   await addHabit(page, 'Meditate');
   await expect(pill(page)).toHaveText('Saved on this phone');
@@ -122,7 +129,7 @@ test('a server that is not answering keeps "Saved on this phone" and says when i
   ).toBeVisible();
   await expect(fact(s, 'Waiting to sync')).toContainText('2 changes');
   await expect(fact(s, 'Next try')).toContainText(/^Next tryIn \d+ s$/);
-  await expect(fact(s, 'Last synced')).toContainText('Not yet');
+  await expect(fact(s, 'Last synced')).not.toContainText('Not yet');
   await expectNoAxeViolations(page);
 });
 

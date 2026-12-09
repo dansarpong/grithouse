@@ -173,6 +173,13 @@ test.describe('Today with habits', () => {
     await page.route(`${SUPABASE_URL}/rest/v1/**`, (route) =>
       route.fulfill({ status: 503, body: '' }),
     );
+    await page.route(`${SUPABASE_URL}/rest/v1/rpc/pull_changes`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '{"now":"2026-12-06T10:00:00.000000Z","rows":[]}',
+      }),
+    );
     await page.goto('/');
     await addHabit(page, { name: 'Exercise', often: 'Times a week', cue: 'After work' });
     const box = page.getByRole('button', { name: 'Exercise, not done today, 0 of 3 this week' });

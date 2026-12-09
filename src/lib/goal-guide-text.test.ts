@@ -33,26 +33,26 @@ describe('habitList', () => {
 describe('readBack, Total', () => {
   it('reads the design examples', () => {
     expect(readBack(total, ['Workout'], 'workouts').lines).toEqual([
-      'Every tick of Workout counts, from today to Sunday 28 February 2027. Aim: 48 workouts, about 4 a week.',
+      'Every tick of Workout counts, from today to 28 February 2027. Aim: 48 workouts, about 4 a week.',
     ]);
     expect(readBack({ ...total, ends: null }, ['Workout', 'Run'], '').lines).toEqual([
       'Every tick of Workout and Run counts, from today. Aim: 48 ticks, no end date.',
     ]);
     expect(readBack({ ...total, editing: true, count: 10 }, ['Workout'], 'workouts').lines[0]).toBe(
-      'Every tick of Workout counts, from the day it was linked to Sunday 28 February 2027. Aim: 48 workouts, about 3.2 a week from now.',
+      'Every tick of Workout counts, from the day it was linked to 28 February 2027. Aim: 48 workouts, about 3.2 a week from now.',
     );
   });
 
   it('leaves the Aim out while the target is not valid, and warns about no habit', () => {
     expect(readBack({ ...total, target: null }, ['Workout'], '').lines).toEqual([
-      'Every tick of Workout counts, from today to Sunday 28 February 2027.',
+      'Every tick of Workout counts, from today to 28 February 2027.',
     ]);
     expect(readBack({ ...total, target: null }, [], '').lines[0]).toMatch(/^Nothing feeds/);
   });
 
-  it('drops the year on dates inside the current year', () => {
+  it('names day, month and year, never a weekday, the current year included', () => {
     expect(readBack({ ...total, ends: '2026-12-27' }, ['A'], 'x').lines[0]).toContain(
-      'to Sunday 27 December. Aim',
+      'to 27 December 2026. Aim',
     );
   });
 });
@@ -164,6 +164,67 @@ describe('readBack, Consistency', () => {
     expect(
       readBack({ ...total, starts: '2027-03-01', ends: '2027-01-01' }, ['A'], '').lines,
     ).toEqual(['Every tick of A counts.']);
+  });
+});
+
+describe('readBack, Consistency with no start (#113)', () => {
+  const noStart = { ...cons, starts: null, ends: '2027-03-28', today: '2026-12-08' };
+  const lead = 'A week counts when A hits its weekly target.';
+  it('reads an end that has passed with the warning', () => {
+    expect(readBack({ ...noStart, ends: '2026-11-28' }, ['A'], '')).toEqual({
+      lines: [
+        `${lead} Aim: 10 weeks, to 28 November 2026.`,
+        'The last week ends on a Saturday, so it asks only for what fits in the days up to then.',
+        'The end date has passed, so nothing more will count. Move it, or leave it to keep the goal as it ended.',
+      ],
+      warn: true,
+    });
+  });
+  it('warns when the target is more than the weeks from this week', () => {
+    expect(readBack({ ...noStart, target: 20 }, ['A'], '')).toEqual({
+      lines: [
+        lead,
+        'Aim: 20 weeks, but this week to 28 March 2027 holds 16. Lower the target or move the end date.',
+      ],
+      warn: true,
+    });
+  });
+  it('reads a one-week goal from this week', () => {
+    expect(
+      readBack({ ...noStart, target: 1, ends: '2026-12-13', today: '2026-12-08' }, ['A'], '').lines,
+    ).toEqual([
+      `${lead} Aim: the one week from this week to 13 December 2026, so it has to count.`,
+    ]);
+  });
+  it('says what counted when editing: reached, on track, or short', () => {
+    const editing = { ...noStart, editing: true };
+    expect(readBack({ ...editing, count: 11 }, ['A'], '').lines).toEqual([
+      `${lead} Aim: 10 weeks; 11 counted already.`,
+    ]);
+    expect(readBack({ ...editing, count: 4 }, ['A'], '').lines[0]).toBe(
+      `${lead} Aim: 10 weeks. 4 counted so far and 16 weeks left to 28 March 2027: 10 weeks to spare.`,
+    );
+    expect(readBack({ ...editing, count: 4, target: 30 }, ['A'], '').lines[0]).toBe(
+      `${lead} Aim: 30 weeks. 4 counted so far and 16 weeks left to 28 March 2027: 10 weeks short.`,
+    );
+  });
+  it('puts the reached Aim before the end-passed warning', () => {
+    expect(
+      readBack({ ...noStart, ends: '2026-11-28', editing: true, count: 12 }, ['A'], ''),
+    ).toEqual({
+      lines: [
+        `${lead} Aim: 10 weeks; 12 counted already.`,
+        'The last week ends on a Saturday, so it asks only for what fits in the days up to then.',
+        'The end date has passed, so nothing more will count. Move it, or leave it to keep the goal as it ended.',
+      ],
+      warn: true,
+    });
+  });
+  it('keeps the cut-week line while the Target is not valid', () => {
+    expect(readBack({ ...noStart, ends: '2027-03-25', target: null }, ['A'], '').lines).toEqual([
+      lead,
+      'The last week ends on a Thursday, so it asks only for what fits in the days up to then.',
+    ]);
   });
 });
 

@@ -105,7 +105,8 @@
         : 'Sign in';
   });
   $effect(() => {
-    if (screen !== 'loading') document.title = pageTitle(ui.loadFailed ? 'Couldn’t load' : name);
+    if (auth.status !== 'loading')
+      document.title = pageTitle(ui.loadFailed ? 'Couldn’t load' : name);
   });
 
   const linkTitle = $derived.by(() => {

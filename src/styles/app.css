@@ -2819,6 +2819,10 @@ button.pill {
   .lf-title {
     font-size: 2.5rem;
   }
+  /* Signed-out Not found (#114): a 480px column at the top left. */
+  .nf-out .lf-body {
+    max-width: 560px;
+  }
   .lf-actions {
     align-self: flex-start;
     flex-direction: row;

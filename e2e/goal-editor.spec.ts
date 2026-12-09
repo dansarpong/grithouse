@@ -77,7 +77,7 @@ test.describe('Goal editor guide (#89)', () => {
     await page.getByLabel('Unit').fill('workouts');
     await page.getByLabel('Ends').fill('2027-02-28');
     await expect(readBack(page)).toContainText(
-      'Every tick of Code for an hour counts, from today to Sunday 28 February 2027. Aim: 48 workouts, about 4 a week.',
+      'Every tick of Code for an hour counts, from today to 28 February 2027. Aim: 48 workouts, about 4 a week.',
     );
     await expect(readBack(page)).toHaveAttribute('aria-live', 'polite');
     await expectNoAxeViolations(page);
@@ -151,7 +151,7 @@ test.describe('Goal editor guide (#89)', () => {
     await page.getByRole('button', { name: 'Create goal' }).click();
     await page.getByRole('link', { name: 'Edit goal' }).click();
     await expect(readBack(page)).toContainText(
-      'Every tick of Run counts, from the day it was linked to Sunday 28 February 2027. Aim: 48 ticks, about 4 a week from now.',
+      'Every tick of Run counts, from the day it was linked to 28 February 2027. Aim: 48 ticks, about 4 a week from now.',
     );
   });
 });

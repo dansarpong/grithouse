@@ -39,10 +39,8 @@
   );
   const archivedCount = $derived(habits.habits.length - active.length);
   const empty = $derived(habits.ready && active.length === 0);
-  // A new device with nothing stored yet and its first sync not through: say so (#94).
-  const gettingHabits = $derived(
-    empty && habits.habits.length === 0 && !habits.synced && (!status.online || !status.failure),
-  );
+  // A new device with nothing stored yet and no pull finished: say so (#94, #116); the empty Today only after one.
+  const gettingHabits = $derived(empty && habits.habits.length === 0 && !habits.synced);
 
   const day = $derived(habits.selected);
   const past = $derived(day !== habits.today);
@@ -401,7 +399,11 @@
         <div class="empty">
           {#if status.online}
             <h2 class="title2">Getting your habits from your account…</h2>
-            <p class="body">This is the first sync on this device. It takes a moment.</p>
+            <p class="body">
+              {status.failure
+                ? 'Your account can’t be reached right now. GritHouse keeps trying.'
+                : 'This is the first sync on this device. It takes a moment.'}
+            </p>
           {:else}
             <h2 class="title2">Your habits will appear when this device is online.</h2>
           {/if}

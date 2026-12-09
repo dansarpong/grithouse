@@ -649,7 +649,10 @@ test.describe('Achieve, drop, reopen and delete', () => {
     await expect(page.getByRole('heading', { name: 'This goal isn’t here.' })).toBeVisible();
     await expect(page).toHaveTitle('Not found · GritHouse');
     await expect(page.getByRole('link', { name: 'Go to Goals' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Recently deleted' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Recently deleted' })).toHaveCount(0);
+    await expect(
+      page.getByText('It may have been deleted for good, or it belongs to another account.'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

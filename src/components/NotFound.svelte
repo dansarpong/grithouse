@@ -42,13 +42,13 @@
   });
   // A new device may not have the id yet: while its first sync runs the title row waits for it.
   const waiting = $derived(
-    (kind === 'habit' || kind === 'goal') &&
-      !gone &&
-      !habits.synced &&
-      status.online &&
-      !status.failure,
+    (kind === 'habit' || kind === 'goal') && !gone && !habits.synced && status.online,
   );
   const signedOut = $derived(auth.status !== 'signed-in');
+  const outTo = $derived(kind === 'habit' ? '/' : kind === 'goal' ? '/goals' : '/tasks');
+  const outLabel = $derived(
+    kind === 'habit' ? 'Go to Today' : kind === 'goal' ? 'Go to Goals' : 'Go to Tasks',
+  );
 
   // Tasks and projects keep the M7 screen: Back to Tasks, the Tasks tab current.
   const m7 = $derived(kind === 'task' || kind === 'project');
@@ -72,7 +72,7 @@
 {#if waiting}
   <TitleOnly {route} />
 {:else if signedOut}
-  <main class="load-failed">
+  <main class="load-failed nf-out">
     <header class="lf-head"><span class="lf-mark">GritHouse</span></header>
     <div class="lf-body">
       <h1 class="lf-title" tabindex="-1">This page isn’t here.</h1>
@@ -125,29 +125,6 @@
         >
           <span>Go to Today</span>
         </a>
-      {:else if kind === 'goal'}
-        <h1 class="title2" tabindex="-1">This goal isn’t here.</h1>
-        <p class="body" style="font-size: 0.875rem;">
-          It may have been deleted, or it belongs to another account. Deleted goals stay in Recently
-          deleted for 30 days.
-        </p>
-        <a
-          class="btn btn-primary"
-          style="justify-content: center;"
-          href="/goals"
-          onclick={(e) => router.click(e, '/goals')}
-        >
-          <span>Go to Goals</span>
-        </a>
-        <div style="display: flex; justify-content: center;">
-          <a
-            class="btn-text"
-            href="/settings/deleted"
-            onclick={(e) => router.click(e, '/settings/deleted')}
-          >
-            Recently deleted
-          </a>
-        </div>
       {:else}
         <h1 class="title2" tabindex="-1">This {kind} isn’t here.</h1>
         <p class="body" style="font-size: 0.875rem;">
@@ -156,10 +133,10 @@
         <a
           class="btn btn-primary"
           style="justify-content: center;"
-          href={kind === 'habit' ? '/' : '/tasks'}
-          onclick={(e) => router.click(e, kind === 'habit' ? '/' : '/tasks')}
+          href={outTo}
+          onclick={(e) => router.click(e, outTo)}
         >
-          <span>{kind === 'habit' ? 'Go to Today' : 'Go to Tasks'}</span>
+          <span>{outLabel}</span>
         </a>
       {/if}
     </div>

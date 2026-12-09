@@ -1,13 +1,64 @@
 <script lang="ts">
-  import { routeName } from '../lib/titles';
-  import type { Route } from '../lib/router.svelte';
+  import { habits } from '../lib/habits.svelte';
+  import { idsOf, type Route } from '../lib/route';
   import AppShell from './AppShell.svelte';
 
-  /** A screen that is still on its way: only its title row, no body (P1-LoadingStates, #94). */
+  /** A screen that is still on its way: only its title row, no body (P1-LoadingStates, #94, #116). */
   let { route }: { route: string } = $props();
-  const editor = $derived(/\/(new|edit)$|^\/habits\/[^/]+$/.test(route) && route !== '/habits');
+
+  // Each screen's own title row: the item's name from the store, an editor's top bar with Back.
+  const row = $derived.by(
+    (): { title: string; editor?: boolean; back?: { label: string; to: Route }; sub?: boolean } => {
+      const ids = idsOf(route as Route);
+      if (route === '/habits/new' || ids.habitId)
+        return {
+          title: ids.habitId ? 'Edit habit' : 'New habit',
+          editor: true,
+          back: { label: 'Today', to: '/' },
+        };
+      if (route === '/goals/new' || ids.goalEditing)
+        return {
+          title: ids.goalEditing ? 'Edit goal' : 'New goal',
+          editor: true,
+          back: { label: 'Goals', to: ids.goalId ? `/goals/${ids.goalId}` : '/goals' },
+        };
+      if (route === '/projects/new' || ids.projectEditing)
+        return {
+          title: ids.projectEditing ? 'Edit project' : 'New project',
+          editor: true,
+          back: { label: 'Tasks', to: '/tasks' },
+        };
+      if (ids.taskId)
+        return { title: 'Task', editor: true, back: { label: 'Tasks', to: '/tasks' } };
+      if (ids.projectId)
+        return {
+          title: habits.project(ids.projectId)?.name ?? 'Tasks',
+          back: { label: 'Tasks', to: '/tasks' },
+          sub: true,
+        };
+      if (ids.goalId)
+        return {
+          title: habits.goal(ids.goalId)?.name ?? 'Goals',
+          back: { label: 'Goals', to: '/goals' },
+          sub: true,
+        };
+      if (route === '/settings/deleted')
+        return {
+          title: 'Recently deleted',
+          back: { label: 'Settings', to: '/settings' },
+          sub: true,
+        };
+      if (route === '/habits') return { title: 'Habits', back: { label: 'Today', to: '/' } };
+      return {
+        title:
+          { '/goals': 'Goals', '/tasks': 'Tasks', '/results': 'Results', '/settings': 'Settings' }[
+            route
+          ] ?? 'Today',
+      };
+    },
+  );
 </script>
 
 <div data-wait>
-  <AppShell title={routeName(route as Route)} {editor} />
+  <AppShell title={row.title} editor={row.editor} back={row.back} sub={row.sub} />
 </div>

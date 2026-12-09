@@ -70,6 +70,7 @@ import {
   setGoalHabits,
   setGoalStatus,
   setHabitGoals,
+  unarchiveHabit,
   updateGoal,
   readLastPulled,
   readServerOffset,
@@ -771,6 +772,25 @@ export class HabitsStore {
       if (res.schedule) this.schedules = [...this.schedules, res.schedule];
       this.gen++;
     }, true);
+  }
+
+  /** Unarchive with edits: the edits, a schedule version from today, the links and the return, in one write. */
+  async unarchive(
+    id: string,
+    input: HabitInput,
+    goalIds: readonly string[],
+  ): Promise<Habit | null> {
+    return (
+      (await this.enqueue(async (db, ctx) => {
+        const res = await unarchiveHabit(db, ctx, id, input, goalIds, this.today);
+        if (!res || this.db !== db) return null;
+        this.habits = this.habits.map((h) => (h.id === id ? res.habit : h));
+        if (res.schedule) this.schedules = [...this.schedules, res.schedule];
+        await this.reloadGoals(db);
+        this.gen++;
+        return res.habit;
+      }, true)) ?? null
+    );
   }
 
   async setArchived(id: string, archived: boolean): Promise<Habit | null> {

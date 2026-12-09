@@ -153,6 +153,7 @@ export async function updateHabit(
   habitId: string,
   input: HabitInput,
   today: LocalDate,
+  unarchive = false,
 ): Promise<{ habit: Habit; schedule: HabitSchedule | null } | null> {
   assertValid(input);
   return db.transaction('rw', HABIT_TABLES(db), async () => {
@@ -164,6 +165,7 @@ export async function updateHabit(
         icon: input.icon,
         color: input.color,
         when_cue: input.when_cue,
+        ...(unarchive ? { archived: false } : {}),
       }),
     );
     const versions = await db.habit_schedule.where('habit_id').equals(habitId).toArray();

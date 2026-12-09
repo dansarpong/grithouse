@@ -17,6 +17,7 @@ import {
   type RecordContext,
 } from '../core';
 import type { GritDb } from './schema';
+import { updateHabit, type HabitInput } from './habits';
 import { appendRecord, writeRecord } from './write';
 
 export interface GoalInput {
@@ -208,6 +209,25 @@ export async function setGoalHabits(
       (habitId) => [habitId, goalId],
       today,
     );
+  });
+}
+
+/**
+ * An archived habit's Unarchive: its edits, a schedule version effective today, its links and the
+ * return to Today in one transaction, so a failure leaves nothing half done.
+ */
+export async function unarchiveHabit(
+  db: GritDb,
+  ctx: RecordContext,
+  habitId: string,
+  input: HabitInput,
+  goalIds: readonly string[],
+  today: LocalDate,
+): Promise<Awaited<ReturnType<typeof updateHabit>>> {
+  return db.transaction('rw', [...GOAL_TABLES(db), db.habit_schedule], async () => {
+    const res = await updateHabit(db, ctx, habitId, input, today, true);
+    if (res) await setHabitGoals(db, ctx, habitId, goalIds, today);
+    return res;
   });
 }
 

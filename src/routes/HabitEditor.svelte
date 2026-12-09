@@ -1,15 +1,9 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { tick } from 'svelte';
   import AppShell from '../components/AppShell.svelte';
   import FieldError from '../components/FieldError.svelte';
   import Icon, { type IconName } from '../components/Icon.svelte';
-  import {
-    scheduleInForce,
-    weeklyProgress,
-    type IsoWeekday,
-    type ScheduleInput,
-    type ScheduleRule,
-  } from '../core';
+  import { scheduleInForce, type IsoWeekday, type ScheduleInput, type ScheduleRule } from '../core';
   import { shortDate } from '../lib/dates';
   import { checklistSub } from '../lib/goal-text';
   import { archivedAt, colourOf, HABIT_COLOURS, HABIT_ICONS, iconOf } from '../lib/habit-look';
@@ -69,11 +63,6 @@
   let nameInput: HTMLInputElement | undefined = $state();
   let daysGroup: HTMLDivElement | undefined = $state();
 
-  // Editing a habit that isn't there (an old link, or another account) goes back to Today.
-  onMount(() => {
-    if (editingId && !habit) router.go('/');
-  });
-
   function toggleDay(n: IsoWeekday) {
     days = days.includes(n) ? days.filter((d) => d !== n) : [...days, n].sort();
     daysInvalid = false;
@@ -109,19 +98,6 @@
     };
   }
 
-  /** The week's count for the toast after a habit comes back. */
-  function weekLine(id: string): string {
-    const p = weeklyProgress(
-      habits.schedulesOf(id),
-      habits.checkins,
-      id,
-      habits.today,
-      habits.weekStart,
-      habits.today,
-    );
-    return `${p.done} of ${p.target} this week`;
-  }
-
   async function save(e: SubmitEvent) {
     e.preventDefault();
     if (saving) return;
@@ -129,13 +105,14 @@
     saveError = null;
     try {
       if (!(await valid())) return;
-      if (editingId) {
+      if (editingId && archived) {
+        // One write: the edits, a schedule version from today, the links and the return to Today.
+        const back = await habits.unarchive(editingId, input(), picked);
+        if (!back) throw new Error('The habit is gone');
+        ui.showToast(`${back.name} is back on Today`, 'Counts from today');
+      } else if (editingId) {
         await habits.update(editingId, input());
         await habits.setHabitGoals(editingId, picked);
-        if (archived) {
-          await habits.setArchived(editingId, false);
-          ui.showToast(`${name.trim()} is back on Today`, weekLine(editingId));
-        }
       } else await habits.create(input(), picked);
       router.go('/');
     } catch (e) {
@@ -422,7 +399,15 @@
           <div class="banner plain fail-banner" role="alert">
             <Icon name="alert" />
             <span>
-              {#if saveError === 'full'}
+              {#if archived}
+                {#if saveError === 'full'}
+                  This habit wasn’t brought back: this device is out of storage. Free up some space,
+                  then tap Unarchive habit again.
+                {:else}
+                  This habit couldn’t be brought back on this device. Tap Unarchive habit to try
+                  again.
+                {/if}
+              {:else if saveError === 'full'}
                 This habit wasn’t saved: this device is out of storage. Free up some space, then tap
                 Save again.
               {:else}
@@ -431,8 +416,21 @@
             </span>
           </div>
         {/if}
-        <button class="btn btn-primary" type="submit" style="justify-content: center;">
-          <span>{archived ? 'Unarchive habit' : editingId ? 'Save changes' : 'Save habit'}</span>
+        <button
+          class="btn btn-primary"
+          type="submit"
+          style="justify-content: center;"
+          aria-busy={saving && archived ? 'true' : undefined}
+        >
+          <span>
+            {archived
+              ? saving
+                ? 'Unarchiving…'
+                : 'Unarchive habit'
+              : editingId
+                ? 'Save changes'
+                : 'Save habit'}
+          </span>
         </button>
         {#if editingId && !archived}
           {#if archiveError}

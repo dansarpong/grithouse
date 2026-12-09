@@ -50,7 +50,7 @@ First time: `pnpm exec playwright install chromium`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pull requests (not for `.claude/`, `design/` or `docs/` changes): a `check` job (lint, typecheck, unit tests, build, budget), then an `integration` job against a local Supabase (installed and started in the background straight after checkout, waited for up to 3 minutes): pgTAP tests, e2e with axe (`pnpm test:e2e:auth`), then Lighthouse CI for a warm visit (2 runs) and a cold first visit (1 run, nothing has registered the service worker; pessimistic assertions): Performance 90+, Accessibility 100, Best Practices 95+. It uses the runner's Chrome. Playwright runs 2 workers in CI. Reports upload only on failure. Every action is pinned to a commit SHA.
+`.github/workflows/ci.yml` runs on pull requests (not for `.claude/`, `design/` or `docs/` changes): a `check` job (lint, typecheck, unit tests, build, budget), then two parallel `e2e` shard jobs (`--shard=1/2`, `2/2`), each against its own local Supabase (installed and started in the background straight after checkout, waited for up to 3 minutes). Shard 1 also runs the pgTAP tests; shard 2 also runs Lighthouse CI for a warm visit (2 runs) and a cold first visit (1 run, nothing has registered the service worker; pessimistic assertions): Performance 90+, Accessibility 100, Best Practices 95+. e2e uses axe (`pnpm test:e2e:auth`). A final `integration` job named "Database, E2E, Lighthouse" (the required check) fails unless both shards passed. It uses the runner's Chrome. Playwright runs 2 workers per shard in CI. Reports (Playwright blob reports, traces, Lighthouse) upload only on failure, per shard, and the final job merges the blobs into one HTML report. Every action is pinned to a commit SHA.
 
 ## Deploy
 

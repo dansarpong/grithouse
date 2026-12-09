@@ -51,11 +51,15 @@ jobs:
       - run: pnpm build
       - run: pnpm budget
 
-  integration:
-    name: Database, E2E, Lighthouse
+  e2e:
+    name: E2E shard ${{ matrix.shard }}
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout
         env:
@@ -93,15 +97,17 @@ jobs:
           cat "$RUNNER_TEMP/supabase.log"
           test "$(cat "$RUNNER_TEMP/supabase.exit" 2>/dev/null)" = 0
       - name: Database and RLS tests
+        if: matrix.shard == 1
         run: pnpm db:test
       - name: E2E and accessibility
-        run: pnpm test:e2e:auth
+        run: pnpm test:e2e:auth --shard=${{ matrix.shard }}/2
       - name: Stop Supabase
         if: always()
         run: supabase stop --no-backup
-      - run: pnpm build
       - name: Lighthouse CI
+        if: matrix.shard == 2
         run: |
+          pnpm build
           real="$(command -v google-chrome)"
           printf '#!/bin/sh\nexec "%s" --no-sandbox "$@"\n' "$real" > "$RUNNER_TEMP/chrome"
           chmod +x "$RUNNER_TEMP/chrome"
@@ -109,10 +115,61 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
-          name: integration-reports
+          name: integration-reports-${{ matrix.shard }}
           path: |
-            playwright-report
+            blob-report
             test-results
             .lighthouseci
             .lighthouseci-cold
           retention-days: 7
+
+  # Keeps the required check name "Database, E2E, Lighthouse" and fails unless every shard passed.
+  integration:
+    name: Database, E2E, Lighthouse
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require every shard
+        env:
+          RESULT: ${{ needs.e2e.result }}
+        run: test "$RESULT" = success
+      - name: Checkout
+        if: failure() && needs.e2e.result == 'failure'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+          auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: failure() && needs.e2e.result == 'failure'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: failure() && needs.e2e.result == 'failure'
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: failure() && needs.e2e.result == 'failure'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: failure() && needs.e2e.result == 'failure'
+        with:
+          pattern: integration-reports-*
+          path: reports
+      - name: Merge Playwright reports
+        if: failure() && needs.e2e.result == 'failure'
+        run: |
+          mkdir -p all-blobs
+          cp reports/*/blob-report/*.zip all-blobs/ 2>/dev/null || true
+          ls all-blobs | grep -q . && pnpm exec playwright merge-reports --reporter html all-blobs || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure() && needs.e2e.result == 'failure'
+        with:
+          name: integration-report-merged
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore

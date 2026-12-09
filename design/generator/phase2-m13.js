@@ -131,4 +131,29 @@ const listModule = {
   ]),
 };
 
-module.exports = [reading, ideas, addSheet, itemPage, lapLists, listStates, listModule];
+
+const appearanceM13 = {
+  file: 'P2-AppearanceM13.dc.html', title: 'Appearance and names at M13', w: 390, h: 844, row: 20,
+  body: phone(`
+    ${topBar('More', { back: 'P2-MoreFinal.dc.html' })}
+    ${h1('Appearance and names', 36)}
+    <div style="display: flex; flex-direction: column;">${sectionHead('Modules')}${L.toggle('Reading and Ideas', false, { desc: 'Two simple lists in More: books to read and ideas to keep.' })}</div>
+  `, { nav: 'More', navItems: NAV }),
+};
+const listAnswers = {
+  file: 'P2-ListAnswers.dc.html', title: 'Reading and Ideas: gaps met building', w: 1200, h: 1000, row: 20,
+  body: board('Lists: answers', 'Requests #199 and #200. The page grows: at M13 Appearance and names holds only Modules (P2-AppearanceM13); M14 adds the rest (P2-AppearanceM14).', [
+    slice('199a', 'Turning them on at M13', rules(['Ship “Appearance and names” at M13 with only the Modules section and its one switch (P2-AppearanceM13). Its row sits in More › Settings, above “Game, data and account”, as on P2-MoreFinal. Rows appear as features ship.']), ''),
+    slice('199b', 'The off page’s link', rules(['“Turn it on in Appearance and names” goes to that page from M13 on.']), ''),
+    slice('199c', 'Today’s Reading section', rules(['Ships with M14’s Today’s sections. Before that Today has no Reading section.']), ''),
+    slice('200a', 'Item addresses', rules(['/lists/reading/&lt;id&gt; and /lists/ideas/&lt;id&gt; as built; document title “&lt;Title&gt; · GritHouse”. Deleted: the P1-NotFoundStates 04 pattern: “This book was deleted.” (“This idea was deleted.”) / ““&lt;Title&gt;” is in Recently deleted for N more days. Restore it to bring it back.” → “Open Recently deleted” (focuses its row); title “&lt;Title&gt; · GritHouse”. Purged or unknown: the generic Not found, title as for an unknown address.']), ''),
+    slice('200b', 'Add as Finished', rules(['When Where is Finished, the sheet shows the “Finished on” field of P2-ListItem under Where, filled with today, same hint and rules. Other choices hide it.']), ''),
+    slice('200c', 'Another year', rules(['“Finished 2 Nov” this year; “Finished 2 Nov 2025” in any other year.']), ''),
+    slice('200d', 'New device, offline', rules(['Under “Getting your lists…”: “Your lists will appear when this device is online.” (the Today counterpart).']), ''),
+    slice('200e', 'Reorder', rules(['No Reorder on Finished (most recent first). Hidden on a section with fewer than 2 items. In reorder mode “Done” takes the place of “Reorder” in the section head, same text-button style, and returns focus to the first row.']), ''),
+    slice('200f', 'Toast lines', `${toast2('Book deleted', 'Find it in Recently deleted', { undo: true })}${toast2('Moved to Finished', '', { undo: true })}`, 'Delete has the second line “Find it in Recently deleted” (as areas and tasks). Moves have none.'),
+    slice('200g', 'Recently deleted count', rules(['The Settings row’s count includes deleted list items, with everything else.']), ''),
+  ]),
+};
+
+module.exports = [appearanceM13, listAnswers, reading, ideas, addSheet, itemPage, lapLists, listStates, listModule];

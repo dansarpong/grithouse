@@ -271,6 +271,8 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - "Reading and Ideas turned off" / "Your lists are kept." · "Reading and Ideas is off." → "Turn it on in Appearance and names".
   - Recently deleted "<title> · Reading · 29 days left", restored "Restored to Reading. Reading and Ideas is off."
   - Today "All reading".
+  - Deleted item page: "This book was deleted." / "This idea was deleted." · "“<Title>” is in Recently deleted for N more days. Restore it to bring it back." → "Open Recently deleted".
+  - Offline first sync: "Your lists will appear when this device is online." Delete toast second line "Find it in Recently deleted". Another year: "Finished 2 Nov 2025".
 
 ## Customization (M14)
 

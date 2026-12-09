@@ -180,6 +180,13 @@ Nav at M7: Today · Goals · Tasks · Results · Settings (`P2-NavM7`; three ove
 
 ### M9, M11–M13
 **P2-Reminders**: iPhone Home Screen banner; per-habit rows (name, cue, time button, switch); "Sunday review nudge" switch (Sunday 19:00). Reminder text never mentions misses.
+**P2-RemindersM9**, **P2-MoreM9**, **L2-Reminders**, **P2-NavM9**: Reminders at M9: More › Settings row "Reminders" ("N on" / "Off"), route /reminders, Back "More"; laptop sidebar lower group Results, Reminders, Settings, the screen one 640px column. "Reminders on this device" switch, Habits rows (schedule · cue, native time box, switch), Weekly "Sunday review" row, the no-miss line (#134). P2-Reminders stays the M14 picture.
+**P2-ReminderRowStates**: the row, the native time input, "Set time" (switch on sets 09:00), not-saved toasts, no habits, live habits only, long names, below 15.5em the time and switch drop under the text (#135).
+**P2-ReminderPermission**: no pre-prompt screen; one note at the top for this device: not answered (Allow), blocked (How sheet per browser), couldn't set up (Try again), offline, browser can't; the device switch; quiet re-subscribe (#136, #138).
+**P2-ReminderIPhone**: the Home Screen banner (iPhone/iPad outside the installed app, not dismissable, switches usable), the How sheet's three steps, iOS too old (#137).
+**P2-ReminderNotification**: title = habit, body = cue ("Due today." without one), Sunday "Your week is ready to review." / "See how each habit did this week.", house-mark badge, no actions, tap opens Today on the habit or Results; send rules (once a day, due and not done, 15-minute late limit, no snooze); the Sunday review rules (#139, #140, #143).
+**P2-HabitEditorReminder**: "Remind me" switch and Time under the cue in the habit editor; the device line; archive and schedule (#141).
+**P2-ReminderDevices**: "Devices that get reminders" list with Remove and Undo; sign-out removes a device (#142).
 **P2-GoalTypes**: the goal editor with all five types as a radio list (selected = ink fill) and, for Mixed, the weights list ("equal by default", editable %).
 **P2-Achievements**: 2-column grid; earned = 2px ink frame with the date; not yet = dashed with progress bar.
 **P2-Quests**: up to 3 weekly quests built from the user's own habits: title, XP in signal, part bars; completed quest = ink fill.

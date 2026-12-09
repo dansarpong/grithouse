@@ -33,6 +33,8 @@ module.exports = {
     8: 'M8 · journal: unlock, passphrase, settings (#118–#120, #125)',
     9: 'M8 · journal: list, entry, tags, XP (#121–#123, #127)',
     10: 'M8 · journal: conflicts, nav, failures, laptop (#124, #126, #128, #129)',
+    11: 'M9 · reminders: screen, rows, permission, iPhone (#134–#138)',
+    12: 'M9 · reminders: the notification, rules, editor, devices (#139–#143)',
   },
   phase3: {
     0: 'Sign-up and onboarding (under 2 minutes)',

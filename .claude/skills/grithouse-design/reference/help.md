@@ -97,6 +97,13 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 Capture has no Help button: it is a two-tap dialog, and Tasks' Help covers it.
 
+## Reminders · P2-RemindersM9, L2-Reminders (M9)
+
+- **What does a reminder say?** The habit's name and its "when" cue, on the days it's due, once, and only if it isn't done yet. It never says you missed something. _Needs: reminders_
+- **Why does iPhone need the Home Screen?** Safari only delivers reminders to a site added to the Home Screen. Add GritHouse there, open it from the icon, and turn a reminder on. _Needs: reminders_
+- **I said no to notifications. Can I change my mind?** Yes, in the browser's settings for this site; How shows where. Your switches still work on your other devices meanwhile. _Needs: reminders_
+- **Which devices get them?** Every device where you allowed notifications and "Reminders on this device" is on. _Needs: reminders_
+
 ## Journal · P2-Journal, P2-JournalEntry, L2-Journal (M8)
 
 - **Who can read my journal?** Only you. Each entry is encrypted on this device with your passphrase before it syncs, tags included; the server keeps text it can't read. _Needs: journal_

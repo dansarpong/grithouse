@@ -411,4 +411,4 @@ const lapToday2 = {
 </div>`,
 };
 
-module.exports = [today2, capture, tasks, project, area, freeze, journal, journalEntry, journalLock, journalConflict, reminders, goalTypes, achievements, quests, lists, more, customize, appearance, trends, todayFull, lapToday2].concat(require('./phase2-m7.js')).concat(require('./phase2-m8.js'));
+module.exports = [today2, capture, tasks, project, area, freeze, journal, journalEntry, journalLock, journalConflict, reminders, goalTypes, achievements, quests, lists, more, customize, appearance, trends, todayFull, lapToday2].concat(require('./phase2-m7.js')).concat(require('./phase2-m8.js')).concat(require('./phase2-m9.js'));

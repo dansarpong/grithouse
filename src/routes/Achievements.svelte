@@ -25,22 +25,24 @@
     let live = true;
     habits
       .enqueue(async (db, ctx) => {
-        const next = await loadProgress(db, ctx.userId);
-        const seen = fresh === null ? await readSeen(db) : null;
-        return { next, seen };
-      }, true)
+        try {
+          const next = await loadProgress(db, ctx.userId);
+          const seen = fresh === null ? await readSeen(db) : null;
+          return { next, seen };
+        } catch {
+          return { next: null, seen: null };
+        }
+      })
       .then((r) => {
         if (!live || !r) return;
-        failed = false;
+        failed = r.next === null;
+        if (!r.next) return;
         data = r.next;
         if (r.seen !== null && fresh === null) {
           const earned = [...r.next.unlocked.keys()];
           fresh = new Set(earned.filter((k) => !r.seen!.includes(k)));
           void habits.enqueue((db) => markSeen(db, earned));
         }
-      })
-      .catch(() => {
-        if (live) failed = true;
       });
     return () => (live = false);
   });
@@ -76,6 +78,7 @@
     back={{ label: 'More', to: '/more' }}
     dateRight={habits.ready && habits.settings.game ? count : ''}
     dateLabel={habits.ready && habits.settings.game ? count : ''}
+    sub
     wide
   >
     <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">

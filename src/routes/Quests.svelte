@@ -23,14 +23,16 @@
     if (!habits.ready || !habits.settings.game) return;
     let live = true;
     habits
-      .enqueue((db, ctx) => loadProgress(db, ctx.userId), true)
+      .enqueue((db, ctx) =>
+        loadProgress(db, ctx.userId).then(
+          (d) => ({ d }),
+          () => ({ d: null }),
+        ),
+      )
       .then((r) => {
         if (!live || !r) return;
-        failed = false;
-        data = r;
-      })
-      .catch(() => {
-        if (live) failed = true;
+        failed = r.d === null;
+        if (r.d) data = r.d;
       });
     return () => (live = false);
   });
@@ -53,7 +55,7 @@
 {#if failed}
   <DataError />
 {:else}
-  <AppShell title="This week’s quests" back={{ label: 'More', to: '/more' }} label={kicker} wide>
+  <AppShell title="This week’s quests" back={{ label: 'More', to: '/more' }} label={kicker} sub wide>
     <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
       {#if !habits.ready}
         <span></span>

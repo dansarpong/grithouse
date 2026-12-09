@@ -64,10 +64,10 @@ describe('computeXp', () => {
     });
   });
 
-  it('pays 5 per journal entry, once, from its event', () => {
+  it('pays 5 per day with a journal entry, once, from its event', () => {
     const ev = (ref_id: string, local_date = day(0)) => ({ ref_id, local_date });
     expect(
-      computeXp(input({ journalEvents: [ev('e1'), ev('e1', day(1)), ev('e2')] })),
+      computeXp(input({ journalEvents: [ev('d1'), ev('d1', day(1)), ev('d2')] })),
     ).toMatchObject({
       total: 10,
       journal: 2,

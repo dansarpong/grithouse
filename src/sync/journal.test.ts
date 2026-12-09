@@ -254,7 +254,7 @@ describe('journal XP', () => {
     }).total;
   }
 
-  it('pays 5 once per entry, even across edits, deletes, restores and two devices', async () => {
+  it('pays 5 once per day, even across entries, edits, deletes, restores and two devices', async () => {
     const { a, b, keyA, keyB } = await pair();
     const e = await createJournalEntry(
       a.db,
@@ -283,15 +283,26 @@ describe('journal XP', () => {
       { text: { title: 'Day', body: 'b', tags: [] } },
       TODAY,
     );
+    await createJournalEntry(
+      b.db,
+      b.ctx,
+      keyB,
+      { title: '', body: 'another today', tags: [], local_date: '2026-12-01' },
+      TODAY,
+    );
     await sync(b, a);
     expect(await xp(a)).toBe(5);
     expect(await xp(b)).toBe(5);
+    // Deleting every entry keeps the day's XP.
+    await deleteJournalEntry(a.db, a.ctx, e.id);
+    expect(await xp(a)).toBe(5);
+    // A later day pays again.
     await createJournalEntry(
       a.db,
       a.ctx,
       keyA,
-      { title: '', body: 'second', tags: [], local_date: TODAY },
-      TODAY,
+      { title: '', body: 'tomorrow', tags: [], local_date: '2026-12-10' },
+      '2026-12-10',
     );
     expect(await xp(a)).toBe(10);
   });

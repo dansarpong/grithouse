@@ -84,17 +84,28 @@ function assertText(text: EntryText): void {
 
 const hasText = (t: EntryText) => t.title.trim() !== '' || t.body.trim() !== '';
 
-/** One `journal_entry` event per entry ever, the first time it holds text: +5 XP, never taken back. */
+export const JOURNAL_EARNED_KEY = 'journal_earned';
+
+/**
+ * +5 XP once per day that has a journal entry: the first save with text on a local day writes one
+ * `journal_entry` event whose `ref_id` is that day (the unique key absorbs a second device's), whatever
+ * date the entry carries. Never taken back: deleting the entry keeps the event. `meta.journal_earned`
+ * remembers, on this device only, which entry earned today's, for its "+5 XP earned today" line.
+ */
 async function recordEntryXp(db: GritDb, ctx: RecordContext, id: string, today: LocalDate) {
-  const had = await db.activity_event.where('[kind+ref_id]').equals(['journal_entry', id]).count();
-  if (had === 0)
-    await appendRecord(db, ctx, 'activity_event', () =>
-      createAppendOnly<ActivityEvent>(ctx, {
-        kind: 'journal_entry',
-        local_date: today,
-        ref_id: id,
-      }),
-    );
+  const had = await db.activity_event
+    .where('[kind+ref_id]')
+    .equals(['journal_entry', today])
+    .count();
+  if (had > 0) return;
+  await appendRecord(db, ctx, 'activity_event', () =>
+    createAppendOnly<ActivityEvent>(ctx, {
+      kind: 'journal_entry',
+      local_date: today,
+      ref_id: today,
+    }),
+  );
+  await db.meta.put({ key: JOURNAL_EARNED_KEY, value: { day: today, id } });
 }
 
 export interface NewEntry extends EntryText {

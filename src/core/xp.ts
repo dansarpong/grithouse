@@ -45,7 +45,7 @@ export interface XpInput {
   reviews?: readonly string[];
   /** Every `task_completed` event (`ref_id` per `taskRef`): XP never leaves with a reopened or deleted task. */
   taskEvents?: readonly { ref_id: string; local_date: LocalDate }[];
-  /** Every `journal_entry` event (`ref_id` is the entry id): XP never leaves with a deleted entry. */
+  /** Every `journal_entry` event (`ref_id` is the local day): XP never leaves with a deleted entry. */
   journalEvents?: readonly { ref_id: string; local_date: LocalDate }[];
   weekStart: IsoWeekday;
   today: LocalDate;
@@ -64,7 +64,7 @@ export interface XpTotals {
   reviews: number;
   /** Distinct tasks completed. */
   tasks: number;
-  /** Distinct journal entries written. */
+  /** Distinct days with a journal entry. */
   journal: number;
 }
 
@@ -77,8 +77,8 @@ export interface XpTotals {
  * - a day with a mood earns 5, once per day;
  * - a task completed earns 5, or 10 if it was high priority when completed, once per task (from its
  *   `task_completed` events: reopening removes none, completing again adds none);
- * - a journal entry earns 5, once per entry ever (its `journal_entry` event, unique per entry id: editing,
- *   deleting or restoring it changes nothing);
+ * - a day with a journal entry earns 5 (its `journal_entry` event, unique per day: more entries, edits,
+ *   deleting or restoring change nothing);
  * - a week reviewed on a Sunday (an `activity_event`, unique per week) earns 25, and its event is
  *   never removed, so a later change of week start can't take it back.
  * Nothing one device does lowers it; only deleting the data itself (after its 30 days) does, and

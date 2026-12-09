@@ -221,7 +221,7 @@ export type ActivityKind =
 /**
  * Append-only record of an XP source that isn't a check-in. XP is derived from these
  * and never shrinks: reopening a task adds no event and removes none. `ref_id` names
- * what earned it (task id, goal id, the journal entry's id, the week start), and
+ * what earned it (task id, goal id, the local day for journal XP, the week start), and
  * (kind, ref_id) is unique, so two devices recording the same thing count once:
  * push with `insert ... on conflict do nothing` and no conflict target (a duplicate
  * (kind, ref_id) with a different id is a unique violation, which only a target-less

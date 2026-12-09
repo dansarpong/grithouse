@@ -8,7 +8,8 @@
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
 
-  const sub = (h: Habit) => habitSub(h, habits.schedulesOf(h.id), habits.today);
+  const sub = (h: Habit) =>
+    habitSub(h, habits.schedulesOf(h.id), habits.today, habits.area(h.area_id)?.name);
   const archivedSub = (h: Habit) => {
     const at = archivedAt(h);
     return `${at ? `Archived ${shortDate(at)}` : 'Archived'} · check-ins kept`;

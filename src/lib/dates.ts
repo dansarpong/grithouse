@@ -97,3 +97,15 @@ export function isoWeek(d: Date): number {
   const start = Date.UTC(t.getUTCFullYear(), 0, 1);
   return Math.ceil(((t.getTime() - start) / 86_400_000 + 1) / 7);
 }
+
+/** "Tue": a covered day in a short list. */
+export function shortWeekday(date: string): string {
+  return fromLocalDate(date).toLocaleDateString('en-GB', { weekday: 'short' });
+}
+
+/** "Fri 4 Dec": a covered day on Results. */
+export function weekdayDayMonth(date: string): string {
+  return fromLocalDate(date)
+    .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace(',', '');
+}

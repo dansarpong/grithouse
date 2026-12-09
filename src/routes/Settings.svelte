@@ -98,6 +98,25 @@
       {/if}
     </div>
     <div>
+      <div class="section-head"><span class="label">Areas</span></div>
+      <div class="row-box">
+        <a
+          class="list-row"
+          href="/areas"
+          style="border-bottom: 0;"
+          onclick={(e) => router.click(e, '/areas')}
+        >
+          <Icon name="target" size={20} />
+          <span class="row-main">
+            <span class="row-title">Areas</span>
+            <span class="row-sub"><span class="row-inline">{habits.areas.length}</span></span>
+          </span>
+          <span class="row-right num">{habits.areas.length}</span>
+          <Icon name="chevron-right" size={18} />
+        </a>
+      </div>
+    </div>
+    <div>
       <div class="section-head"><span class="label">Your data</span></div>
       <div class="row-box">
         <button

@@ -29,6 +29,8 @@ export interface HabitInput {
   when_cue: string | null;
   /** The reminder switch and time; absent on callers that don't edit it (kept as stored). */
   reminder?: { enabled: boolean; time: string | null };
+  /** The area (M10); absent on callers that don't edit it (kept as stored), null for no area. */
+  area_id?: string | null;
   schedule: ScheduleInput;
 }
 
@@ -131,7 +133,7 @@ export async function createHabit(
         unit: null,
         archived: false,
         when_cue: input.when_cue,
-        area_id: null,
+        area_id: input.area_id ?? null,
         sort_order: (last?.sort_order ?? 0) + 1,
         reminder_time: input.reminder?.time ?? null,
         reminder_enabled: input.reminder?.enabled ?? false,
@@ -170,6 +172,7 @@ export async function updateHabit(
         ...(input.reminder
           ? { reminder_enabled: input.reminder.enabled, reminder_time: input.reminder.time }
           : {}),
+        ...(input.area_id !== undefined ? { area_id: input.area_id } : {}),
         ...(unarchive ? { archived: false } : {}),
       }),
     );

@@ -5,6 +5,7 @@
   import NotFound from '../components/NotFound.svelte';
   import HelpButton from '../components/HelpButton.svelte';
   import Icon from '../components/Icon.svelte';
+  import AreaTag from '../components/AreaTag.svelte';
   import StatusTag from '../components/StatusTag.svelte';
   import { compareGoals, isActive, type Goal } from '../core';
   import { goalMeta, listCount, unitText } from '../lib/goal-text';
@@ -41,7 +42,7 @@
   // On a phone a goal has its own page; on a laptop it fills the pane beside the list.
   const detailPage = $derived(!ui.laptop && router.goalId !== null);
 
-  const meta = (g: Goal) => goalMeta(g, habits.today);
+  const meta = (g: Goal) => goalMeta(g, habits.today, habits.area(g.area_id)?.name);
   const bigUnit = (g: Goal) => `/ ${g.target} ${unitText(g, g.target)}`;
   const fedBy = (g: Goal) =>
     habits
@@ -97,6 +98,7 @@
   {#if selected}
     <div class="gd-tagline">
       <StatusTag status={habits.statusOf(selected)} />
+      <AreaTag id={selected.area_id} />
       <span class="num gd-type">{selected.type === 'total' ? 'Total' : 'Consistency'}</span>
     </div>
   {/if}

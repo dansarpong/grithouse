@@ -39,6 +39,15 @@ class Router {
     return idsOf(this.route).projectEditing;
   }
 
+  /** The area whose page is open, or being edited (M10). */
+  get areaId(): string | null {
+    return idsOf(this.route).areaId;
+  }
+
+  get areaEditing(): boolean {
+    return idsOf(this.route).areaEditing;
+  }
+
   get journalId(): string | null {
     return idsOf(this.route).journalId;
   }

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import Lazy from '../components/Lazy.svelte';
+  import AreaRings from '../components/AreaRings.svelte';
+  import FreezeSection from '../components/FreezeSection.svelte';
   import LevelLine from '../components/LevelLine.svelte';
   import MoodScale from '../components/MoodScale.svelte';
   import { buzz, TICK_BUZZ } from '../lib/game';
@@ -31,6 +33,7 @@
   import { router } from '../lib/router.svelte';
   import { status } from '../lib/status.svelte';
   import { update } from '../lib/update.svelte';
+  import { reversedText } from '../lib/freeze-text';
   import { TOAST_HOLD_MS, ui } from '../lib/ui.svelte';
 
   const active = $derived(habits.habits.filter((h) => !h.archived));
@@ -276,6 +279,17 @@
     if (ui.heldToast && !ui.levelUp) ui.releaseToast();
   });
   const showMood = $derived(habits.ready && !empty && !past);
+  // Freezes (M10): the balance row and prompt need the game layer on; covered days count either way.
+  const showFreeze = $derived(showMood && habits.settings.game);
+  const reversed = $derived(habits.settings.game ? habits.reversedUnseen : []);
+  // The first Today of a new week announces the freeze last week earned (once per device).
+  $effect(() => {
+    if (habits.ready && !empty) void habits.judgeFreeze();
+  });
+  async function acknowledge() {
+    const m = await import('../lib/area-write');
+    await m.acknowledgeReversed(reversed.map((r) => r.id));
+  }
   const sunday = $derived(habits.reviewDue);
   const showAside = $derived(empty || feeding.length > 0 || (ui.laptop && (showMood || showDue)));
 </script>
@@ -335,6 +349,14 @@
   </div>
 {/snippet}
 
+{#snippet reversedBanner()}
+  <div class="banner reversed">
+    <Icon name="snow" size={18} />
+    <span>{reversedText(reversed.map((r) => r.date))}</span>
+    <button type="button" onclick={acknowledge}>OK</button>
+  </div>
+{/snippet}
+
 {#snippet updateBanner()}
   <div class="banner">
     <Icon name="sync" size={18} />
@@ -380,6 +402,7 @@
     {#if showMood && ui.laptop}
       {#if sunday}{@render sundayBanner()}{/if}
       {#if habits.settings.game}<LevelLine />{/if}
+      <AreaRings wide />
       <MoodScale />
     {/if}
     {#if showDue && ui.laptop}{@render tasksDue()}{/if}
@@ -468,6 +491,7 @@
         </span>
       </div>
     {:else if habits.ready}
+      {#if reversed.length}{@render reversedBanner()}{/if}
       <div class="strip-wrap"><WeekStrip {scheduled} /></div>
       {#if past}
         <div class="banner past">
@@ -478,9 +502,16 @@
           </button>
         </div>
       {/if}
+      {#if past && habits.freeze.covered.has(day)}
+        <div class="banner plain">
+          <Icon name="snow" />
+          <span>{weekdayName(day)} is covered by a freeze.</span>
+        </div>
+      {/if}
       {#if update.banner && ui.laptop}{@render updateBanner()}{/if}
       {#if showMood && !ui.laptop}
         {#if habits.settings.game}<LevelLine />{/if}
+        <AreaRings />
         {#if sunday}{@render sundayBanner()}{/if}
         {#if update.banner}{@render updateBanner()}{/if}
         <MoodScale />
@@ -533,6 +564,7 @@
         </div>
       {/if}
       {#if showDue && !ui.laptop}{@render tasksDue()}{/if}
+      {#if showFreeze}<FreezeSection />{/if}
       <span class="tip foot">
         {#if past}
           {weekdayName(day)} is judged by the schedule you had on {weekdayName(day)}. You can log it

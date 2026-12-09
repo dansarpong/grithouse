@@ -2,7 +2,16 @@ import { tick } from 'svelte';
 import type { Route } from './router.svelte';
 
 export type Panel =
-  'help' | 'sync' | 'link' | 'energy' | 'confirm' | 'picker' | 'notify-how' | 'iphone-how' | null;
+  | 'help'
+  | 'sync'
+  | 'link'
+  | 'energy'
+  | 'confirm'
+  | 'picker'
+  | 'notify-how'
+  | 'iphone-how'
+  | 'freeze'
+  | null;
 
 /** A choice sheet: a radio list, with None first when the caller adds it. */
 export interface PickerConfig {
@@ -66,6 +75,10 @@ class Ui {
   afterProjectFor: string | null = null;
   /** The project just made for that task. */
   afterProject: string | null = null;
+  /** A habit or goal editor's fields kept while an area is made from its picker (P2-AreaPicker). */
+  areaDraft: { to: Route; label: string; state: Record<string, unknown> } | null = null;
+  /** The area just made from that picker: the editor chooses it when it comes back. */
+  areaMade: string | null = null;
   confirm: ConfirmConfig | null = null;
   /** The Tasks tab showing (kept while the app is open). */
   /** The task open in the laptop's right panel over a page that is not Tasks. */
@@ -113,6 +126,8 @@ class Ui {
   welcome = $state(false);
   /** A reminder was tapped: Today scrolls this habit's row into view and focuses its tick box. */
   focusHabit = $state<string | null>(null);
+  /** The day the freeze sheet is open for. */
+  freezeDay = $state<string | null>(null);
   /** Set when "+ New goal" is chosen from a habit: the goal editor starts with that habit checked. */
   newGoalFor: string | null = null;
 

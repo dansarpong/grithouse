@@ -35,7 +35,7 @@
       ],
       value: goalId,
       onpick: (id) => (goalId = id),
-      empty: 'No goals yet.',
+      empty: habits.activeGoals.length === 0 ? 'No goals yet.' : undefined,
     };
     ui.toggle('picker', opener);
   }

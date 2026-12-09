@@ -38,6 +38,14 @@
     | 'key'
     | 'trash'
     | 'chevron-down'
+    | 'snow'
+    | 'bulb'
+    | 'trophy'
+    | 'coffee'
+    | 'message'
+    | 'home'
+    | 'up'
+    | 'down'
     | 'more';
 
   const PATHS: Record<IconName, string[]> = {
@@ -90,6 +98,28 @@
     trash: ['M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],
     'chevron-down': ['M6 9l6 6 6-6'],
     more: ['M5 12h.01M12 12h.01M19 12h.01'],
+    snow: [
+      'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9',
+      'M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5',
+    ],
+    bulb: [
+      'M9 18h6M10 21h4',
+      'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
+    ],
+    trophy: [
+      'M8 4h8v5a4 4 0 0 1-8 0z',
+      'M8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3',
+      'M12 13v4M8 20h8',
+    ],
+    coffee: [
+      'M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z',
+      'M16 11h2a2 2 0 0 1 0 4h-2',
+      'M8 3v3M12 3v3',
+    ],
+    message: ['M4 5h16v11H9l-5 4z'],
+    home: ['M4 11l8-7 8 7v9H4z'],
+    up: ['M12 19V5M6 11l6-6 6 6'],
+    down: ['M12 5v14M6 13l6 6 6-6'],
     star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'],
   };
 

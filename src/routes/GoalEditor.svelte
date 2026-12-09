@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import AppShell from '../components/AppShell.svelte';
   import FieldError from '../components/FieldError.svelte';
+  import AreaField from '../components/AreaField.svelte';
   import Icon from '../components/Icon.svelte';
   import { isRealDate, MAX_DATE, MAX_TARGET, MAX_UNIT, MIN_DATE, type GoalInput } from '../db';
   import { readBack } from '../lib/goal-guide-text';
@@ -27,6 +28,53 @@
   let picked = $state<string[]>(
     goal ? habits.habitsOfGoal(goal.id).map((h) => h.id) : ui.newGoalFor ? [ui.newGoalFor] : [],
   );
+  // A goal's area starts as its first ticked habit's and follows it until one is picked here.
+  let areaPicked = $state<string | null>(goal?.area_id ?? null);
+  let areaTouched = $state(!!goal);
+  const here = editingId ? (`/goals/${editingId}/edit` as const) : '/goals/new';
+  function restore() {
+    const draft = ui.areaDraft?.to === here ? ui.areaDraft.state : null;
+    ui.areaDraft = null;
+    if (draft) {
+      ({ name, type, target, starts, ends, unit, picked, areaPicked, areaTouched } = draft as {
+        name: string;
+        type: 'total' | 'consistency';
+        target: string;
+        starts: string;
+        ends: string;
+        unit: string;
+        picked: string[];
+        areaPicked: string | null;
+        areaTouched: boolean;
+      });
+    }
+    if (ui.areaMade) {
+      areaPicked = ui.areaMade;
+      areaTouched = true;
+      ui.areaMade = null;
+    }
+  }
+  restore();
+  const firstArea = $derived(candidates.find((h) => picked.includes(h.id))?.area_id ?? null);
+  const areaId = $derived(areaTouched ? areaPicked : firstArea);
+  function newArea() {
+    ui.areaDraft = {
+      to: here,
+      label: editingId ? 'Edit goal' : 'New goal',
+      state: {
+        name,
+        type,
+        target,
+        starts,
+        ends,
+        unit,
+        picked,
+        areaPicked: areaId,
+        areaTouched: true,
+      },
+    };
+    router.go('/areas/new');
+  }
   let nameInvalid = $state(false);
   let targetInvalid = $state(false);
   let startsError = $state('');
@@ -155,6 +203,7 @@
         starts_on: starts || null,
         ends_on: ends || null,
         unit: type === 'total' ? unit.trim() || null : null,
+        area_id: areaId,
       };
       if (editingId) {
         await habits.updateGoal(editingId, input, picked);
@@ -300,6 +349,14 @@
         {/if}
       </div>
       {@render habitsFeed()}
+      <AreaField
+        value={areaId}
+        onpick={(id) => {
+          areaPicked = id;
+          areaTouched = true;
+        }}
+        onnew={newArea}
+      />
       <div class="field">
         <label for="ge-target">Target</label>
         <div class="suffix">

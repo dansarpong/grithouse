@@ -14,6 +14,9 @@ export type Route =
   | `/journal/${string}`
   | '/results'
   | '/reminders'
+  | '/areas'
+  | '/areas/new'
+  | `/areas/${string}`
   | '/settings'
   | '/settings/deleted'
   | '/settings/journal'
@@ -36,6 +39,8 @@ const ROUTES: string[] = [
   '/journal/forgot',
   '/results',
   '/reminders',
+  '/areas',
+  '/areas/new',
   '/settings',
   '/settings/deleted',
   '/settings/journal',
@@ -55,6 +60,7 @@ export function routeOf(pathname: string): Route {
   if (/^\/tasks\/[^/]+$/.test(p)) return p as Route;
   if (/^\/journal\/[^/]+(\/review)?$/.test(p)) return p as Route;
   if (/^\/projects\/[^/]+(\/edit)?$/.test(p)) return p as Route;
+  if (/^\/areas\/[^/]+(\/edit)?$/.test(p)) return p as Route;
   return '/not-found';
 }
 
@@ -65,6 +71,9 @@ export interface RouteIds {
   taskId: string | null;
   projectId: string | null;
   projectEditing: boolean;
+  /** The area whose page is open, or being edited. */
+  areaId: string | null;
+  areaEditing: boolean;
   /** The journal entry open, or 'new' for one not yet written. */
   journalId: string | null;
   journalReviewing: boolean;
@@ -76,6 +85,7 @@ export function idsOf(route: Route): RouteIds {
   const goal = /^\/goals\/([^/]+)(?:\/edit)?$/.exec(route);
   const task = /^\/tasks\/([^/]+)$/.exec(route);
   const project = /^\/projects\/([^/]+)(?:\/edit)?$/.exec(route);
+  const area = /^\/areas\/([^/]+)(?:\/edit)?$/.exec(route);
   const journal = /^\/journal\/([^/]+?)(\/review)?$/.exec(route);
   const entry = journal && journal[1] !== 'forgot' ? journal[1]! : null;
   return {
@@ -87,5 +97,7 @@ export function idsOf(route: Route): RouteIds {
     taskId: task ? task[1]! : null,
     projectId: project && project[1] !== 'new' ? project[1]! : null,
     projectEditing: /^\/projects\/[^/]+\/edit$/.test(route),
+    areaId: area && area[1] !== 'new' ? area[1]! : null,
+    areaEditing: /^\/areas\/[^/]+\/edit$/.test(route),
   };
 }

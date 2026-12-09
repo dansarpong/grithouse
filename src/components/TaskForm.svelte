@@ -143,7 +143,7 @@
       ],
       value: projectId,
       onpick: (id) => (projectId = id),
-      empty: 'No projects yet.',
+      empty: activeProjects(habits.projects).length === 0 ? 'No projects yet.' : undefined,
       link: {
         label: 'New project',
         run: () => {
@@ -165,7 +165,7 @@
       ],
       value: goalId,
       onpick: (id) => (goalId = id),
-      empty: 'No goals yet.',
+      empty: habits.activeGoals.length === 0 ? 'No goals yet.' : undefined,
     };
     ui.toggle('picker', opener);
   }

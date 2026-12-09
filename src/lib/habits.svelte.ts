@@ -3,6 +3,18 @@ import { setHabitReminder, type ReminderPatch } from '../db/reminders';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { resultsRange } from '../core/results';
+import { areaScore, habitWeekFigure } from '../core/areas';
+import {
+  coverableDays,
+  freezeState,
+  isPerfectWeek,
+  weekToJudge,
+  type DayHabit,
+  type FreezeRow,
+} from '../core/freezes';
+import { loadAreaData } from '../db/areas';
+import { loadFreezeDevice, loadFreezeEvents, type FreezeDevice } from '../db/freezes';
+import { archivedOn } from './archived';
 import { routeOf } from './route';
 import { ui } from './ui.svelte';
 import {
@@ -16,11 +28,13 @@ import {
   effectiveStatus,
   goalMoves,
   isActive,
+  isDue,
   linkCovers,
   localDateOf,
   progressOf,
   taskXpEntries,
   visibleTasks,
+  type Area,
   type Checkin,
   type Goal,
   type GoalMove,
@@ -129,6 +143,12 @@ export class HabitsStore {
   goalCheckins = $state<Checkin[]>([]);
   /** Deleted goals inside their 30 days, most recently deleted first. */
   deletedGoals = $state<Goal[]>([]);
+  /** Live areas in the order of their rings, and the ones in Recently deleted (M10). */
+  areas = $state<Area[]>([]);
+  deletedAreas = $state<Area[]>([]);
+  /** Every freeze event: the balance and the covered days are derived from them (`freeze`). */
+  freezeEvents = $state<FreezeRow[]>([]);
+  freezeDevice = $state<FreezeDevice>({ hidden: [], judged: null, reversedSeen: [] });
   /** Every task and project not deleted: `visibleTasks` hides a deleted project's tasks. */
   allTasks = $state<Task[]>([]);
   projects = $state<Project[]>([]);
@@ -295,6 +315,10 @@ export class HabitsStore {
     this.links = [];
     this.goalCheckins = [];
     this.deletedGoals = [];
+    this.areas = [];
+    this.deletedAreas = [];
+    this.freezeEvents = [];
+    this.freezeDevice = { hidden: [], judged: null, reversedSeen: [] };
     this.allTasks = [];
     this.projects = [];
     this.deletedTasks = [];
@@ -336,18 +360,33 @@ export class HabitsStore {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.writes;
       const gen = this.gen;
-      const [data, deleted, goalData, deletedGoals, offset, seen, game, taskData, deletedTaskData] =
-        await Promise.all([
-          loadHabitData(db, this.userId, this.today),
-          loadDeletedHabits(db),
-          loadGoalData(db, this.today),
-          loadDeletedGoals(db),
-          readServerOffset(db),
-          readTombstoneSeen(db),
-          loadGame(db, this.userId, this.today),
-          loadTaskData(db),
-          loadDeletedTasks(db),
-        ]);
+      const [
+        data,
+        deleted,
+        goalData,
+        deletedGoals,
+        offset,
+        seen,
+        game,
+        taskData,
+        deletedTaskData,
+        areaData,
+        freezes,
+        freezeDevice,
+      ] = await Promise.all([
+        loadHabitData(db, this.userId, this.today),
+        loadDeletedHabits(db),
+        loadGoalData(db, this.today),
+        loadDeletedGoals(db),
+        readServerOffset(db),
+        readTombstoneSeen(db),
+        loadGame(db, this.userId, this.today),
+        loadTaskData(db),
+        loadDeletedTasks(db),
+        loadAreaData(db),
+        loadFreezeEvents(db),
+        loadFreezeDevice(db),
+      ]);
       if (this.db !== db || mine !== this.reloadSeq) return;
       if (gen !== this.gen) continue;
       this.habits = data.habits;
@@ -362,6 +401,10 @@ export class HabitsStore {
       this.projects = taskData.projects;
       this.deletedTasks = deletedTaskData.tasks;
       this.deletedProjects = deletedTaskData.projects;
+      this.areas = areaData.areas;
+      this.deletedAreas = areaData.deleted;
+      this.freezeEvents = freezes;
+      this.freezeDevice = freezeDevice;
       this.serverOffset = offset ?? 0;
       this.deletedSeen = seen;
       this.weekStart = data.weekStart;
@@ -601,6 +644,96 @@ export class HabitsStore {
       this.resultsWeek !== null &&
       !this.xpData.reviews.includes(this.resultsWeek),
   );
+
+  /** The balance, the covered days and the reversed spends, derived from the freeze log. */
+  freeze = $derived(freezeState(this.freezeEvents));
+
+  /** A live area by id; a deleted one reads as none, so its habits and goals show "no area". */
+  area(id: string | null): Area | undefined {
+    return id ? this.areas.find((a) => a.id === id) : undefined;
+  }
+
+  /** Each area's score this week, in the order of the rings (null: nothing due). */
+  rings = $derived.by((): { area: Area; score: number | null }[] => {
+    const covered = this.freeze.covered;
+    const live = this.habits.filter((h) => !h.archived);
+    return this.areas.map((area) => ({
+      area,
+      score: areaScore(
+        live
+          .filter((h) => h.area_id === area.id)
+          .map((h) =>
+            habitWeekFigure(
+              this.schedulesOf(h.id),
+              this.checkins,
+              h.id,
+              this.today,
+              covered,
+              this.weekStart,
+              this.today,
+            ),
+          ),
+      ),
+    }));
+  });
+
+  /** The live habits with their schedules, as the freeze rules read them. */
+  private dayHabits = $derived.by((): DayHabit[] =>
+    this.habits
+      .filter((h) => !h.archived)
+      .map((h) => ({ id: h.id, name: h.name, schedules: this.schedulesOf(h.id) })),
+  );
+
+  /** The days a freeze could cover now, latest first. */
+  coverable = $derived(
+    coverableDays(
+      this.today,
+      this.dayHabits,
+      this.checkins,
+      this.freeze.covered,
+      this.freezeDevice.hidden,
+    ),
+  );
+
+  /** The habits due on `date`, for the freeze sheet's "won't ask it of ...". */
+  dueOn(date: LocalDate): DayHabit[] {
+    return this.dayHabits.filter((h) => isDue(h.schedules, date));
+  }
+
+  /** Reversed spends this device hasn't shown the banner for. */
+  reversedUnseen = $derived(
+    this.freeze.reversed.filter((r) => !this.freezeDevice.reversedSeen.includes(r.id)),
+  );
+
+  /**
+   * A freeze for last week when it was perfect (every habit asked that week hit its target, covered
+   * days not asked): announced once per device. The write and its toast are in `area-write`.
+   */
+  async judgeFreeze(): Promise<void> {
+    if (!this.ready) return;
+    const week = weekToJudge(this.today, this.weekStart);
+    if (this.freezeDevice.judged === week) return;
+    const covered = this.freeze.covered;
+    const figures = this.habits
+      .filter((h) => {
+        const on = archivedOn(h);
+        return !(h.archived && on !== null && week > on);
+      })
+      .map((h) =>
+        habitWeekFigure(
+          this.schedulesOf(h.id),
+          this.checkins,
+          h.id,
+          week,
+          covered,
+          this.weekStart,
+          this.today,
+        ),
+      );
+    if (!isPerfectWeek(figures)) return;
+    const m = await import('./area-write');
+    await m.earnFreeze(week);
+  }
 
   task(id: string): Task | undefined {
     return this.tasks.find((t) => t.id === id);

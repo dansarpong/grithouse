@@ -8,7 +8,7 @@
   import { journal } from '../lib/journal.svelte';
   import { rowDate } from '../lib/journal-text';
   import { ui } from '../lib/ui.svelte';
-  import type { Goal, Habit, JournalEntry, Project, Task } from '../core';
+  import type { Area, Goal, Habit, JournalEntry, Project, Task } from '../core';
 
   let container: HTMLElement | undefined = $state();
 
@@ -37,6 +37,7 @@
   type Row =
     | { kind: 'habit'; item: Habit }
     | { kind: 'goal'; item: Goal }
+    | { kind: 'area'; item: Area }
     | { kind: 'task'; item: Task }
     | { kind: 'project'; item: Project }
     | { kind: 'journal_entry'; item: JournalEntry };
@@ -50,6 +51,7 @@
     [
       ...habits.deleted.map((item): Row => ({ kind: 'habit', item })),
       ...habits.deletedGoals.map((item): Row => ({ kind: 'goal', item })),
+      ...habits.deletedAreas.map((item): Row => ({ kind: 'area', item })),
       ...habits.deletedProjects.map((item): Row => ({ kind: 'project', item })),
       ...habits.deletedTasks.map((item): Row => ({ kind: 'task', item })),
       ...journal.storedDeleted.map((item): Row => ({ kind: 'journal_entry', item })),
@@ -58,6 +60,7 @@
   const left = (r: Row) => daysLeftText(habits.deletedSeen[`${r.kind}:${r.item.id}`] ?? null, now);
   const when = (r: Row) => {
     if (r.kind === 'task') return `Task · ${left(r)}`;
+    if (r.kind === 'area') return `Area · ${left(r)}`;
     if (r.kind === 'journal_entry') return `Journal · ${left(r)}`;
     if (r.kind === 'project') {
       const n = habits.allTasks.filter((t) => t.project_id === r.item.id).length;
@@ -129,6 +132,36 @@
     return n === 0
       ? 'Back in Projects'
       : `Back in Projects with its ${n} ${n === 1 ? 'task' : 'tasks'}`;
+  }
+
+  async function restoreArea(a: Area) {
+    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
+    const at = buttons.findIndex((b) => b.dataset.id === a.id);
+    try {
+      const m = await import('../lib/area-write');
+      const done = await m.bringBackArea(a.id);
+      if (!done) {
+        ui.showError(`${a.name} can’t be restored`, 'Its 30 days ran out, so it’s gone for good.');
+        await refocus(at);
+        return;
+      }
+      ui.showToast(
+        `${done.name} restored`,
+        done.name === a.name
+          ? 'Back in Areas'
+          : `Renamed ${done.name}: you already have a ${a.name}.`,
+      );
+      await refocus(at);
+    } catch (e) {
+      ui.showError(
+        `${a.name} wasn’t restored`,
+        e instanceof RangeError
+          ? `You have 8 areas, the most there can be. Delete one, then restore ${a.name}.`
+          : failureKind(e) === 'full'
+            ? 'This device is out of storage. Free up some space, then tap Restore again.'
+            : 'That change wasn’t saved on this device. Tap Restore to try again.',
+      );
+    }
   }
 
   async function restoreGoal(g: Goal) {
@@ -233,9 +266,11 @@
                   ? restore(r.item)
                   : r.kind === 'goal'
                     ? restoreGoal(r.item)
-                    : r.kind === 'journal_entry'
-                      ? restoreEntry(r.item)
-                      : restoreOther(r)}
+                    : r.kind === 'area'
+                      ? restoreArea(r.item)
+                      : r.kind === 'journal_entry'
+                        ? restoreEntry(r.item)
+                        : restoreOther(r)}
             >
               <Icon name="restore" size={18} /><span>Restore</span>
             </button>

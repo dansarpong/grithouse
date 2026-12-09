@@ -24,6 +24,7 @@
   import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
   import AlertBanner from './AlertBanner.svelte';
+  import AreaTag from './AreaTag.svelte';
   import GoalBar from './GoalBar.svelte';
   import HelpButton from './HelpButton.svelte';
   import Icon from './Icon.svelte';
@@ -338,6 +339,7 @@
       <div class="gd-pane-title">
         <div class="gd-tagline">
           <StatusTag {status} />
+          <AreaTag id={goal.area_id} />
           <span class="num gd-type">{goalMeta(goal, today)}</span>
         </div>
         <h2 class="display pane-title">{goal.name}</h2>

@@ -14,9 +14,7 @@
 
 {#if p}
   <Sheet title={p.title} modal>
-    {#if p.options.length === 0 || (p.options.length === 1 && p.options[0]!.id === null)}
-      {#if p.empty}<p class="body" style="margin: 0;">{p.empty}</p>{/if}
-    {/if}
+    {#if p.empty}<p class="body" style="margin: 0;">{p.empty}</p>{/if}
     <div class="capture-picker">
       {#each p.options as o (o.id ?? 'none')}
         <label class="radio-row">

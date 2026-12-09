@@ -11,7 +11,7 @@
     type ScheduleRule,
   } from '../core';
   import { amountError, parseAmount, type AmountError } from '../core/amount-input';
-  import { hasCheckins } from '../db';
+  import { hasCheckins } from '../db/habit-logged';
   import { shortDate } from '../lib/dates';
   import { checklistSub } from '../lib/goal-figure';
   import { fmt } from '../lib/num';

@@ -50,6 +50,16 @@ export function detectEnv(): Env {
   };
 }
 
+/** The service worker once it is active; a worker that never gets there fails the wait instead of hanging every later setup. */
+function workerReady(): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('no service worker')), 15_000),
+    ),
+  ]);
+}
+
 class Reminders {
   env = $state<Env>(detectEnv());
   loaded = $state(false);
@@ -166,7 +176,7 @@ class Reminders {
 
   private async browserSubscription(): Promise<globalThis.PushSubscription | null> {
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await workerReady();
       return await reg.pushManager.getSubscription();
     } catch {
       return null;
@@ -187,7 +197,7 @@ class Reminders {
     const run = this.busy.then(async () => {
       this.failed = false;
       try {
-        const reg = await navigator.serviceWorker.ready;
+        const reg = await workerReady();
         let sub = await reg.pushManager.getSubscription();
         if (sub) {
           const known = sub.endpoint;

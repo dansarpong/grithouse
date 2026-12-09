@@ -82,7 +82,7 @@ describe('habit reminders', () => {
     );
     const row = await db.habit.get(habit.id);
     expect(row).toMatchObject({ reminder_enabled: false, reminder_time: '18:00' });
-    expect(row!.field_hlc.reminder_enabled > row!.field_hlc.reminder_time).toBe(true);
+    expect(row!.field_hlc.reminder_enabled! > row!.field_hlc.reminder_time!).toBe(true);
   });
   it('setHabitReminder stamps only what it changes and queues it', async () => {
     const { db, ctx } = await setup();

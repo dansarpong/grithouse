@@ -25,7 +25,7 @@
 </script>
 
 <AppShell title="Reminders" back={{ label: 'More', to: '/more' }} phoneBack wide>
-  <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
+  <div class="page-body rem-column" style="display: flex; flex-direction: column; gap: 16px;">
     {#if habits.ready}
       <ReminderNotes />
       {#if reminders.canHere}

@@ -4590,3 +4590,7 @@ button.pill {
   font-size: 0.9375rem;
   line-height: 1.45;
 }
+/* One column up to 640px on a laptop (L2-Reminders): rows need the width for name, time and switch. */
+.page-body.rem-column {
+  max-width: 640px;
+}

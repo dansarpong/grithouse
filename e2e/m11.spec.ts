@@ -46,6 +46,11 @@ async function newGoal(page: Page, type: string | RegExp, name: string) {
   await kindOf(page, type).click();
 }
 
+const axeAtBottom = async (page: Page) => {
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expectNoAxeViolations(page);
+};
+
 test.describe('Amount habits (M11)', () => {
   test('the habit editor asks for a target and a unit, and refuses a bad one @laptop', async ({
     page,
@@ -135,7 +140,7 @@ test.describe('Amount habits (M11)', () => {
       .click();
     await expect(page.locator('.gd-big .big')).toHaveText('2');
     await expect(page.getByText('+2 → 2')).toBeVisible();
-    await expectNoAxeViolations(page);
+    await axeAtBottom(page);
   });
 });
 
@@ -164,7 +169,7 @@ test.describe('Goal types (M11)', () => {
     await kindOf(page, /^Mixed/).click();
     await expect(page.getByLabel('Target')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '+ Add a project' })).toBeVisible();
-    await expectNoAxeViolations(page);
+    await axeAtBottom(page);
   });
 
   test('an Amount goal needs its unit, and a Run must fit its dates @laptop', async ({ page }) => {
@@ -210,7 +215,7 @@ test.describe('Goal types (M11)', () => {
       .click();
     await expect(page.locator('.gd-big .big')).toHaveText('1');
     await expect(page.getByText('→ 1 day')).toBeVisible();
-    await expectNoAxeViolations(page);
+    await axeAtBottom(page);
   });
 
   test('a Mixed goal weighs a habit against a project and rescales @laptop', async ({ page }) => {
@@ -253,7 +258,7 @@ test.describe('Goal types (M11)', () => {
     await expect(page.getByText('of the way')).toBeVisible();
     await expect(page.getByText('Project · 0 of 0 tasks · weight 50')).toBeVisible();
     await expect(page.getByText(/Habit · 0 of \d+ due days · weight 50/)).toBeVisible();
-    await expectNoAxeViolations(page);
+    await axeAtBottom(page);
 
     // The project's own Goal is set on Save.
     const goalId = page.url().split('/').pop();

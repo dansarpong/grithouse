@@ -14,6 +14,7 @@ import {
 } from '../core/freezes';
 import { loadAreaData } from '../db/areas';
 import { loadFreezeDevice, loadFreezeEvents, type FreezeDevice } from '../db/freezes';
+import type { TypedFigure } from '../core/goal-types';
 import { archivedOn } from './archived';
 import { routeOf } from './route';
 import { ui } from './ui.svelte';
@@ -25,6 +26,7 @@ import {
   weekdayOf,
   xpAtLevel,
   dayState,
+  dayTotal,
   effectiveStatus,
   goalMoves,
   isActive,
@@ -32,7 +34,9 @@ import {
   linkCovers,
   localDateOf,
   progressOf,
+  targetOn,
   taskXpEntries,
+  tickEvents,
   visibleTasks,
   type Area,
   type Checkin,
@@ -95,6 +99,7 @@ import {
   readTombstoneSeen,
   restoreHabit,
   setArchived,
+  logAmount,
   setCheckin,
   updateHabit,
   type GoalInput,
@@ -103,6 +108,8 @@ import {
 } from '../db';
 
 const dateNow = () => localDateOf(new Date());
+
+const NEW_TYPES = new Set<string>(['amount', 'streak', 'mixed']);
 
 const EMPTY_XP: XpData = {
   ticks: [],
@@ -176,6 +183,24 @@ export class HabitsStore {
   mood = $state<DayMood | null>(null);
   /** Ticks in flight, counted as already written so a goal's bar moves with the box. */
   private inflight = $state<Checkin[]>([]);
+  /** The habits whose day is an amount (M11): their days are done at the target. */
+  private amountIds = $derived(this.habits.filter((h) => h.kind === 'quantity').map((h) => h.id));
+  /** Amount habits as ticks (a day done at its target), so everything that reads a day's state treats them like yes/no. */
+  asTicks(events: readonly Checkin[]): Checkin[] {
+    if (this.amountIds.length === 0) return events as Checkin[];
+    return tickEvents(
+      (id) => this.amountIds.includes(id),
+      (id, date) => targetOn(this.schedulesOf(id), date),
+      events,
+    );
+  }
+  /** The last 14 days' check-ins as ticks, an amount logged in flight included. */
+  ticks = $derived(
+    this.asTicks([
+      ...this.checkins,
+      ...this.inflight.filter((c) => this.amountIds.includes(c.habit_id)),
+    ]),
+  );
   /** How far the server's clock is ahead of this device's (ms), as the last sync measured; 0 until one did. */
   serverOffset = $state(0);
   /** When the server last saw each deleted habit's tombstone (`habit:<id>`): days left count from it. */
@@ -397,6 +422,7 @@ export class HabitsStore {
       this.links = goalData.links;
       this.goalCheckins = goalData.checkins;
       this.deletedGoals = deletedGoals;
+      this.fetchTyped();
       this.allTasks = taskData.tasks;
       this.projects = taskData.projects;
       this.deletedTasks = deletedTaskData.tasks;
@@ -456,7 +482,21 @@ export class HabitsStore {
   stateOf(habitId: string, date: LocalDate): 'done' | 'not_done' {
     const p = this.pending.get(`${habitId}|${date}`);
     if (p) return p.done ? 'done' : 'not_done';
-    return dayState(this.checkins, habitId, date);
+    return dayState(this.ticks, habitId, date);
+  }
+
+  /** An amount habit's total for a day, a log in flight counted as written. */
+  amountOf(habitId: string, date: LocalDate): number {
+    return dayTotal(
+      [...this.checkins, ...this.inflight.filter((c) => c.habit_id === habitId)],
+      habitId,
+      date,
+    );
+  }
+
+  /** The target an amount habit asks of a day (null: none). */
+  targetOf(habitId: string, date: LocalDate): number | null {
+    return targetOn(this.schedulesOf(habitId), date);
   }
 
   toggle(habitId: string, date: LocalDate): Promise<SetDoneResult> {
@@ -528,6 +568,68 @@ export class HabitsStore {
     return outcome ?? { ok: true };
   }
 
+  /**
+   * Log an amount for a day (or take some back). The count shows the change at once, from an entry in
+   * flight, and the write follows; a failed or refused write goes back to what is stored. Entries are
+   * never merged (two offline "+10" logs both count), and an amount habit's tick reaches the XP data
+   * only once its day reaches the target.
+   */
+  async logAmount(
+    habitId: string,
+    date: LocalDate,
+    value: number,
+    action: Checkin['action'] = 'add',
+  ): Promise<SetDoneResult> {
+    if (!this.db || !this.ctx || !canLogOn(date, this.today)) return { ok: true };
+    const n = ++this.seq;
+    const today = this.today;
+    const pendingEvent: Checkin = {
+      id: `pending-${n}`,
+      user_id: this.userId,
+      habit_id: habitId,
+      local_date: date,
+      value,
+      action,
+      created_hlc: '\uffff',
+      updated_hlc: '\uffff',
+      device_id: '',
+      deleted_at: null,
+    };
+    this.inflight.push(pendingEvent);
+    const outcome = await this.enqueue(async (db, ctx): Promise<SetDoneResult> => {
+      try {
+        let written: Checkin | null = null;
+        let failed: SetDoneResult | null = null;
+        try {
+          written = await logAmount(db, ctx, habitId, date, value, action, today);
+        } catch (e) {
+          failed = { ok: false, kind: failureKind(e) };
+        }
+        if (this.db !== db) return failed ?? { ok: true };
+        if (written) {
+          this.checkins.push(written);
+          this.goalCheckins.push(written);
+          const reached = this.asTicks(
+            this.checkins.filter((c) => c.habit_id === habitId && c.local_date === date),
+          ).find((c) => c.action === 'add');
+          if (reached)
+            this.xpData = {
+              ...this.xpData,
+              ticks: [
+                ...this.xpData.ticks,
+                { habit_id: habitId, local_date: date, created_hlc: reached.created_hlc },
+              ],
+            };
+        }
+        this.gen++;
+        return failed ?? { ok: true };
+      } finally {
+        this.inflight = this.inflight.filter((c) => c.id !== pendingEvent.id);
+      }
+    });
+    return outcome ?? { ok: true };
+  }
+
   /** The latest day anything was ticked, undone or not: what Welcome back measures its gap from. */
   lastCheckin = $derived.by((): LocalDate | null => {
     let last: LocalDate | null = null;
@@ -569,7 +671,11 @@ export class HabitsStore {
   ): XpTotals {
     const d = this.xpData;
     return computeXp({
-      ticks: only ?? [...d.ticks, ...this.inflight.filter((c) => c.action === 'add'), ...ticks],
+      ticks: only ?? [
+        ...d.ticks,
+        ...this.inflight.filter((c) => c.action === 'add' && !this.amountIds.includes(c.habit_id)),
+        ...ticks,
+      ],
       schedulesOf: (id) => d.schedules.filter((s) => s.habit_id === id),
       links: d.links,
       moodDates: [...d.moodDates, ...moodDates],
@@ -665,7 +771,7 @@ export class HabitsStore {
           .map((h) =>
             habitWeekFigure(
               this.schedulesOf(h.id),
-              this.checkins,
+              this.ticks,
               h.id,
               this.today,
               covered,
@@ -689,7 +795,7 @@ export class HabitsStore {
     coverableDays(
       this.today,
       this.dayHabits,
-      this.checkins,
+      this.ticks,
       this.freeze.covered,
       this.freezeDevice.hidden,
     ),
@@ -722,7 +828,7 @@ export class HabitsStore {
       .map((h) =>
         habitWeekFigure(
           this.schedulesOf(h.id),
-          this.checkins,
+          this.ticks,
           h.id,
           week,
           covered,
@@ -1011,7 +1117,7 @@ export class HabitsStore {
 
   /** Every goal's moves and progress, derived from what is stored plus ticks in flight. */
   private moves = $derived.by(() => {
-    const events = [...this.goalCheckins, ...this.inflight];
+    const events = this.asTicks([...this.goalCheckins, ...this.inflight]);
     const out: Record<string, GoalMove[]> = {};
     const ctx = {
       today: this.today,
@@ -1019,7 +1125,8 @@ export class HabitsStore {
       schedulesOf: (id: string) => this.schedulesOf(id),
       events,
     };
-    for (const g of this.goals) out[g.id] = goalMoves(g, this.links, ctx);
+    for (const g of this.goals)
+      out[g.id] = NEW_TYPES.has(g.type) ? [] : goalMoves(g, this.links, ctx);
     return out;
   });
 
@@ -1032,7 +1139,48 @@ export class HabitsStore {
   }
 
   progressOf(goal: Goal): GoalProgress {
+    if (NEW_TYPES.has(goal.type)) return this.typed[goal.id]?.progress ?? progressOf(goal, []);
     return progressOf(goal, this.movesOf(goal.id));
+  }
+
+  /**
+   * Amount, Run and Mixed goals (M11) are read by `core/goal-types`, fetched only when a goal of those
+   * types exists so Today carries none of it otherwise. Until it lands they read as 0.
+   */
+  private typedLib = $state.raw<typeof import('../core/goal-types') | null>(null);
+  private fetchTyped(): void {
+    if (this.typedLib || !this.goals.some((g) => NEW_TYPES.has(g.type))) return;
+    void import('../core/goal-types').then(
+      (m) => {
+        if (this.db) this.typedLib = m;
+      },
+      () => {},
+    );
+  }
+
+  /** The amount, run and mixed figures of every such goal, from what is stored plus entries in flight. */
+  typed = $derived.by((): Record<string, TypedFigure> => {
+    const lib = this.typedLib;
+    if (!lib) return {};
+    const raw = [...this.goalCheckins, ...this.inflight];
+    return lib.typedFigures({
+      goals: this.goals,
+      links: this.links,
+      habits: this.habits,
+      schedulesOf: (id) => this.schedulesOf(id),
+      raw,
+      ticks: this.asTicks(raw),
+      covered: this.freeze.covered,
+      today: this.today,
+      projects: this.projects,
+      deletedProjects: this.deletedProjects,
+      tasks: this.allTasks,
+    });
+  });
+
+  /** The count as a goal line reads it: "620/1,000 min", "12/30 days", "44%"; null for Total and Consistency. */
+  lineOf(goal: Goal): string | null {
+    return NEW_TYPES.has(goal.type) ? (this.typed[goal.id]?.text ?? '') : null;
   }
 
   statusOf(goal: Goal): GoalStatus {
@@ -1143,6 +1291,7 @@ export class HabitsStore {
     this.links = data.links;
     this.goalCheckins = data.checkins;
     this.deletedGoals = deleted;
+    this.fetchTyped();
     this.gen++;
   }
 

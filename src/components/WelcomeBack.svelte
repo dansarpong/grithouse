@@ -1,7 +1,7 @@
 <script lang="ts">
   import { addDays, isActive, levelAt } from '../core';
   import { habits } from '../lib/habits.svelte';
-  import { countText } from '../lib/goal-text';
+  import { countOf } from '../lib/goal-figure';
   import { focusNewScreen } from '../lib/focus';
   import { fmt } from '../lib/num';
   import { stillHereGoals } from '../lib/still-here';
@@ -41,7 +41,7 @@
       <div class="section-head"><span class="label">Still here</span></div>
       {#each goals.shown as g (g.id)}
         <div class="still-row num">
-          <span>{g.name}</span><b>{countText(g, habits.progressOf(g).count)}</b>
+          <span>{g.name}</span><b>{countOf(g, habits.progressOf(g).count)}</b>
         </div>
       {/each}
       {#if goals.more > 0}

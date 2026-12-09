@@ -35,7 +35,7 @@ export function linkCovers(link: LinkLike, date: LocalDate): boolean {
   return link.unlinked_on === null || date < link.unlinked_on;
 }
 
-function stampDate(stamp: string | undefined): LocalDate | null {
+export function stampDate(stamp: string | undefined): LocalDate | null {
   if (!stamp) return null;
   try {
     return localDateOf(new Date(parseHlc(stamp).physical));

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { checklistSub } from '../lib/goal-text';
+  import { checklistSub } from '../lib/goal-figure';
   import { scheduleText } from '../lib/habit-text';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';

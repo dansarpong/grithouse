@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Habit, WeekProgress } from '../core';
   import { markColour } from '../lib/habit-look';
+  import { fmt } from '../lib/num';
+  import { ui } from '../lib/ui.svelte';
   import GoalLine from './GoalLine.svelte';
   import Icon from './Icon.svelte';
 
@@ -13,7 +15,12 @@
     justHit,
     goals = [],
     hotGoal = [],
+    amount,
     ontoggle,
+    onplus,
+    onminus,
+    onlog,
+    onlong,
     onlink,
   }: {
     habit: Habit;
@@ -28,26 +35,108 @@
     goals?: { id: string; name: string; text: string; pct: number }[];
     /** The goals whose bars the tick just moved: signal until the toast closes. */
     hotGoal?: string[];
+    /** An amount habit (M11): the day's total against its target, in its unit, and the days that reached it this week. */
+    amount?: {
+      total: number;
+      target: number;
+      unit: string;
+      days: { done: number; target: number };
+    };
     ontoggle: () => void;
+    onplus?: () => void;
+    onminus?: () => void;
+    /** Opens the Log sheet (the count, or a long press on +). */
+    onlog?: (opener: HTMLElement) => void;
+    onlong?: (opener: HTMLElement) => void;
     /** Opens the link sheet from the unlinked chip. */
     onlink: (opener: HTMLElement) => void;
   } = $props();
 
-  const count = $derived(`${progress.done} of ${progress.target} this week`);
+  const count = $derived(
+    amount
+      ? `${amount.days.done} of ${amount.days.target} days`
+      : `${progress.done} of ${progress.target} this week`,
+  );
+
+  // A long press on + is the shortcut to the Log sheet; the click that ends it adds nothing.
+  let pressTimer: ReturnType<typeof setTimeout> | undefined;
+  let pressed = false;
+  const press = (e: PointerEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    pressed = false;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      pressed = true;
+      onlong?.(el);
+    }, 500);
+  };
+  const release = () => clearTimeout(pressTimer);
+  const plus = () => {
+    if (pressed) pressed = false;
+    else onplus?.();
+  };
 </script>
 
 <div class="habit-row">
-  <button
-    type="button"
-    class="check"
-    data-habit={habit.id}
-    class:on={done}
-    aria-pressed={done}
-    aria-label={`${habit.name}, ${done ? 'done' : 'not done'} ${when}, ${count}`}
-    onclick={ontoggle}
-  >
-    {#if done}<Icon name="tick" size={20} stroke={3} />{/if}
-  </button>
+  {#if amount}
+    <div class="qty" class:wide={ui.laptop} role="group" aria-label={habit.name}>
+      {#if ui.laptop}
+        <button
+          type="button"
+          class="qty-btn"
+          disabled={amount.total === 0}
+          aria-label={`Remove 1 from ${habit.name}`}
+          onclick={onminus}
+        >
+          <Icon name="minus" size={18} stroke={2.5} />
+        </button>
+      {:else}
+        <button
+          type="button"
+          class="qty-btn plus"
+          aria-label={`Add 1 to ${habit.name}`}
+          onclick={plus}
+          onpointerdown={press}
+          onpointerup={release}
+          onpointerleave={release}
+          onpointercancel={release}
+          oncontextmenu={(e) => e.preventDefault()}
+        >
+          <Icon name="plus" size={18} stroke={2.5} />
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="qty-count num"
+        class:zero={amount.total === 0}
+        data-habit={habit.id}
+        aria-label={`${fmt(amount.total)} of ${fmt(amount.target)} ${amount.unit} ${when}. Log an amount`}
+        onclick={(e) => onlog?.(e.currentTarget)}
+      >
+        {fmt(amount.total)}{ui.laptop ? ' / ' : '/'}{fmt(amount.target)}
+      </button>
+      {#if ui.laptop}
+        <button
+          type="button"
+          class="qty-btn plus"
+          aria-label={`Add 1 to ${habit.name}`}
+          onclick={onplus}
+        >
+          <Icon name="plus" size={18} stroke={2.5} />
+        </button>
+      {/if}
+    </div>
+  {:else}<button
+      type="button"
+      class="check"
+      data-habit={habit.id}
+      class:on={done}
+      aria-pressed={done}
+      aria-label={`${habit.name}, ${done ? 'done' : 'not done'} ${when}, ${count}`}
+      onclick={ontoggle}
+    >
+      {#if done}<Icon name="tick" size={20} stroke={3} />{/if}
+    </button>{/if}
   <div class="habit-body">
     <div class="habit-line">
       <span class="habit-name">
@@ -56,10 +145,17 @@
       </span>
       <span class="habit-meta">
         {#if done}<span class="done-word">Done</span>{/if}
-        <span class="num" class:hit={justHit}>{past ? 'counted in this week' : count}</span>
+        <span class="num" class:hit={justHit}>
+          {past && !amount ? 'counted in this week' : count}
+        </span>
       </span>
     </div>
-    {#if habit.when_cue}<span class="when">{habit.when_cue}</span>{/if}
+    {#if amount}
+      <span class="when">
+        {fmt(amount.target)}
+        {amount.unit} a day{habit.when_cue ? ` · ${habit.when_cue}` : ''}
+      </span>
+    {:else if habit.when_cue}<span class="when">{habit.when_cue}</span>{/if}
     {#each goals as g (g.id)}
       <GoalLine id={g.id} name={g.name} text={g.text} pct={g.pct} hot={hotGoal.includes(g.id)} />
     {:else}

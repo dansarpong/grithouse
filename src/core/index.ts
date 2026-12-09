@@ -9,5 +9,6 @@ export * from './sync';
 export * from './goals';
 export * from './xp';
 export * from './tasks';
-// Not re-exported: settings.ts and level-names.ts are used only by code that loads on demand, and
+export * from './amount';
+// Not re-exported: settings.ts, level-names.ts and goal-types.ts are used only by code that loads on demand, and
 // a module the barrel reaches is bundled into Today's chunk. Import them by path.

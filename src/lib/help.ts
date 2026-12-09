@@ -138,6 +138,14 @@ const HABIT_EDITOR: HelpEntry[] = [
     q: 'How do I remove a habit?',
     a: 'Archive it with “Archive habit” under Save. Its past check-ins are kept.',
   },
+  {
+    q: 'What’s an amount habit?',
+    a: 'One you log in steps, like 8 glasses of water or 20 minutes of reading. Tap + as you go; the day counts once it reaches its target.',
+  },
+  {
+    q: 'Can I change it to a tick later?',
+    a: 'Only before its first check-in. After that, make a new habit.',
+  },
 ];
 
 const TOTAL_OR_CONSISTENCY: HelpEntry = {
@@ -180,6 +188,21 @@ const GOAL_DETAIL: HelpEntry[] = [
   },
 ];
 
+const AMOUNT_GOALS: HelpEntry[] = [
+  {
+    q: 'What’s an Amount goal?',
+    a: 'It adds up what your amount habits log, like minutes. Only habits counting in the goal’s unit feed it.',
+  },
+  {
+    q: 'What’s a Run goal?',
+    a: 'It counts the longest run of days on which every linked habit that was due got done. A day off doesn’t end a run when nothing was due.',
+  },
+  {
+    q: 'What’s a Mixed goal?',
+    a: 'Habits and projects together. A project counts its tasks done; a habit counts its due days done up to the end date. Weights say how much each matters.',
+  },
+];
+
 const GOAL_EDITOR: HelpEntry[] = [
   { q: 'Total or Consistency?', a: TOTAL_OR_CONSISTENCY.a },
   {
@@ -190,6 +213,7 @@ const GOAL_EDITOR: HelpEntry[] = [
     q: 'What is a habit’s weekly target?',
     a: 'It’s the How often you set on the habit: 4 times a week means 4 ticks between Monday and Sunday. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal.',
   },
+  ...AMOUNT_GOALS,
 ];
 
 const HABITS: HelpEntry[] = [

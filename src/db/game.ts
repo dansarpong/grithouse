@@ -1,5 +1,7 @@
 import {
   settingsId,
+  targetOn,
+  tickEvents,
   type LocalDate,
   type MoodCheckin,
   type TickDay,
@@ -14,7 +16,7 @@ export const LEVEL_PENDING_KEY = 'level_pending';
 
 /** What XP is counted from: everything ever logged, so undoing or unlinking later takes nothing away. */
 export interface XpData {
-  /** Check-in 'add' events: only their habit and day count. */
+  /** Ticks: 'add' events (an amount habit's: the entry that reached the target). Only habit and day count. */
   ticks: TickDay[];
   schedules: HabitSchedule[];
   links: HabitGoalLink[];
@@ -81,6 +83,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
     'r',
     [
       db.checkin,
+      db.habit,
       db.habit_schedule,
       db.habit_goal_link,
       db.mood_checkin,
@@ -90,7 +93,8 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
     ],
     async () => {
       const [
-        adds,
+        checkins,
+        habits,
         schedules,
         links,
         moods,
@@ -104,7 +108,8 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         pulled,
         pending,
       ] = await Promise.all([
-        db.checkin.filter((c) => c.action === 'add' && !c.deleted_at).toArray(),
+        db.checkin.filter((c) => !c.deleted_at).toArray(),
+        db.habit.toArray(),
         db.habit_schedule.filter((s) => !s.deleted_at).toArray(),
         db.habit_goal_link.filter((l) => !l.deleted_at).toArray(),
         db.mood_checkin.filter((m) => !m.deleted_at).toArray(),
@@ -128,6 +133,16 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         db.meta.get(LEVEL_PENDING_KEY),
       ]);
       const on = row && !row.deleted_at;
+      // An amount habit's day is ticked at the log entry that first reached its target.
+      const amount = new Set(habits.filter((h) => h.kind === 'quantity').map((h) => h.id));
+      const byHabit = new Map<string, HabitSchedule[]>();
+      for (const v of schedules)
+        if (!v.deleted_at) byHabit.set(v.habit_id, [...(byHabit.get(v.habit_id) ?? []), v]);
+      const adds = tickEvents(
+        (id) => amount.has(id),
+        (id, date) => targetOn(byHabit.get(id) ?? [], date),
+        checkins,
+      ).filter((c) => c.action === 'add');
       return {
         xp: {
           ticks: adds,

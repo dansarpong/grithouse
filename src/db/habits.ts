@@ -4,6 +4,7 @@ import {
   createAppendOnly,
   createRecord,
   dayState,
+  dayTotal,
   HlcDriftError,
   maxHlc,
   sameRule,
@@ -11,6 +12,8 @@ import {
   setDeleted,
   settingsId,
   updateRecord,
+  MAX_AMOUNT,
+  MAX_UNIT_LENGTH,
   type Checkin,
   type Habit,
   type HabitSchedule,
@@ -32,6 +35,11 @@ export interface HabitInput {
   /** The area (M10); absent on callers that don't edit it (kept as stored), null for no area. */
   area_id?: string | null;
   schedule: ScheduleInput;
+  /**
+   * An amount habit's target per day (a whole number, 1 to 1,000,000) and unit as typed (M11). Absent
+   * on callers that don't edit them (kept as stored); null for a done-or-not habit.
+   */
+  amount?: { target: number; unit: string } | null;
 }
 
 export interface HabitData {
@@ -83,6 +91,13 @@ function assertValid(input: HabitInput): void {
   if (codePoints(input.name) > MAX_TEXT_LENGTH) throw new RangeError('The name is too long');
   if (input.when_cue !== null && codePoints(input.when_cue) > MAX_TEXT_LENGTH)
     throw new RangeError('The cue is too long');
+  if (input.amount) {
+    const { target, unit } = input.amount;
+    if (!Number.isInteger(target) || target < 1 || target > MAX_AMOUNT)
+      throw new RangeError('The target is a whole number from 1 to 1,000,000');
+    if (unit.trim() === '') throw new RangeError('An amount habit needs its unit');
+    if (codePoints(unit) > MAX_UNIT_LENGTH) throw new RangeError('The unit is too long');
+  }
   const { rule, times_per_week: n, days } = input.schedule;
   if (rule === 'set_days') {
     if (!days || days.length === 0) throw new RangeError('Set days needs at least one day');
@@ -103,13 +118,18 @@ export async function loadDayCheckins(
   return events.filter((c) => !c.deleted_at);
 }
 
-const scheduleBody = (habitId: string, today: LocalDate, s: ScheduleInput) => ({
+const scheduleBody = (
+  habitId: string,
+  today: LocalDate,
+  s: ScheduleInput,
+  target: number | null,
+) => ({
   habit_id: habitId,
   effective_from: today,
   rule: s.rule,
   times_per_week: s.rule === 'times_per_week' ? s.times_per_week : null,
   days: s.rule === 'set_days' ? [...(s.days ?? [])].sort() : null,
-  quantity_target: null,
+  quantity_target: target,
 });
 
 const HABIT_TABLES = (db: GritDb) => [db.habit, db.habit_schedule, db.outbox, db.meta];
@@ -129,8 +149,8 @@ export async function createHabit(
         name: input.name,
         icon: input.icon,
         color: input.color,
-        kind: 'yes_no',
-        unit: null,
+        kind: input.amount ? 'quantity' : 'yes_no',
+        unit: input.amount ? input.amount.unit.trim() : null,
         archived: false,
         when_cue: input.when_cue,
         area_id: input.area_id ?? null,
@@ -141,7 +161,10 @@ export async function createHabit(
       return { record, fields: Object.keys(record.field_hlc) };
     });
     const schedule = await appendRecord(db, ctx, 'habit_schedule', () =>
-      createAppendOnly<HabitSchedule>(ctx, scheduleBody(habit.id, today, input.schedule)),
+      createAppendOnly<HabitSchedule>(
+        ctx,
+        scheduleBody(habit.id, today, input.schedule, input.amount?.target ?? null),
+      ),
     );
     return { habit, schedule };
   });
@@ -160,15 +183,31 @@ export async function updateHabit(
   unarchive = false,
 ): Promise<{ habit: Habit; schedule: HabitSchedule | null } | null> {
   assertValid(input);
-  return db.transaction('rw', HABIT_TABLES(db), async () => {
+  return db.transaction('rw', [...HABIT_TABLES(db), db.checkin], async () => {
     const current = await db.habit.get(habitId);
     if (!current || current.deleted_at) return null;
+    const nowAmount =
+      input.amount !== undefined ? input.amount !== null : current.kind === 'quantity';
+    if (nowAmount !== (current.kind === 'quantity')) {
+      // The kind is locked once any check-in exists, even one later removed.
+      const logged = await db.checkin
+        .where('[habit_id+local_date]')
+        .between([habitId, ''], [habitId, '\uffff'])
+        .count();
+      if (logged > 0) throw new RangeError('A habit with check-ins cannot switch kind');
+    }
     const habit = await writeRecord(db, ctx, 'habit', () =>
       updateRecord(ctx, current, {
         name: input.name,
         icon: input.icon,
         color: input.color,
         when_cue: input.when_cue,
+        ...(input.amount !== undefined
+          ? {
+              kind: input.amount ? 'quantity' : 'yes_no',
+              unit: input.amount ? input.amount.unit.trim() : null,
+            }
+          : {}),
         ...(input.reminder
           ? { reminder_enabled: input.reminder.enabled, reminder_time: input.reminder.time }
           : {}),
@@ -178,9 +217,11 @@ export async function updateHabit(
     );
     const versions = await db.habit_schedule.where('habit_id').equals(habitId).toArray();
     const inForce = scheduleInForce(versions, today);
-    if (sameRule(inForce, input.schedule)) return { habit, schedule: null };
+    const target = nowAmount ? (input.amount?.target ?? inForce?.quantity_target ?? null) : null;
+    if (sameRule(inForce, input.schedule) && (inForce?.quantity_target ?? null) === target)
+      return { habit, schedule: null };
     const schedule = await appendRecord(db, ctx, 'habit_schedule', () =>
-      createAppendOnly<HabitSchedule>(ctx, scheduleBody(habitId, today, input.schedule)),
+      createAppendOnly<HabitSchedule>(ctx, scheduleBody(habitId, today, input.schedule, target)),
     );
     return { habit, schedule };
   });
@@ -311,4 +352,57 @@ export async function setCheckin(
       });
     });
   });
+}
+
+/**
+ * Log an amount for a day, or take some back (M11). An entry is always appended, never merged, so two
+ * offline "+10" logs both count (plan rule 3): the day's total is adds minus removes. A removal can't
+ * take more than the day holds on this device. Only today and the 6 days before it can be logged.
+ */
+export async function logAmount(
+  db: GritDb,
+  ctx: RecordContext,
+  habitId: string,
+  date: LocalDate,
+  value: number,
+  action: Checkin['action'],
+  today: LocalDate,
+): Promise<Checkin> {
+  if (!canLogOn(date, today)) throw new RangeError(`${date} can't be logged on ${today}`);
+  if (!Number.isInteger(value) || value < 1 || value > MAX_AMOUNT)
+    throw new RangeError('An amount is a whole number from 1 to 1,000,000');
+  return db.transaction('rw', db.habit, db.checkin, db.outbox, db.meta, async () => {
+    const habit = await db.habit.get(habitId);
+    if (!habit || habit.deleted_at || habit.kind !== 'quantity')
+      throw new RangeError('Not an amount habit');
+    const existing = (
+      await db.checkin.where('[habit_id+local_date]').equals([habitId, date]).toArray()
+    ).filter((c) => !c.deleted_at);
+    if (action === 'remove' && value > dayTotal(existing, habitId, date))
+      throw new RangeError('That is more than the day holds');
+    return appendRecord(db, ctx, 'checkin', () => {
+      const latest = existing.reduce<string | null>(
+        (top, e) => (top === null ? e.created_hlc : maxHlc(top, e.created_hlc)),
+        null,
+      );
+      if (latest) {
+        try {
+          ctx.clock.receive(latest);
+        } catch (e) {
+          if (!(e instanceof HlcDriftError)) throw e;
+        }
+      }
+      return createAppendOnly<Checkin>(ctx, { habit_id: habitId, local_date: date, value, action });
+    });
+  });
+}
+
+/** Whether a habit has any check-in at all, removed or not: an amount habit's kind locks then. */
+export async function hasCheckins(db: GritDb, habitId: string): Promise<boolean> {
+  return (
+    (await db.checkin
+      .where('[habit_id+local_date]')
+      .between([habitId, ''], [habitId, '￿'])
+      .count()) > 0
+  );
 }

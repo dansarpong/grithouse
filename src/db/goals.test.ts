@@ -297,3 +297,52 @@ describe('goals', () => {
     expect(ids).toEqual([live.id, 'queued', 'young'].sort());
   });
 });
+
+describe('Amount, Run and Mixed goals (M11)', () => {
+  const amount: GoalInput = { ...total, type: 'amount', target: 1000, unit: ' min ' };
+  const mixed: GoalInput = {
+    ...total,
+    type: 'mixed',
+    target: 100,
+    ends_on: '2027-03-31',
+    weights: { a: 60, b: 20 },
+  };
+
+  it('keeps an Amount goal’s unit trimmed and refuses one without', async () => {
+    const { db, ctx } = await setup();
+    const { goal } = await createGoal(db, ctx, amount, [], TODAY);
+    expect(goal).toMatchObject({ type: 'amount', unit: 'min', target: 1000 });
+    await expect(createGoal(db, ctx, { ...amount, unit: '  ' }, [], TODAY)).rejects.toThrow(
+      RangeError,
+    );
+  });
+
+  it('stores a Run goal with no unit', async () => {
+    const { db, ctx } = await setup();
+    const { goal } = await createGoal(db, ctx, { ...total, type: 'streak', target: 30 }, [], TODAY);
+    expect(goal).toMatchObject({ type: 'streak', unit: null });
+  });
+
+  it('needs an end date and whole weights from 0 to 100 for a Mixed goal', async () => {
+    const { db, ctx } = await setup();
+    await expect(createGoal(db, ctx, { ...mixed, ends_on: null }, [], TODAY)).rejects.toThrow(
+      RangeError,
+    );
+    for (const weights of [{ a: 101 }, { a: 1.5 }, { a: -1 }])
+      await expect(createGoal(db, ctx, { ...mixed, weights }, [], TODAY)).rejects.toThrow(
+        RangeError,
+      );
+    const { goal } = await createGoal(db, ctx, mixed, [], TODAY);
+    expect(goal.weights).toEqual({ a: 60, b: 20 });
+  });
+
+  it('merges weights per key and drops a removed key', async () => {
+    const { db, ctx } = await setup();
+    const { goal } = await createGoal(db, ctx, mixed, [], TODAY);
+    const next = (await updateGoal(db, ctx, goal.id, { ...mixed, weights: { a: 60, c: 40 } }))!;
+    expect(next.weights.a).toBe(60);
+    expect(next.weights.c).toBe(40);
+    expect(next.weights.b ?? null).toBeNull();
+    expect(next.field_hlc['weights.a']).toBe(goal.field_hlc['weights.a']);
+  });
+});

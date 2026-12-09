@@ -24,7 +24,13 @@
   const missing = $derived(!!editingId && habits.ready && !existing && !habits.project(editingId));
 
   const goal = $derived(goalId ? habits.goal(goalId) : undefined);
-  const backTo = $derived(editingId ? (`/projects/${editingId}` as const) : '/tasks');
+  // Opened from a Mixed goal's Add projects sheet: Back and Create return to that editor.
+  const from = untrack(() =>
+    !editingId && ui.areaDraft?.to.startsWith('/goals') ? ui.areaDraft : null,
+  );
+  const backTo = $derived(
+    editingId ? (`/projects/${editingId}` as const) : (from?.to ?? ('/tasks' as const)),
+  );
 
   function pickGoal(opener: HTMLElement) {
     ui.picker = {
@@ -59,7 +65,10 @@
         const made = await habits.createProject({ name, goal_id: goalId });
         const task = ui.afterProjectFor;
         ui.afterProjectFor = null;
-        if (task) {
+        if (from) {
+          ui.projectMade = made.id;
+          router.go(from.to);
+        } else if (task) {
           ui.afterProject = made.id;
           router.go(`/tasks/${task}`);
         } else router.go(`/projects/${made.id}`);
@@ -115,7 +124,7 @@
   <AppShell
     editor
     title={editingId ? 'Edit project' : 'New project'}
-    back={{ label: 'Tasks', to: backTo }}
+    back={{ label: from?.label ?? 'Tasks', to: backTo }}
   >
     <form class="editor-form page-body" novalidate onsubmit={save}>
       <div class="field">

@@ -11,6 +11,8 @@ export type Panel =
   | 'notify-how'
   | 'iphone-how'
   | 'freeze'
+  | 'log'
+  | 'projects'
   | null;
 
 /** A choice sheet: a radio list, with None first when the caller adds it. */
@@ -23,6 +25,14 @@ export interface PickerConfig {
   empty?: string;
   /** A text link under the list (New project). */
   link?: { label: string; run: () => void };
+}
+
+/** The goal editor's Add projects sheet. */
+export interface ProjectsConfig {
+  goalId: string | null;
+  selected: string[];
+  onsave: (ids: string[]) => void;
+  onnew: () => void;
 }
 
 /** A question with a main and a second answer (Leave without saving? / Delete <Project>?). */
@@ -79,6 +89,10 @@ class Ui {
   areaDraft: { to: Route; label: string; state: Record<string, unknown> } | null = null;
   /** The area just made from that picker: the editor chooses it when it comes back. */
   areaMade: string | null = null;
+  /** The goal editor's "Add projects" sheet: what is ticked, and where the choice goes. */
+  projects: ProjectsConfig | null = null;
+  /** The project just made from that sheet: the goal editor ticks it when it comes back. */
+  projectMade: string | null = null;
   confirm: ConfirmConfig | null = null;
   /** The Tasks tab showing (kept while the app is open). */
   /** The task open in the laptop's right panel over a page that is not Tasks. */
@@ -109,6 +123,8 @@ class Ui {
   edited = false;
   /** The habit the link sheet is for. */
   linkHabit = $state<string | null>(null);
+  /** The amount habit and day the Log sheet is for (M11). */
+  logFor = $state<{ id: string; date: string } | null>(null);
   /** The goal the link-habits sheet is for. */
   linkGoal = $state<string | null>(null);
   /** The filter the goals list opens on (after deleting a goal it returns to Dropped). */
@@ -241,6 +257,7 @@ class Ui {
     this.panel = null;
     this.linkHabit = null;
     this.linkGoal = null;
+    this.logFor = null;
     const opener = this.opener;
     this.opener = null;
     if (this.levelUpWait) {

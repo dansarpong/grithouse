@@ -52,8 +52,7 @@ async function addGoal(
 ) {
   await page.goto('/goals/new');
   await page.getByLabel('Goal', { exact: true }).fill(name);
-  if (type === 'Consistency')
-    await page.getByRole('button', { name: 'Consistency', exact: true }).click();
+  if (type === 'Consistency') await page.getByRole('radio', { name: /^Consistency/ }).click();
   await page.getByLabel('Target').fill(target);
   if (unit) await page.getByLabel('Unit').fill(unit);
   if (ends) await page.getByLabel('Ends').fill(ends);
@@ -195,7 +194,7 @@ test.describe('Goals list and editor', () => {
     await expect(toast(page)).toContainText('+1 → Get fit by April · 1/48');
     await page.goto(`/goals/${await goalIdOf(page, 'Get fit by April')}/edit`);
     await expect(page.getByText('Locked once something has counted.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Consistency', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: /^Consistency/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
 

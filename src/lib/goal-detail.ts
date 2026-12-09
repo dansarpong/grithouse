@@ -1,18 +1,22 @@
 import {
   addDays,
   daysBetween,
+  ticksPerWeek,
   weekStartOf,
   type Goal,
   type IsoWeekday,
   type LocalDate,
 } from '../core';
 import { fullDate, fromLocalDate, shortDate } from './dates';
+import type { RunState } from '../core/goal-types';
 import { unitText, weeksText } from './goal-text';
 
 export type Fact = [label: string, value: string];
 export type WeekCell = 'hit' | 'open' | 'nowhit' | 'now' | 'ahead';
 
 const weeks = weeksText;
+const grouped = (n: number) => n.toLocaleString('en');
+const dayText = (n: number) => `${grouped(n)} ${n === 1 ? 'day' : 'days'}`;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 function habitList(names: readonly string[]): string {
@@ -29,7 +33,13 @@ export function ruleText(
   const how =
     goal.type === 'total'
       ? 'Each tick adds 1.'
-      : `A week counts when ${habitList(habitNames)} hits its weekly target.`;
+      : goal.type === 'amount'
+        ? `Adds up the ${goal.unit?.trim() ?? ''} logged.`.replace('the  ', 'the ')
+        : goal.type === 'streak'
+          ? 'The longest run of days on which every linked habit due was done.'
+          : goal.type === 'mixed'
+            ? 'Its projects’ tasks and its habits’ due days, weighted.'
+            : `A week counts when ${habitList(habitNames)} hits its weekly target.`;
   const dates: string[] = [];
   if (goal.starts_on && goal.starts_on > today) dates.push(`Starts ${fullDate(goal.starts_on)}.`);
   if (goal.ends_on)
@@ -40,13 +50,24 @@ export function ruleText(
 
 /** "Achieved Sunday 6 December 2026, at 48 of 48." */
 export function closedText(
-  goal: Pick<Goal, 'type' | 'status'>,
+  goal: Pick<Goal, 'type' | 'status'> & Partial<Pick<Goal, 'unit'>>,
   closed: LocalDate | null,
   count: number,
   target: number,
 ): string {
   const verb = goal.status === 'achieved' ? 'Achieved' : 'Dropped';
-  const of = `${count} of ${goal.type === 'consistency' ? weeks(target) : target}`;
+  const of =
+    goal.type === 'mixed'
+      ? `${count}%`
+      : `${count} of ${
+          goal.type === 'consistency'
+            ? weeks(target)
+            : goal.type === 'amount'
+              ? `${grouped(target)} ${goal.unit?.trim() ?? ''}`.trim()
+              : goal.type === 'streak'
+                ? `${target} days`
+                : target
+        }`;
   return `${verb} ${closed ? fullDate(closed) + ', ' : ''}at ${of}.`;
 }
 
@@ -112,6 +133,10 @@ export function goalFacts(
 
 /** "You’ve reached 48 of 48." Above the target it names the target alone. */
 export function reachedText(goal: Pick<Goal, 'type' | 'target' | 'unit'>): string {
+  if (goal.type === 'streak') return `You’ve reached your target of ${goal.target} days in a row.`;
+  if (goal.type === 'mixed') return 'You’ve reached your target of 100%.';
+  if (goal.type === 'amount')
+    return `You’ve reached your target of ${grouped(goal.target)} ${goal.unit?.trim() ?? ''}.`;
   return `You’ve reached your target of ${goal.target} ${unitText(goal, goal.target)}.`;
 }
 
@@ -145,4 +170,86 @@ export function weeksLabel(cells: readonly WeekCell[], target: number): string {
   const ahead = cells.filter((c) => c === 'ahead').length;
   const now = cells.includes('nowhit') ? 'this week counted' : 'this week not yet';
   return `${hit} of ${weeks(target)} counted so far; ${now}; ${ahead} ${ahead === 1 ? 'week' : 'weeks'} ahead.`;
+}
+
+/**
+ * The facts row of an open Amount, Run or Mixed goal (request #169): time and pace drop out without an
+ * end date; a future start shows how long until it begins.
+ */
+export function typedFacts(
+  goal: Pick<Goal, 'type' | 'target' | 'unit' | 'starts_on' | 'ends_on'>,
+  count: number,
+  today: LocalDate,
+  run: RunState | undefined,
+  items: number,
+): Fact[] {
+  const unit = goal.unit?.trim() ?? '';
+  if (goal.starts_on && goal.starts_on > today)
+    return [['Starts in', weeks(Math.ceil(daysBetween(today, goal.starts_on) / 7))]];
+  const days = goal.ends_on ? daysBetween(today, goal.ends_on) : null;
+  if (goal.ends_on && days !== null && days < 0) {
+    const ended: Fact = ['Ended', shortDate(fromLocalDate(goal.ends_on))];
+    if (goal.type === 'amount')
+      return [['To go', `${grouped(Math.max(0, goal.target - count))} ${unit}`.trim()], ended];
+    if (goal.type === 'streak') return [['Longest', dayText(count)], ended];
+    return [['Items', String(items)], ended];
+  }
+  if (goal.type === 'amount') {
+    const toGo = Math.max(0, goal.target - count);
+    const out: Fact[] = [['To go', `${grouped(toGo)} ${unit}`.trim()]];
+    if (days === null) return out;
+    const left = Math.max(1, Math.ceil(days / 7));
+    out.push(days < 14 ? ['Days left', String(days + 1)] : ['Weeks left', String(left)]);
+    out.push([
+      'Pace needed',
+      days < 7 ? `${grouped(toGo)} this week` : `${round1(toGo / left)} a week`,
+    ]);
+    return out;
+  }
+  if (goal.type === 'streak') {
+    const going = run?.restarting ? 'Starts again next due day' : dayText(run?.current ?? 0);
+    const out: Fact[] = [
+      ['Longest', dayText(count)],
+      ['Going now', going],
+    ];
+    if (days !== null) out.push(['Days left', String(days + 1)]);
+    return out;
+  }
+  const out: Fact[] = [];
+  if (days !== null) out.push(['Weeks left', days < 7 ? 'This week' : String(Math.ceil(days / 7))]);
+  out.push(['Items', String(items)]);
+  return out;
+}
+
+/** An Amount goal's amount per week over the last 8 weeks (what the days netted; never below 0). */
+export function amountWeeks(
+  moves: readonly { date: LocalDate; amount: number }[],
+  today: LocalDate,
+  weekStart: IsoWeekday,
+): { week: LocalDate; count: number }[] {
+  const out = ticksPerWeek([], today, weekStart);
+  for (const m of moves) {
+    const cell = out.find((c) => c.week === weekStartOf(m.date, weekStart));
+    if (cell) cell.count += m.amount;
+  }
+  return out.map((c) => ({ ...c, count: Math.max(0, c.count) }));
+}
+
+export type RunCell = 'kept' | 'missed' | 'none' | 'covered' | 'today' | 'blank';
+
+/** The Run goal's last 8 weeks, a square a day, the week of today last; days outside the goal are blank. */
+export function runCells(
+  days: readonly { date: LocalDate; kind: Exclude<RunCell, 'blank'> }[],
+  today: LocalDate,
+  weekStart: IsoWeekday,
+  weeks = 8,
+): RunCell[] {
+  const byDate = new Map(days.map((d) => [d.date, d.kind]));
+  const first = addDays(weekStartOf(today, weekStart), -(weeks - 1) * 7);
+  return Array.from({ length: weeks * 7 }, (_, i) => byDate.get(addDays(first, i)) ?? 'blank');
+}
+
+export function runLabel(cells: readonly RunCell[]): string {
+  const n = (k: RunCell) => cells.filter((c) => c === k).length;
+  return `Last 8 weeks, a square a day: ${n('kept')} kept the run, ${n('missed')} due and not done, ${n('none')} with nothing due, ${n('covered')} covered by a freeze.`;
 }

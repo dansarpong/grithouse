@@ -4,6 +4,7 @@ import {
   createRecord,
   diffLinks,
   isActive,
+  MAP_FIELDS,
   setDeleted,
   updateRecord,
   type ActivityEvent,
@@ -22,14 +23,16 @@ import { appendRecord, writeRecord } from './write';
 
 export interface GoalInput {
   name: string;
-  type: Extract<GoalType, 'total' | 'consistency'>;
+  type: GoalType;
   target: number;
   starts_on: LocalDate | null;
   ends_on: LocalDate | null;
-  /** What one tick is ("workouts"); total goals only. */
+  /** What one tick is ("workouts"), or what an Amount goal counts in ("min"); Total and Amount goals only. */
   unit?: string | null;
   /** The area (M10); absent on callers that don't edit it (kept as stored), null for no area. */
   area_id?: string | null;
+  /** Mixed goals: each item's weight (whole numbers 0 to 100, rescaled), keyed by habit or project id. */
+  weights?: Record<string, number>;
 }
 
 export interface GoalData {
@@ -64,6 +67,14 @@ function assertValid(input: GoalInput): void {
   if (input.unit && codePoints(input.unit) > MAX_UNIT) throw new RangeError('The unit is too long');
   if (!Number.isInteger(input.target) || input.target < 1 || input.target > MAX_TARGET)
     throw new RangeError('The target is a whole number from 1 up');
+  if (input.type === 'amount' && !input.unit?.trim())
+    throw new RangeError('An Amount goal needs its unit');
+  if (input.type === 'mixed') {
+    if (!input.ends_on) throw new RangeError('A Mixed goal needs an end date');
+    for (const w of Object.values(input.weights ?? {}))
+      if (!Number.isInteger(w) || w < 0 || w > 100)
+        throw new RangeError('A weight is a whole number from 0 to 100');
+  }
   if (input.starts_on && input.ends_on && input.ends_on < input.starts_on)
     throw new RangeError('The goal ends before it starts');
 }
@@ -114,7 +125,7 @@ const body = (input: GoalInput) => ({
   target: input.target,
   starts_on: input.starts_on,
   ends_on: input.ends_on,
-  unit: input.type === 'total' ? input.unit?.trim() || null : null,
+  unit: input.type === 'total' || input.type === 'amount' ? input.unit?.trim() || null : null,
 });
 
 /** A new goal and the habits that feed it (links from `today`), saved together. */
@@ -133,7 +144,7 @@ export async function createGoal(
         area_id: input.area_id ?? null,
         status: 'not_started',
         achieved_on: null,
-        weights: {},
+        weights: input.type === 'mixed' ? { ...input.weights } : {},
       });
       return { record, fields: Object.keys(record.field_hlc) };
     });
@@ -156,10 +167,16 @@ export async function updateGoal(
     const current = await db.goal.get(goalId);
     if (!current || current.deleted_at) return null;
     return writeRecord(db, ctx, 'goal', () =>
-      updateRecord(ctx, current, {
-        ...body(input),
-        ...(input.area_id !== undefined ? { area_id: input.area_id } : {}),
-      }),
+      updateRecord(
+        ctx,
+        current,
+        {
+          ...body(input),
+          ...(input.area_id !== undefined ? { area_id: input.area_id } : {}),
+          ...(input.type === 'mixed' ? { weights: input.weights ?? {} } : {}),
+        },
+        { maps: MAP_FIELDS.goal },
+      ),
     );
   });
 }
@@ -231,7 +248,7 @@ export async function unarchiveHabit(
   goalIds: readonly string[],
   today: LocalDate,
 ): Promise<Awaited<ReturnType<typeof updateHabit>>> {
-  return db.transaction('rw', [...GOAL_TABLES(db), db.habit_schedule], async () => {
+  return db.transaction('rw', [...GOAL_TABLES(db), db.habit_schedule, db.checkin], async () => {
     const res = await updateHabit(db, ctx, habitId, input, today, true);
     if (res) await setHabitGoals(db, ctx, habitId, goalIds, today);
     return res;

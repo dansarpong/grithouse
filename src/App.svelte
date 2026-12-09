@@ -118,6 +118,13 @@
     return goal ? `Link habits to “${goal.name}”` : habit ? `Link “${habit.name}”` : 'Link';
   });
 
+  const logTitle = $derived.by(() => {
+    const at = ui.logFor;
+    const habit = at && habits.habit(at.id);
+    if (!habit) return 'Log';
+    return `Log ${habit.name}${at.date === habits.today ? '' : ` for ${weekdayName(at.date)}`}`;
+  });
+
   const help = $derived.by((): { screen: HelpScreen; title: string } => {
     const title = name;
     if (auth.status !== 'signed-in') return { screen: 'signin', title };
@@ -476,6 +483,13 @@
       sheet={{ title: `Use a freeze on ${weekdayName(ui.freezeDay)}?`, modal: true }}
       load={() => import('./components/FreezeSheet.svelte')}
     />
+  {:else if ui.panel === 'projects' && ui.projects}
+    <Lazy
+      sheet={{ title: 'Add projects', modal: true }}
+      load={() => import('./components/ProjectsSheet.svelte')}
+    />
+  {:else if ui.panel === 'log' && ui.logFor}
+    <Lazy sheet={{ title: logTitle }} load={() => import('./components/LogSheet.svelte')} />
   {:else if ui.panel === 'link'}
     <Lazy
       sheet={{ title: linkTitle, modal: true }}

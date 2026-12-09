@@ -2,7 +2,7 @@ import {
   addDays,
   createAppendOnly,
   type ActivityEvent,
-  type CheckinEvent,
+  type Checkin,
   type LocalDate,
   type MoodCheckin,
   type RecordContext,
@@ -12,7 +12,7 @@ import type { GritDb } from './schema';
 import { appendRecord } from './write';
 
 export interface WeekData {
-  checkins: CheckinEvent[];
+  checkins: Checkin[];
   moods: Record<LocalDate, MoodCheckin['mood']>;
   /** The day this week's review was recorded on; null when it wasn't. */
   reviewedOn: LocalDate | null;

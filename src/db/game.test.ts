@@ -6,6 +6,7 @@ import {
   createHabit,
   loadGame,
   loadRecordContext,
+  logAmount,
   claimLevel,
   clearLevelPending,
   giveBackLevel,
@@ -221,5 +222,25 @@ describe('the pending level', () => {
     expect((await loadGame(db, USER, TODAY)).levelSeen).toBe(2);
     await giveBackLevel(db, 5, 1);
     expect((await loadGame(db, USER, TODAY)).levelSeen).toBe(2);
+  });
+});
+
+describe('XP from amount habits (M11)', () => {
+  it('counts a day once, at the entry that reached the target', async () => {
+    const { db, ctx } = await setup();
+    const { habit: h } = await createHabit(
+      db,
+      ctx,
+      { ...habit, amount: { target: 5, unit: 'glasses' } },
+      TODAY,
+    );
+    await logAmount(db, ctx, h.id, TODAY, 3, 'add', TODAY);
+    expect(xpOf(await loadGame(db, USER, TODAY).then((g) => g.xp)).total).toBe(0);
+    await logAmount(db, ctx, h.id, TODAY, 2, 'add', TODAY);
+    const reached = xpOf((await loadGame(db, USER, TODAY)).xp);
+    await logAmount(db, ctx, h.id, TODAY, 4, 'add', TODAY);
+    await logAmount(db, ctx, h.id, TODAY, 6, 'remove', TODAY);
+    expect(xpOf((await loadGame(db, USER, TODAY)).xp).total).toBe(reached.total);
+    expect(reached.total).toBeGreaterThan(0);
   });
 });

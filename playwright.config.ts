@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 4173;
+const port = Number(process.env.E2E_PORT ?? 4173);
 // A second build with the code sign-in UI on, for e2e/email-code.spec.ts.
-const codePort = 4174;
+const codePort = port + 1;
 
 const env = {
   VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321',
@@ -39,7 +39,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'pnpm build && pnpm preview',
+      command: `pnpm build && pnpm exec vite preview --port ${port} --strictPort`,
       url: `http://localhost:${port}`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

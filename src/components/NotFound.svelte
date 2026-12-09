@@ -16,7 +16,7 @@
     id = '',
     route = '/not-found',
   }: {
-    kind: 'page' | 'habit' | 'goal' | 'task' | 'project';
+    kind: 'page' | 'habit' | 'goal' | 'task' | 'project' | 'area';
     id?: string;
     route?: string;
   } = $props();
@@ -30,7 +30,9 @@
           ? habits.deletedTask(id)
           : kind === 'project'
             ? habits.deletedProject(id)
-            : undefined,
+            : kind === 'area'
+              ? habits.deletedAreas.find((a) => a.id === id)
+              : undefined,
   );
   const name = $derived(gone ? ('title' in gone ? gone.title : gone.name) : '');
   const days = $derived.by(() => {
@@ -42,12 +44,21 @@
   });
   // A new device may not have the id yet: while its first sync runs the title row waits for it.
   const waiting = $derived(
-    (kind === 'habit' || kind === 'goal') && !gone && !habits.synced && status.online,
+    (kind === 'habit' || kind === 'goal' || kind === 'area') &&
+      !gone &&
+      !habits.synced &&
+      status.online,
   );
   const signedOut = $derived(auth.status !== 'signed-in');
-  const outTo = $derived(kind === 'habit' ? '/' : kind === 'goal' ? '/goals' : '/tasks');
+  const outTo = $derived(
+    kind === 'habit' || kind === 'area' ? '/' : kind === 'goal' ? '/goals' : '/tasks',
+  );
   const outLabel = $derived(
-    kind === 'habit' ? 'Go to Today' : kind === 'goal' ? 'Go to Goals' : 'Go to Tasks',
+    kind === 'habit' || kind === 'area'
+      ? 'Go to Today'
+      : kind === 'goal'
+        ? 'Go to Goals'
+        : 'Go to Tasks',
   );
 
   // Tasks and projects keep the M7 screen: Back to Tasks, the Tasks tab current.

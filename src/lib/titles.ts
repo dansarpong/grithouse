@@ -17,6 +17,8 @@ const ROUTE_NAMES: Partial<Record<Route, ScreenName>> = {
   '/settings/journal/change': 'Journal settings',
   '/settings/journal/off': 'Journal settings',
   '/reminders': 'Reminders',
+  '/areas': 'Areas',
+  '/areas/new': 'New area',
   '/settings': 'Settings',
   '/settings/deleted': 'Recently deleted',
   '/not-found': 'Not found',
@@ -32,6 +34,8 @@ export function routeName(route: Route): ScreenName {
   if (route.startsWith('/tasks/')) return 'Task';
   if (route.startsWith('/projects/') && route !== '/projects/new')
     return route.endsWith('/edit') ? 'Edit project' : 'Project';
+  if (route.startsWith('/areas/') && route !== '/areas/new')
+    return route.endsWith('/edit') ? 'Edit area' : 'Area';
   return ROUTE_NAMES[route] ?? 'Edit habit';
 }
 

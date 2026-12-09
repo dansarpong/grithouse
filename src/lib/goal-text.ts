@@ -114,6 +114,7 @@ const wks = (target: number) => (one(target) ? 'wk' : 'wks');
 export function goalMeta(
   goal: Pick<Goal, 'type' | 'status' | 'starts_on' | 'ends_on' | 'achieved_on' | 'field_hlc'>,
   today: LocalDate,
+  area?: string,
 ): string {
   const type = goal.type === 'total' ? 'Total' : 'Consistency';
   const closed = closedOn(goal);
@@ -124,5 +125,5 @@ export function goalMeta(
   else if (goal.ends_on)
     date = `${goal.ends_on < today ? 'ended' : 'ends'} ${mediumDate(goal.ends_on)}`;
   else date = 'no end date';
-  return `${type} · ${date}`;
+  return `${area ? `${area} · ` : ''}${type} · ${date}`;
 }

@@ -22,12 +22,20 @@
     variant === 'bottom' ? [...HIGH, { path: '/more', label: 'More', icon: 'more' } as Item] : HIGH,
   );
 
+  // Areas lives under Settings (the list, New area and Edit area); an area's own page belongs to Today.
+  const isAreaManage = () =>
+    router.route === '/areas' || router.route === '/areas/new' || router.areaEditing;
+
   // Today stays current on the screens it leads to: All habits and the habit editor. Tasks covers a task and its projects.
   const current = (path: Route) =>
     ui.noTab
       ? false
       : path === '/'
-        ? router.route === '/' || router.route.startsWith('/habits')
+        ? router.route === '/' ||
+          router.route.startsWith('/habits') ||
+          (router.route.startsWith('/areas/') &&
+            router.route !== '/areas/new' &&
+            !router.areaEditing)
         : path === '/goals'
           ? router.route.startsWith('/goals')
           : path === '/tasks'
@@ -35,12 +43,13 @@
             : path === '/journal'
               ? router.route.startsWith('/journal')
               : path === '/settings'
-                ? router.route.startsWith('/settings')
+                ? router.route.startsWith('/settings') || isAreaManage()
                 : path === '/more'
                   ? router.route === '/more' ||
                     router.route === '/results' ||
                     router.route === '/reminders' ||
-                    router.route.startsWith('/settings')
+                    router.route.startsWith('/settings') ||
+                    isAreaManage()
                   : router.route === path;
 
   function go(e: MouseEvent, path: Route) {

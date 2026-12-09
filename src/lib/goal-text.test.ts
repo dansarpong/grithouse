@@ -128,6 +128,7 @@ describe('goal text', () => {
       field_hlc: {},
     };
     expect(goalMeta(g, '2026-12-06')).toBe('Total · no end date');
+    expect(goalMeta(g, '2026-12-06', 'Health')).toBe('Health · Total · no end date');
     expect(goalMeta({ ...g, ends_on: '2027-02-28' }, '2026-12-06')).toBe(
       'Total · ends 28 Feb 2027',
     );

@@ -23,6 +23,8 @@ export type HelpScreen =
   | 'project'
   | 'journal'
   | 'reminders'
+  | 'area'
+  | 'areas'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -307,6 +309,32 @@ const REMINDERS: HelpEntry[] = [
   },
 ];
 
+const AREA_PAGE: HelpEntry[] = [
+  {
+    q: 'How is the score worked out?',
+    a: 'Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each Monday.',
+  },
+  {
+    q: 'Why does an area show “–”?',
+    a: 'None of its habits is due this week, so there is nothing to score.',
+  },
+  {
+    q: 'How do I put a habit in an area?',
+    a: 'Pick the area in the habit’s editor. Areas themselves are in Settings › Areas.',
+  },
+];
+
+const AREAS: HelpEntry[] = [
+  {
+    q: 'What is an area?',
+    a: 'A group of habits, like Health or Craft, with its own score each week and a ring on Today.',
+  },
+  {
+    q: 'What happens to a deleted area’s habits?',
+    a: 'They stay, with no area. Restore the area from Recently deleted within 30 days and they’re back in it.',
+  },
+];
+
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
@@ -342,6 +370,10 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return PROJECT;
     case 'reminders':
       return REMINDERS;
+    case 'area':
+      return AREA_PAGE;
+    case 'areas':
+      return AREAS;
     case 'journal':
       return game ? [JOURNAL[0]!, JOURNAL[1]!, JOURNAL[2]!, JOURNAL_XP, JOURNAL[3]!] : JOURNAL;
     default:

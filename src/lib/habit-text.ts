@@ -34,9 +34,10 @@ export function habitSub(
   habit: Pick<Habit, 'when_cue'>,
   versions: readonly HabitSchedule[],
   today: LocalDate,
+  area?: string,
 ): string {
-  const text = scheduleText(versions, today);
-  return habit.when_cue ? `${text} · ${habit.when_cue}` : text;
+  const text = [area, scheduleText(versions, today), habit.when_cue].filter(Boolean).join(' · ');
+  return text;
 }
 
 /**

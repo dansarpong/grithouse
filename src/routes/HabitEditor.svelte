@@ -8,6 +8,7 @@
   import { checklistSub } from '../lib/goal-text';
   import { archivedAt, colourOf, HABIT_COLOURS, HABIT_ICONS, iconOf } from '../lib/habit-look';
   import { failureKind, habits } from '../lib/habits.svelte';
+  import AreaField from '../components/AreaField.svelte';
   import ReminderNotes from '../components/ReminderNotes.svelte';
   import { DEFAULT_TIME, reminders } from '../lib/reminders.svelte';
   import { router } from '../lib/router.svelte';
@@ -63,6 +64,42 @@
   let picked = $state<string[]>(
     editingId ? habits.goalsOfHabit(editingId).map((g) => g.goal.id) : [],
   );
+  let areaId = $state<string | null>(habit?.area_id ?? null);
+  const here = editingId ? (`/habits/${editingId}` as const) : '/habits/new';
+  // Back from New area (made from the picker): the fields come back, with the new area chosen.
+  function restore() {
+    const draft = ui.areaDraft?.to === here ? ui.areaDraft.state : null;
+    ui.areaDraft = null;
+    if (draft) {
+      ({ name, icon, colour, rule, count, days, cue, remindOn, remTime, picked, areaId } =
+        draft as {
+          name: string;
+          icon: string;
+          colour: string;
+          rule: ScheduleRule;
+          count: number;
+          days: IsoWeekday[];
+          cue: string;
+          remindOn: boolean;
+          remTime: string;
+          picked: string[];
+          areaId: string | null;
+        });
+    }
+    if (ui.areaMade) {
+      areaId = ui.areaMade;
+      ui.areaMade = null;
+    }
+  }
+  restore();
+  function newArea() {
+    ui.areaDraft = {
+      to: here,
+      label: editingId ? 'Edit habit' : 'New habit',
+      state: { name, icon, colour, rule, count, days, cue, remindOn, remTime, picked, areaId },
+    };
+    router.go('/areas/new');
+  }
   let nameInvalid = $state(false);
   let daysInvalid = $state(false);
   let saving = $state(false);
@@ -103,6 +140,7 @@
       icon,
       color: colour,
       when_cue: cue.trim() || null,
+      area_id: areaId,
       reminder: {
         enabled: remindOn,
         time: remindOn ? remTime || DEFAULT_TIME : (habit?.reminder_time ?? null),
@@ -328,6 +366,7 @@
           {/each}
         </div>
       </div>
+      <AreaField value={areaId} onpick={(id) => (areaId = id)} onnew={newArea} />
       <div class="field" style="gap: 10px;">
         <div class="field" style="gap: 6px;">
           <span class="field-label">How often</span>

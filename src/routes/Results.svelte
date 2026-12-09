@@ -1,10 +1,11 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
-  import { addDays } from '../core';
+  import { addDays, weekDates } from '../core';
   import { openWeekOf, resultsRange, weekResults, weeksAgo } from '../core/results';
   import { loadWeekData, type WeekData } from '../db/results';
   import { weekdayName, weekLabel } from '../lib/dates';
+  import { resultsCoveredLine } from '../lib/freeze-text';
   import { habits } from '../lib/habits.svelte';
   import { moodWord } from '../lib/mood';
   import { archivedOn, reviewWeek } from '../lib/results';
@@ -72,6 +73,13 @@
           moods: data.moods,
         })
       : null,
+  );
+  const covered = $derived(
+    res
+      ? weekDates(res.week, habits.weekStart).filter(
+          (d) => d <= habits.today && habits.freeze.covered.has(d),
+        )
+      : [],
   );
   const sum = $derived(res && res.rows.length ? summaryText(res) : null);
   const bigCount = $derived(
@@ -251,6 +259,7 @@
           </div>
         {/if}
         {@render table(res.rows)}
+        {#if covered.length}<p class="tip">{resultsCoveredLine(covered)}</p>{/if}
       </div>
       <div class="res-aside">
         {@render moodBlock(res)}

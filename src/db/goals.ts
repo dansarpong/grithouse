@@ -28,6 +28,8 @@ export interface GoalInput {
   ends_on: LocalDate | null;
   /** What one tick is ("workouts"); total goals only. */
   unit?: string | null;
+  /** The area (M10); absent on callers that don't edit it (kept as stored), null for no area. */
+  area_id?: string | null;
 }
 
 export interface GoalData {
@@ -128,7 +130,7 @@ export async function createGoal(
     const goal = await writeRecord(db, ctx, 'goal', () => {
       const record = createRecord<Goal>(ctx, {
         ...body(input),
-        area_id: null,
+        area_id: input.area_id ?? null,
         status: 'not_started',
         achieved_on: null,
         weights: {},
@@ -153,7 +155,12 @@ export async function updateGoal(
   return db.transaction('rw', GOAL_TABLES(db), async () => {
     const current = await db.goal.get(goalId);
     if (!current || current.deleted_at) return null;
-    return writeRecord(db, ctx, 'goal', () => updateRecord(ctx, current, body(input)));
+    return writeRecord(db, ctx, 'goal', () =>
+      updateRecord(ctx, current, {
+        ...body(input),
+        ...(input.area_id !== undefined ? { area_id: input.area_id } : {}),
+      }),
+    );
   });
 }
 

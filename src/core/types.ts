@@ -162,13 +162,16 @@ export interface JournalEntry extends MutableEnvelope {
   conflict_of: string | null;
 }
 
-export type FreezeKind = 'earned' | 'spent';
+export type FreezeKind = 'earned' | 'spent' | 'unspent';
 
 /** Append-only. */
 export interface FreezeEvent extends Envelope {
   kind: FreezeKind;
   local_date: LocalDate;
-  /** For `spent`: the missed day it covers. */
+  /**
+   * `spent`: the day it covers. `unspent` (Undo): the day it uncovers. `earned`: the first day of
+   * the perfect week that earned it (one earn per week, however many devices record it).
+   */
   covers_date: LocalDate | null;
 }
 

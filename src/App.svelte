@@ -22,7 +22,7 @@
   import { habits } from './lib/habits.svelte';
   import { listenForReminderTaps } from './lib/notification-open';
   import { HINT_KEY } from './lib/reminder-hint';
-  import { shortDate, fromLocalDate } from './lib/dates';
+  import { shortDate, fromLocalDate, weekdayName } from './lib/dates';
   import type { HelpScreen } from './lib/help';
   import { OTHER_BROWSER } from './lib/magic-link';
   import { isPendingFresh, readPendingSentAt } from './lib/pending-email';
@@ -98,7 +98,8 @@
     if (auth.status === 'signed-in') {
       if (ui.nameOverride) return ui.nameOverride;
       const goal = router.goalId && !router.goalEditing ? habits.goal(router.goalId) : undefined;
-      return goal ? goal.name : routeName(router.route);
+      const area = router.areaId && !router.areaEditing ? habits.area(router.areaId) : undefined;
+      return goal ? goal.name : area ? area.name : routeName(router.route);
     }
     return checkEmailFor
       ? 'Check your email'
@@ -128,6 +129,8 @@
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
     if (route === '/reminders') return { screen: 'reminders', title };
+    if (route === '/areas') return { screen: 'areas', title };
+    if (router.areaId && !router.areaEditing) return { screen: 'area', title };
     if (route === '/tasks') return { screen: 'tasks', title };
     if (router.taskId) return { screen: ui.laptop ? 'tasks' : 'task', title };
     if (route.startsWith('/projects/')) return { screen: 'project', title };
@@ -176,6 +179,9 @@
     | 'results'
     | 'settings'
     | 'reminders'
+    | 'areas'
+    | 'area-editor'
+    | 'area'
     | 'journal'
     | 'journal-settings'
     | 'more'
@@ -198,6 +204,9 @@
     if (route.startsWith('/journal')) return 'journal';
     if (route.startsWith('/settings/journal')) return 'journal-settings';
     if (route === '/reminders') return 'reminders';
+    if (route === '/areas') return 'areas';
+    if (route === '/areas/new' || ids.areaEditing) return 'area-editor';
+    if (ids.areaId) return 'area';
     if (route === '/settings') return 'settings';
     if (route === '/settings/deleted') return 'deleted';
     if (route === '/habits') return 'habits';
@@ -217,6 +226,9 @@
     results: () => import('./routes/Results.svelte'),
     settings: () => import('./routes/Settings.svelte'),
     reminders: () => import('./routes/Reminders.svelte'),
+    areas: () => import('./routes/Areas.svelte'),
+    'area-editor': () => import('./routes/AreaEditor.svelte'),
+    area: () => import('./routes/Area.svelte'),
     more: () => import('./routes/More.svelte'),
     journal: () => import('./routes/Journal.svelte'),
     'journal-settings': () => import('./routes/JournalSettings.svelte'),
@@ -270,6 +282,7 @@
     const ids = idsOf(route);
     if (ids.habitId) return !!habits.habit(ids.habitId);
     if (ids.goalEditing) return !!habits.goal(ids.goalId!);
+    if (ids.areaId) return !!habits.area(ids.areaId);
     return true;
   }
   let latchedFor = $state<Route | null>(null);
@@ -379,10 +392,18 @@
         <Today />
       {:else if view === 'not-found'}
         <NotFound kind="page" />
-      {:else if view === 'goals' || view === 'results' || view === 'settings' || view === 'reminders' || view === 'more'}
+      {:else if view === 'goals' || view === 'results' || view === 'settings' || view === 'reminders' || view === 'more' || view === 'areas'}
         <Lazy load={CHUNKS[view]!} />
       {:else if habits.ready}
-        {#if view === 'habit-editor' || view === 'goal-editor' || view === 'project-editor'}
+        {#if view === 'area' || (view === 'area-editor' && ids.areaEditing)}
+          {#if !stored(route) && latchedFor !== route}
+            <NotFound kind="area" id={ids.areaId!} {route} />
+          {:else}
+            {#key route}<Lazy load={CHUNKS[view]!} />{/key}
+          {/if}
+        {:else if view === 'area-editor'}
+          {#key route}<Lazy load={CHUNKS[view]!} />{/key}
+        {:else if view === 'habit-editor' || view === 'goal-editor' || view === 'project-editor'}
           {#if view === 'habit-editor' && ids.habitId && !stored(route) && latchedFor !== route}
             <NotFound kind="habit" id={ids.habitId} {route} />
           {:else if view === 'goal-editor' && ids.goalEditing && !stored(route) && latchedFor !== route}
@@ -449,6 +470,11 @@
     <Lazy
       sheet={{ title: 'Add GritHouse to your Home Screen', modal: true }}
       load={() => import('./components/HomeScreenSheet.svelte')}
+    />
+  {:else if ui.panel === 'freeze' && ui.freezeDay}
+    <Lazy
+      sheet={{ title: `Use a freeze on ${weekdayName(ui.freezeDay)}?`, modal: true }}
+      load={() => import('./components/FreezeSheet.svelte')}
     />
   {:else if ui.panel === 'link'}
     <Lazy

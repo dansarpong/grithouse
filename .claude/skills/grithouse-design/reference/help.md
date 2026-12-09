@@ -116,6 +116,17 @@ Shown in Help · Today, after Today's own answers, while the Freezes section sho
 - **How do I earn one?** One for each perfect week: every habit due that week hit its weekly target. You can hold up to 3. _Needs: freezes_
 - **Which days can I cover?** Yesterday back to 6 days ago, when a habit was due and not done. _Needs: freezes_
 
+## Habit editor, amounts · P2-HabitEditorQty (M11)
+
+- **What’s an amount habit?** One you log in steps, like 8 glasses of water or 20 minutes of reading. Tap + as you go; the day counts once it reaches its target. _Needs: amount habits_
+- **Can I change it to a tick later?** Only before its first check-in. After that, make a new habit. _Needs: amount habits_
+
+## Goal editor, new types · P2-GoalEditorM11 (M11)
+
+- **What’s an Amount goal?** It adds up what your amount habits log, like minutes. Only habits counting in the goal’s unit feed it. _Needs: amount goals_
+- **What’s a Run goal?** It counts the longest run of days on which every linked habit that was due got done. A day off doesn’t end a run when nothing was due. _Needs: run goals_
+- **What’s a Mixed goal?** Habits and projects together. A project counts its tasks done; a habit counts its due days done up to the end date. Weights say how much each matters. _Needs: mixed goals_
+
 ## Reminders · P2-RemindersM9, L2-Reminders (M9)
 
 - **What does a reminder say?** The habit's name and its "when" cue, on the days it's due, once, and only if it isn't done yet. It never says you missed something. _Needs: reminders_

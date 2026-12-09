@@ -6,10 +6,17 @@
     text,
     action,
     onaction,
-  }: { icon: IconName; text: string; action?: string; onaction?: () => void } = $props();
+    role = 'alert',
+  }: {
+    icon: IconName;
+    text: string;
+    action?: string;
+    onaction?: () => void;
+    role?: 'alert' | 'status';
+  } = $props();
 </script>
 
-<div class="banner" role="alert">
+<div class="banner" {role}>
   <Icon name={icon} />
   <span>{text}</span>
   {#if action}<button type="button" onclick={onaction}>{action}</button>{/if}

@@ -342,6 +342,7 @@
         icon="repeat"
         text="Edited on two devices. Both versions are kept."
         action="Review"
+        role="status"
         onaction={() => void flush().then(() => router.go(`/journal/${id}/review` as never))}
       />
     {/if}

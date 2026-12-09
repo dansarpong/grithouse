@@ -74,12 +74,15 @@
 
   // A pulled change to the text, while nothing here is waiting to save, is shown.
   let lastStamp = untrack(() => initial?.entry.field_hlc.body ?? '');
+  /** The stored entry the text on screen was made from: a save names it, so a pull's edit is kept, not replaced. */
+  let base = untrack(() => initial?.entry);
   $effect(() => {
     const r = row;
     if (!r?.text || r.entry.field_hlc.body === lastStamp) return;
     lastStamp = r.entry.field_hlc.body ?? '';
     untrack(() => {
       if (dirtyText) return;
+      base = r.entry;
       title = r.text!.title;
       body = r.text!.body;
       tags = [...r.text!.tags];
@@ -120,6 +123,7 @@
         const made = await journal.create({ ...text, local_date: date });
         id = made.id;
         lastStamp = made.field_hlc.body ?? '';
+        base = made;
         history.replaceState(null, '', `/journal/${made.id}`);
         oncreated?.(made.id);
       } else {
@@ -129,10 +133,13 @@
           deletedElsewhere = false;
         }
         const saved = await journal.update(id, {
-          ...(wasText ? { text } : {}),
+          ...(wasText ? { text, ...(base ? { base } : {}) } : {}),
           ...(wasDay ? { local_date: date } : {}),
         });
-        if (saved) lastStamp = saved.field_hlc.body ?? lastStamp;
+        if (saved) {
+          lastStamp = saved.field_hlc.body ?? lastStamp;
+          if (wasText) base = saved;
+        }
       }
       saveState = 'saved';
     } catch (e) {

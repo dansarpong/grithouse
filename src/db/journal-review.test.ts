@@ -12,6 +12,7 @@ import {
   undoKeepBoth,
   undoKeepCurrent,
   undoUseOther,
+  updateJournalEntry,
   useOther,
   type GritDb,
 } from '.';
@@ -104,5 +105,66 @@ describe('resolving a conflict', () => {
     const row = (await db.journal_entry.get(kept.id))!;
     expect(row.conflict_of).toBe(current.id);
     expect((await text(kept.id)).body).toBe('the other text');
+  });
+});
+
+describe('saving over a text that changed under the editor (plan rule 6)', () => {
+  async function opened() {
+    const db = createDb(`beside-${n++}`);
+    dbs.push(db);
+    const ctx = await loadRecordContext(db, USER);
+    const raw = await turnOnJournal(db, ctx, 'a long journal passphrase');
+    const key: Key = { kid: 'k', key: raw };
+    const base = await createJournalEntry(
+      db,
+      ctx,
+      key,
+      { title: 'Sunday notes', body: 'what was opened', tags: [], local_date: TODAY },
+      TODAY,
+    );
+    // Another device's edit of the same text, pulled while the editor is open.
+    const sealed = await encryptEntry(
+      raw,
+      { title: 'Sunday notes', body: 'written on the laptop', tags: [] },
+      base.id,
+      { ...(base.enc as { vv: Record<string, number> }).vv, laptop: 1 },
+    );
+    await db.journal_entry.put({
+      ...base,
+      body: sealed.body,
+      enc: sealed.enc,
+      field_hlc: { ...base.field_hlc, body: '999999999999-0000-laptop' },
+    });
+    return { db, ctx, key, raw, base };
+  }
+
+  it('keeps the other device’s text as a version instead of replacing it unseen', async () => {
+    const { db, ctx, key, raw, base } = await opened();
+    const saved = await updateJournalEntry(
+      db,
+      ctx,
+      key,
+      base.id,
+      { text: { title: 'Sunday notes', body: 'typed meanwhile', tags: [] }, base },
+      TODAY,
+    );
+    expect(await decryptEntry(raw, saved!)).toMatchObject({ body: 'typed meanwhile' });
+    const kept = (await db.journal_entry.toArray()).filter((e) => e.conflict_of === base.id);
+    expect(kept).toHaveLength(1);
+    expect(await decryptEntry(raw, kept[0]!)).toMatchObject({ body: 'written on the laptop' });
+  });
+
+  it('keeps nothing extra when the editor saw the stored text', async () => {
+    const { db, ctx, key, base } = await opened();
+    const shown = (await db.journal_entry.get(base.id))!;
+    await updateJournalEntry(
+      db,
+      ctx,
+      key,
+      base.id,
+      { text: { title: 'Sunday notes', body: 'after reading it', tags: [] }, base: shown },
+      TODAY,
+    );
+    expect((await db.journal_entry.toArray()).filter((e) => e.conflict_of)).toHaveLength(0);
   });
 });

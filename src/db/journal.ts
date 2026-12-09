@@ -16,6 +16,7 @@ import {
   MAX_ENTRY_TAGS,
   MAX_TAG_CHARS,
   MAX_TITLE,
+  dominates,
   nextVector,
   vectorOf,
 } from '../core/journal';
@@ -33,6 +34,7 @@ import {
   type Keyring,
 } from '../core/journal-crypto';
 import { createSettings } from '../core/settings';
+import { keepLosingVersion } from './journal-conflict';
 import type { GritDb } from './schema';
 import { appendRecord, writeRecord } from './write';
 
@@ -162,6 +164,12 @@ export interface EntryPatch {
   local_date?: LocalDate;
   /** Resolving a conflict is not writing: it earns nothing. */
   noXp?: boolean;
+  /**
+   * The stored entry the edited text was made from (what an open editor loaded or last showed). A save
+   * over a text that has since changed under it (a pull) keeps that text as a version of the entry
+   * (plan rule 6) instead of replacing it unseen.
+   */
+  base?: JournalEntry;
 }
 
 /**
@@ -186,7 +194,13 @@ export async function updateJournalEntry(
     const seen = await db.journal_entry.get(id);
     if (!seen || seen.deleted_at) return null;
     const sealed = patch.text
-      ? await encryptEntry(key, patch.text, id, nextVector(vectorOf(seen), ctx.deviceId), kid)
+      ? await encryptEntry(
+          key,
+          patch.text,
+          id,
+          nextVector(vectorOf(patch.base ?? seen), ctx.deviceId),
+          kid,
+        )
       : null;
     if (sealed && sealed.body.length > MAX_CIPHERTEXT)
       throw new RangeError('The entry is too long');
@@ -202,6 +216,14 @@ export async function updateJournalEntry(
           ...(sealed && current.conflict_of !== null ? { conflict_of: null } : {}),
         }),
       );
+      if (sealed && patch.base && current.field_hlc.body !== patch.base.field_hlc.body) {
+        // The text under the editor changed since it was loaded and this save did not see it (its vector
+        // does not cover it): it is kept as a version, whatever the stamps say, since this write replaced it.
+        const seenVector = vectorOf(record);
+        const theirs = vectorOf(current);
+        if (Object.keys(theirs).length === 0 || !dominates(seenVector, theirs))
+          await keepLosingVersion(db, ctx, record, current);
+      }
       if (patch.text && !patch.noXp && hasText(patch.text)) await recordEntryXp(db, ctx, id, today);
       return record;
     });

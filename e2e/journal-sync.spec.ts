@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { requireAuth } from './mail-helpers';
-import { createAccount, seedAccount, serverRows } from './sync-helpers';
+import { createAccount, localRows, seedAccount, serverRows } from './sync-helpers';
 
 // Two devices of one account against the local Supabase stack: the server only ever holds ciphertext.
 requireAuth();
@@ -184,5 +184,57 @@ test('a passphrase changed on one device locks the other until it has the new on
   await expect(b.getByText('That isn’t the passphrase. Check it and try again.')).toBeVisible();
   await unlock(b, 'a brand new passphrase');
   await expect(b.getByRole('link', { name: /Sunday notes/ })).toBeVisible();
+  await Promise.all([ctxA.close(), ctxB.close()]);
+});
+
+test('an edit pulled while the entry is open is kept when the open editor saves over it', async ({
+  browser,
+  request,
+}) => {
+  const { account, ctxA, a, ctxB, b } = await devices(browser, request, 'jr4');
+  await turnOn(a);
+  await a.getByRole('link', { name: 'Write the first entry' }).click();
+  await write(a, 'Sunday notes', 'Start.');
+  await synced(a);
+  await b.reload();
+  await unlock(b);
+  await expect(b.getByRole('link', { name: /Sunday notes/ })).toBeVisible({ timeout: 20_000 });
+
+  // Device B saves its edit first; device A has the entry open and has not pulled it yet.
+  await go(a, '/journal');
+  await a.getByRole('link', { name: /Sunday notes/ }).click();
+  await expect(a.getByLabel('Body')).toHaveValue('Start.');
+  await b.getByRole('link', { name: /Sunday notes/ }).click();
+  await write(b, 'Sunday notes', 'Written on the second device.');
+  await synced(b);
+
+  // A keeps typing with pauses under the app's 1 s save pause, so the entry stays unsaved while the
+  // pull lands.
+  const stamp = async () =>
+    (await localRows<{ field_hlc: { body?: string } }>(a, account, 'journal_entry'))[0]?.field_hlc
+      .body;
+  const before = await stamp();
+  let typed = false;
+  const typing = a
+    .getByLabel('Body')
+    .pressSequentially(' Typed on the first device, slowly.', { delay: 250 })
+    .then(() => (typed = true));
+  await expect(async () => {
+    await nudge(a);
+    expect(await stamp()).not.toBe(before);
+  }).toPass({ timeout: 40_000 });
+  expect(typed).toBe(false);
+  await typing;
+  await expect(a.getByText('Saved, encrypted')).toBeVisible();
+
+  await go(a, '/journal');
+  await expect(a.getByText('Edited on two devices')).toBeVisible();
+  await a
+    .getByRole('link', { name: /Sunday notes/ })
+    .first()
+    .click();
+  await a.getByRole('button', { name: 'Review' }).click();
+  await expect(a.getByText('Start. Typed on the first device, slowly.')).toBeVisible();
+  await expect(a.getByText('Written on the second device.')).toBeVisible();
   await Promise.all([ctxA.close(), ctxB.close()]);
 });

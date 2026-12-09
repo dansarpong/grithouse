@@ -293,3 +293,33 @@ describe('quest helpers', () => {
     expect(openQuestWeeks('2026-12-13', '2026-12-07')).toEqual(['2026-12-07']);
   });
 });
+
+describe('pick rules (#205)', () => {
+  it('pair takes the habit with the most due days, area the area with the most live habits', () => {
+    const habits = [
+      habit('few', [sched('times_per_week', { times_per_week: 3 })]),
+      habit('most', [sched('daily')]),
+      habit('a1', [sched('daily')], { area_id: 'small' }),
+      habit('a2', [sched('daily')], { area_id: 'small' }),
+      habit('b1', [sched('daily')], { area_id: 'big' }),
+      habit('b2', [sched('daily')], { area_id: 'big' }),
+      habit('b3', [sched('daily')], { area_id: 'big' }),
+    ];
+    const qs = weekQuests(
+      base({
+        habits,
+        journalOn: true,
+        moodOn: false,
+        areas: [
+          { id: 'small', name: 'Small' },
+          { id: 'big', name: 'Big' },
+        ],
+      }),
+    );
+    const pair = qs.find((q) => q.key === 'pair');
+    const area = qs.find((q) => q.key === 'area');
+    if (pair) expect(pair.habitDays).toBe(7);
+    if (area) expect(area.areaName).toBe('Big');
+    expect(pair ?? area).toBeDefined();
+  });
+});

@@ -2,6 +2,7 @@
   import AppShell from '../components/AppShell.svelte';
   import DataError from '../components/DataError.svelte';
   import Icon from '../components/Icon.svelte';
+  import { addDays } from '../core/habits';
   import { loadProgress, markSeen, readSeen, type ProgressData } from '../db/progress';
   import { achievementTiles } from '../lib/achievement-view';
   import { habits } from '../lib/habits.svelte';
@@ -40,7 +41,10 @@
         data = r.next;
         if (r.seen !== null && fresh === null) {
           const earned = [...r.next.unlocked.keys()];
-          fresh = new Set(earned.filter((k) => !r.seen!.includes(k)));
+          const recent = addDays(habits.today, -6);
+          fresh = new Set(
+            earned.filter((k) => !r.seen!.includes(k) && r.next!.unlocked.get(k)! >= recent),
+          );
           void habits.enqueue((db) => markSeen(db, earned));
         }
       });
@@ -78,6 +82,7 @@
     back={{ label: 'More', to: '/more' }}
     dateRight={habits.ready && habits.settings.game ? count : ''}
     dateLabel={habits.ready && habits.settings.game ? count : ''}
+    phoneBack
     sub
     wide
   >

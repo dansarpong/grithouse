@@ -1,6 +1,7 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
+  import ResultsGame from '../components/ResultsGame.svelte';
   import { addDays, dayTotal, weekDates } from '../core';
   import { openWeekOf, resultsRange, weekResults, weeksAgo } from '../core/results';
   import { loadWeekData, type WeekData } from '../db/results';
@@ -278,6 +279,7 @@
         {/if}
         {@render table(res.rows)}
         {#if covered.length}<p class="tip">{resultsCoveredLine(covered)}</p>{/if}
+        <ResultsGame week={res.week} />
       </div>
       <div class="res-aside">
         {@render moodBlock(res)}

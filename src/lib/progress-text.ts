@@ -67,6 +67,7 @@ export function questTitle(
 export function partText(p: QuestPart): { name: string; right: string } {
   if (p.cant) return { name: p.name, right: 'Can’t be reached this week' };
   const of = `${p.done} of ${p.of}`;
+  if (p.kind === 'target' && p.done >= p.of) return { name: p.name, right: 'Target hit' };
   switch (p.kind) {
     case 'target':
       return { name: p.name, right: `${of} this week` };

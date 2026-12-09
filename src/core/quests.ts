@@ -119,6 +119,14 @@ const byHash = <T>(items: readonly T[], seed: string, id: (t: T) => string): T[]
     .sort((a, b) => a.h - b.h || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((x) => x.t);
 
+/** The highest by `score`; equal scores fall back to the hash order (request #205). */
+const mostBy = <T>(
+  items: readonly T[],
+  score: (t: T) => number,
+  seed: string,
+  id: (t: T) => string,
+): T => byHash(items, seed, id).reduce((best, t) => (score(t) > score(best) ? t : best));
+
 /** The week's days no later than its end: whether it is over. */
 export const weekEnd = (week: LocalDate, weekLength = 7): LocalDate =>
   addDays(week, weekLength - 1);
@@ -276,7 +284,12 @@ export function weekQuests(input: QuestInput): Quest[] {
           : alive.filter((h) => (targets.get(h.id) ?? 0) >= 2);
       const h =
         key === 'pair'
-          ? byHash(pool, `${seed}|pair`, (x) => x.id)[0]!
+          ? mostBy(
+              pool,
+              (x) => targets.get(x.id) ?? 0,
+              `${seed}|pair`,
+              (x) => x.id,
+            )
           : [...pool].sort((a, b) => {
               const sa = shareOf(a, week, weekStart, history);
               const sb = shareOf(b, week, weekStart, history);
@@ -295,11 +308,12 @@ export function weekQuests(input: QuestInput): Quest[] {
         parts.push(journalPart());
       }
     } else if (key === 'area') {
-      const area = byHash(
+      const area = mostBy(
         input.areas.filter((a) => alive.filter((h) => h.area_id === a.id).length >= 2),
+        (a) => alive.filter((h) => h.area_id === a.id).length,
         `${seed}|area`,
         (a) => a.id,
-      )[0]!;
+      );
       base.areaName = area.name;
       const members = alive.filter((h) => h.area_id === area.id);
       const kept = members.filter((h) => !wentAway(h));

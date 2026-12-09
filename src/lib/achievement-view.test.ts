@@ -106,3 +106,13 @@ describe('achievementTiles', () => {
     expect(kept.map((t) => t.key)).toContain('journal-30');
   });
 });
+
+describe('sheet lines (#208)', () => {
+  it('a not-yet tile with no habit reads its description then "N of M so far."', () => {
+    const t = achievementTiles(withProgress([p('review-12', 9)])).find(
+      (x) => x.key === 'review-12',
+    )!;
+    expect(t.detail.lines).toEqual([expect.any(String), '9 of 12 so far.']);
+    expect(t.detail.link).toBeNull();
+  });
+});

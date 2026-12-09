@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { habits } from '../lib/habits.svelte';
   import { router, type Route } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -13,11 +14,16 @@
     { path: '/journal', label: 'Journal', icon: 'pen' },
   ];
   // The phone folds Results and Settings into More; the sidebar keeps them under a rule (P2-NavM8).
-  const LOW: Item[] = [
+  const GAME: Item[] = [
+    { path: '/quests', label: 'Quests', icon: 'target' },
+    { path: '/achievements', label: 'Achievements', icon: 'trophy' },
+  ];
+  const LOW = $derived<Item[]>([
     { path: '/results', label: 'Results', icon: 'results' },
+    ...(habits.settings.game ? GAME : []),
     { path: '/reminders', label: 'Reminders', icon: 'bell' },
     { path: '/settings', label: 'Settings', icon: 'settings' },
-  ];
+  ]);
   const ITEMS = $derived(
     variant === 'bottom' ? [...HIGH, { path: '/more', label: 'More', icon: 'more' } as Item] : HIGH,
   );

@@ -18,7 +18,7 @@ export interface TileInput {
   tasksOn: boolean;
   journalOn: boolean;
   today: LocalDate;
-  /** Earned tiles this device hasn't shown the page for yet. */
+  /** Earned tiles that show "New": not shown on this device yet, and earned in the last 7 days (#208). */
   fresh: ReadonlySet<string>;
 }
 
@@ -100,7 +100,9 @@ export function achievementTiles(i: TileInput): Tile[] {
         lines:
           def.perHabit && liveHabit && p.now > 0
             ? [def.line, closestLine(liveHabit.name, p.now, def.of)]
-            : [def.line],
+            : def.perHabit
+              ? [def.line]
+              : [def.line, `${p.now} of ${def.of} so far.`],
         link: null,
       },
     };

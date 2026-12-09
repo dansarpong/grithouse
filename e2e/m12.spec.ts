@@ -240,6 +240,7 @@ test.describe('Achievements (M12)', () => {
 test.describe('Weekly quests (M12)', () => {
   test('finishing a quest pays once, joins the toast, and an undo keeps it @laptop', async ({
     page,
+    isMobile,
   }) => {
     const id = await habitFromNovember(page);
     await putRows(page, 'meta', [{ key: 'level_seen', value: 2 }]);
@@ -288,6 +289,22 @@ test.describe('Weekly quests (M12)', () => {
     await page.reload();
     await expect(h1(page, 'This week’s quests')).toBeVisible();
     expect(await events(page, 'quest_completed')).toEqual(['2026-11-30:habit']);
+
+    // Results lists the week's finished quest and what it unlocked (#203).
+    await page.goto('/results');
+    await expect(page.getByText('1 of 2 done').filter({ visible: true })).toBeVisible();
+    await expect(page.getByText('Done · +50 XP').filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('First tick').filter({ visible: true }).first()).toBeVisible();
+    // The review of this week raises its own toast: axe waits for its slide to end.
+    await expect(toast(page)).toContainText('First weekly review');
+    await page.waitForTimeout(500);
+    await page.getByRole('link', { name: 'Export' }).scrollIntoViewIfNeeded();
+    await expectNoAxeViolations(page);
+    if (!isMobile) {
+      const side = page.getByRole('navigation').first();
+      await expect(side.getByRole('link', { name: 'Quests' })).toBeVisible();
+      await expect(side.getByRole('link', { name: 'Achievements' })).toBeVisible();
+    }
   });
 
   test('a new account is told when its first quests come, and Help answers', async ({ page }) => {

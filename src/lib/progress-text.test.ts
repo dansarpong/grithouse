@@ -47,6 +47,8 @@ describe('quest words', () => {
       name: 'Workout',
       right: '3 of 4 this week',
     });
+    expect(partText({ ...p, kind: 'target', done: 4, of: 4 }).right).toBe('Target hit');
+    expect(partText({ ...p, kind: 'days', done: 3, of: 3 }).right).toBe('3 of 3 days');
     expect(partText({ ...p, kind: 'tasks', name: 'Tasks', done: 2, of: 5 })).toEqual({
       name: 'Tasks',
       right: '2 of 5 done',

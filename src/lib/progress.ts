@@ -116,12 +116,14 @@ export async function checkProgress(): Promise<Moment> {
 /**
  * What a tap's own toast gains (#176a): a line per finished quest, then a line for an unlocked
  * achievement, and the quests' XP for the chip. Game Off shows nothing. A tap that earns two or more
- * achievements adds no line (the wording for it is request #204): they are recorded and show on the page.
+ * achievements reads "N achievements earned", with Undo kept and no See (request #204).
  */
 export function momentExtras(m: Moment): { lines: string[]; xp: number } {
+  // Off hides it, never stops it: recorded and counted in the total (request #206).
   if (!habits.settings.game) return { lines: [], xp: 0 };
   const lines = m.quests.map((q) => questLine(q.title));
   if (m.achievements.length === 1) lines.push(achievementLine(m.achievements[0]!.title));
+  else if (m.achievements.length > 1) lines.push(earnedSummary(m.achievements.length));
   return { lines, xp: m.xp };
 }
 

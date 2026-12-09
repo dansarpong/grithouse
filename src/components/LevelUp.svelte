@@ -22,6 +22,7 @@
       weeks: xp.weeks,
       moods: xp.moods,
       reviews: xp.reviews,
+      quests: xp.quests,
       days: xpSpanDays(firstXpDay(habits.xpData), endDay),
     });
   }

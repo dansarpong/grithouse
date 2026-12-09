@@ -59,6 +59,7 @@
     title="This week’s quests"
     back={{ label: 'More', to: '/more' }}
     label={kicker}
+    phoneBack
     sub
     wide
   >

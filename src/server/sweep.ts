@@ -1,0 +1,165 @@
+import type { CheckinEvent, ScheduleVersion } from '../core/habits';
+import {
+  SUNDAY_NUDGE_TIME,
+  dueReminders,
+  eventDays,
+  isTimeZone,
+  reminderKey,
+  windowDates,
+  type Reminder,
+  type ReminderHabit,
+} from '../core/reminders';
+import type { PushResult, PushTarget } from '../core/webpush';
+
+export interface SubscriptionRow extends PushTarget {
+  id: string;
+  user_id: string;
+  timezone: string;
+}
+
+export interface HabitRow extends Omit<ReminderHabit, 'schedules'> {
+  user_id: string;
+  name: string;
+  when_cue: string | null;
+}
+
+export interface ClaimRow {
+  user_id: string;
+  subscription_id: string;
+  kind: Reminder['kind'];
+  ref_id: string;
+  local_date: string;
+}
+
+/** What a sweep needs from the database; the Worker backs it with PostgREST, tests with memory. */
+export interface SweepStore {
+  /** Live subscriptions. */
+  subscriptions(): Promise<SubscriptionRow[]>;
+  /** Habits of these users that have a reminder on and are live. */
+  habits(userIds: string[]): Promise<HabitRow[]>;
+  /** Users with the Sunday nudge on. */
+  nudgeUsers(userIds: string[]): Promise<Set<string>>;
+  schedules(habitIds: string[]): Promise<(ScheduleVersion & { habit_id: string })[]>;
+  /** Check-ins of these habits on or between two dates. */
+  events(habitIds: string[], from: string, to: string): Promise<CheckinEvent[]>;
+  /** Records the reminder as sent; false when it already was (another sweep, or an earlier one). */
+  claim(row: ClaimRow): Promise<boolean>;
+  /** Removes a subscription the push service reported gone. */
+  drop(subscriptionId: string): Promise<void>;
+}
+
+export interface Notification {
+  /** The JSON the service worker receives. */
+  payload: unknown;
+  /** Seconds the push service may hold it. */
+  ttl: number;
+}
+
+/**
+ * What to send for a reminder, or null to send nothing and claim nothing. The notification's
+ * words and tap target come from the design (requests #139 and #140): until they are Done this
+ * answers null, so the sweep finds, and drops, nothing.
+ */
+export type NotificationFor = (
+  reminder: Reminder,
+  habit: HabitRow | null,
+  subscription: SubscriptionRow,
+) => Notification | null;
+
+export interface SweepDeps {
+  store: SweepStore;
+  send: (target: PushTarget, body: Uint8Array, ttl: number) => Promise<PushResult>;
+  notificationFor: NotificationFor;
+  log?: (message: string) => void;
+}
+
+export interface SweepResult {
+  due: number;
+  sent: number;
+  skipped: number;
+  dropped: number;
+  failed: number;
+}
+
+/** One sweep at `now`. Safe to run twice at once: each reminder is claimed before it is sent. */
+export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
+  const { store, send, notificationFor } = deps;
+  const result: SweepResult = { due: 0, sent: 0, skipped: 0, dropped: 0, failed: 0 };
+  const subs = (await store.subscriptions()).filter((s) => {
+    const ok = isTimeZone(s.timezone);
+    if (!ok) deps.log?.(`subscription ${s.id} has an unknown time zone`);
+    return ok;
+  });
+  if (subs.length === 0) return result;
+  const users = [...new Set(subs.map((s) => s.user_id))];
+  const [habits, nudges] = await Promise.all([store.habits(users), store.nudgeUsers(users)]);
+
+  // Read schedules and check-ins only for habits whose time is inside a window for some device.
+  const open = new Set<string>();
+  let from = '9999-12-31';
+  let to = '0000-01-01';
+  for (const s of subs) {
+    const [a, b] = eventDays(now, s.timezone);
+    from = a < from ? a : from;
+    to = b > to ? b : to;
+    for (const h of habits)
+      if (
+        h.user_id === s.user_id &&
+        h.reminder_time &&
+        windowDates(now, s.timezone, h.reminder_time).length
+      )
+        open.add(h.id);
+  }
+  const ids = [...open];
+  const [schedules, events] = ids.length
+    ? await Promise.all([store.schedules(ids), store.events(ids, from, to)])
+    : [[], []];
+
+  for (const s of subs) {
+    const mine: ReminderHabit[] = habits
+      .filter((h) => h.user_id === s.user_id && open.has(h.id))
+      .map((h) => ({ ...h, schedules: schedules.filter((v) => v.habit_id === h.id) }));
+    const nudge =
+      nudges.has(s.user_id) && windowDates(now, s.timezone, SUNDAY_NUDGE_TIME).length > 0;
+    const due = dueReminders({
+      now,
+      timeZone: s.timezone,
+      habits: mine,
+      events,
+      sundayNudge: nudge,
+      subscriptionId: s.id,
+    });
+    result.due += due.length;
+    for (const r of due) {
+      const habit = r.kind === 'habit' ? (habits.find((h) => h.id === r.refId) ?? null) : null;
+      const note = notificationFor(r, habit, s);
+      if (!note) {
+        result.skipped += 1;
+        continue;
+      }
+      const claimed = await store.claim({
+        user_id: s.user_id,
+        subscription_id: s.id,
+        kind: r.kind,
+        ref_id: r.refId,
+        local_date: r.localDate,
+      });
+      if (!claimed) continue;
+      const out = await send(
+        s,
+        new TextEncoder().encode(JSON.stringify(note.payload)),
+        note.ttl,
+      ).catch((): PushResult => ({ ok: false, gone: false, status: 0 }));
+      if (out.ok) result.sent += 1;
+      else if (out.gone) {
+        await store.drop(s.id);
+        result.dropped += 1;
+        break;
+      } else {
+        result.failed += 1;
+        deps.log?.(`push for ${reminderKey(s.id, r)} failed: ${out.status}`);
+      }
+    }
+  }
+  return result;
+}

@@ -1,0 +1,220 @@
+import { describe, expect, it } from 'vitest';
+import type { CheckinEvent } from '../core/habits';
+import {
+  sweep,
+  type ClaimRow,
+  type HabitRow,
+  type NotificationFor,
+  type SubscriptionRow,
+  type SweepStore,
+} from './sweep';
+
+const sub = (id: string, over: Partial<SubscriptionRow> = {}): SubscriptionRow => ({
+  id,
+  user_id: 'u1',
+  endpoint: `https://push.example.test/${id}`,
+  p256dh: 'p',
+  auth: 'a',
+  timezone: 'Africa/Accra',
+  ...over,
+});
+const habit = (over: Partial<HabitRow> = {}): HabitRow => ({
+  id: 'h1',
+  user_id: 'u1',
+  name: 'Workout',
+  when_cue: 'after work',
+  reminder_time: '18:00',
+  reminder_enabled: true,
+  archived: false,
+  deleted_at: null,
+  ...over,
+});
+
+function memory(init: {
+  subs: SubscriptionRow[];
+  habits?: HabitRow[];
+  nudge?: string[];
+  events?: CheckinEvent[];
+}) {
+  const claimed = new Set<string>();
+  const dropped: string[] = [];
+  const reads = { schedules: 0, events: 0 };
+  const store: SweepStore = {
+    subscriptions: async () => init.subs.filter((s) => !dropped.includes(s.id)),
+    habits: async () => init.habits ?? [],
+    nudgeUsers: async () => new Set(init.nudge ?? []),
+    schedules: async (ids) => {
+      reads.schedules += 1;
+      return ids.map((habit_id) => ({
+        habit_id,
+        id: 's',
+        created_hlc: '000000000001-0000-a',
+        effective_from: '2026-01-01',
+        rule: 'daily' as const,
+        times_per_week: null,
+        days: null,
+        deleted_at: null,
+      }));
+    },
+    events: async () => {
+      reads.events += 1;
+      return init.events ?? [];
+    },
+    claim: async (r: ClaimRow) => {
+      const k = `${r.subscription_id}:${r.kind}:${r.ref_id}:${r.local_date}`;
+      if (claimed.has(k)) return false;
+      claimed.add(k);
+      return true;
+    },
+    drop: async (id) => void dropped.push(id),
+  };
+  return { store, claimed, dropped, reads };
+}
+const text: NotificationFor = (r) => ({ payload: { kind: r.kind }, ttl: 600 });
+const ok = async () => ({ ok: true as const });
+
+describe('sweep', () => {
+  it('sends a due reminder once, and a second sweep in the window sends nothing', async () => {
+    const m = memory({ subs: [sub('d1')], habits: [habit()] });
+    let n = 0;
+    const deps = {
+      store: m.store,
+      notificationFor: text,
+      send: async () => (n++, { ok: true as const }),
+    };
+    expect(await sweep(new Date('2026-12-09T18:00:00Z'), deps)).toMatchObject({ due: 1, sent: 1 });
+    expect(await sweep(new Date('2026-12-09T18:01:00Z'), deps)).toMatchObject({ sent: 0 });
+    expect(n).toBe(1);
+  });
+
+  it('two sweeps at the same moment send once between them', async () => {
+    const m = memory({ subs: [sub('d1')], habits: [habit()] });
+    let n = 0;
+    const deps = {
+      store: m.store,
+      notificationFor: text,
+      send: async () => (n++, { ok: true as const }),
+    };
+    await Promise.all([
+      sweep(new Date('2026-12-09T18:00:00Z'), deps),
+      sweep(new Date('2026-12-09T18:00:00Z'), deps),
+    ]);
+    expect(n).toBe(1);
+  });
+
+  it('reads nothing about habits whose time is not open, and does not send a stale reminder', async () => {
+    const m = memory({ subs: [sub('d1')], habits: [habit()] });
+    const deps = { store: m.store, notificationFor: text, send: ok };
+    expect(await sweep(new Date('2026-12-09T17:00:00Z'), deps)).toMatchObject({ due: 0, sent: 0 });
+    expect(m.reads).toEqual({ schedules: 0, events: 0 });
+    // An outage until 19:30 leaves no catch-up burst.
+    expect(await sweep(new Date('2026-12-09T19:30:00Z'), deps)).toMatchObject({ due: 0, sent: 0 });
+  });
+
+  it('skips a habit already done that day', async () => {
+    const done: CheckinEvent = {
+      id: 'c',
+      habit_id: 'h1',
+      local_date: '2026-12-09',
+      action: 'add',
+      created_hlc: '000000000002-0000-a',
+      deleted_at: null,
+    };
+    const m = memory({ subs: [sub('d1')], habits: [habit()], events: [done] });
+    expect(
+      await sweep(new Date('2026-12-09T18:00:00Z'), {
+        store: m.store,
+        notificationFor: text,
+        send: ok,
+      }),
+    ).toMatchObject({ due: 0, sent: 0 });
+  });
+
+  it('sends the Sunday nudge to a user who has it on, in their zone', async () => {
+    const m = memory({ subs: [sub('d1', { timezone: 'Asia/Tokyo' })], nudge: ['u1'] });
+    const deps = { store: m.store, notificationFor: text, send: ok };
+    expect(await sweep(new Date('2026-12-06T10:00:00Z'), deps)).toMatchObject({ sent: 1 });
+    expect(await sweep(new Date('2026-12-06T10:01:00Z'), deps)).toMatchObject({ sent: 0 });
+    const off = memory({ subs: [sub('d1', { timezone: 'Asia/Tokyo' })] });
+    expect(
+      await sweep(new Date('2026-12-06T10:00:00Z'), { ...deps, store: off.store }),
+    ).toMatchObject({ due: 0 });
+  });
+
+  it('sends to every device of the user, each by its own zone', async () => {
+    const m = memory({
+      subs: [sub('d1'), sub('d2', { timezone: 'Asia/Kolkata' })],
+      habits: [habit()],
+    });
+    let n = 0;
+    const deps = {
+      store: m.store,
+      notificationFor: text,
+      send: async () => (n++, { ok: true as const }),
+    };
+    await sweep(new Date('2026-12-09T18:00:00Z'), deps);
+    expect(n).toBe(1);
+    await sweep(new Date('2026-12-09T12:30:00Z'), deps);
+    expect(n).toBe(2);
+  });
+
+  it('removes a subscription the push service reports gone, and keeps one that failed otherwise', async () => {
+    const m = memory({
+      subs: [sub('d1'), sub('d2', { user_id: 'u2' })],
+      habits: [habit(), habit({ id: 'h2', user_id: 'u2' })],
+    });
+    const deps = {
+      store: m.store,
+      notificationFor: text,
+      send: async (t: { endpoint: string }) =>
+        t.endpoint.endsWith('d1')
+          ? { ok: false as const, gone: true as const, status: 410 }
+          : { ok: false as const, gone: false as const, status: 500 },
+    };
+    expect(await sweep(new Date('2026-12-09T18:00:00Z'), deps)).toMatchObject({
+      dropped: 1,
+      failed: 1,
+    });
+    expect(m.dropped).toEqual(['d1']);
+  });
+
+  it('a send that throws counts as failed and does not stop the sweep', async () => {
+    const m = memory({
+      subs: [sub('d1')],
+      habits: [habit(), habit({ id: 'h2', reminder_time: '18:01' })],
+    });
+    const deps = {
+      store: m.store,
+      notificationFor: text,
+      send: async () => {
+        throw new Error('network');
+      },
+    };
+    expect(await sweep(new Date('2026-12-09T18:02:00Z'), deps)).toMatchObject({
+      due: 2,
+      failed: 2,
+    });
+  });
+
+  it('claims nothing while the notification is not designed (null text)', async () => {
+    const m = memory({ subs: [sub('d1')], habits: [habit()] });
+    const r = await sweep(new Date('2026-12-09T18:00:00Z'), {
+      store: m.store,
+      notificationFor: () => null,
+      send: ok,
+    });
+    expect(r).toMatchObject({ due: 1, sent: 0, skipped: 1 });
+    expect(m.claimed.size).toBe(0);
+  });
+
+  it('ignores a subscription with an unknown time zone', async () => {
+    const m = memory({ subs: [sub('d1', { timezone: 'Mars/Olympus' })], habits: [habit()] });
+    expect(
+      await sweep(new Date('2026-12-09T18:00:00Z'), {
+        store: m.store,
+        notificationFor: text,
+        send: ok,
+      }),
+    ).toMatchObject({ due: 0 });
+  });
+});

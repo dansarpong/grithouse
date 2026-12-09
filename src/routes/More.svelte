@@ -4,17 +4,22 @@
   import { addDays } from '../core';
   import { openWeekOf } from '../core/results';
   import { fromLocalDate, isoWeek } from '../lib/dates';
+  import { openCount } from '../core/lists';
   import { habits } from '../lib/habits.svelte';
   import { weekStartOf } from '../core';
   import { loadProgress } from '../db/progress';
   import { achievementTiles } from '../lib/achievement-view';
   import { achievementsFor, questsFor } from '../lib/progress';
   import { questPage } from '../lib/quest-view';
+  import { lists } from '../lib/lists.svelte';
   import { reminders } from '../lib/reminders.svelte';
   import { router } from '../lib/router.svelte';
 
   $effect(() => {
-    if (habits.ready) void reminders.use();
+    if (habits.ready) {
+      void reminders.use();
+      lists.use();
+    }
   });
   const remindersValue = $derived(
     !reminders.loaded ? '' : reminders.onCount > 0 ? `${reminders.onCount} on` : 'Off',
@@ -111,6 +116,30 @@
         {/if}
       </div>
     </div>
+    {#if lists.settled && lists.on}
+      <div>
+        <div class="section-head"><span class="label">Lists</span></div>
+        <div class="row-box">
+          {#each [['reading', 'Reading', 'book'], ['ideas', 'Ideas', 'bulb']] as const as [kind, name, icon] (kind)}
+            {@const n = String(openCount(lists.items, kind))}
+            <a
+              class="list-row"
+              href={`/lists/${kind}`}
+              style={kind === 'ideas' ? 'border-bottom: 0;' : undefined}
+              onclick={(e) => router.click(e, `/lists/${kind}`)}
+            >
+              <Icon name={icon} size={20} />
+              <span class="row-main">
+                <span class="row-title">{name}</span>
+                <span class="row-sub"><span class="row-inline">{n}</span></span>
+              </span>
+              <span class="row-right num">{n}</span>
+              <Icon name="chevron-right" size={18} />
+            </a>
+          {/each}
+        </div>
+      </div>
+    {/if}
     <div>
       <div class="section-head"><span class="label">Settings</span></div>
       <div class="row-box">
@@ -121,6 +150,13 @@
             <span class="row-sub"><span class="row-inline">{remindersValue}</span></span>
           </span>
           <span class="row-right num">{remindersValue}</span>
+          <Icon name="chevron-right" size={18} />
+        </a>
+        <a class="list-row" href="/appearance" onclick={(e) => router.click(e, '/appearance')}>
+          <Icon name="sun" size={20} />
+          <span class="row-main">
+            <span class="row-title">Appearance and names</span>
+          </span>
           <Icon name="chevron-right" size={18} />
         </a>
         <a

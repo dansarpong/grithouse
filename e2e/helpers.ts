@@ -203,3 +203,57 @@ export const navLabels = (isMobile: boolean) =>
         'Reminders',
         'Settings',
       ];
+
+/**
+ * Turns Reading and Ideas on for the account (`prefs.module_lists`): there is no switch before the
+ * Appearance page (M14), so the settings row is written straight into IndexedDB. Open the app first
+ * (any page) so the database exists, and load the page you want afterwards.
+ */
+export async function turnListsOn(page: Page, userId = USER.id): Promise<void> {
+  await page.evaluate(
+    (name) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('user_settings', 'readwrite');
+          const store = tx.objectStore('user_settings');
+          const id = name.replace('grithouse-', '');
+          const got = store.get(id);
+          got.onsuccess = () => {
+            const stamp = `${Date.now().toString(16).padStart(12, '0')}-0000-${id}`;
+            const row = got.result ?? {
+              id,
+              user_id: id,
+              created_hlc: '000000000000-0000-' + id,
+              updated_hlc: '000000000000-0000-' + id,
+              device_id: id,
+              deleted_at: null,
+              field_hlc: {},
+              timezone: 'UTC',
+              week_start: 1,
+              game_intensity: 'subtle',
+              xp_experiment_group: null,
+              hub_name: null,
+              celebrations: true,
+              haptics: true,
+              sunday_nudge: false,
+              sunday_nudge_time: '19:00',
+              journal_key: null,
+              prefs: {},
+            };
+            row.prefs = { ...row.prefs, module_lists: true };
+            row.field_hlc = { ...row.field_hlc, 'prefs.module_lists': stamp };
+            store.put(row);
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    `grithouse-${userId}`,
+  );
+}

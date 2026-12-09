@@ -56,6 +56,7 @@
                     router.route === '/quests' ||
                     router.route === '/achievements' ||
                     router.route === '/reminders' ||
+                    /^\/(lists|appearance)/.test(router.route) ||
                     router.route.startsWith('/settings') ||
                     isAreaManage()
                   : router.route === path;

@@ -14,6 +14,7 @@ export type Panel =
   | 'log'
   | 'projects'
   | 'achievement'
+  | 'list-add'
   | null;
 
 /** A choice sheet: a radio list, with None first when the caller adds it. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import AppShell from '../components/AppShell.svelte';
   import FieldError from '../components/FieldError.svelte';
   import Icon from '../components/Icon.svelte';
@@ -28,6 +28,9 @@
   const from = untrack(() =>
     !editingId && ui.areaDraft?.to.startsWith('/goals') ? ui.areaDraft : null,
   );
+  onDestroy(() => {
+    if (from && ui.areaDraft === from && router.route !== from.to) ui.areaDraft = null;
+  });
   const backTo = $derived(
     editingId ? (`/projects/${editingId}` as const) : (from?.to ?? ('/tasks' as const)),
   );

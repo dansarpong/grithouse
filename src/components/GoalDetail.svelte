@@ -190,7 +190,7 @@
     }`;
   };
   const emptyMoved = $derived(
-    isNew
+    isNew || goal.type === 'amount' || goal.type === 'streak' || goal.type === 'mixed'
       ? ''
       : goal.type === 'total'
         ? `Each tick of ${names.length > 0 && names.length <= 2 ? names.join(' or ') : 'any habit that feeds it'} adds 1.`
@@ -390,7 +390,9 @@
           </div>
           <span class="num share-sub">
             {i.kind === 'project' ? 'Project' : 'Habit'} · {note ??
-              `${itemLine(i)} · weight ${i.weight}`}
+              (i.kind === 'project' && i.state === 'archived'
+                ? `archived · ${itemLine(i)}`
+                : `${itemLine(i)} · weight ${i.weight}`)}
           </span>
           {#if i.state !== 'deleted'}<GoalBar pct={Math.round(i.share * 100)} />{/if}
         </div>

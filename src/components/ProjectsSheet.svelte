@@ -17,9 +17,11 @@
         const count = `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`;
         const sub = other
           ? `${count} · counts towards ${other.name}`
-          : p.status === 'done' || (tasks.length > 0 && done === tasks.length)
-            ? `${count} · all done`
-            : `${count} · ${done} done`;
+          : p.status === 'archived'
+            ? `${count} · archived`
+            : p.status === 'done' || (tasks.length > 0 && done === tasks.length)
+              ? `${count} · all done`
+              : `${count} · ${done} done`;
         return { p, sub, other };
       }),
   );

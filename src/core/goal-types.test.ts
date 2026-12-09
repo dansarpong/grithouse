@@ -10,6 +10,7 @@ import {
   weightsError,
   type AmountHabit,
   type TypedContext,
+  equalWeights,
 } from './goal-types';
 import type { GoalLike, LinkLike } from './goals';
 import type { CheckinEvent, ScheduleVersion } from './habits';
@@ -349,5 +350,15 @@ describe('editor rules', () => {
     expect(runFitsDates(30, '2026-12-01', '2026-12-21')).toEqual({ fits: false, days: 21 });
     expect(runFitsDates(21, '2026-12-01', '2026-12-21').fits).toBe(true);
     expect(runFitsDates(500, null, '2026-12-21').fits).toBe(true);
+  });
+});
+
+describe('equalWeights', () => {
+  it('shares 100 out in whole numbers, spare points to the first items', () => {
+    expect(equalWeights(1)).toEqual([100]);
+    expect(equalWeights(3)).toEqual([34, 33, 33]);
+    expect(equalWeights(7)).toEqual([15, 15, 14, 14, 14, 14, 14]);
+    for (const n of [2, 3, 6, 7, 9, 13])
+      expect(equalWeights(n).reduce((a, b) => a + b, 0)).toBe(100);
   });
 });

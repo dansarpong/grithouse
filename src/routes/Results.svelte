@@ -6,6 +6,7 @@
   import { loadWeekData, type WeekData } from '../db/results';
   import { weekdayName, weekLabel } from '../lib/dates';
   import { resultsCoveredLine } from '../lib/freeze-text';
+  import { typedShift } from '../lib/goal-figure';
   import { habits } from '../lib/habits.svelte';
   import { moodWord } from '../lib/mood';
   import { archivedOn, reviewWeek } from '../lib/results';
@@ -70,6 +71,12 @@
           links: habits.links,
           goals: habits.goals,
           movesOf: (id) => habits.movesOf(id),
+          shiftOf: (id, from, last) => {
+            const g = habits.goal(id);
+            return g
+              ? typedShift(g, habits.typed[id], from, last, (hid) => habits.habit(hid)?.name)
+              : null;
+          },
           moods: data.moods,
         })
       : null,

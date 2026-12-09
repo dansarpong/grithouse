@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import AppShell from '../components/AppShell.svelte';
   import FieldError from '../components/FieldError.svelte';
   import Icon, { type IconName } from '../components/Icon.svelte';
@@ -94,9 +94,21 @@
   let areaId = $state<string | null>(habit?.area_id ?? null);
   const here = editingId ? (`/habits/${editingId}` as const) : '/habits/new';
   // Back from New area (made from the picker): the fields come back, with the new area chosen.
+  // Opened by "+ New habit" on an Amount goal: An amount, the goal's unit, and Back and Save return there.
+  const fromGoal = untrack(() => {
+    const d = ui.areaDraft;
+    return !editingId && d && typeof d.state.newHabitUnit === 'string' ? d : null;
+  });
+  onDestroy(() => {
+    if (fromGoal && ui.areaDraft === fromGoal && router.route !== fromGoal.to) ui.areaDraft = null;
+  });
   function restore() {
     const draft = ui.areaDraft?.to === here ? ui.areaDraft.state : null;
-    ui.areaDraft = null;
+    if (ui.areaDraft?.to === here) ui.areaDraft = null;
+    if (fromGoal) {
+      counts = 'amount';
+      qtyUnit = fromGoal.state.newHabitUnit as string;
+    }
     if (draft) {
       ({ name, icon, colour, rule, count, days, cue, remindOn, remTime, picked, areaId } =
         draft as {
@@ -210,7 +222,7 @@
         await habits.update(editingId, input());
         await habits.setHabitGoals(editingId, picked);
       } else await habits.create(input(), picked);
-      router.go('/');
+      router.go(fromGoal ? fromGoal.to : '/');
     } catch (e) {
       // Nothing was saved and the form keeps every value: Save is the retry.
       saveError = failureKind(e);
@@ -371,7 +383,7 @@
     editor
     aside={countsTowardsAside}
     title={editingId ? 'Edit habit' : 'New habit'}
-    back={{ label: 'Today', to: '/' }}
+    back={fromGoal ? { label: fromGoal.label, to: fromGoal.to } : { label: 'Today', to: '/' }}
   >
     <form
       class="editor-form page-body"

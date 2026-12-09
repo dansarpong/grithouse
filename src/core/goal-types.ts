@@ -219,6 +219,8 @@ export interface MixedProject {
   finished?: boolean;
   /** Deleted: listed but not counted, the other weights rescale. */
   deleted?: boolean;
+  /** Archived: listed and counted by its tasks like any other. */
+  archived?: boolean;
 }
 
 type MixedContext = Pick<TypedContext, 'schedulesOf' | 'ticks'> & {
@@ -308,7 +310,7 @@ export function mixedState(
       done,
       total: p.tasks.length,
       share: p.finished ? 1 : p.tasks.length ? done / p.tasks.length : 0,
-      state: p.deleted ? 'deleted' : 'live',
+      state: p.deleted ? 'deleted' : p.archived ? 'archived' : 'live',
       upTo: null,
     });
   }
@@ -509,6 +511,7 @@ export function typedFigures(input: TypedInput): Record<string, TypedFigure> {
           .map((p) => ({
             id: p.id,
             finished: p.status === 'done',
+            archived: p.status === 'archived',
             tasks: input.tasks.filter((t) => !t.deleted_at && t.project_id === p.id),
           })),
         ...input.deletedProjects
@@ -526,4 +529,13 @@ export function typedFigures(input: TypedInput): Record<string, TypedFigure> {
     }
   }
   return out;
+}
+
+/** 100 shared out as whole numbers, the spare points going to the first items: 34, 33, 33. */
+export function equalWeights(n: number): number[] {
+  const count = Math.max(n, 1);
+  return Array.from(
+    { length: count },
+    (_, at) => Math.floor(100 / count) + (at < 100 % count ? 1 : 0),
+  );
 }

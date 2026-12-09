@@ -17,9 +17,15 @@ const MAX_SHIFTS = 3;
 
 /** One sentence per goal moved, at most three, then "2 more goals moved." */
 export function shiftSentences(shifts: readonly GoalShift[]): string[] {
-  const out = shifts
-    .slice(0, MAX_SHIFTS)
-    .map((s) => `${joinNames(s.habits)} moved ${s.goal} from ${s.from} to ${s.to}.`);
+  const out = shifts.slice(0, MAX_SHIFTS).map((s) => {
+    const n = (v: number) => v.toLocaleString('en');
+    if (s.kind === 'amount')
+      return `${joinNames(s.habits)} moved ${s.goal} from ${n(s.from)} to ${n(s.to)} ${s.unit}.`;
+    if (s.kind === 'run')
+      return `${s.goal}: longest run ${s.from} → ${s.to} ${s.to === 1 ? 'day' : 'days'}.`;
+    if (s.kind === 'mixed') return `${s.goal} moved from ${s.from}% to ${s.to}%.`;
+    return `${joinNames(s.habits)} moved ${s.goal} from ${s.from} to ${s.to}.`;
+  });
   const more = shifts.length - MAX_SHIFTS;
   if (more > 0) out.push(`${more} more ${more === 1 ? 'goal' : 'goals'} moved.`);
   return out;

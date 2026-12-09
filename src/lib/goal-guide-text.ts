@@ -28,6 +28,8 @@ export function habitList(names: readonly string[], joiner: 'or' | 'and'): strin
 
 const NOTHING =
   'Nothing feeds this goal yet, so nothing will count. Tick a habit above, or link one later from its editor.';
+const NOTHING_MIXED = 'Nothing counts towards this goal yet. Tick a habit or add a project.';
+const NO_END_MIXED = 'Give an end date to see how its habits count.';
 const PASSED =
   'The end date has passed, so nothing more will count. Move it, or leave it to keep the goal as it ended.';
 const DAY = (d: LocalDate) => fromLocalDate(d).toLocaleDateString('en-GB', { weekday: 'long' });
@@ -145,12 +147,14 @@ export function readBackTyped(i: TypedGuide, items: readonly GuideItem[]): ReadB
   const bad = !!i.datesBad || (!!i.starts && !!i.ends && i.starts > i.ends);
   const end = i.ends;
   const names = items.map((x) => x.name);
-  if (items.length === 0) return { lines: [NOTHING], warn: false };
+  if (items.length === 0)
+    return { lines: [i.type === 'mixed' ? NOTHING_MIXED : NOTHING], warn: false };
+  if (i.type === 'mixed' && !end) return { lines: [NO_END_MIXED], warn: false };
 
   let range = '';
   if (!bad) {
     const from = i.starts ? DATE(i.starts) : i.editing ? 'the day it was linked' : 'today';
-    range = `, from ${from}${end ? ` to ${DATE(end)}` : i.type === 'mixed' ? '' : ', with no end date'}`;
+    range = `, from ${from}${end ? ` to ${DATE(end)}` : ', with no end date'}`;
   }
 
   let lead: string;

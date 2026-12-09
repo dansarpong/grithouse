@@ -22,6 +22,27 @@ describe('results text', () => {
       '5 weeks ago',
     ]);
   });
+  it('words an Amount, Run and Mixed goal shift each its own way (#172)', () => {
+    const typed = (over: Partial<GoalShift>): GoalShift => ({ ...shift(1), ...over });
+    expect(
+      shiftSentences([
+        typed({
+          kind: 'amount',
+          goal: 'Meditate 1,000 minutes',
+          habits: ['Meditate'],
+          from: 480,
+          to: 620,
+          unit: 'min',
+        }),
+        typed({ kind: 'run', goal: 'Meditate 30 days in a row', from: 10, to: 12 }),
+        typed({ kind: 'mixed', goal: 'Launch the GritHouse MVP', from: 38, to: 44 }),
+      ]),
+    ).toEqual([
+      'Meditate moved Meditate 1,000 minutes from 480 to 620 min.',
+      'Meditate 30 days in a row: longest run 10 → 12 days.',
+      'Launch the GritHouse MVP moved from 38% to 44%.',
+    ]);
+  });
   it('joins habit names and caps the goal sentences at three', () => {
     expect(shiftSentences([shift(1, ['Workout', 'Stretch', 'Run'])])).toEqual([
       'Workout, Stretch and Run moved Goal 1 from 1 to 2.',

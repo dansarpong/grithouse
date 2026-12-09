@@ -98,6 +98,7 @@ test.describe('Habit editor', () => {
     for (const d of ['Tue', 'Thu', 'Fri']) await days.getByRole('button', { name: d }).click();
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     const [schedule] = await readTable<Record<string, unknown>>(page, 'habit_schedule');
     expect(schedule).toMatchObject({ rule: 'set_days', days: [1, 3] });
   });

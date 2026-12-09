@@ -65,7 +65,7 @@ export function closedText(
             : goal.type === 'amount'
               ? `${grouped(target)} ${goal.unit?.trim() ?? ''}`.trim()
               : goal.type === 'streak'
-                ? `${target} days`
+                ? dayText(target)
                 : target
         }`;
   return `${verb} ${closed ? fullDate(closed) + ', ' : ''}at ${of}.`;
@@ -133,8 +133,9 @@ export function goalFacts(
 
 /** "You’ve reached 48 of 48." Above the target it names the target alone. */
 export function reachedText(goal: Pick<Goal, 'type' | 'target' | 'unit'>): string {
-  if (goal.type === 'streak') return `You’ve reached your target of ${goal.target} days in a row.`;
-  if (goal.type === 'mixed') return 'You’ve reached your target of 100%.';
+  if (goal.type === 'streak')
+    return `You’ve reached your target of ${dayText(goal.target)} in a row.`;
+  if (goal.type === 'mixed') return 'You’ve reached 100%.';
   if (goal.type === 'amount')
     return `You’ve reached your target of ${grouped(goal.target)} ${goal.unit?.trim() ?? ''}.`;
   return `You’ve reached your target of ${goal.target} ${unitText(goal, goal.target)}.`;
@@ -184,8 +185,22 @@ export function typedFacts(
   items: number,
 ): Fact[] {
   const unit = goal.unit?.trim() ?? '';
-  if (goal.starts_on && goal.starts_on > today)
-    return [['Starts in', weeks(Math.ceil(daysBetween(today, goal.starts_on) / 7))]];
+  if (goal.starts_on && goal.starts_on > today) {
+    const until: Fact = ['Starts in', weeks(Math.ceil(daysBetween(today, goal.starts_on) / 7))];
+    const aim: Fact =
+      goal.type === 'amount'
+        ? ['Target', `${grouped(goal.target)} ${unit}`.trim()]
+        : goal.type === 'streak'
+          ? ['Target', dayText(goal.target)]
+          : ['Items', String(items)];
+    if (!goal.ends_on) return [until, aim];
+    const lasts = Math.max(1, Math.ceil((daysBetween(goal.starts_on, goal.ends_on) + 1) / 7));
+    return [
+      until,
+      ['Lasts', weeks(lasts)],
+      goal.type === 'amount' ? ['Pace needed', `${round1(goal.target / lasts)} a week`] : aim,
+    ];
+  }
   const days = goal.ends_on ? daysBetween(today, goal.ends_on) : null;
   if (goal.ends_on && days !== null && days < 0) {
     const ended: Fact = ['Ended', shortDate(fromLocalDate(goal.ends_on))];

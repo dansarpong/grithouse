@@ -98,7 +98,7 @@ test.describe('Amount habits (M11)', () => {
     await sheet.locator('button[type=submit]').click();
     await expect(sheet.getByText('Type how many glasses.')).toBeVisible();
     await sheet.getByLabel('glasses', { exact: true }).fill('2');
-    await sheet.getByRole('button', { name: 'Add 2 glasses' }).click();
+    await sheet.getByRole('button', { name: 'Add 2', exact: true }).click();
     await expect(sheet).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: '5 of 3 glasses today. Log an amount' }),
@@ -107,7 +107,7 @@ test.describe('Amount habits (M11)', () => {
     await page.getByRole('button', { name: '5 of 3 glasses today. Log an amount' }).click();
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await page.getByLabel('glasses', { exact: true }).fill('9');
-    await page.getByRole('button', { name: 'Remove 9 glasses' }).click();
+    await page.getByRole('button', { name: 'Remove 9', exact: true }).click();
     await expect(page.getByText('You’ve logged 5 today, so you can remove up to 5.')).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -283,6 +283,56 @@ test.describe('Goal types (M11)', () => {
     await page.getByRole('button', { name: 'Remove Website' }).click();
     await expect(page.getByLabel('Weight for Website')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '+ Add a project' })).toBeFocused();
+  });
+
+  test('the open Mixed cases read as designed, and equal weights always add up to 100 (#172)', async ({
+    page,
+  }) => {
+    await addTickHabit(page, 'Code');
+    await addTickHabit(page, 'Read');
+    await addTickHabit(page, 'Walk');
+    await newGoal(page, /^Mixed/, 'Launch the MVP');
+    await expect(page.getByText('Needed: habits count their due days up to it.')).toBeVisible();
+    await expect(
+      page
+        .getByText('Nothing counts towards this goal yet. Tick a habit or add a project.')
+        .first(),
+    ).toBeVisible();
+    for (const name of ['Code', 'Read', 'Walk'])
+      await page.getByRole('checkbox', { name: new RegExp(name) }).check();
+    await expect(
+      page.getByText('Give an end date to see how its habits count.').first(),
+    ).toBeVisible();
+    await expect(page.getByLabel('Weight for Code')).toHaveValue('34');
+    await expect(page.getByLabel('Weight for Read')).toHaveValue('33');
+    await expect(page.getByLabel('Weight for Walk')).toHaveValue('33');
+    await expect(page.getByText(/Weights add up to/)).toHaveCount(0);
+  });
+
+  test('New habit from an Amount goal opens An amount with the unit, and Back and Save return with everything kept (#172)', async ({
+    page,
+  }) => {
+    await addTickHabit(page, 'Read');
+    await newGoal(page, /^Amount/, 'Meditate lots');
+    await page.locator('#ge-unit').fill('min');
+    await page.getByLabel('Target').fill('500');
+    await page.getByRole('button', { name: '+ New habit' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'New habit' })).toBeVisible();
+    await expect(page.getByLabel('Target per day')).toBeVisible();
+    await expect(page.getByLabel('Unit')).toHaveValue('min');
+    await page.getByRole('link', { name: /Back/ }).click();
+    await expect(page.locator('#ge-unit')).toHaveValue('min');
+    await expect(page.getByLabel('Target')).toHaveValue('500');
+    await expect(page.getByLabel('Goal', { exact: true })).toHaveValue('Meditate lots');
+
+    await page.getByRole('button', { name: '+ New habit' }).click();
+    await page.getByLabel('Name').fill('Meditate');
+    await page.getByLabel('Target per day').fill('20');
+    await page.getByRole('button', { name: 'Daily', exact: true }).click();
+    await page.getByRole('button', { name: 'Save habit' }).click();
+    await expect(page.locator('#ge-unit')).toHaveValue('min');
+    await expect(page.getByRole('checkbox', { name: /Meditate/ })).toBeChecked();
+    await expect(page.getByLabel('Goal', { exact: true })).toHaveValue('Meditate lots');
   });
 });
 

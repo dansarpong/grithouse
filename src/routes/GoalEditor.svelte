@@ -5,7 +5,7 @@
   import AreaField from '../components/AreaField.svelte';
   import Icon from '../components/Icon.svelte';
   import { isRealDate, MAX_DATE, MAX_TARGET, MAX_UNIT, MIN_DATE, type GoalInput } from '../db';
-  import { runFitsDates, weightsError } from '../core/goal-types';
+  import { equalWeights, runFitsDates, weightsError } from '../core/goal-types';
   import { readBack, readBackTyped, type GuideItem } from '../lib/goal-guide-text';
   import { archivedOn } from '../lib/archived';
   import { dayMonth } from '../lib/dates';
@@ -70,6 +70,17 @@
         areaPicked,
         areaTouched,
       } = draft as ReturnType<typeof snapshot>);
+    const known = (draft as { knownHabits?: string[] } | null)?.knownHabits;
+    if (known) {
+      const made = habits.habits.find(
+        (h) =>
+          !known.includes(h.id) &&
+          !h.archived &&
+          h.kind === 'quantity' &&
+          sameUnit(h.unit ?? '', unit),
+      );
+      if (made) picked = [...picked, made.id];
+    }
     if (ui.areaMade) {
       areaPicked = ui.areaMade;
       areaTouched = true;
@@ -126,10 +137,10 @@
     }
     return out;
   });
-  const equalWeight = () => String(Math.floor(100 / Math.max(items.length, 1)));
+  const equalAt = (at: number) => String(equalWeights(items.length)[at]);
   function equalize() {
     const w: Record<string, string> = {};
-    for (const i of items) w[i.id] = equalWeight();
+    items.forEach((i, at) => (w[i.id] = equalAt(at)));
     weightText = w;
   }
   let equalNote = $state(false);
@@ -137,9 +148,10 @@
   untrack(() => {
     if (type !== 'mixed') return;
     const fresh: Record<string, string> = { ...weightText };
-    for (const i of items)
+    items.forEach((i, at) => {
       fresh[i.id] ??=
-        goal?.weights?.[i.id] !== undefined ? String(goal.weights[i.id]) : equalWeight();
+        goal?.weights?.[i.id] !== undefined ? String(goal.weights[i.id]) : equalAt(at);
+    });
     weightText = fresh;
   });
   $effect(() => {
@@ -277,7 +289,17 @@
     candidates.filter((h) => type === 'amount' && unit.trim() && !reason(h)).length,
   );
   function newHabit() {
-    ui.areaDraft = { to: here, label, state: { ...snapshot(), areaPicked: areaId, areaTouched } };
+    ui.areaDraft = {
+      to: here,
+      label,
+      state: {
+        ...snapshot(),
+        areaPicked: areaId,
+        areaTouched,
+        newHabitUnit: unit.trim(),
+        knownHabits: habits.habits.map((h) => h.id),
+      },
+    };
     router.go('/habits/new');
   }
 
@@ -816,11 +838,7 @@
             max="9999-12-31"
             aria-invalid={endsError ? 'true' : undefined}
             aria-required={type === 'mixed' ? 'true' : undefined}
-            aria-describedby={endsError
-              ? 'ge-end-err'
-              : type === 'mixed'
-                ? undefined
-                : 'ge-end-hint'}
+            aria-describedby={endsError ? 'ge-end-err' : 'ge-end-hint'}
             bind:value={ends}
             bind:this={endsInput}
             oninput={(e) => {
@@ -831,9 +849,11 @@
           {#if endsError}
             <FieldError id="ge-end-err" text={endsError} />
           {:else}
-            {#if type !== 'mixed'}
-              <span class="hint" id="ge-end-hint">Optional. Empty: no end date.</span>
-            {/if}
+            <span class="hint" id="ge-end-hint">
+              {type === 'mixed'
+                ? 'Needed: habits count their due days up to it.'
+                : 'Optional. Empty: no end date.'}
+            </span>
           {/if}
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { amountWeeks, reachedText, ruleText, runCells, runLabel, typedFacts } from './goal-detail';
-import { countOf, figureOf, listCount, typeName } from './goal-figure';
+import { countOf, figureOf, listCount, typeName, typedShift } from './goal-figure';
 import { readBackTyped, type TypedGuide } from './goal-guide-text';
 
 const base: TypedGuide = {
@@ -139,5 +139,88 @@ describe('typed goal text', () => {
     expect(cells.at(-1)).toBe('today');
     expect(cells[0]).toBe('blank');
     expect(runLabel(cells)).toContain('1 kept the run');
+  });
+
+  it('reads the open Mixed cases (#172): no end date, nothing chosen', () => {
+    const items = [{ name: 'Sync engine', kind: 'project' as const }];
+    const mixed: TypedGuide = { ...base, type: 'mixed', ends: null, weights: ['100'] };
+    expect(readBackTyped(mixed, items).lines).toEqual([
+      'Give an end date to see how its habits count.',
+    ]);
+    expect(readBackTyped(mixed, []).lines).toEqual([
+      'Nothing counts towards this goal yet. Tick a habit or add a project.',
+    ]);
+  });
+
+  it('says one day, not 1 days, and 100% for a reached Mixed goal', () => {
+    expect(countOf({ type: 'streak', target: 1 }, 1)).toBe('1/1 day');
+    expect(figureOf({ type: 'streak', target: 1 }, 1, true).small).toBe('/ 1 day in a row');
+    expect(reachedText({ type: 'streak', target: 1, unit: null })).toBe(
+      'You’ve reached your target of 1 day in a row.',
+    );
+    expect(reachedText({ type: 'mixed', target: 100, unit: null })).toBe('You’ve reached 100%.');
+  });
+
+  it('lists the facts of a goal before its start with the type’s unit', () => {
+    const amount = { type: 'amount' as const, target: 1000, unit: 'min', starts_on: '2027-01-04' };
+    expect(typedFacts({ ...amount, ends_on: null }, 0, '2026-12-06', undefined, 0)).toEqual([
+      ['Starts in', '5 weeks'],
+      ['Target', '1,000 min'],
+    ]);
+    expect(
+      typedFacts({ ...amount, ends_on: '2027-03-31' }, 0, '2026-12-06', undefined, 0).map(
+        ([k]) => k,
+      ),
+    ).toEqual(['Starts in', 'Lasts', 'Pace needed']);
+  });
+
+  it('works out what a week moved a typed goal', () => {
+    const name = (id: string) => (id === 'h' ? 'Meditate' : undefined);
+    const amount = { type: 'amount' as const, target: 1000, unit: 'min' };
+    const fig = {
+      progress: { count: 620, target: 1000, pct: 62, reached: false },
+      text: '',
+      amount: [
+        { date: '2026-11-30', habit_id: 'h', amount: 480, total: 480, loggedOn: null },
+        { date: '2026-12-02', habit_id: 'h', amount: 140, total: 620, loggedOn: null },
+      ],
+      run: {
+        longest: 12,
+        current: 0,
+        restarting: false,
+        days: [],
+        moves: [
+          { date: '2026-11-30', longest: 10 },
+          { date: '2026-12-02', longest: 12 },
+        ],
+      },
+      mixedMoves: [
+        { date: '2026-11-30', kind: 'task' as const, id: 't', pct: 38 },
+        { date: '2026-12-02', kind: 'task' as const, id: 't2', pct: 44 },
+      ],
+    };
+    const week = ['2026-12-01', '2026-12-07'] as const;
+    expect(typedShift(amount, fig, ...week, name)).toEqual({
+      kind: 'amount',
+      habits: ['Meditate'],
+      from: 480,
+      to: 620,
+      unit: 'min',
+    });
+    expect(
+      typedShift({ type: 'streak', target: 30, unit: null }, fig, ...week, name),
+    ).toMatchObject({
+      kind: 'run',
+      from: 10,
+      to: 12,
+    });
+    expect(
+      typedShift({ type: 'mixed', target: 100, unit: null }, fig, ...week, name),
+    ).toMatchObject({
+      kind: 'mixed',
+      from: 38,
+      to: 44,
+    });
+    expect(typedShift(amount, fig, '2026-12-08', '2026-12-14', name)).toBeNull();
   });
 });

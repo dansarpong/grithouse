@@ -29,9 +29,7 @@
   let field: HTMLInputElement | undefined = $state();
   const empty = $derived(total === 0);
   const n = $derived(amountError(text) === null ? parseAmount(text) : null);
-  const label = $derived(
-    `${mode === 'add' ? 'Add' : 'Remove'}${n !== null ? ` ${fmt(n)} ${unit}` : ''}`,
-  );
+  const label = $derived(`${mode === 'add' ? 'Add' : 'Remove'}${n !== null ? ` ${fmt(n)}` : ''}`);
 
   function problem(): string {
     switch (amountError(text)) {

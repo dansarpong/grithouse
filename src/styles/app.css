@@ -1249,9 +1249,14 @@ button.pill {
 .display.compact {
   font-size: clamp(1.75rem, 12vw, 2.75rem);
 }
-/* A subpage title (P1-Deleted draws it at 40px). */
+/* A subpage title (P1-Deleted, P2-RemindersM9: 40px, 12vw at most, a word too wide for the screen breaks). */
 .display.sub {
-  font-size: clamp(1.5rem, 12vw, 2.5rem);
+  font-size: min(var(--gh-text-title1), 12vw);
+}
+@media (max-width: 1023.98px) {
+  .display.sub {
+    overflow-wrap: break-word;
+  }
 }
 .habit-list {
   display: flex;

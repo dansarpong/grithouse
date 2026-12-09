@@ -95,7 +95,7 @@ const navBoard = {
 
 // ---------- #135 row states ----------
 const rowStates = {
-  file: 'P2-ReminderRowStates.dc.html', title: 'Reminders: rows, time, empty, large text', w: 1200, h: 1040, row: 11,
+  file: 'P2-ReminderRowStates.dc.html', title: 'Reminders: rows, time, empty, large text', w: 1200, h: 1340, row: 11,
   body: board('Reminder rows', 'Request #135. Each row is a habit with its own time and switch. Everything saves as it changes, like a tick; nothing waits for a Save.', [
     slice('01', 'Row', `${rrow('Workout', 'Mon, Wed, Fri · After work, 6 pm', '18:00', true, { last: true })}`, 'Name, then a subline: the schedule as everywhere (“Daily”, “Mon, Wed, Fri”, “3 times a week”), then “ · ” and the habit’s “when” cue if it has one. So the row says which days it can come. Then the time and the switch.'),
     slice('02', 'Time', rules([
@@ -112,7 +112,7 @@ const rowStates = {
     slice('07', 'Long names, large text', `${rrow('Walk the dog round the long way past the park', 'Daily · After the 7 am alarm', '07:15', true, { last: true })}`, 'The name wraps (never clamped here); the time and switch stay right, centred on the row’s text.'),
     slice('08', 'Below 15.5em (320px at 200%)', `<div style="width: 260px;">${rrow('Workout', 'Mon, Wed, Fri · After work, 6 pm', '18:00', true, { last: true, stack: true })}</div>`, 'The time and switch drop under the text in a row, as a list row’s value joins its subline. Both keep 44px.'),
     slice('09', 'On top', rules(['No count or summary line. The only things above the list are the “Reminders on this device” switch and, when this device can’t show them, its note (P2-ReminderPermission).']), ''),
-    slice('10', 'Page title at 320px, 200% text (#158)', `<div style="width: 320px; box-sizing: border-box; padding: 8px 16px 12px; border: 1px solid ${c('rule')};">${h1('Reminders', 38)}</div>`, 'Phone: the subpage title, <code>min(var(--gh-text-title1), 12vw)</code>, 800 weight: 40px, never larger at any text size, 38px at 320px. It fits in every fallback font with room to spare. Laptop: the laptop page H1 with Help, unchanged (the 640px column holds it at any text size). If a font is ever so wide the word can’t fit, it breaks (<code>overflow-wrap: break-word</code>) rather than scroll sideways; it is never hyphenated, clamped or cut.'),
+    slice('10', 'Page title at 320px, 200% text (#158)', `<div style="width: 320px; box-sizing: border-box; padding: 8px 16px 12px; border: 1px solid ${c('rule')};">${h1('Reminders', 38)}</div>`, 'Phone: the subpage title, <code>min(var(--gh-text-title1), 12vw)</code>, 800 weight: 40px at 100% text, growing with the text size only up to 12vw (38px at 320px, 47px at 390px). It fits in every fallback font with room to spare. Laptop: the laptop page H1 with Help, unchanged (the 640px column holds it at any text size). If a font is ever so wide the word can’t fit, it breaks (<code>overflow-wrap: break-word</code>) rather than scroll sideways; it is never hyphenated, clamped or cut.'),
   ]),
 };
 

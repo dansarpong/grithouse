@@ -45,7 +45,7 @@ const screen = {
   file: 'P2-RemindersM9.dc.html', title: 'Reminders at M9', w: 390, h: 1060, row: 11,
   body: phone(`
     ${L.topBar('More', { back: 'P2-MoreM9.dc.html', sync: 'synced' })}
-    ${h1('Reminders', 44)}
+    ${h1('Reminders', 40)}
     ${remindersBody()}
   `, { nav: 'More', navItems: NAV_M9 }),
 };
@@ -81,7 +81,7 @@ const lapReminders = {
 const navBoard = {
   file: 'P2-NavM9.dc.html', title: 'Reminders: where they live', w: 1200, h: 400, row: 11,
   body: board('Where Reminders live', 'Request #134. Reminders is a setting you visit rarely, so it joins More › Settings on the phone and takes a sidebar item on the laptop, where there is room.', [
-    slice('01', 'Phone: More at M9 (P2-MoreM9)', `${L.listRow('Reminders', { ic: 'bell', right: '3 on', last: true })}`, 'In More › Settings, above “Game, data and account”. Value: “N on” (habits and the Sunday review counted together), “Off” when none is on. Below 15.5em the value joins the subline.'),
+    slice('01', 'Phone: More at M9 (P2-MoreM9)', `${L.listRow('Reminders', { ic: 'bell', right: '3 on', last: true })}`, 'In More › Settings, above “Game, data and account”. Value: “N on” (live habits and the Sunday review counted together; archived habits’ kept switches aren’t counted), “Off” when none is on. Below 15.5em the value joins the subline.'),
     slice('02', 'Route, title, Back', rules([
       'Route /reminders. Page title “Reminders · GritHouse”. Top bar Back labelled “More” on phone.',
       'The iPhone banner’s “How” sheet and the device notes link here; a reminder’s notification never opens it (it opens Today or Results, P2-ReminderNotification).',
@@ -99,7 +99,7 @@ const rowStates = {
   body: board('Reminder rows', 'Request #135. Each row is a habit with its own time and switch. Everything saves as it changes, like a tick; nothing waits for a Save.', [
     slice('01', 'Row', `${rrow('Workout', 'Mon, Wed, Fri · After work, 6 pm', '18:00', true, { last: true })}`, 'Name, then a subline: the schedule as everywhere (“Daily”, “Mon, Wed, Fri”, “3 times a week”), then “ · ” and the habit’s “when” cue if it has one. So the row says which days it can come. Then the time and the switch.'),
     slice('02', 'Time', rules([
-      'The time is a native time input (input type="time") styled as a 44px bordered box: the phone’s own picker opens, and it shows 12- or 24-hour as the device does. Changing it saves at once; no busy state.',
+      'The time is a native time input (input type="time") styled as a 44px bordered box: the phone’s own picker opens, and it shows 12- or 24-hour as the device does. Changing it saves at once; no busy state. Clearing it puts the previous time back (a reminder always has a time).',
       'Times are the device’s local time of day; the screen doesn’t name a time zone.',
     ]), ''),
     slice('03', 'No time yet', `${rrow('Stretch, 10 min', 'Daily', '', false, { last: true })}`, 'A habit with no reminder time shows “Set time” (dashed). Turning its switch on sets 09:00 and moves focus to the time, so it can be changed at once; tapping Set time sets the time and turns the switch on.'),
@@ -112,12 +112,13 @@ const rowStates = {
     slice('07', 'Long names, large text', `${rrow('Walk the dog round the long way past the park', 'Daily · After the 7 am alarm', '07:15', true, { last: true })}`, 'The name wraps (never clamped here); the time and switch stay right, centred on the row’s text.'),
     slice('08', 'Below 15.5em (320px at 200%)', `<div style="width: 260px;">${rrow('Workout', 'Mon, Wed, Fri · After work, 6 pm', '18:00', true, { last: true, stack: true })}</div>`, 'The time and switch drop under the text in a row, as a list row’s value joins its subline. Both keep 44px.'),
     slice('09', 'On top', rules(['No count or summary line. The only things above the list are the “Reminders on this device” switch and, when this device can’t show them, its note (P2-ReminderPermission).']), ''),
+    slice('10', 'Page title at 320px, 200% text (#158)', `<div style="width: 320px; box-sizing: border-box; padding: 8px 16px 12px; border: 1px solid ${c('rule')};">${h1('Reminders', 38)}</div>`, 'Phone: the subpage title, <code>min(var(--gh-text-title1), 12vw)</code>, 800 weight: 40px, never larger at any text size, 38px at 320px. It fits in every fallback font with room to spare. Laptop: the laptop page H1 with Help, unchanged (the 640px column holds it at any text size). If a font is ever so wide the word can’t fit, it breaks (<code>overflow-wrap: break-word</code>) rather than scroll sideways; it is never hyphenated, clamped or cut.'),
   ]),
 };
 
 // ---------- #136, #138 permission and device states ----------
 const permBoard = {
-  file: 'P2-ReminderPermission.dc.html', title: 'Reminders: permission and this device', w: 1200, h: 1060, row: 11,
+  file: 'P2-ReminderPermission.dc.html', title: 'Reminders: permission and this device', w: 1200, h: 1260, row: 11,
   body: board('Can this device show them?', 'Requests #136 and #138. A switch belongs to the habit and syncs; whether this device can show it is a separate fact, said once at the top, never row by row.', [
     slice('01', 'The ask', rules([
       '<b>No screen before the browser’s prompt.</b> Turning on a reminder (here, in the habit editor, or the Sunday review), or “Reminders on this device”, asks the browser at once: the tap is the reason, and the row already says what it is for.',
@@ -130,15 +131,16 @@ const permBoard = {
       '<b>Firefox:</b> “Tap the icon left of the address, then clear the block next to Notifications.”',
       '<b>Safari on a Mac:</b> “Safari › Settings › Websites › Notifications, then set GritHouse to Allow.”',
       '<b>iPhone, iPad (Home Screen app):</b> “Open Settings › Notifications › GritHouse and turn on Allow Notifications.”',
-      'Then “Come back here: reminders start by themselves.” Only the reader’s own browser is shown.',
+      '<b>Any other browser</b> (Samsung Internet, one that hides its name): “Open this site’s settings in your browser, often from the icon left of the address, and allow notifications.” Brave, Opera and other Chrome-based browsers get the Chrome steps; the Mac steps only for Safari on a Mac.',
+      'Then “Come back here: reminders start by themselves.” Only the reader’s own browser is shown, never a note that it couldn’t tell.',
     ]), ''),
     slice('05', 'Couldn’t set up', `${L.banner('alert', 'Reminders couldn’t be set up on this device.', { action: 'Try again' })}`, 'Allowed, but subscribing failed (push service or our server refused or unreachable). Try again subscribes again. Also when the server dropped this device’s subscription and the quiet re-subscribe on opening failed.'),
     slice('06', 'Offline', `${L.banner('cloudOff', 'Reminders start on this device once it’s online.')}`, 'Setting up needs a connection once. Offline, switches still change and save; the note goes, and setup runs, when the device is back online.'),
     slice('07', 'Can’t show them here', `${L.banner('bell', 'This browser can’t show reminders. Your switches still work on your other devices.')}`, 'No service worker, Notification or push (an old browser, a private window). The screen and switches stay usable; “Reminders on this device” is hidden.'),
-    slice('08', 'Off on this device', `${deviceToggle(false, 'Your switches still work on your other devices.')}`, 'The device switch off removes this device’s subscription; the habit switches are untouched. Signing out does the same. Turning it on asks (01) if needed.'),
+    slice('08', 'Off on this device', `${deviceToggle(false, 'Your switches still work on your other devices.')}`, 'The device switch off removes this device’s subscription; the habit switches are untouched, and turning a habit on later leaves the device off (it was turned off on purpose). Signing out does the same. Turning it on asks (01) if needed. A device that already has permission and has never asked turns itself on with the first switch turned on.'),
     slice('09', 'Dropped and renewed', rules([
       'When the push service drops a subscription (the server removes it after a 404 or 410), the next open of GritHouse re-subscribes quietly if the permission is still Allow. Nothing is shown unless that fails (05). No update banner.',
-      'Order when several apply: can’t show (07), blocked (03), not answered (02), couldn’t set up (05), offline (06). One note at a time.',
+      'Order when several apply: can’t show (07), blocked (03), not answered (02), couldn’t set up (05), offline (06). One note at a time. Not answered and blocked show only once something is on (the device switch, a habit or the Sunday review), so a new account sees no note.',
     ]), ''),
   ]),
 };
@@ -147,7 +149,7 @@ const permBoard = {
 const iphoneBoard = {
   file: 'P2-ReminderIPhone.dc.html', title: 'Reminders on iPhone', w: 1200, h: 720, row: 11,
   body: board('iPhone and iPad', 'Request #137. Safari only delivers web reminders to a site added to the Home Screen. The banner says so where it matters, on this screen, and How shows the three taps.', [
-    slice('01', 'The banner', `${L.banner('phone', 'On iPhone, reminders only work after you add GritHouse to your Home Screen.', { action: 'How' })}`, 'On iPhone and iPad in Safari (or any iOS browser) outside the Home Screen app, at the top of Reminders and under the editor’s reminder switch. Never on Android or a computer. Not dismissable: it is the reason they can’t come here. The switches stay usable (they work on other devices). It goes once GritHouse runs from the Home Screen.'),
+    slice('01', 'The banner', `${L.banner('phone', 'On iPhone, reminders only work after you add GritHouse to your Home Screen.', { action: 'How' })}`, 'On iPhone and iPad in Safari (or any iOS browser) outside the Home Screen app, at the top of Reminders and under the editor’s reminder switch. Never on Android or a computer. Not dismissable: it is the reason they can’t come here. The switches stay usable (they work on other devices). It goes once GritHouse runs from the Home Screen. “Reminders on this device” is hidden here and on iOS before 16.4, as in a browser that can’t show them.'),
     slice('02', 'How (sheet)', `${h2('Add GritHouse to your Home Screen')}<ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.45;"><li>Tap Share in Safari’s toolbar (the square with an arrow).</li><li>Scroll and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open GritHouse from its new icon, and turn on a reminder there.</li></ol>${small('You stay signed in. Everything you’ve logged is there.')}`, 'A sheet (laptop never needs it). Text only, no screenshots: Safari’s toolbar moves between versions. Close returns to Reminders.'),
     slice('03', 'Too old', `${L.banner('phone', 'This iPhone needs iOS 16.4 or later for reminders.')}`, 'Older iOS can’t deliver web reminders at all, Home Screen or not: this note instead, no action.'),
     slice('04', 'Installed, not yet allowed', rules(['From the Home Screen app, the banner is gone and the next switch turned on asks for permission (P2-ReminderPermission 01–02).']), ''),
@@ -168,7 +170,7 @@ const notifBoard = {
     ]), ''),
     slice('04', 'Tapping it', rules([
       'A habit reminder opens Today, scrolls its row into view and puts focus on its tick box (no other highlight). If GritHouse is already open, that tab comes forward and does the same.',
-      'While a GritHouse tab is visible on that device, no reminder is shown there: the app is in front of you.',
+      'It shows even while a GritHouse tab is visible (owner, #156): one rule on every browser, and Safari requires every push to show.',
     ]), ''),
     slice('05', 'When it comes (owner, #143)', rules([
       'Once per habit per local day, at its time, only on a day it is due and not yet done. For “N times a week” habits: each day until the week’s target is met.',
@@ -202,14 +204,15 @@ const editorBoard = {
 // ---------- #142 devices ----------
 const devRow = (n, s, me = false, last = false) => `<div style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; ${last ? '' : `border-bottom: 1px solid ${c('rule')};`}">${icon(n.includes('Mac') ? 'laptop' : 'phone', 20, 2)}<div style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; font-weight: 600;">${n}</span><span style="font-size: 12px; color: ${c('muted')};">${s}</span></div>${me ? '' : L.btnText('Remove')}</div>`;
 const devBoard = {
-  file: 'P2-ReminderDevices.dc.html', title: 'Reminders on several devices', w: 1200, h: 540, row: 12,
+  file: 'P2-ReminderDevices.dc.html', title: 'Reminders on several devices', w: 1200, h: 600, row: 12,
   body: board('Several devices', 'Request #142. Every device that allows notifications gets every reminder that is on. Each device has its own on/off; a list at the end shows which devices will ring.', [
-    slice('01', 'Devices section', `${sectionHead('Devices that get reminders')}${devRow('iPhone · Safari', 'This device')}${devRow('Mac · Chrome', 'Last seen 2 days ago', false, true)}`, 'At the end of Reminders, listing the devices with a live subscription: the device label from M1, “This device” or “Last seen …” (today, yesterday, N days ago). Hidden when only this device is in it.'),
+    slice('01', 'Devices section', `${sectionHead('Devices that get reminders')}${devRow('iPhone · Safari', 'This device')}${devRow('Mac · Chrome', 'Last seen 2 days ago', false, true)}`, 'At the end of Reminders, listing the devices with a live subscription: the device label from M1, “This device” or “Last seen today”, “Last seen yesterday” or “Last seen N days ago”. Hidden when only this device is in it. When this device isn’t in it (off or blocked) the others are listed alone. A device with no label reads “A device”.'),
     slice('02', 'Remove', `${L.toast(`<span style="font-size: 14px; font-weight: 700;">Mac · Chrome won’t get reminders</span>`, { xp: null, undo: true })}`, 'Removes that device’s subscription at once, with Undo; that device shows the “Reminders on this device” switch off next time it opens. This device is turned off with its own switch instead.'),
     slice('03', 'Rules', rules([
       'Signing out on a device removes its subscription and its row.',
       'Two devices changing the same switch at once: the later change wins, as every setting.',
       'A device that drops off the push service leaves the list when the server removes its subscription.',
+      'Sign-out stays instant and works offline (owner, #157): if the removal hasn’t synced, other devices list it a while longer, until it syncs or the server drops it on a failed push. No copy for it.',
     ]), ''),
   ]),
 };

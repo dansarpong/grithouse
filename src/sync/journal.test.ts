@@ -347,6 +347,27 @@ describe('turning the journal on', () => {
       kind: 'wrong-passphrase',
     });
   });
+
+  it('replaces the key only when asked and no entry is left (Start again, #130)', async () => {
+    const { a } = await pair();
+    const key = await turnOnJournal(a.db, a.ctx, 'a different passphrase', true);
+    expect(key).toBeTruthy();
+    await expect(unlockJournal(a.db, USER, 'a different passphrase')).resolves.toBeTruthy();
+    await expect(unlockJournal(a.db, USER, PASS)).rejects.toMatchObject({
+      kind: 'wrong-passphrase',
+    });
+    const k = { kid: 'k', key };
+    await createJournalEntry(
+      a.db,
+      a.ctx,
+      k,
+      { title: 't', body: 'b', tags: [], local_date: TODAY },
+      TODAY,
+    );
+    await expect(turnOnJournal(a.db, a.ctx, 'yet another passphrase', true)).rejects.toThrow(
+      /already on/,
+    );
+  });
 });
 
 describe('changing the passphrase and starting again', () => {

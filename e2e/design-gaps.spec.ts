@@ -355,7 +355,9 @@ test.describe('Not found (#95)', () => {
   });
 
   test('signed out, an unknown address offers Go to sign in', async ({ browser }) => {
-    const context = await browser.newContext({ baseURL: 'http://localhost:4173' });
+    const context = await browser.newContext({
+      baseURL: `http://localhost:${process.env.E2E_PORT ?? 4173}`,
+    });
     const page = await context.newPage();
     await page.goto('/foo');
     await expect(page.getByRole('heading', { name: 'This page isn’t here.' })).toBeVisible();

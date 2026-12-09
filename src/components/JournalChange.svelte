@@ -117,6 +117,13 @@
         Change passphrase again.
       </span>
     </div>
+  {:else if failure === 'other'}
+    <div class="banner" role="alert">
+      <Icon name="alert" />
+      <span>
+        The passphrase couldn’t be changed on this device. Tap Change passphrase to try again.
+      </span>
+    </div>
   {/if}
   <button class="btn btn-primary" type="submit" aria-busy={running}>
     {#if running}

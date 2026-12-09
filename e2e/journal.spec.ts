@@ -179,6 +179,13 @@ test('Lock journal drops the key; Recently deleted lists a deleted entry', async
   await go(page, '/settings/deleted');
   await expect(page.locator('.deleted-name', { hasText: 'Sunday notes' })).toHaveCount(0);
   await expect(page.getByText('Journal entry · Sun 6 Dec')).toBeVisible();
+
+  // Restore needs no key (#133): it stays here with the locked toast.
+  await page.getByRole('button', { name: /^Restore/ }).click();
+  await expect(toast(page)).toContainText('Journal entry restored');
+  await expect(toast(page)).toContainText('Back in Journal');
+  await expect(page).toHaveURL(/\/settings\/deleted$/);
+  await expect(page.getByText('Journal entry · Sun 6 Dec')).toHaveCount(0);
 });
 
 test('Settings has a Journal row; change passphrase and turn off', async ({ page }) => {

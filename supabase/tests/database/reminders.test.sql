@@ -1,0 +1,49 @@
+begin;
+select plan(13);
+
+insert into auth.users (id, instance_id, aud, role, email)
+values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
+
+insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
+values ('55555555-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001',
+  '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'https://push.example.test/1', 'k', 'a', 'Africa/Accra');
+
+-- The subscription keeps the device's time zone, and a blank or oversized one is refused.
+select is((select timezone from public.push_subscription), 'Africa/Accra', 'the device time zone is stored');
+select throws_ok(
+  $$insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
+    values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'https://push.example.test/2', 'k', 'a', '')$$,
+  '23514', null, 'an empty time zone is refused');
+
+-- The ledger: the first claim wins, a repeat for the same device, kind, habit and day does not.
+select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000001', 'habit', 'h1', '2026-12-09'), true, 'the first claim wins');
+select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000001', 'habit', 'h1', '2026-12-09'), false, 'a second claim for the same day is refused');
+select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000001', 'habit', 'h1', '2026-12-10'), true, 'the next day is a new claim');
+select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000002', 'habit', 'h1', '2026-12-09'), true, 'another device has its own claim');
+select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000001', 'sunday', 'sunday', '2026-12-09'), true, 'the Sunday nudge is its own claim');
+select throws_ok(
+  $$select public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', gen_random_uuid(), 'other', 'x', '2026-12-09')$$,
+  '23514', null, 'an unknown kind is refused');
+
+-- Only the service role reaches the scheduler's calls; the API roles don't, and the ledger isn't exposed.
+select is(
+  (select bool_or(has_function_privilege(r, 'public.claim_reminder(uuid,uuid,text,text,date)', 'execute') or has_function_privilege(r, 'public.drop_subscription(uuid)', 'execute'))
+   from unnest(array['anon', 'authenticated']) r),
+  false, 'anon and authenticated cannot run the scheduler calls');
+select is(has_table_privilege('authenticated', 'private.reminder_sent', 'select'), false, 'the ledger is closed to signed-in users');
+
+-- A dead subscription is tombstoned with a server stamp, so an old edit from a device can't undo it.
+select public.drop_subscription('55555555-0000-4000-8000-000000000001');
+select isnt((select deleted_at from public.push_subscription), null, 'a dropped subscription is deleted');
+update public.push_subscription set deleted_at = null, label = 'late edit',
+  updated_hlc = '018f00000001-0000-a',
+  field_hlc = '{"deleted_at":"018f00000001-0000-a","label":"018f00000001-0000-a"}'
+where id = '55555555-0000-4000-8000-000000000001';
+select isnt((select deleted_at from public.push_subscription), null, 'a restore stamped before the drop does not win');
+
+-- The ledger forgets old days.
+update private.reminder_sent set sent_at = now() - interval '15 days' where local_date = '2026-12-09';
+select is(private.purge_reminder_log(), 3, 'entries older than 14 days are purged');
+
+select * from finish();
+rollback;

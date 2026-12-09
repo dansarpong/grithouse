@@ -18,6 +18,9 @@ export type HelpScreen =
   | 'goal-detail'
   | 'goal-editor'
   | 'results'
+  | 'tasks'
+  | 'task'
+  | 'project'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -208,6 +211,43 @@ const RESULTS: HelpEntry[] = [
   { q: 'When does a week end?', a: 'Sunday night. The review is ready on Sunday.' },
 ];
 
+const TASKS: HelpEntry[] = [
+  {
+    q: 'What goes in the Inbox?',
+    a: 'Anything you capture with +, until you give it a project or a goal. A date alone keeps it there.',
+  },
+  {
+    q: 'What’s the difference between Today and Upcoming?',
+    a: 'Today holds what is due today and anything from earlier still open. Upcoming shows the days ahead.',
+  },
+];
+const TASKS_XP: HelpEntry = {
+  q: 'Do tasks earn XP?',
+  a: 'Yes: 5 for a task, 10 for a high-priority one, once per task.',
+};
+
+const TASK: HelpEntry[] = [
+  {
+    q: 'Why can’t I pick a goal here?',
+    a: 'A task in a project uses its project’s goal. Change it on the project.',
+  },
+  {
+    q: 'Does finishing a task move my goal?',
+    a: 'Not yet. A goal counts its habits; tasks show progress on their project.',
+  },
+];
+
+const PROJECT: HelpEntry[] = [
+  {
+    q: 'What happens when every task is done?',
+    a: 'Nothing by itself: mark the project done when you’re ready.',
+  },
+  {
+    q: 'If I delete a project, what happens to its tasks?',
+    a: 'They go with it, and come back if you restore it from Recently deleted within 30 days.',
+  },
+];
+
 const GAME_HELP: HelpEntry = {
   q: 'What does Game change?',
   a: 'Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message.',
@@ -225,7 +265,7 @@ const DELETED_HELP: HelpEntry = {
 
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
-export function helpEntries(screen: HelpScreen): HelpEntry[] {
+export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
   switch (screen) {
     case 'signin':
       return SIGN_IN;
@@ -250,6 +290,12 @@ export function helpEntries(screen: HelpScreen): HelpEntry[] {
       return GOAL_EDITOR;
     case 'results':
       return RESULTS;
+    case 'tasks':
+      return game ? [...TASKS, TASKS_XP] : TASKS;
+    case 'task':
+      return TASK;
+    case 'project':
+      return PROJECT;
     default:
       return OTHER;
   }

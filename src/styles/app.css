@@ -381,7 +381,7 @@ b,
 }
 .bottom-nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border-top: var(--gh-rule-strong);
   background: var(--gh-paper);
 }
@@ -403,12 +403,16 @@ b,
   color: var(--gh-ink);
   box-shadow: inset 0 3px 0 var(--gh-ink);
 }
-/* Large text (P1-NavReflow): when a label would lose its 8px each side, two rows of two. */
-@container (width < 14em) {
+/* Large text (P2-NavM7): below 20em of nav width, three over two on a 6-column grid. */
+@container (width < 20em) {
   .bottom-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .bottom-nav a:nth-child(n + 3) {
+  .bottom-nav a {
+    grid-column: span 2;
+  }
+  .bottom-nav a:nth-child(n + 4) {
+    grid-column: span 3;
     border-top: var(--gh-rule-list);
   }
 }
@@ -3661,4 +3665,390 @@ button.pill {
 .res-nav button[aria-disabled='true'] {
   border-color: var(--gh-rule);
   color: var(--gh-muted);
+}
+
+/* Task row (P2-TaskRows): the circle marks done, the rest of the row opens the task. */
+.task-box {
+  container-type: inline-size;
+  border-bottom: var(--gh-rule-list);
+}
+.task-list > .task-box:last-child,
+.task-group > .task-box:last-child {
+  border-bottom: 0;
+}
+.task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 0;
+}
+.task-check {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.task-circle {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid var(--gh-ink);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gh-inv);
+}
+.task-circle.on {
+  background: var(--gh-ink);
+}
+.task-link {
+  flex-grow: 1;
+  min-width: 0;
+  min-height: var(--gh-target);
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+  color: var(--gh-ink);
+  text-decoration: none;
+}
+.task-body {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.task-title {
+  font-size: var(--gh-text-body);
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.task-title.done {
+  color: var(--gh-muted);
+  text-decoration: line-through;
+}
+.task-sub {
+  font-size: var(--gh-text-small);
+  color: var(--gh-muted);
+  overflow-wrap: anywhere;
+}
+.task-high,
+.task-high-word {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.task-high {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  border: 1px solid var(--gh-ink);
+  padding: 1px 6px;
+}
+.task-high-word {
+  display: none;
+}
+/* Below 15.5em the High tag leaves the title's line and leads the subline as a word. */
+@container (width < 15.5em) {
+  .task-high {
+    display: none;
+  }
+  .task-high-word {
+    display: inline;
+  }
+}
+.task-link:focus-visible {
+  outline: 2px solid var(--gh-ink);
+  outline-offset: 2px;
+}
+
+/* Capture (P2-CaptureStates): drops from the top over a scrim; on a laptop a dropdown under the +. */
+.capture {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 21;
+  max-height: 100dvh;
+  overflow-y: auto;
+  background: var(--gh-paper);
+  border-bottom: var(--gh-rule-strong);
+  padding: 12px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.capture.dropdown {
+  left: auto;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 80px);
+  border: var(--gh-rule-strong);
+  padding: 12px 16px 16px;
+}
+.capture-scrim.laptop {
+  background: transparent;
+}
+.capture-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.capture-head .close {
+  flex-shrink: 0;
+}
+.capture textarea {
+  min-height: 52px;
+  box-sizing: border-box;
+  border: 2px solid var(--gh-ink);
+  background: var(--gh-surface);
+  color: var(--gh-ink);
+  padding: 12px;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  resize: none;
+  border-radius: 0;
+  field-sizing: content;
+  max-height: 40dvh;
+}
+.capture {
+  container-type: inline-size;
+}
+@container (width < 20em) {
+  .capture-count {
+    align-self: flex-start;
+  }
+}
+.capture textarea::placeholder {
+  color: var(--gh-muted);
+  font-weight: 500;
+  opacity: 1;
+}
+.capture-count {
+  align-self: flex-end;
+  font-size: var(--gh-text-small);
+  color: var(--gh-muted);
+}
+.capture-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.capture-chips button {
+  min-height: var(--gh-target);
+  padding: 0 12px;
+  border: 2px solid var(--gh-ink);
+  background: transparent;
+  color: var(--gh-ink);
+  font-size: var(--gh-text-meta);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.capture-chips button[aria-pressed='true'] {
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.capture-add[aria-disabled='true'] {
+  background: transparent;
+  color: var(--gh-muted);
+  border: 2px solid var(--gh-rule);
+  cursor: default;
+}
+.capture-picker {
+  display: flex;
+  flex-direction: column;
+}
+.radio-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: var(--gh-rule-list);
+  font-size: var(--gh-text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.radio-row:last-child {
+  border-bottom: 0;
+}
+.radio-row input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--gh-ink);
+}
+.capture-btn {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  flex-shrink: 0;
+  border: 0;
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.task-list {
+  display: flex;
+  flex-direction: column;
+}
+.due-more {
+  padding-top: 6px;
+}
+.field textarea {
+  min-height: 52px;
+  box-sizing: border-box;
+  border: 2px solid var(--gh-ink);
+  background: var(--gh-surface);
+  color: var(--gh-ink);
+  padding: 12px;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  resize: none;
+  border-radius: 0;
+  field-sizing: content;
+}
+.field textarea.done {
+  color: var(--gh-muted);
+  text-decoration: line-through;
+}
+.field textarea.notes {
+  min-height: 96px;
+  font-size: var(--gh-text-body);
+  font-weight: 400;
+  line-height: 1.45;
+}
+.field textarea.notes::placeholder {
+  color: var(--gh-muted);
+  opacity: 1;
+}
+.task-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.task-title-field {
+  flex: 1;
+  min-width: 0;
+}
+.segmented.stack-tabs button {
+  flex: 1 1 auto;
+}
+@container (width < 24em) {
+  .segmented.stack-tabs button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-tabs button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
+.task-group {
+  display: flex;
+  flex-direction: column;
+}
+.tabs-max {
+  max-width: 560px;
+}
+.done-toggle {
+  justify-content: flex-start;
+}
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: var(--gh-rule-list);
+  text-decoration: none;
+  color: var(--gh-ink);
+}
+.project-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.project-name {
+  font-size: var(--gh-text-body);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.project-count {
+  font-size: var(--gh-text-meta);
+  font-weight: 600;
+}
+.project-goal {
+  font-size: var(--gh-text-small);
+  color: var(--gh-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1024px) {
+  .shell:has(+ .task-panel) .shell-main {
+    padding-right: min(400px, 100%);
+  }
+  .task-panel {
+    overflow-y: auto;
+  }
+}
+.project-goal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--gh-target);
+  font-size: var(--gh-text-small);
+  color: var(--gh-ink);
+  overflow-wrap: anywhere;
+}
+.project-count-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.project-big {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.project-n {
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.project-of {
+  font-size: var(--gh-text-body);
+  color: var(--gh-muted);
+}
+.project-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }

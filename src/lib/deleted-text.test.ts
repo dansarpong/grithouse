@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeftText } from './deleted-text';
+import { daysLeftText, moreDaysText } from './deleted-text';
 
 const at = (iso: string) => new Date(iso);
 
@@ -16,5 +16,14 @@ describe('daysLeftText', () => {
 
   it('shows all 30 days while the server has not seen the delete', () => {
     expect(daysLeftText(null, at('2027-03-01T12:00:00Z'))).toBe('30 days left');
+  });
+});
+
+describe('moreDaysText', () => {
+  it('follows the 24-hour steps of the rows', () => {
+    expect(moreDaysText(23)).toBe('for 23 more days');
+    expect(moreDaysText(2)).toBe('for 2 more days');
+    expect(moreDaysText(1)).toBe('for 1 more day');
+    expect(moreDaysText(0)).toBe('for less than a day');
   });
 });

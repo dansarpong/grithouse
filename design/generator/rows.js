@@ -19,6 +19,7 @@ module.exports = {
     15: 'M5 · mood, energy, level up, welcome back, game off (#68–#73)',
     16: 'M6 · results, export (#81–#86)',
     17: 'M4 · goal editor, made plain (#89)',
+    18: 'M1–M6 · read-back cases, laptop toasts and panels, loading, not found, updates (#90–#99)',
   },
   phase2: {
     0: 'M7–M10 · Today grows: tasks, areas, freezes',
@@ -26,6 +27,9 @@ module.exports = {
     2: 'M9, M11–M13 · Reminders, more types, quests, lists',
     3: 'M14 · Look and customisation',
     4: 'Game set to Full · laptop in dark',
+    5: 'M7 · tasks: nav, rows, Today, capture (#100–#102, #104, #105)',
+    6: 'M7 · tasks screens, editor, projects, deleting, ticking (#103, #106–#109)',
+    7: 'M7 · small cases (#111)',
   },
   phase3: {
     0: 'Sign-up and onboarding (under 2 minutes)',

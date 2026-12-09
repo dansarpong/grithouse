@@ -59,6 +59,7 @@ describe('computeXp', () => {
       weeks: 0,
       moods: 0,
       reviews: 0,
+      tasks: 0,
     });
   });
 

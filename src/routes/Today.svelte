@@ -8,6 +8,9 @@
   import { welcomeDue } from '../lib/welcome';
   import AppShell from '../components/AppShell.svelte';
   import HabitRow from '../components/HabitRow.svelte';
+  import TaskRow from '../components/TaskRow.svelte';
+  import { taskSub } from '../lib/task-text';
+  import { tickTask } from '../lib/task-tick';
   import Icon from '../components/Icon.svelte';
   import WeekStrip from '../components/WeekStrip.svelte';
   import {
@@ -15,6 +18,8 @@
     isDue,
     levelAt,
     lastLoggableDay,
+    DUE_CAP,
+    dueTasks,
     weeklyProgress,
     type ScheduledHabit,
   } from '../core';
@@ -70,6 +75,11 @@
         if (!out.some((g) => g.id === goal.id)) out.push(goal);
     return out;
   });
+  const due = $derived(dueTasks(habits.tasks, habits.today));
+  $effect(() => () => (ui.taskPanel = null));
+  const showDue = $derived(habits.ready && !past && due.length > 0);
+  const textCtx = $derived({ today: habits.today, projects: habits.projects, goals: habits.goals });
+
   const doneCount = $derived(rows.filter((r) => r.done).length);
   const ago = $derived(daysBetween(day, habits.today));
 
@@ -251,7 +261,7 @@
   });
   const showMood = $derived(habits.ready && !empty && !past);
   const sunday = $derived(habits.reviewDue);
-  const showAside = $derived(empty || feeding.length > 0 || (ui.laptop && showMood));
+  const showAside = $derived(empty || feeding.length > 0 || (ui.laptop && (showMood || showDue)));
 </script>
 
 {#snippet howItWorks()}
@@ -309,6 +319,38 @@
   </div>
 {/snippet}
 
+{#snippet tasksDue()}
+  <div class="task-list">
+    <div class="section-head">
+      <span class="label">Tasks due</span>
+      <span class="label muted num">{due.length}</span>
+    </div>
+    {#each due.slice(0, DUE_CAP) as t (t.id)}
+      <TaskRow
+        task={t}
+        lines={2}
+        sub={taskSub(t, textCtx, { where: true, date: 'unlessToday' })}
+        ontoggle={(opener) => tickTask(t, opener)}
+        onopen={ui.laptop ? () => (ui.taskPanel = t.id) : undefined}
+      />
+    {/each}
+    {#if due.length > DUE_CAP}
+      <div class="due-more">
+        <button
+          type="button"
+          class="btn-text"
+          onclick={() => {
+            ui.tasksTab = 'today';
+            router.go('/tasks');
+          }}
+        >
+          All {due.length} in Tasks › Today
+        </button>
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
 {#snippet todayAside()}
   <div class="aside-stack">
     {#if showMood && ui.laptop}
@@ -316,6 +358,7 @@
       {#if habits.settings.game}<LevelLine />{/if}
       <MoodScale />
     {/if}
+    {#if showDue && ui.laptop}{@render tasksDue()}{/if}
     {#if feeding.length}{@render goalsThisWeek()}{/if}
   </div>
 {/snippet}
@@ -380,6 +423,7 @@
             </div>
           {/if}
         </div>
+        {#if showDue}{@render tasksDue()}{/if}
         <span class="tip phone-only">
           Tip: a habit with a “when” works better than one without. “After dinner” beats “sometime”.
         </span>
@@ -445,6 +489,7 @@
           </a>
         </div>
       {/if}
+      {#if showDue && !ui.laptop}{@render tasksDue()}{/if}
       <span class="tip foot">
         {#if past}
           {weekdayName(day)} is judged by the schedule you had on {weekdayName(day)}. You can log it
@@ -455,4 +500,12 @@
       </span>
     {/if}
   </AppShell>
+  {#if ui.laptop && ui.taskPanel}
+    <Lazy
+      load={() => import('../components/TaskPanel.svelte')}
+      sheet={{ title: 'Task' }}
+      id={ui.taskPanel}
+      onclose={() => ui.closeTaskPanel()}
+    />
+  {/if}
 {/if}

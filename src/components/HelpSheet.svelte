@@ -1,10 +1,11 @@
 <script lang="ts">
   import { helpEntries, HELP_NOTE, type HelpScreen } from '../lib/help';
+  import { habits } from '../lib/habits.svelte';
   import { ui } from '../lib/ui.svelte';
   import Sheet from './Sheet.svelte';
 
   let { screen, title }: { screen: HelpScreen; title: string } = $props();
-  const entries = $derived(helpEntries(screen));
+  const entries = $derived(helpEntries(screen, habits.settings.game));
 </script>
 
 <Sheet title={`Help · ${title}`} closeLabel={ui.laptop ? 'Close help' : 'Close'}>

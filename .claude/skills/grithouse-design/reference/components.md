@@ -72,7 +72,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 "Not counting towards anything" in a 1px dashed muted box (12px), then a ≥32px-tall **Link to goal** link with a link icon. Opens `P1-LinkGoal`.
 
 ## Tick toast
-- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav): fixed to the viewport, 16px from its bottom, left edge aligned with the list column, at most 480px wide. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
+- Ink background, inverse text, ≥56px tall, positioned 12px from the sides and 16px above the bottom nav. Laptop (no bottom nav, `L1-Toasts`): fixed to the viewport, 16px from its bottom, left edge on the main column's content edge on every screen, width the list column at most 480px and never under a right panel; a toast raised while a modal panel is open waits until it closes; at 200% it grows upwards. Every toast (tick, archive, unarchive, not saved) uses this position. One at a time; a new tick replaces it. Holds for 4 s. `role="status"`.
 - Content: title (14/700) + effect line (13, tabular) + XP chip (1px inverse border; hidden when the game is off) + **Undo** (underlined, 44px target).
 - **Names**: the toast uses the goal's and habit's names exactly as stored, the same as the row shows them; the line wraps between words and is never shortened.
 - **Title**, first match (`P1-TickGoalStates`): a linked goal reaches its target → "Target reached"; the habit's weekly target is hit by this tick → "Weekly target hit"; else "<Habit> done". In past-day mode "<Habit> done" becomes "<Habit> done for Thursday"; the other two stay.
@@ -194,7 +194,7 @@ Scrim (`--gh-scrim`) over the screen; sheet slides up with a 2px ink top edge, a
 On laptop every bottom sheet becomes the **right panel**: 400px wide, full height, 2px ink left edge, title row over a 2px ink rule with a 44px close, same content and order. A task sheet (Link to goal, Link habits) keeps the scrim and `aria-modal="true"`; Help is the one non-modal panel. Esc closes and returns focus to the control that opened it (`L1-LinkGoal`, `L1-Help`).
 
 ## Task row (M7)
-≥60px: a 44px target holding a 24px circle (2px ink; done = ink fill + tick), title (15/600, muted when done), subline (project or "Inbox" · due), and a "High" tag (1px ink outline) when high priority. Circle (not square) distinguishes tasks from habits.
+≥60px. Left: a 44px button holding a 24px circle (2px ink; done = ink fill + tick, `aria-pressed`, aria-label "<Title>, high priority, due today" with parts that don't apply left out), top-aligned with the title. The rest of the row is a link that opens the task: title (15/600, up to 3 lines then an ellipsis; 2 lines on Today; done = muted + line-through), subline 12 muted ("<Project, else goal, else Inbox> · <due or done label>"), and a "High" tag (11/700, 1px ink border) at the right, which joins the front of the subline as "High" below 15.5em. Labels and order: `P2-TaskRows`.
 
 ## Section reorder row (M14)
 Grip handle (drag) · name · up and down arrow buttons (44×44; disabled at the ends) · show/hide switch. Habits can't be hidden.

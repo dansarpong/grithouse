@@ -20,7 +20,16 @@
   });
   const sync = $derived(status.view(auth.identity?.email ?? '', now));
 
-  const deletedValue = $derived(habits.ready ? String(habits.deleted.length || 'None') : '');
+  const deletedValue = $derived(
+    habits.ready
+      ? String(
+          habits.deleted.length +
+            habits.deletedGoals.length +
+            habits.deletedTasks.length +
+            habits.deletedProjects.length || 'None',
+        )
+      : '',
+  );
   // Which export is being made; the other button waits, and a second tap does nothing.
   let exporting = $state<'json' | 'csv' | null>(null);
   let exportFailed = $state(false);

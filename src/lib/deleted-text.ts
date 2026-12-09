@@ -11,3 +11,9 @@ export function daysLeftText(seenAt: string | null, now: Date): string {
   if (days === 1) return '1 day left';
   return `${days} days left`;
 }
+
+/** The not-found sentence's span: "for 12 more days" from 48 hours, "for 1 more day" from 24, then "for less than a day". */
+export function moreDaysText(days: number): string {
+  if (days < 1) return 'for less than a day';
+  return days === 1 ? 'for 1 more day' : `for ${days} more days`;
+}

@@ -690,14 +690,20 @@ test.describe('signed in', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('navigates between Today, Goals, Results and Settings @laptop', async ({
+  test('navigates between Today, Goals, Tasks, Results and Settings @laptop', async ({
     page,
     isMobile,
   }) => {
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
-    await expect(nav.getByRole('link')).toHaveText(['Today', 'Goals', 'Results', 'Settings']);
-    for (const name of ['Goals', 'Results', 'Settings']) {
+    await expect(nav.getByRole('link')).toHaveText([
+      'Today',
+      'Goals',
+      'Tasks',
+      'Results',
+      'Settings',
+    ]);
+    for (const name of ['Goals', 'Tasks', 'Results', 'Settings']) {
       await nav.getByRole('link', { name }).click();
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
       await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
@@ -788,7 +794,11 @@ test.describe('signed in', () => {
       }),
     );
     expect(lines).toEqual(
-      ['Today', 'Goals', 'Results', 'Settings'].map((label) => ({ label, lines: 1, inside: true })),
+      ['Today', 'Goals', 'Tasks', 'Results', 'Settings'].map((label) => ({
+        label,
+        lines: 1,
+        inside: true,
+      })),
     );
     await expectNoHorizontalOverflow(page, 'nav at 200%');
   });

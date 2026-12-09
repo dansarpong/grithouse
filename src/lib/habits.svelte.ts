@@ -18,6 +18,8 @@ import {
   linkCovers,
   localDateOf,
   progressOf,
+  taskXpEntries,
+  visibleTasks,
   type Checkin,
   type Goal,
   type GoalMove,
@@ -25,6 +27,8 @@ import {
   type GoalStatus,
   type Habit,
   type HabitGoalLink,
+  type Project,
+  type Task,
   type HabitSchedule,
   type IsoWeekday,
   type LocalDate,
@@ -35,7 +39,21 @@ import {
 import {
   createGoal,
   createHabit,
+  createProject,
+  createTask,
   deleteGoal,
+  deleteProject,
+  deleteTask,
+  undoCapture,
+  loadDeletedTasks,
+  loadTaskData,
+  restoreProject,
+  restoreTask,
+  setTaskDone,
+  updateProject,
+  updateTask,
+  type ProjectInput,
+  type TaskInput,
   deleteHabit,
   DEFAULT_GAME_SETTINGS,
   loadDayCheckins,
@@ -70,6 +88,15 @@ import {
 
 const dateNow = () => localDateOf(new Date());
 
+const EMPTY_XP: XpData = {
+  ticks: [],
+  schedules: [],
+  links: [],
+  moodDates: [],
+  reviews: [],
+  taskEvents: [],
+};
+
 /** Why a tick didn't save: storage full is named, anything else just failed. */
 export type SetDoneResult = { ok: true } | { ok: false; kind: 'full' | 'other' };
 
@@ -99,8 +126,18 @@ export class HabitsStore {
   goalCheckins = $state<Checkin[]>([]);
   /** Deleted goals inside their 30 days, most recently deleted first. */
   deletedGoals = $state<Goal[]>([]);
+  /** Every task and project not deleted: `visibleTasks` hides a deleted project's tasks. */
+  allTasks = $state<Task[]>([]);
+  projects = $state<Project[]>([]);
+  /** Deleted tasks and projects, most recently deleted first. */
+  deletedTasks = $state<Task[]>([]);
+  deletedProjects = $state<Project[]>([]);
+  /** The tasks the person sees. */
+  tasks = $derived(visibleTasks(this.allTasks, this.projects));
+  /** Task ticks in flight, shown as already written. */
+  private taskPending = new SvelteMap<string, boolean>();
   /** What XP is counted from (all history): see `xp`. */
-  xpData = $state.raw<XpData>({ ticks: [], schedules: [], links: [], moodDates: [], reviews: [] });
+  xpData = $state.raw<XpData>(EMPTY_XP);
   /** The game, celebrations and haptics switches. */
   settings = $state<GameSettings>(DEFAULT_GAME_SETTINGS);
   /** A sync has gone all the way through on this device at some point (seeds the level mark). */
@@ -251,7 +288,12 @@ export class HabitsStore {
     this.links = [];
     this.goalCheckins = [];
     this.deletedGoals = [];
-    this.xpData = { ticks: [], schedules: [], links: [], moodDates: [], reviews: [] };
+    this.allTasks = [];
+    this.projects = [];
+    this.deletedTasks = [];
+    this.deletedProjects = [];
+    this.taskPending.clear();
+    this.xpData = EMPTY_XP;
     this.settings = DEFAULT_GAME_SETTINGS;
     this.mood = null;
     this.welcomeSeen = undefined;
@@ -287,15 +329,18 @@ export class HabitsStore {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.writes;
       const gen = this.gen;
-      const [data, deleted, goalData, deletedGoals, offset, seen, game] = await Promise.all([
-        loadHabitData(db, this.userId, this.today),
-        loadDeletedHabits(db),
-        loadGoalData(db, this.today),
-        loadDeletedGoals(db),
-        readServerOffset(db),
-        readTombstoneSeen(db),
-        loadGame(db, this.userId, this.today),
-      ]);
+      const [data, deleted, goalData, deletedGoals, offset, seen, game, taskData, deletedTaskData] =
+        await Promise.all([
+          loadHabitData(db, this.userId, this.today),
+          loadDeletedHabits(db),
+          loadGoalData(db, this.today),
+          loadDeletedGoals(db),
+          readServerOffset(db),
+          readTombstoneSeen(db),
+          loadGame(db, this.userId, this.today),
+          loadTaskData(db),
+          loadDeletedTasks(db),
+        ]);
       if (this.db !== db || mine !== this.reloadSeq) return;
       if (gen !== this.gen) continue;
       this.habits = data.habits;
@@ -306,6 +351,10 @@ export class HabitsStore {
       this.links = goalData.links;
       this.goalCheckins = goalData.checkins;
       this.deletedGoals = deletedGoals;
+      this.allTasks = taskData.tasks;
+      this.projects = taskData.projects;
+      this.deletedTasks = deletedTaskData.tasks;
+      this.deletedProjects = deletedTaskData.projects;
       this.serverOffset = offset ?? 0;
       this.deletedSeen = seen;
       this.weekStart = data.weekStart;
@@ -475,6 +524,7 @@ export class HabitsStore {
       links: d.links,
       moodDates: [...d.moodDates, ...moodDates],
       reviews: d.reviews,
+      taskEvents: d.taskEvents,
       weekStart: this.weekStart,
       today: this.today,
     });
@@ -494,6 +544,7 @@ export class HabitsStore {
         links: d.links,
         moodDates: d.moodDates,
         reviews: d.reviews,
+        taskEvents: d.taskEvents,
         weekStart: this.weekStart,
         today: this.today,
       },
@@ -541,6 +592,158 @@ export class HabitsStore {
       this.resultsWeek !== null &&
       !this.xpData.reviews.includes(this.resultsWeek),
   );
+
+  task(id: string): Task | undefined {
+    return this.tasks.find((t) => t.id === id);
+  }
+
+  /** A task deleted inside its 30 days (it has a row in Recently deleted). */
+  deletedTask(id: string): Task | undefined {
+    return this.deletedTasks.find((t) => t.id === id);
+  }
+
+  deletedProject(id: string): Project | undefined {
+    return this.deletedProjects.find((p) => p.id === id);
+  }
+
+  project(id: string): Project | undefined {
+    return this.projects.find((p) => p.id === id);
+  }
+
+  /** Capture to the Inbox (or a project). Rejects when the write fails or the store closed. */
+  async capture(input: TaskInput): Promise<Task> {
+    const task = await this.enqueue((db, ctx) => createTask(db, ctx, input), true);
+    if (!task) throw new Error('store closed');
+    if (this.db) this.allTasks = [...this.allTasks, task];
+    this.gen++;
+    return task;
+  }
+
+  /** Save the editor's fields. */
+  async saveTask(id: string, input: TaskInput): Promise<Task | null> {
+    const task = await this.enqueue(async (db, ctx) => {
+      const saved = await updateTask(db, ctx, id, input);
+      if (saved && this.db === db) {
+        if (this.allTasks.some((t) => t.id === id)) {
+          this.allTasks = this.allTasks.map((t) => (t.id === id ? saved : t));
+          this.gen++;
+        } else await this.reloadTasks(db);
+      }
+      return saved;
+    }, true);
+    return task ?? null;
+  }
+
+  /** Tombstone a task (and an undone capture). */
+  async deleteTask(id: string): Promise<Task | null> {
+    const gone = await this.enqueue(async (db, ctx) => {
+      const deleted = await deleteTask(db, ctx, id);
+      if (deleted && this.db === db) await this.reloadTasks(db);
+      return deleted;
+    }, true);
+    return gone ?? null;
+  }
+
+  /** The Undo tap on a capture: deleted, and not listed in Recently deleted. */
+  async undoCapture(id: string): Promise<Task | null> {
+    const gone = await this.enqueue(async (db, ctx) => {
+      const deleted = await undoCapture(db, ctx, id);
+      if (deleted && this.db === db) await this.reloadTasks(db);
+      return deleted;
+    }, true);
+    return gone ?? null;
+  }
+
+  async restoreTask(id: string): Promise<Task | null> {
+    const back = await this.enqueue(async (db, ctx) => {
+      const task = await restoreTask(db, ctx, id);
+      if (this.db === db) await this.reloadTasks(db);
+      return task;
+    }, true);
+    return back ?? null;
+  }
+
+  async createProject(input: ProjectInput): Promise<Project> {
+    const project = await this.enqueue(async (db, ctx) => {
+      const made = await createProject(db, ctx, input);
+      if (this.db === db) await this.reloadTasks(db);
+      return made;
+    }, true);
+    if (!project) throw new Error('store closed');
+    return project;
+  }
+
+  async updateProject(id: string, input: ProjectInput): Promise<Project | null> {
+    const project = await this.enqueue(async (db, ctx) => {
+      const saved = await updateProject(db, ctx, id, input);
+      if (this.db === db) await this.reloadTasks(db);
+      return saved;
+    }, true);
+    return project ?? null;
+  }
+
+  async deleteProject(id: string): Promise<Project | null> {
+    const gone = await this.enqueue(async (db, ctx) => {
+      const project = await deleteProject(db, ctx, id);
+      if (this.db === db) await this.reloadTasks(db);
+      return project;
+    }, true);
+    return gone ?? null;
+  }
+
+  async restoreProject(id: string): Promise<Project | null> {
+    const back = await this.enqueue(async (db, ctx) => {
+      const project = await restoreProject(db, ctx, id);
+      if (this.db === db) await this.reloadTasks(db);
+      return project;
+    }, true);
+    return back ?? null;
+  }
+
+  /** Read tasks and projects again after a write of theirs. Runs inside the write chain. */
+  private async reloadTasks(db: GritDb): Promise<void> {
+    const [data, deleted] = await Promise.all([loadTaskData(db), loadDeletedTasks(db)]);
+    if (this.db !== db) return;
+    this.allTasks = data.tasks;
+    this.projects = data.projects;
+    this.deletedTasks = deleted.tasks;
+    this.deletedProjects = deleted.projects;
+    this.gen++;
+  }
+
+  /** Whether a task shows as done: a tick in flight counts as written. */
+  taskDone(task: Task): boolean {
+    return this.taskPending.get(task.id) ?? task.status === 'done';
+  }
+
+  /** What ticking this task earns now: 0 when it was ever completed (its event is never removed). */
+  taskGain(task: Task): number {
+    const paid = taskXpEntries(this.xpData.taskEvents).some((e) => e.id === task.id);
+    return paid ? 0 : task.priority === 'high' ? 10 : 5;
+  }
+
+  /** Tick a task or open it again. */
+  async setTaskDone(id: string, done: boolean): Promise<SetDoneResult> {
+    if (!this.db) return { ok: true };
+    this.taskPending.set(id, done);
+    try {
+      const failed = await this.enqueue(async (db, ctx): Promise<SetDoneResult> => {
+        try {
+          const task = await setTaskDone(db, ctx, id, done, this.today);
+          if (this.db !== db) return { ok: true };
+          if (task) this.allTasks = this.allTasks.map((t) => (t.id === id ? task : t));
+          this.gen++;
+          await this.refreshXp(db);
+          return { ok: true };
+        } catch (e) {
+          return { ok: false, kind: failureKind(e) };
+        }
+      });
+      return failed ?? { ok: true };
+    } finally {
+      this.taskPending.delete(id);
+    }
+  }
 
   schedulesOf(habitId: string): HabitSchedule[] {
     return this.schedules.filter((s) => s.habit_id === habitId);

@@ -5,3 +5,4 @@ export * from './habits';
 export * from './sync';
 export * from './goals';
 export * from './game';
+export * from './tasks';

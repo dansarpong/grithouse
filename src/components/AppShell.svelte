@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { router, type Route } from '../lib/router.svelte';
+  import { ui } from '../lib/ui.svelte';
   import HelpButton from './HelpButton.svelte';
   import Icon from './Icon.svelte';
   import Nav from './Nav.svelte';
@@ -27,6 +28,7 @@
     huge = false,
     nonav = false,
     spanTitle = false,
+    guard,
   }: {
     title: string;
     dateRight?: string;
@@ -63,14 +65,29 @@
     nonav?: boolean;
     /** Laptop: the title row spans the whole main area, with the columns under its rule (L1-WelcomeBack). */
     spanTitle?: boolean;
+    /** Asked before Back leaves: true means it asked a question instead (an unsaved editor). */
+    guard?: () => boolean;
   } = $props();
 
   function goBack(e: MouseEvent) {
     if (!back || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
+    if (guard?.()) return;
     router.go(back.to);
   }
 </script>
+
+{#snippet captureButton()}
+  <button
+    type="button"
+    class="capture-btn"
+    aria-label="Capture to inbox"
+    aria-haspopup="dialog"
+    onclick={(e) => ui.openCapture(e.currentTarget)}
+  >
+    <Icon name="plus" size={22} stroke={2.5} />
+  </button>
+{/snippet}
 
 {#snippet titleRow(outside = false)}
   <div class="title-row" class:laptop-only={editor || outside} class:span={outside}>
@@ -89,8 +106,9 @@
     {#if status}<span class="status num phone-only">{status}</span>{/if}
     {#if action}<div class="title-action">{@render action()}</div>{/if}
     <div class="head-right laptop-only">
-      {#if status}<span class="status num">{status}</span>{/if}{#if !(split && aside)}<HelpButton
-        />{/if}
+      {#if status}<span class="status num">{status}</span>{/if}
+      {#if !editor && !nonav}{@render captureButton()}{/if}
+      {#if !(split && aside)}<HelpButton />{/if}
     </div>
   </div>
 {/snippet}
@@ -124,7 +142,10 @@
             {/if}
           </div>
           <div class="topbar-right">
-            {#if !editor}<SyncPill />{/if}<HelpButton />
+            {#if !editor}<SyncPill />{/if}
+            {#if !editor && !nonav}<span class="phone-only">
+                {@render captureButton()}
+              </span>{/if}<HelpButton />
           </div>
         </div>
       </div>

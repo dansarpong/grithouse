@@ -808,7 +808,8 @@ for (const [width, pct] of [
 for (const [width, pct, rows] of [
   [412, 100, 1],
   [390, 100, 1],
-  [360, 150, 1],
+  [360, 100, 1],
+  [360, 150, 2],
   [320, 100, 1],
   [320, 150, 2],
   [320, 200, 2],
@@ -823,7 +824,7 @@ for (const [width, pct, rows] of [
       await page.goto('/');
       await scaleTo(page, pct);
       const links = page.locator('.bottom-nav a');
-      await expect(links).toHaveCount(4);
+      await expect(links).toHaveCount(5);
       const items = await links.evaluateAll((as) =>
         as.map((a) => {
           const box = a.getBoundingClientRect();
@@ -842,7 +843,7 @@ for (const [width, pct, rows] of [
           };
         }),
       );
-      expect(items.map((i) => i.label)).toEqual(['Today', 'Goals', 'Results', 'Settings']);
+      expect(items.map((i) => i.label)).toEqual(['Today', 'Goals', 'Tasks', 'Results', 'Settings']);
       expect(new Set(items.map((i) => i.top)).size, 'rows').toBe(rows);
       for (const i of items) {
         expect(i.h, `${i.label} height`).toBeGreaterThanOrEqual(44);
@@ -856,9 +857,13 @@ for (const [width, pct, rows] of [
             items[n]!.left - items[n - 1]!.right,
             `${items[n - 1]!.label} / ${items[n]!.label}`,
           ).toBeGreaterThanOrEqual(8);
-      expect(items.map((i) => i.current)).toEqual(['page', null, null, null]);
+      expect(items.map((i) => i.current)).toEqual(['page', null, null, null, null]);
       expect(await splitWords(page, '.bottom-nav')).toEqual([]);
-      if (rows === 2) expect(items[0]!.top).toBeLessThan(items[2]!.top);
+      if (rows === 2) {
+        expect(items[0]!.top).toBe(items[2]!.top);
+        expect(items[2]!.top).toBeLessThan(items[3]!.top);
+        expect(items[3]!.top).toBe(items[4]!.top);
+      }
 
       await page.goto('/goals');
       await expect(page.locator('.bottom-nav a[aria-current="page"]')).toHaveText('Goals');

@@ -33,7 +33,7 @@
           {:else}
             <div class="toast-text">
               <span class="toast-title">{toast.title}</span>
-              <span class="toast-line num">{toast.line}</span>
+              {#if toast.line}<span class="toast-line num">{toast.line}</span>{/if}
             </div>
           {/if}
           {#if toast.error}

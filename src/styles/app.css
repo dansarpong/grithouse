@@ -4249,15 +4249,12 @@ button.pill {
   overflow-wrap: anywhere;
 }
 .jrow[aria-current='true'] {
-  background: var(--gh-ink);
-  color: var(--gh-inv);
-  padding-left: 12px;
-  padding-right: 12px;
-}
-.jrow[aria-current='true'] .jrow-date,
-.jrow[aria-current='true'] .jrow-excerpt,
-.jrow[aria-current='true'] .jrow-sub {
-  color: var(--gh-inv);
+  outline: 2px solid var(--gh-ink);
+  outline-offset: -2px;
+  background: var(--gh-surface);
+  padding-left: 8px;
+  padding-right: 8px;
+  margin: 0 -8px;
 }
 .jentry {
   display: flex;
@@ -4462,7 +4459,7 @@ button.pill {
     width: auto;
   }
 }
-@container (min-width: 40em) {
+@container (min-width: 30em) {
   .jcards {
     flex-direction: row;
   }

@@ -152,7 +152,8 @@ test.describe('Toasts on laptop (#93)', () => {
     await page.getByRole('button', { name: /^Workout,/ }).click();
     const t = page.locator('.toast').first();
     await expect(t).toBeVisible();
-    await page.waitForTimeout(400);
+    // The toast slides in: measure it once the animation has finished.
+    await expect.poll(() => t.evaluate((el) => el.getAnimations().length)).toBe(0);
     const box = (await t.boundingBox())!;
     const col = (await page.locator('.col-main').first().boundingBox())!;
     const vh = page.viewportSize()!.height;
@@ -162,9 +163,16 @@ test.describe('Toasts on laptop (#93)', () => {
     expect(Math.abs(vh - 16 - (box.y + box.height))).toBeLessThan(2);
 
     await page.getByRole('button', { name: 'Help' }).filter({ visible: true }).first().click();
-    const panel = (await page.getByRole('dialog').boundingBox())!;
-    const after = (await page.locator('.toast').first().boundingBox())!;
-    expect(after.x + after.width).toBeLessThanOrEqual(panel.x + 0.5);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate((el) => el.getAnimations().length)).toBe(0);
+    const panel = (await dialog.boundingBox())!;
+    await expect
+      .poll(async () => {
+        const after = (await page.locator('.toast').first().boundingBox())!;
+        return after.x + after.width;
+      })
+      .toBeLessThanOrEqual(panel.x + 0.5);
   });
 
   test('at 200% text the toast keeps its corner and grows upwards @laptop', async ({
@@ -175,12 +183,11 @@ test.describe('Toasts on laptop (#93)', () => {
     await addHabit(page, 'Workout');
     await page.getByRole('button', { name: /^Workout,/ }).click();
     const t = page.locator('.toast').first();
-    await page.waitForTimeout(400);
+    await expect.poll(() => t.evaluate((el) => el.getAnimations().length)).toBe(0);
     const before = (await t.boundingBox())!;
     await largeText(page);
-    await page.waitForTimeout(100);
+    await expect.poll(async () => (await t.boundingBox())!.height).toBeGreaterThan(before.height);
     const after = (await t.boundingBox())!;
-    expect(after.height).toBeGreaterThan(before.height);
     expect(Math.abs(after.y + after.height - (before.y + before.height))).toBeLessThan(2);
     expect(after.width).toBeLessThanOrEqual(480.5);
   });

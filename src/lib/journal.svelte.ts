@@ -429,11 +429,18 @@ class JournalStore {
       const total = this.stored.filter((e) => !isErased(e)).length;
       if (!silent) this.progress = { done: 0, total };
       try {
+        let last = Infinity;
         for (;;) {
           const left = await habits.enqueue((d, ctx) => reencryptEntries(d, ctx, ring, 20), true);
           if (left === undefined) throw new Error('store closed');
           if (!silent) this.progress = { done: total - left, total };
           if (left === 0) break;
+          // A row that cannot be re-encrypted would spin for ever: stop, and offer Finish.
+          if (left >= last) {
+            this.unfinished = { done: total - left, total };
+            return;
+          }
+          last = left;
         }
         if (this.ring === ring) this.ring = { current: ring.current, previous: null };
         this.unfinished = null;

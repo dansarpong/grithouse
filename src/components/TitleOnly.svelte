@@ -48,6 +48,8 @@
           back: { label: 'Settings', to: '/settings' },
           sub: true,
         };
+      if (route.startsWith('/journal/') && route !== '/journal/forgot')
+        return { title: 'Journal', editor: true, back: { label: 'Journal', to: '/journal' } };
       if (route.startsWith('/settings/journal'))
         return { title: 'Journal', back: { label: 'Settings', to: '/settings' }, sub: true };
       if (route === '/habits') return { title: 'Habits', back: { label: 'Today', to: '/' } };

@@ -109,13 +109,12 @@
       <span>Changing the passphrase needs a connection.</span>
     </div>
   {/if}
-  {#if failure}
+  {#if failure === 'storage'}
     <div class="banner" role="alert">
       <Icon name="alert" />
       <span>
-        {failure === 'storage'
-          ? 'The passphrase wasn’t changed: this device is out of storage. Free up some space, then tap Change passphrase again.'
-          : 'The passphrase couldn’t be changed on this device. Tap Change passphrase to try again.'}
+        The passphrase wasn’t changed: this device is out of storage. Free up some space, then tap
+        Change passphrase again.
       </span>
     </div>
   {/if}

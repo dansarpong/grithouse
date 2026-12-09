@@ -31,6 +31,8 @@
   const entryId = $derived(router.journalId);
   const reviewing = $derived(router.journalReviewing);
   const forgot = $derived(route === '/journal/forgot');
+  /** Start again is designed with the entries' count in it; with none it is not drawn (request #130). */
+  const canStartAgain = $derived(journal.count > 0);
   const onEntry = $derived(entryId !== null);
 
   let tag = $state<string | null>(null);
@@ -38,6 +40,8 @@
   let firstNew = $state<string | null>(null);
   /** The entry made on /journal/new: the address changes under it, the screen stays. */
   let createdId = $state<string | null>(null);
+  /** Bumped by New entry on an entry just made: the route is still /journal/new, so the screen is replaced by hand. */
+  let blank = $state(0);
 
   const all = $derived(journal.entries);
   const counts = $derived(tagCounts(all.filter((r) => r.text).map((r) => r.text!.tags)));
@@ -93,7 +97,15 @@
   };
   const conflicted = (r: Row) => journal.versionsOf(r.entry.id).length > 0;
 
-  function newEntry() {
+  function newEntry(e?: MouseEvent) {
+    if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) return;
+    e?.preventDefault();
+    if (entryId === 'new' && createdId) {
+      createdId = null;
+      blank++;
+      history.replaceState(null, '', '/journal/new');
+      return;
+    }
     router.go('/journal/new');
   }
   async function lock() {
@@ -128,7 +140,8 @@
 
   const backLabel = { label: 'Journal', to: '/journal' } as const;
   $effect(() => {
-    if (forgot && phase === 'unlocked') router.go('/journal');
+    if (forgot && (phase === 'unlocked' || (!canStartAgain && phase !== 'loading')))
+      router.go('/journal');
   });
   const finishing = $derived(journal.unfinished);
   const progress = $derived(journal.progress);
@@ -139,19 +152,10 @@
     <button type="button" class="add-btn" aria-label="Lock journal" onclick={lock}>
       <Icon name="lock" size={20} stroke={2.5} />
     </button>
-    <a
-      class="add-btn phone-only"
-      href="/journal/new"
-      aria-label="New entry"
-      onclick={(e) => router.click(e, '/journal/new')}
-    >
+    <a class="add-btn phone-only" href="/journal/new" aria-label="New entry" onclick={newEntry}>
       <Icon name="pen" size={20} stroke={2.5} />
     </a>
-    <a
-      class="btn btn-primary btn-inline laptop-only"
-      href="/journal/new"
-      onclick={(e) => router.click(e, '/journal/new')}
-    >
+    <a class="btn btn-primary btn-inline laptop-only" href="/journal/new" onclick={newEntry}>
       <span>New entry</span><Icon name="pen" stroke={2.5} />
     </a>
   </div>
@@ -196,7 +200,7 @@
         Write about today, the week, or nothing in particular. Only you can read it.
       </p>
     </div>
-    <a class="btn btn-primary" href="/journal/new" onclick={(e) => router.click(e, '/journal/new')}>
+    <a class="btn btn-primary" href="/journal/new" onclick={newEntry}>
       <span>Write the first entry</span><Icon name="pen" stroke={2.5} />
     </a>
   {:else}
@@ -248,7 +252,7 @@
   {#if reviewing && entryId}
     {#key entryId}<JournalReview id={entryId} />{/key}
   {:else if onEntry}
-    {#key entryId}
+    {#key `${entryId}:${blank}`}
       <JournalEntry
         bind:this={entryRef}
         id={entryId === 'new' ? null : entryId}
@@ -269,13 +273,13 @@
 
 {#if phase === 'loading'}
   <TitleOnly route="/journal" />
-{:else if forgot && (phase === 'locked' || phase === 'damaged' || phase === 'newer')}
+{:else if forgot && canStartAgain && (phase === 'locked' || phase === 'damaged' || phase === 'newer')}
   <AppShell title="Journal" back={backLabel} editor wide nocapture>
     <div class="page-body"><JournalErase mode="again" /></div>
   </AppShell>
 {:else if phase === 'unsupported' || phase === 'newer' || phase === 'damaged'}
   <AppShell title="Journal" wide nocapture>
-    <div class="page-body"><JournalFailure kind={phase} /></div>
+    <div class="page-body"><JournalFailure kind={phase} again={canStartAgain} /></div>
   </AppShell>
 {:else if phase === 'arriving'}
   <AppShell title="Journal" wide nocapture>
@@ -296,7 +300,7 @@
   </AppShell>
 {:else if phase === 'locked'}
   <AppShell title="Journal" back={onEntry ? backLabel : undefined} wide nocapture>
-    <div class="page-body"><JournalUnlock entry={onEntry} /></div>
+    <div class="page-body"><JournalUnlock entry={onEntry} forgot={canStartAgain} /></div>
   </AppShell>
 {:else if forgot}
   <TitleOnly route="/journal" />

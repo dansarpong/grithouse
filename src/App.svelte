@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { settleLater } from './lib/progress-lazy';
   import { onMount, tick, untrack, type Component } from 'svelte';
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
@@ -133,6 +134,8 @@
       return { screen: 'journal', title };
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
+    if (route === '/quests') return { screen: 'quests', title };
+    if (route === '/achievements') return { screen: 'achievements', title };
     if (route === '/reminders') return { screen: 'reminders', title };
     if (route === '/areas') return { screen: 'areas', title };
     if (router.areaId && !router.areaEditing) return { screen: 'area', title };
@@ -182,6 +185,8 @@
     | 'project-editor'
     | 'project'
     | 'results'
+    | 'quests'
+    | 'achievements'
     | 'settings'
     | 'reminders'
     | 'areas'
@@ -205,6 +210,8 @@
     if (route === '/projects/new' || ids.projectEditing) return 'project-editor';
     if (ids.projectId) return 'project';
     if (route === '/results') return 'results';
+    if (route === '/quests') return 'quests';
+    if (route === '/achievements') return 'achievements';
     if (route === '/more') return 'more';
     if (route.startsWith('/journal')) return 'journal';
     if (route.startsWith('/settings/journal')) return 'journal-settings';
@@ -229,6 +236,8 @@
     'project-editor': () => import('./routes/ProjectEditor.svelte'),
     project: () => import('./routes/Project.svelte'),
     results: () => import('./routes/Results.svelte'),
+    quests: () => import('./routes/Quests.svelte'),
+    achievements: () => import('./routes/Achievements.svelte'),
     settings: () => import('./routes/Settings.svelte'),
     reminders: () => import('./routes/Reminders.svelte'),
     areas: () => import('./routes/Areas.svelte'),
@@ -306,6 +315,24 @@
 
   $effect(() => {
     if (auth.status === 'signed-in' && habits.ready) preloadScreens();
+  });
+
+  // Once a session, after a pull has finished (or offline) and Welcome back has had its say: whatever
+  // the log already earns is recorded and announced once (achievements from history, quests finished
+  // by ticks made late or on another device).
+  let caughtUp = false;
+  $effect(() => {
+    if (auth.status !== 'signed-in' || !habits.ready) {
+      caughtUp = false;
+      return;
+    }
+    if (caughtUp || ui.welcome) return;
+    if (!habits.pulled && navigator.onLine) return;
+    const timer = setTimeout(() => {
+      caughtUp = true;
+      settleLater();
+    }, 600);
+    return () => clearTimeout(timer);
   });
   let routeSeen = false;
   $effect(() => {
@@ -394,7 +421,7 @@
         <Today />
       {:else if view === 'not-found'}
         <NotFound kind="page" />
-      {:else if view === 'goals' || view === 'results' || view === 'settings' || view === 'reminders' || view === 'more' || view === 'areas'}
+      {:else if view === 'goals' || view === 'results' || view === 'quests' || view === 'achievements' || view === 'settings' || view === 'reminders' || view === 'more' || view === 'areas'}
         <Lazy load={CHUNKS[view]!} />
       {:else if habits.ready}
         {#if view === 'area' || (view === 'area-editor' && ids.areaEditing)}
@@ -482,6 +509,11 @@
     <Lazy
       sheet={{ title: 'Add projects', modal: true }}
       load={() => import('./components/ProjectsSheet.svelte')}
+    />
+  {:else if ui.panel === 'achievement' && ui.achievement}
+    <Lazy
+      sheet={{ title: ui.achievement.title }}
+      load={() => import('./components/AchievementSheet.svelte')}
     />
   {:else if ui.panel === 'log' && ui.logFor}
     <Lazy sheet={{ title: logTitle }} load={() => import('./components/LogSheet.svelte')} />

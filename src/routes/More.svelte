@@ -5,6 +5,11 @@
   import { openWeekOf } from '../core/results';
   import { fromLocalDate, isoWeek } from '../lib/dates';
   import { habits } from '../lib/habits.svelte';
+  import { weekStartOf } from '../core';
+  import { loadProgress } from '../db/progress';
+  import { achievementTiles } from '../lib/achievement-view';
+  import { achievementsFor, questsFor } from '../lib/progress';
+  import { questPage } from '../lib/quest-view';
   import { reminders } from '../lib/reminders.svelte';
   import { router } from '../lib/router.svelte';
 
@@ -14,6 +19,44 @@
   const remindersValue = $derived(
     !reminders.loaded ? '' : reminders.onCount > 0 ? `${reminders.onCount} on` : 'Off',
   );
+
+  // Quests "1 of 3" and Achievements "5 of 18": read from the log when the game is on (no right text until then).
+  let questValue = $state('');
+  let achievementValue = $state('');
+  $effect(() => {
+    void habits.xpData;
+    void habits.checkins;
+    void habits.today;
+    if (!habits.ready || !habits.settings.game) return;
+    let live = true;
+    void habits
+      .enqueue((db, ctx) => loadProgress(db, ctx.userId))
+      .then((data) => {
+        if (!live || !data) return;
+        const today = habits.today;
+        const page = questPage({
+          today,
+          week: weekStartOf(today, habits.weekStart),
+          quests: (w) => questsFor(data, w, today),
+          finished: data.finished,
+          firstHabitDay: habits.firstHabitDay,
+        });
+        questValue = page.total ? `${page.doneCount} of ${page.total}` : '';
+        const tiles = achievementTiles({
+          progress: achievementsFor(data, today),
+          unlocked: data.unlocked,
+          habits: data.habits,
+          goalName: () => null,
+          tasksOn: true,
+          journalOn: data.journalOn,
+          today,
+          fresh: new Set(),
+        });
+        achievementValue = `${tiles.filter((t) => t.earned).length} of ${tiles.length}`;
+      })
+      .catch(() => {});
+    return () => (live = false);
+  });
 
   // The week Results opens on, numbered by the ISO week of its middle day.
   const week = $derived(
@@ -37,6 +80,35 @@
           <span class="row-right num">{week}</span>
           <Icon name="chevron-right" size={18} />
         </a>
+        {#if habits.ready && habits.settings.game}
+          <a class="list-row" href="/quests" onclick={(e) => router.click(e, '/quests')}>
+            <Icon name="target" size={20} />
+            <span class="row-main">
+              <span class="row-title">Quests</span>
+              {#if questValue}
+                <span class="row-sub"><span class="row-inline">{questValue}</span></span>
+              {/if}
+            </span>
+            {#if questValue}<span class="row-right num">{questValue}</span>{/if}
+            <Icon name="chevron-right" size={18} />
+          </a>
+          <a
+            class="list-row"
+            href="/achievements"
+            style="border-bottom: 0;"
+            onclick={(e) => router.click(e, '/achievements')}
+          >
+            <Icon name="trophy" size={20} />
+            <span class="row-main">
+              <span class="row-title">Achievements</span>
+              {#if achievementValue}
+                <span class="row-sub"><span class="row-inline">{achievementValue}</span></span>
+              {/if}
+            </span>
+            {#if achievementValue}<span class="row-right num">{achievementValue}</span>{/if}
+            <Icon name="chevron-right" size={18} />
+          </a>
+        {/if}
       </div>
     </div>
     <div>

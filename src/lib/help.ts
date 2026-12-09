@@ -25,6 +25,8 @@ export type HelpScreen =
   | 'reminders'
   | 'area'
   | 'areas'
+  | 'achievements'
+  | 'quests'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -301,7 +303,7 @@ const JOURNAL_XP: HelpEntry = {
 
 const GAME_HELP: HelpEntry = {
   q: 'What does Game change?',
-  a: 'Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message.',
+  a: 'Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message. Finishing a quest adds its XP. Achievements give no XP: they’re a record. Undoing a tick never takes either back.',
 };
 
 const EXPORT_HELP: HelpEntry = {
@@ -359,6 +361,40 @@ const AREAS: HelpEntry[] = [
   },
 ];
 
+const ACHIEVEMENTS: HelpEntry[] = [
+  {
+    q: 'What are achievements?',
+    a: 'Milestones from your own history, like your first 7-day run. They give no XP.',
+  },
+  {
+    q: 'Can I lose one?',
+    a: 'No. Once earned it stays, even if you undo a tick or delete the habit.',
+  },
+  {
+    q: 'Why does 100 days show 61?',
+    a: 'It counts the days your closest habit was done, in total.',
+  },
+];
+
+const QUESTS: HelpEntry[] = [
+  {
+    q: 'What is a quest?',
+    a: 'A small goal for this week, picked from your own habits, with bonus XP.',
+  },
+  {
+    q: 'Do I have to do them?',
+    a: 'No. Skipping one costs nothing.',
+  },
+  {
+    q: 'What if I don’t finish?',
+    a: 'Nothing happens. A late tick, up to 6 days back, still counts.',
+  },
+  {
+    q: 'When do new ones come?',
+    a: 'At the start of each week.',
+  },
+];
+
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
@@ -398,6 +434,10 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return AREA_PAGE;
     case 'areas':
       return AREAS;
+    case 'achievements':
+      return ACHIEVEMENTS;
+    case 'quests':
+      return QUESTS;
     case 'journal':
       return game ? [JOURNAL[0]!, JOURNAL[1]!, JOURNAL[2]!, JOURNAL_XP, JOURNAL[3]!] : JOURNAL;
     default:

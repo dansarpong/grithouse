@@ -17,6 +17,20 @@ export const XP_MOOD = 5;
 export const XP_JOURNAL = 5;
 export const XP_REVIEW = 25;
 
+/** What a finished weekly quest pays, by template key (M12): fixed, once per quest per week. */
+export const QUEST_XP: Readonly<Record<string, number>> = {
+  pair: 100,
+  area: 75,
+  habit: 50,
+  mood: 50,
+  tasks: 50,
+};
+
+/** The XP of a `quest_completed` event: its `ref_id` is the week's first day, a colon and the template key. */
+export function questXp(ref: string): number {
+  return QUEST_XP[ref.slice(ref.indexOf(':') + 1)] ?? 0;
+}
+
 /** A (habit, day) that a check-in was ever added for, undone or not. */
 export interface TickDay {
   habit_id: string;
@@ -47,6 +61,8 @@ export interface XpInput {
   taskEvents?: readonly { ref_id: string; local_date: LocalDate }[];
   /** Every `journal_entry` event (`ref_id` is the local day): XP never leaves with a deleted entry. */
   journalEvents?: readonly { ref_id: string; local_date: LocalDate }[];
+  /** Every `quest_completed` event (`ref_id` is `<week's first day>:<template>`): paid once, never taken back. */
+  questEvents?: readonly { ref_id: string; local_date: LocalDate }[];
   weekStart: IsoWeekday;
   today: LocalDate;
 }
@@ -66,6 +82,8 @@ export interface XpTotals {
   tasks: number;
   /** Distinct days with a journal entry. */
   journal: number;
+  /** Distinct quests finished. */
+  quests: number;
 }
 
 /**
@@ -79,6 +97,8 @@ export interface XpTotals {
  *   `task_completed` events: reopening removes none, completing again adds none);
  * - a day with a journal entry earns 5 (its `journal_entry` event, unique per day: more entries, edits,
  *   deleting or restoring change nothing);
+ * - a quest finished pays its template's fixed XP (`QUEST_XP`) once per (week, template): its
+ *   `quest_completed` event is never removed, so undoing the tick that finished it keeps it;
  * - a week reviewed on a Sunday (an `activity_event`, unique per week) earns 25, and its event is
  *   never removed, so a later change of week start can't take it back.
  * Nothing one device does lowers it; only deleting the data itself (after its 30 days) does, and
@@ -185,7 +205,11 @@ export function computeXp(input: XpInput): XpTotals {
   const reviewWeeks = new Set(input.reviews ?? []);
   const taskDone = taskXpEntries(input.taskEvents ?? []);
   const journalEntries = new Set((input.journalEvents ?? []).map((e) => e.ref_id));
+  const questRefs = new Set((input.questEvents ?? []).map((e) => e.ref_id));
+  let questTotal = 0;
+  for (const ref of questRefs) questTotal += questXp(ref);
   const total =
+    questTotal +
     taskDone.reduce((n, t) => n + (t.high ? XP_TASK_HIGH : XP_TASK), 0) +
     (days.size - linked) * XP_TICK +
     linked * XP_TICK_LINKED +
@@ -202,6 +226,7 @@ export function computeXp(input: XpInput): XpTotals {
     reviews: reviewWeeks.size,
     tasks: taskDone.length,
     journal: journalEntries.size,
+    quests: questRefs.size,
   };
 }
 
@@ -241,7 +266,8 @@ type Replayed =
   | { kind: 1; day: LocalDate }
   | { kind: 2; day: LocalDate; week: string }
   | { kind: 3; day: LocalDate; ref: string }
-  | { kind: 4; day: LocalDate; ref: string };
+  | { kind: 4; day: LocalDate; ref: string }
+  | { kind: 5; day: LocalDate; ref: string };
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -275,6 +301,11 @@ export function xpAtLevel(
       day: e.local_date,
       ref: e.ref_id,
     })),
+    ...(input.questEvents ?? []).map((e): Replayed => ({
+      kind: 5,
+      day: e.local_date,
+      ref: e.ref_id,
+    })),
   ].sort(
     (a, b) =>
       cmp(a.day, b.day) ||
@@ -293,6 +324,9 @@ export function xpAtLevel(
       taskEvents: part.flatMap((e) => (e.kind === 3 ? [{ ref_id: e.ref, local_date: e.day }] : [])),
       journalEvents: part.flatMap((e) =>
         e.kind === 4 ? [{ ref_id: e.ref, local_date: e.day }] : [],
+      ),
+      questEvents: part.flatMap((e) =>
+        e.kind === 5 ? [{ ref_id: e.ref, local_date: e.day }] : [],
       ),
     });
   };

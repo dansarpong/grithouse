@@ -41,6 +41,7 @@ import {
 import type { GritDb } from '../db/schema';
 import { auth } from './auth.svelte';
 import { habits } from './habits.svelte';
+import { settleLater } from './progress-lazy';
 import { status } from './status.svelte';
 
 /** Locks after this long in the background. */
@@ -177,6 +178,7 @@ class JournalStore {
     this.reset();
     this.db = db;
     this.userId = id;
+    let earnedSeen = false;
     this.subs = [
       liveQuery(() => db.user_settings.get(settingsId(id))).subscribe({
         next: (row) => {
@@ -193,7 +195,12 @@ class JournalStore {
         error: () => {},
       }),
       liveQuery(() => readEarned(db)).subscribe({
-        next: (e) => (this.earned = e),
+        next: (e) => {
+          // Today's first entry just earned its XP: it can finish a quest or unlock an achievement.
+          if (earnedSeen && this.earned === null && e !== null) settleLater();
+          earnedSeen = true;
+          this.earned = e;
+        },
         error: () => {},
       }),
       liveQuery(() => db.mood_checkin.filter((m) => !m.deleted_at).toArray()).subscribe({

@@ -82,7 +82,7 @@ test.describe('at 320px with 200% text', () => {
     await page
       .locator('.toast')
       .evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)));
-    const line = await box(page.locator('.toast-line'));
+    const line = await box(page.locator('.toast-line').first());
     const chip = await box(t.locator('.toast-xp'));
     const undo = await box(t.getByRole('button', { name: 'Undo' }));
     const toastBox = await box(page.locator('.toast'));
@@ -105,7 +105,7 @@ test.describe('at 320px with 200% text', () => {
       .locator('.toast')
       .evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)));
     const t = await box(page.locator('.toast'));
-    const line = await box(page.locator('.toast-line'));
+    const line = await box(page.locator('.toast-line').first());
     const u = await box(undo);
     expect(u.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
     expect(u.height).toBeGreaterThanOrEqual(44);

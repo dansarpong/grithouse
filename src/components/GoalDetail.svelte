@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tapExtras } from '../lib/progress-lazy';
   import { tick } from 'svelte';
   import {
     closedOn,
@@ -244,6 +245,8 @@
       return;
     }
     const word = next === 'achieved' ? 'achieved' : 'dropped';
+    // An achieved goal can unlock First goal reached or finish a quest: its lines join this toast.
+    const more = next === 'achieved' ? await tapExtras() : { lines: [] as string[], xp: 0 };
     ui.showToast(
       `${name} ${word}`,
       `Find it under ${next === 'achieved' ? 'Achieved' : 'Dropped'}`,
@@ -257,6 +260,8 @@
           );
         });
       },
+      more.xp || undefined,
+      more.lines,
     );
     await focusTitle();
   }

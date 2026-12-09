@@ -142,6 +142,34 @@ Shown in Help · Today, after Today's own answers, while the Freezes section sho
 - **Does writing earn XP?** 5 XP once a day, the first time you write that day. _Needs: journal, game on_
 - **What does "Edited on two devices" mean?** The entry changed on two devices before they synced. The later one is current and the other is kept; review them when you like. _Needs: journal, sync_
 
+## Achievements and Quests · P2-AchievementsM12, P2-QuestsM12 (M12)
+
+- **What are achievements?** Milestones from your own history, like your first 7-day run. They give no XP. _Needs: achievements_
+- **Can I lose one?** No. Once earned it stays, even if you undo a tick or delete the habit. _Needs: achievements_
+- **What is a quest?** A small goal for this week, picked from your own habits, with bonus XP. _Needs: quests_
+- **Do I have to do them?** No. Skipping one costs nothing, and a late tick, up to 6 days back, still counts. New ones come at the start of each week. _Needs: quests_
+
+## Reading and Ideas · P2-ListsM13 (M13)
+
+- **What are Reading and Ideas?** Two simple lists: books to read and ideas to keep. Turn them on in Appearance and names › Modules; turning them off hides the lists and keeps them. _Needs: lists_
+- **Can I reorder?** Yes, with Reorder in each section. Finished moves an item out of the way and keeps the date. _Needs: lists_
+
+## Customization · P2-CustomizeM14, P2-AppearanceM14 (M14)
+
+- **How do I reorder Today?** Edit Today’s sections, at the end of Today: drag a handle, or use the arrows. Habits can’t be hidden; hiding never deletes anything. _Needs: customization_
+- **What do Off, Subtle and Full do?** Off: no XP or levels. Subtle: a level line and XP in the toast. Full: also a level card, the week’s quest and XP on each row. _Needs: game intensity_
+- **What does turning a module off do?** Hides it everywhere. Nothing is deleted. _Needs: customization_
+- **Can my week start on Sunday?** Yes. It applies from that day on; the week in progress ends early and past weeks stay as they were. _Needs: week start_
+- **Can I rename Today?** Yes, in Tab names. Help keeps the usual names; clearing a name brings the default back. _Needs: customization_
+- **What do the Trends bars mean?** Each bar is a week (a month in Year). The current one is outlined because it isn’t over. _Needs: trends_
+
+## Privacy and your account · P3-Privacy (P3)
+
+- **Why am I asked about mood and journal?** They count as health information, so we keep them only with your yes. “Not now” saves nothing; turning it off later deletes that history everywhere, and your XP stays. _Needs: consent_
+- **Who can read my journal?** No one but you: it’s encrypted with your passphrase before it leaves this device. _Needs: journal_
+- **Can I get a deleted account back?** No. Export first if you might want your data. Backups clear within 35 days. _Needs: account deletion_
+- **Why would my account be deleted?** After 24 months with no use, with emails 30 and 7 days before. Opening the app counts as use. _Needs: inactivity rule_
+
 ## Any other screen
 
 - **Is my data safe offline?** Yes. Everything you log is saved on this device first and works offline.

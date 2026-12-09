@@ -214,11 +214,44 @@ P2-AreaStates 09–10: restoring an area at 8 areas (not-saved toast) or onto a 
 **P2-TodayFull**: what Today becomes only when the user sets Game › Full: level card replaces the level line, the active quest card appears under it, XP shows on a row after its tick.
 **L2-Today**: laptop Today with all Phase 2 modules, drawn in dark theme.
 
+**M12–M14, final (#173–#190)**: these supersede P2-Achievements, P2-Quests, P2-Lists, P2-More, P2-Customize, P2-Appearance and P2-Trends.
+- **P2-M12Rules**: the 18-achievement catalogue (keys, titles, thresholds), quest templates and XP, and every M12 rule. Achievements give no XP; quests and picks are derived in code, with no table.
+- **P2-AchievementsM12 / L2-Achievements / P2-AchievementStates**: tile grid (minmax 9.5em; 11em on laptop) and tile states including "New". Also the detail sheet, order, empty/loading/error, Game Off and Help.
+- **P2-QuestsM12 / L2-Quests / P2-QuestStates**: cards with part rows, the "Last week" block and the Today card (Full only). Also the "Can't be reached this week" case, empty states, and the week label "7–13 Dec · ends Sunday".
+- **P2-M12Moments**: toast lines for a quest done and an achievement earned, the "3 achievements earned" summary, the level-up source line, the Results block, and no push.
+- **P2-ListsM13 / P2-IdeasM13 / P2-ListAdd / P2-ListItem / L2-Lists / P2-ListStates / P2-ListsModule**: Reading and Ideas.
+  - Section names: Reading now · Next · Finished, and Working on · Later · Done.
+  - Rows show the title and the note's first line. Add is a sheet; edit is a page (a panel on laptop). Reorder mode.
+  - The module switch, and the Today Reading section.
+- **P2-M14Rules**: every preference is shared by the account and cached per device for first paint. Also modules, sections, nameable tabs, level bands and compact.
+- **P2-CustomizeM14 / P2-SectionsStates**: the sections list.
+  - Default order: Area scores, Mood, Habits, Tasks due, Freezes, Reading (off).
+  - Level and the quest card are not sections.
+  - Also drag, keyboard announcements, reflow, and the laptop aside rule.
+- **P2-AppearanceM14 / P2-AppearanceStates / P2-DarkSet / P2-TodayCompact**:
+  - Accent is a radiogroup; the chosen one has a tick.
+  - Computed contrast per accent; the Ink-accent rule.
+  - The dark pass; Compact.
+  - Theme colour per theme. Game is no longer on this page.
+- **P2-SettingsGame / P2-GameIntensity**: Off / Subtle / Full in Settings › Game, and a surface-by-surface table.
+- **P2-ModulesM14**: five, four or three tabs. Off pages show "Tasks are off." and similar. The journal's destructive action becomes "Erase journal".
+- **P2-NamesHub / P2-NamesTabs / P2-NamesLevels / P2-NamesStates**:
+  - Limits: hub 30, tabs 16, levels 20.
+  - Where each name shows.
+- **P2-WeekStart / P2-WeekStartStates**: seven radios. A change applies from the next chosen day, and the week in progress ends short. Also every string that follows the week start.
+- **P2-MoodWords / P2-MoodWordsStates**: mood and energy words, 10 characters each, values 1–5.
+- **P2-TagsM14 / P2-JournalTagsStates**: the tags in use, read after unlock. Rename and remove re-encrypt the entries; no tag list is stored in the clear.
+- **P2-TrendsM14 / L2-Trends / P2-TrendsStates**:
+  - Three charts and their ranges.
+  - "Show as table"; the current period is outlined in signal.
+  - Empty and gap rules. No insight line.
+- **P2-MoreFinal / P2-MoreStates**: the final More and Settings table (rows, routes, right text, when shown), the laptop sidebar, and Back labels.
+
 ---
 
 ## Page: Phase 3 · Others join
 
-**P3-SignUp**: H1 "Every habit, counted towards a goal."; email (only field); "I'm 18 or older" checkbox (required); Primary "Email me a sign-in link"; Secondary passkey; Sign in and Privacy notice links.
+**P3-SignUp**: H1 "Every habit, counted towards a goal."; email (only field); "I'm 18 or older" checkbox (required); Primary "Email me a sign-in link"; no passkey (owner #191m); Sign in and Privacy notice links.
 Onboarding, 4 steps with a 4-segment progress bar, back chevron and help, never asking for anything twice (WCAG 3.3.7):
 - **P3-Onboard-Name**: hub name field + quick-pick chips.
 - **P3-Onboard-Preset**: radio list Minimal / Builder / Student, each with what it adds.
@@ -230,4 +263,16 @@ Onboarding, 4 steps with a 4-segment progress bar, back chevron and help, never 
 **P3-Feedback**: message, optional reply email, Primary "Send", and exactly what is stored.
 **P3-Support**: "GritHouse is free for everyone."; coffee box with Primary "Buy me a coffee" (opens the external page); links to feedback and privacy; version.
 
-The XP experiment (game on or off at random for new accounts) has no UI: it sets the Game layer default for the account.
+The XP experiment (game on or off at random for new accounts) has no UI: control accounts start with Game Off, game accounts with Subtle, and either can change it (P3-Rules j).
+
+**P3 answers (#191–#198)**:
+- **P3-Rules**: owner decisions on consent, withdrawal, the consent record (a new `consent_event` table), deletion, inactivity, the experiment, age and sign-up.
+- **P3-SignUpStates / P3-CheckEmailCode / P3-Email**: sign-up states; the 6-digit code with the link; the sign-in email (HTML and plain text).
+- **P3-OnboardStates**:
+  - Preset contents: Minimal, Builder, Student, Start empty.
+  - Per-step rules, drafts, saving.
+- **P3-JournalConsent / P3-ConsentStates**: the journal consent page, the "Mood is off." row, and the withdraw sheets.
+- **P3-PrivacyNotice / P3-PrivacyStates**: the notice's structure and versioning, switch states, and the ways in.
+- **P3-DeleteStates**: field rules, re-authentication after 24 h, the done screen, and another device's "This account was deleted."
+- **P3-InactiveStates**: the 30- and 7-day emails, the "It stays now" banner.
+- **P3-FeedbackStates**: limit 2,000, sent/offline/rate states, signed-out use, and support link rules.

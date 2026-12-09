@@ -297,6 +297,8 @@ test('@laptop the list and the entry sit side by side', async ({ page }) => {
     'Tasks',
     'Journal',
     'Results',
+    'Quests',
+    'Achievements',
     'Reminders',
     'Settings',
   ]);

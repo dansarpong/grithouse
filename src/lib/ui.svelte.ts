@@ -13,6 +13,7 @@ export type Panel =
   | 'freeze'
   | 'log'
   | 'projects'
+  | 'achievement'
   | null;
 
 /** A choice sheet: a radio list, with None first when the caller adds it. */
@@ -57,6 +58,10 @@ export interface Toast {
   key?: string;
   /** XP this tick earned, shown as a chip before Undo (0 or absent: no chip). */
   xp?: number;
+  /** More lines under `line`: a finished quest, an unlocked achievement (M12). */
+  extra?: string[];
+  /** A link in place of Undo (the "See" of "3 achievements earned"). */
+  see?: Route;
 }
 
 /** How long a toast holds before it goes (components.md, Tick toast). */
@@ -138,6 +143,12 @@ class Ui {
   levelUpOpener: HTMLElement | null = null;
   /** The tick's toast, held while its Level-up screen is open and shown once it closes (#80). */
   heldToast: Omit<Toast, 'id'> | null = $state(null);
+  /** The achievement whose detail sheet is open: what the page worked out for it. */
+  achievement = $state<{
+    title: string;
+    lines: string[];
+    link: { label: string; to: Route } | null;
+  } | null>(null);
   /** The Welcome back screen is showing in place of Today. */
   welcome = $state(false);
   /** A reminder was tapped: Today scrolls this habit's row into view and focuses its tick box. */
@@ -170,9 +181,24 @@ class Ui {
     return this.laptop && this.panel !== null && this.panel !== 'help' && this.panel !== 'sync';
   }
 
-  showToast(title: string, line: string, undo?: () => void, xp?: number): void {
+  showToast(
+    title: string,
+    line: string,
+    undo?: () => void,
+    xp?: number,
+    extra?: string[],
+    see?: Toast['see'],
+  ): void {
     clearTimeout(this.toastTimer);
-    this.toast = { id: ++this.toastSeq, title, line, undo, xp };
+    this.toast = {
+      id: ++this.toastSeq,
+      title,
+      line,
+      undo,
+      xp,
+      extra: extra?.length ? extra : undefined,
+      see,
+    };
     this.toastArmed = false;
     if (!this.toastBlocked) this.armToast();
   }
@@ -186,14 +212,21 @@ class Ui {
     this.toastTimer = setTimeout(() => this.dismissToast(), TOAST_HOLD_MS);
   }
 
-  holdToast(title: string, line: string, undo?: () => void, xp?: number): void {
-    this.heldToast = { title, line, undo, xp };
+  holdToast(
+    title: string,
+    line: string,
+    undo?: () => void,
+    xp?: number,
+    extra?: string[],
+    see?: Toast['see'],
+  ): void {
+    this.heldToast = { title, line, undo, xp, extra, see };
   }
 
   releaseToast(): void {
     const t = this.heldToast;
     this.heldToast = null;
-    if (t) this.showToast(t.title, t.line, t.undo, t.xp);
+    if (t) this.showToast(t.title, t.line, t.undo, t.xp, t.extra, t.see);
   }
 
   /**

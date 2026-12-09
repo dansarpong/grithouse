@@ -98,6 +98,22 @@ describe('task XP', () => {
   });
 });
 
+describe('quest xp', () => {
+  it('counts each quest once, never shrinks, and replays into level-ups', () => {
+    const questEvents = [
+      { ref_id: '2026-11-30:pair', local_date: '2026-12-06' },
+      { ref_id: '2026-11-30:pair', local_date: '2026-12-06' },
+    ];
+    const x = computeXp({ ...base, questEvents });
+    expect(x.quests).toBe(1);
+    expect(x.total).toBe(100);
+    expect(levelAt(x.total).level).toBe(2);
+    const { totals, endDay } = xpAtLevel({ ...base, questEvents }, 70);
+    expect(endDay).toBe('2026-12-06');
+    expect(totals.quests).toBe(1);
+  });
+});
+
 describe('lists', () => {
   const today = '2026-12-08';
   const ids = (l: Task[]) => l.map((t) => t.id);

@@ -200,7 +200,12 @@ test.describe('Today with habits', () => {
     const [c] = await readTable<Record<string, unknown>>(page, 'checkin');
     expect(c).toMatchObject({ local_date: '2026-12-06', action: 'add', value: 1 });
     const outbox = await readTable<{ table: string }>(page, 'outbox');
-    expect(outbox.map((o) => o.table)).toEqual(['habit', 'habit_schedule', 'checkin']);
+    expect(outbox.map((o) => o.table)).toEqual([
+      'habit',
+      'habit_schedule',
+      'checkin',
+      'activity_event',
+    ]);
 
     await page.reload();
     await expect(

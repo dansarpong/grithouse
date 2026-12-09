@@ -61,6 +61,7 @@ describe('computeXp', () => {
       reviews: 0,
       tasks: 0,
       journal: 0,
+      quests: 0,
     });
   });
 

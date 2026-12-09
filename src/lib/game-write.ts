@@ -6,6 +6,8 @@ import { failureKind, habits, type SetDoneResult } from './habits.svelte';
 import { moodWord } from './mood';
 import { ui } from './ui.svelte';
 
+type SwitchKey = Exclude<keyof GameSettings, 'full'>;
+
 const same = (a: typeof habits.mood, b: typeof habits.mood) =>
   a?.mood === b?.mood && a?.energy === b?.energy;
 
@@ -63,6 +65,8 @@ export async function pickMood(
     ui.toggle('energy', opener);
   }
   await levelUpFor(before, gain, opener, sheet);
+  // A mood on a new day can finish a quest: its own toast.
+  if (prior === null) void import('./progress').then((m) => m.settle(opener));
   return sheet ? '' : prior !== null ? `Mood changed to ${moodWord(value)}` : 'Mood saved';
 }
 
@@ -102,7 +106,7 @@ export async function saveMood(
 
 /** Change a Game switch; it shows the new state at once and goes back if it didn't save. */
 export async function setSwitch(
-  key: keyof GameSettings,
+  key: SwitchKey,
   on: boolean,
 ): Promise<{ ok: true } | { ok: false; kind: 'full' | 'other' }> {
   const was = habits.settings[key];
@@ -133,7 +137,7 @@ const SWITCH_KEY = 'switch';
  * A Settings switch tapped (P1-GameOffStates): a failure goes back with the not-saved toast, which
  * stays until closed, the next tap or another successful save.
  */
-export async function flipSwitch(key: keyof GameSettings, label: string): Promise<void> {
+export async function flipSwitch(key: SwitchKey, label: string): Promise<void> {
   const was = habits.settings[key];
   if (ui.toast?.error && ui.toast.key === SWITCH_KEY) ui.dismissToast();
   const r = await setSwitch(key, !was);

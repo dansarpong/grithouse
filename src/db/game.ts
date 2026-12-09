@@ -27,17 +27,22 @@ export interface XpData {
   taskEvents: { ref_id: string; local_date: LocalDate }[];
   /** `journal_entry` events: what journal XP is counted from. */
   journalEvents: { ref_id: string; local_date: LocalDate }[];
+  /** `quest_completed` events: what quest XP is counted from. */
+  questEvents: { ref_id: string; local_date: LocalDate }[];
 }
 
 export interface GameSettings {
   /** The game layer switch (M5): on is Subtle. */
   game: boolean;
+  /** Intensity is Full (M14 sets it): the Today quest card shows. Never a switch of its own. */
+  full: boolean;
   celebrations: boolean;
   haptics: boolean;
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
   game: true,
+  full: false,
   celebrations: true,
   haptics: true,
 };
@@ -101,6 +106,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         reviews,
         taskEvents,
         journalEvents,
+        questEvents,
         row,
         seen,
         level,
@@ -125,6 +131,10 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
           .where('[kind+ref_id]')
           .between(['journal_entry', ''], ['journal_entry', '\uffff'])
           .toArray(),
+        db.activity_event
+          .where('[kind+ref_id]')
+          .between(['quest_completed', ''], ['quest_completed', '\uffff'])
+          .toArray(),
         db.user_settings.get(settingsId(userId)),
         db.meta.get(WELCOME_KEY),
         db.meta.get(LEVEL_SEEN_KEY),
@@ -132,6 +142,12 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         db.meta.get('last_pulled'),
         db.meta.get(LEVEL_PENDING_KEY),
       ]);
+      const live = (
+        rows: { ref_id: string; local_date: LocalDate; deleted_at?: string | null }[],
+      ) =>
+        rows
+          .filter((e) => !e.deleted_at)
+          .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date }));
       const on = row && !row.deleted_at;
       // An amount habit's day is ticked at the log entry that first reached its target.
       const amount = new Set(habits.filter((h) => h.kind === 'quantity').map((h) => h.id));
@@ -150,15 +166,13 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
           links,
           moodDates: moods.filter((m) => m.mood !== null).map((m) => m.local_date),
           reviews: reviews.filter((e) => !e.deleted_at).map((e) => e.ref_id),
-          taskEvents: taskEvents
-            .filter((e) => !e.deleted_at)
-            .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date })),
-          journalEvents: journalEvents
-            .filter((e) => !e.deleted_at)
-            .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date })),
+          taskEvents: live(taskEvents),
+          journalEvents: live(journalEvents),
+          questEvents: live(questEvents),
         },
         settings: {
           game: !on || row.game_intensity !== 'off',
+          full: !!on && row.game_intensity === 'full',
           celebrations: !on || row.celebrations,
           haptics: !on || row.haptics,
         },

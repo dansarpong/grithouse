@@ -13,6 +13,8 @@ const ROUTE_NAMES: Partial<Record<Route, ScreenName>> = {
   '/journal/new': 'Journal',
   '/journal/forgot': 'Journal',
   '/results': 'Results',
+  '/quests': 'Quests',
+  '/achievements': 'Achievements',
   '/settings/journal': 'Journal settings',
   '/settings/journal/change': 'Journal settings',
   '/settings/journal/off': 'Journal settings',

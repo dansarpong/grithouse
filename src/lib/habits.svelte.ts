@@ -116,6 +116,7 @@ const EMPTY_XP: XpData = {
   reviews: [],
   taskEvents: [],
   journalEvents: [],
+  questEvents: [],
 };
 
 /** Why a tick didn't save: storage full is named, anything else just failed. */
@@ -655,6 +656,7 @@ export class HabitsStore {
       reviews: d.reviews,
       taskEvents: d.taskEvents,
       journalEvents: d.journalEvents,
+      questEvents: d.questEvents,
       weekStart: this.weekStart,
       today: this.today,
     });
@@ -676,6 +678,7 @@ export class HabitsStore {
         reviews: d.reviews,
         taskEvents: d.taskEvents,
         journalEvents: d.journalEvents,
+        questEvents: d.questEvents,
         weekStart: this.weekStart,
         today: this.today,
       },

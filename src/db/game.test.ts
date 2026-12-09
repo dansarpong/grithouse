@@ -58,12 +58,14 @@ describe('game settings', () => {
     const { db, ctx } = await setup();
     expect((await loadGame(db, USER, TODAY)).settings).toEqual({
       game: true,
+      full: false,
       celebrations: true,
       haptics: true,
     });
     await updateSettings(db, ctx, { haptics: false });
     expect((await loadGame(db, USER, TODAY)).settings).toEqual({
       game: true,
+      full: false,
       celebrations: true,
       haptics: false,
     });

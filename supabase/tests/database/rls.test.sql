@@ -30,7 +30,7 @@ language sql as $$
     ('project', ', name', ', ''Ship it'''),
     ('list_item', ', list, title', ', ''reading'', ''A book'''),
     ('activity_event', ', kind, local_date, ref_id', ', ''task_completed'', ''2026-12-06'', ''t1'''),
-    ('push_subscription', ', endpoint, p256dh, auth', ', ''https://push.example.test/1'', ''k'', ''a''')
+    ('push_subscription', ', endpoint, p256dh, auth, timezone', ', ''https://push.example.test/1'', ''k'', ''a'', ''Africa/Accra''')
   ) as c(tbl, cols, vals)
   where c.tbl = $1;
 $$;

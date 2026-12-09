@@ -245,6 +245,8 @@ export interface PushSubscription extends MutableEnvelope {
   p256dh: string;
   auth: string;
   label: string | null;
+  /** The device's IANA time zone: its reminders are due by this zone's clock. */
+  timezone: string;
 }
 
 /** Everything the app stores, keyed by table name. */

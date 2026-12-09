@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(22);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -43,9 +43,9 @@ select is(
   false, 'trigger and purge functions cannot be executed by clients');
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname not in ('pull_changes', 'push_append_only')
+    where n.nspname = 'public' and p.proname not in ('pull_changes', 'push_append_only', 'claim_reminder', 'drop_subscription')
       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
-  0, 'the API-exposed public schema holds no functions of ours besides pull_changes and push_append_only');
+  0, 'the API-exposed public schema holds no functions of ours besides pull_changes, push_append_only and the scheduler''s two');
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname in ('pull_changes', 'push_append_only')
@@ -53,6 +53,14 @@ select is(
       and has_function_privilege('authenticated', p.oid, 'execute')
       and not has_function_privilege('anon', p.oid, 'execute')),
   2, 'pull_changes and push_append_only are SECURITY INVOKER with an empty search_path, for authenticated only');
+select is(
+  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in ('claim_reminder', 'drop_subscription')
+      and p.prosecdef = false and p.proconfig = array['search_path=""']
+      and has_function_privilege('service_role', p.oid, 'execute')
+      and not has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute')),
+  2, 'claim_reminder and drop_subscription are SECURITY INVOKER with an empty search_path, for service_role only');
 select is(
   has_function_privilege('authenticated', 'private.touch_children_on_restore()', 'execute')
     or has_function_privilege('anon', 'private.touch_children_on_restore()', 'execute')

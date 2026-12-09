@@ -19,7 +19,6 @@ const signUp = {
       ${L.field('Email', '', { id: 'su-email', type: 'email', placeholder: 'you@example.com', hint: 'The only thing we ask for. No name, no password.' })}
       <label style="display: flex; gap: 12px; align-items: center; min-height: 44px;"><input type="checkbox" style="width: 24px; height: 24px; margin: 0; accent-color: ${c('ink')};"><span style="font-size: 14px;">I’m 18 or older</span></label>
       ${L.btnPrimary('Email me a sign-in link', { href: 'P1-CheckEmail.dc.html' })}
-      ${L.btnSecondary('Use a passkey', { ic: 'key' })}
     </div>
     <div style="margin-top: auto; display: flex; flex-direction: column; gap: 4px; align-items: center;">${small('Already have an account?')}${L.btnText('Sign in', { href: 'P1-SignIn.dc.html' })}${L.btnText('Privacy notice', { extra: `font-weight: 500; color: ${c('muted')};` })}</div>
   `, { pad: '0 20px 20px' }),
@@ -160,4 +159,4 @@ const support = {
   `, { pad: '0 20px 28px' }),
 };
 
-module.exports = [signUp, ob1, ob2, ob3, ob4, consent, privacy, deleteAcc, feedback, support];
+module.exports = [signUp, ob1, ob2, ob3, ob4, consent, privacy, deleteAcc, feedback, support].concat(require('./phase3-p3.js'));

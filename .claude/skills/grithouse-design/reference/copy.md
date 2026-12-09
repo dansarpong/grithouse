@@ -230,3 +230,110 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Reversed spends banner: "Your freeze balance changed after syncing. One freeze spent on Tue was undone." · "Two freezes spent on Tue and Wed were undone." · "Three freezes spent on Mon, Tue and Wed were undone." · four or more "Freezes spent on 4 days were undone." → "OK"
 - Areas: H1 "Areas" · "Each area scores its habits every week, Monday to Sunday. Its ring on Today shows how this week is going." · row subline "4 habits · 1 goal" / "2 habits" / "1 goal" / "Nothing in it yet" · "Up to 8 areas. The order here is the order of the rings." · "New area" / "Edit area" · "Name" · "Icon" · "Create area" / "Save changes" / "Delete area" · errors "Give the area a name, like “Health”." / "You already have an area called Health." · banners "This area wasn’t saved: this device is out of storage. Free up some space, then tap Create area again." / "This area couldn’t be saved on this device. Tap Create area to try again." · toasts "Health added" / "Health saved" · "The order wasn’t saved" · delete sheet "Delete Health?" / "Its 4 habits and 1 goal stay, with no area until you restore it. You can restore it from Recently deleted for 30 days." (forms: "Its 1 habit stays…", "Its 2 goals stay…", "Its 1 habit and 1 goal stay…"; empty: "Nothing is in it. You can restore it from Recently deleted for 30 days.") → "Delete area" / "Cancel" · "Health deleted" / "Find it in Recently deleted" + Undo · Recently deleted "Area · 29 days left" · restored "Health restored" / "Back in Areas" (name taken: "Renamed Health 2: you already have a Health.") · at 8 areas "Health wasn’t restored" / "You have 8 areas, the most there can be. Delete one, then restore Health." · empty "No areas yet." / "An area groups habits, like Health or Craft, and gives them a score each week." → "New area" · limit "You have 8 areas, the most there can be. Delete one to add another." · Settings row "Areas" (value the count) · page title "Areas · GritHouse".
 - Area field: "Area" / "No area" · picker "Area", rows "No area", the areas, "New area" (at 8 areas, in its place: "You have 8 areas, the most there can be.") · week labels "26 Oct" … "Now" · ring name with nothing due "<Area>, nothing due this week" · area page empty "No habits in <Area> yet. Pick <Area> in a habit’s editor to count it here." → "All habits" · "Edit areas" · page title "<Area> · GritHouse" · deleted "This area was deleted." / "“<Area>” is in Recently deleted for N more days. Restore it to bring it back." → "Open Recently deleted" · unknown "This area isn’t here." / "It may have been deleted for good, or it belongs to another account." → "Go to Today".
+
+## Achievements and quests (M12)
+
+- **Achievements:**
+  - H1 "Achievements", "5 of 18", "Milestones you’ve passed. They can’t be lost."
+  - Titles and lines are in P2-M12Rules: "First 7-day run" / "One habit done on 7 of its due days in a row.", "100 days of one habit", "4 perfect weeks" / "Four perfect weeks, in total.", "Back again" / "Tick a habit after 7 or more days away."
+  - Tiles: "Not yet" · "61 of 100 · Workout" · "2 of 4 weeks" · "Read 20 pages · 6 Dec" · "New".
+  - Sheet: "Earned Sun 6 Dec by Read 20 pages." · "Workout is closest: 61 of 100 days." · "Earned Sun 6 Dec by a habit since deleted."
+  - Empty: "Nothing earned yet. Your first one comes with your first tick."
+  - Game Off: "Achievements show when the game is on." → "Game settings".
+  - Never "streak".
+- **Quests:**
+  - Kicker "7–13 Dec · ends Sunday", H1 "This week’s quests", "Optional. Picked from your own habits at the start of each week. Skipping one costs nothing."
+  - Titles "Workout 3 days and journal 5 days" · "Hit every Craft target" · "Read 20 pages on 5 days" · "Log mood on 7 days" · "Finish 5 tasks". Never "×" or "→".
+  - Parts "2 of 3 days" · "3 of 4 this week" · "Tasks · 2 of 5 done" · "Can’t be reached this week". Card note "Can’t be finished this week. It costs nothing." Done "Done · +100 XP".
+  - "Last week", "2 of 3 parts".
+  - Empty: "No quests this week. They’re picked from your habits: add a habit and they’ll come next week." · "Your first quests come on Monday." · "Ended: its habit was archived."
+  - Game Off: "Quests show when the game is on."
+  - Today card: "Quest", "5 of 6 · 1 of 3 quests done".
+- **Moments:**
+  - Toast lines "Quest done · <title>" · "Achievement · <title>" · "3 achievements earned" (action "See") · "· 2 achievements".
+  - Level-up source "A quest finished: <title>."
+  - Results "Quests and achievements", "Quests: 2 of 3 done · +175 XP".
+
+## Reading and Ideas (M13)
+
+- **Sections:** Reading "Reading now" / "Next" / "Finished"; Ideas "Working on" / "Later" / "Done".
+- **Lists:**
+  - Tabs "Reading · 6" / "Ideas · 11" · "Reorder" / "Done" · "Show finished · 12" / "Hide finished" · "Finished 2 Nov".
+  - Empty: "No books yet." / "No ideas yet." · "Nothing being read now."
+- **Add and edit:**
+  - Buttons "Add book" / "Add idea". Fields "Title", "Note (optional)", "Where", "Finished on" ("Today or an earlier day."); "Plain text. Line breaks are kept."
+  - Errors: "Give it a title." · "Up to 300 characters." Status "Added <title>."
+  - "Delete book" / "Delete idea"; toasts "Book deleted" · "Moved to <section>".
+  - Moving: "Atomic Habits moved to position 2 of 4 in Reading now."
+  - Deleted elsewhere: "This book was deleted on another device."
+- **Module:**
+  - Switch "Reading and Ideas" / "Two simple lists in More: books to read and ideas to keep."
+  - "Reading and Ideas turned off" / "Your lists are kept." · "Reading and Ideas is off." → "Turn it on in Appearance and names".
+  - Recently deleted "<title> · Reading · 29 days left", restored "Restored to Reading. Reading and Ideas is off."
+  - Today "All reading".
+
+## Customization (M14)
+
+- **Sections:** "Drag the handle, or use the arrows. Hidden sections keep their data." · "Habits can move but can’t be hidden: it’s what Today is for. The level line and the quest card follow Game in Settings." · "Always" · "Shows when the game is on" · "Reset to default order" / "Order reset" · "<Section> moved to position 2 of 6." · "Edit Today’s sections".
+- **Appearance:**
+  - "Match phone · light now" / "· dark now".
+  - Name rows: "Tab names" ("Default"), "Mood words" ("Rough … Great").
+  - Module lines "A Tasks tab, an Inbox and projects." / "A private journal, encrypted on your device."
+- **Game:**
+  - Off "No XP or levels. Ticks, goals and results stay." · Subtle "A level line on Today and XP in the toast." · Full "Adds the level card, the week’s quest on Today and XP on each row."
+- **Modules:** "Tasks turned off" / "Your tasks are kept." · "Tasks are off." / "Journal is off." → "Turn it on in Appearance and names" · "Project · Tasks are off · still counts" · Journal settings "Erase journal" / "Erase your journal".
+- **Names:**
+  - Hub name hint "Shown at the top of every screen. Up to 30 characters." and "Empty brings back “GritHouse”."
+  - Tabs "Used for the tab, the screen’s title and the browser tab. Up to 16 characters each; empty brings back the default." Levels "One name for each band of levels. Up to 20 characters each."
+  - Row parts "Default: <name>" · "Reset" · "Reset all names". Error "Up to 16 characters." Toast "Names saved".
+- **Week start:**
+  - "Weeks, weekly targets, area scores and quests start on this day."
+  - Box "From Sunday 13 December" / "This week ends early, on Saturday, and counts as a short week. Past weeks don’t change."
+  - Button "Start weeks on Sunday", toast "Weeks now start on Sunday".
+  - "resets every <day>". Week labels "7–13 Dec": never "Week 49".
+- **Mood words:**
+  - "The scale stays 1 to 5. Up to 10 characters each. Past days show the new words."
+  - Error "Each word needs to be different." Toast "Mood words saved".
+- **Tags:**
+  - "The tags your entries use, A to Z. Add a tag in an entry." · "22 entries" / "1 entry" · "Rename" · "Updates 22 entries." · "Updating 22 entries…"
+  - Removing: "Remove travel from 1 entry? The entries stay." / "Remove tag" / "Removed “travel” from 1 entry" · row value "Locked".
+- **Trends:**
+  - "Show as table" / "Hide table" · "This week, so far" · "This month, so far" · "Nothing due".
+  - Empty "Trends start after your first full week." Mood unit "Rough 1 – Great 5".
+  - The insight line is dropped.
+- **More:** section "Help and feedback" with "Send feedback", "About and support". Right text "Last week" / "This week".
+
+## Phase 3 (#191–#198)
+
+- **Sign-up:**
+  - Errors "Confirm you’re 18 or older to create an account." · "The code is 6 digits. Check the email."
+  - Check email: "We sent a code and a link to <email>. Both expire in 15 minutes." · "Paste it or type it. It signs in by itself at the sixth digit." · "Or open the link in the email, in this browser."
+- **Email:**
+  - Subject "Sign in to GritHouse"; preheader "Your code is 482 913. It expires in 15 minutes."
+  - Body: "Your sign-in code" · "Or sign in with the link, in the browser you asked from:" · "Sign in to GritHouse" · "The code and link expire in 15 minutes. If you didn’t ask for this, ignore it: nothing happens."
+  - From "GritHouse <signin@grithouse.dansarpong.com>".
+- **Onboarding:** "Start empty" / "No goal or habits. You’ll add your own on Today." · "Add at least one habit, or go back and pick Start empty." · "Edit the goal later on its page." · "Leave setup? You can sign in again any time." · "Setting up…". Preset contents are in P3-OnboardStates.
+- **Consent:**
+  - Journal page: "Before you start a journal" · "Journal entries can hold health information. We only keep them if you say yes, and you can change your mind any time in Privacy."
+  - Journal promises "Encrypted on this device with your passphrase before it syncs: we can’t read it" · "Never used for analytics, ads or anything else" · "Withdraw and your entries are erased everywhere". Buttons "Yes, start my journal" / "Not now". Note "Next: choose a passphrase. If you forget it, the journal can’t be opened."
+  - Mood row: "Mood is off." → "Turn on".
+  - Withdrawing mood: "Turn off mood?" / "This deletes 214 days of mood and energy from every device. It can’t be undone or restored. The XP they earned stays." → "Delete my mood history" / "Keep it". Then "Mood history deleted"; offline "Turning this off needs a connection." Journal: "Journal erased".
+  - Earlier data: "Keep your mood history?" "Yes, keep it" / "No, delete it".
+- **Privacy:**
+  - Consent rows: "Given 7 Jan 2027. Turning this off deletes your … history." · "Not given. Asked the first time you open the journal."
+  - Inactivity: "Accounts unused for 24 months are deleted, after warning emails 30 and 7 days before. Last active: today." · "This account is due to be deleted on 3 Mar 2027. Opening the app keeps it: it now stays."
+  - Notice kicker "Version 1 · last updated 7 Jan 2027". Headings: What we store · Why · Who can see it · How long we keep it · A study on the game · Your rights · Complaints · Contact.
+- **Delete account:**
+  - Errors and notes: "Type DELETE first." · "Deleting needs a connection." · "Nothing was deleted. Try again." Busy "Deleting…".
+  - Re-authentication: "Email me a link to confirm" / "Confirm it’s you".
+  - Done: "Your account is deleted." / "Everything is gone from every device and our database. Backups clear within 35 days." → "Back to sign in".
+  - Other device: "This account was deleted." / "This device still has a copy, which may include changes that never synced. Export it before it’s cleared?" → "Export this device’s copy" / "Done".
+  - Toast "Export saved". The "Right away" row lists consent records and feedback with your reply email.
+- **Inactivity:**
+  - Email subject "Your GritHouse account will be deleted on 3 March 2027" (the 7-day email: "…in 7 days"). Body "It hasn’t been used for nearly two years. To keep it, sign in once before then. To keep a copy of your data, sign in and use Settings › Export." → "Keep my account" · "If you do nothing, everything is deleted on 3 March 2027."
+  - Landing page "Your account stays." Banner "Your account was due to be deleted on 3 March. It stays now."
+- **Feedback:**
+  - Errors and limits: "Write a message first." · "1,740 of 2,000" · "You’re offline. Your message is kept here; send it when you’re back." · "Couldn’t send. Try again." · "That’s a few in a row. Try again in an hour."
+  - Sent: "Thanks. We read every message." → "Back to More".
+  - Support: "Opens Buy Me a Coffee in a new tab." · "You’re offline: it opens when you’re back online." · "Copy" → "Copied".
+

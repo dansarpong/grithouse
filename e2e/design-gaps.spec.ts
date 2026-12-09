@@ -226,8 +226,12 @@ test.describe('Waiting states (#94)', () => {
   test('a screen on its way: the old one stays, the nav marks the new tab, then only its title', async ({
     page,
   }) => {
+    // The 300 ms before the title row shows is the app's own timer: a fake clock makes it fire when the
+    // test says so, not when a slow machine happens to get there.
+    await page.clock.install();
     await page.goto('/');
     await expect(h1(page, 'Today')).toBeVisible();
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     await page.route(/\/assets\/Goals-[^/]+\.js$/, async (route) => {
@@ -244,6 +248,7 @@ test.describe('Waiting states (#94)', () => {
     await expect(
       page.getByRole('navigation', { name: 'Main' }).last().getByRole('link', { name: 'Goals' }),
     ).toHaveAttribute('aria-current', 'page');
+    await page.clock.runFor(300);
     await expect(h1(page, 'Goals')).toBeVisible();
     await expect(h1(page, 'Today')).toHaveCount(0);
     await expect(page.locator('[data-wait] .spin, [data-wait] [role="progressbar"]')).toHaveCount(

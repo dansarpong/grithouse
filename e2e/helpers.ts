@@ -192,4 +192,14 @@ export async function openLow(page: Page, name: 'Results' | 'Settings' | 'Remind
 export const navLabels = (isMobile: boolean) =>
   isMobile
     ? ['Today', 'Goals', 'Tasks', 'Journal', 'More']
-    : ['Today', 'Goals', 'Tasks', 'Journal', 'Results', 'Reminders', 'Settings'];
+    : [
+        'Today',
+        'Goals',
+        'Tasks',
+        'Journal',
+        'Results',
+        'Quests',
+        'Achievements',
+        'Reminders',
+        'Settings',
+      ];

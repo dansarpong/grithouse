@@ -4,11 +4,6 @@ import { PostgrestClient } from '@supabase/postgrest-js';
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const supabaseUrl = url;
-
-/** The query the page opened with: the client strips `?code=` as soon as it has tried to exchange it. */
-export const landedSearch = typeof location === 'undefined' ? '' : location.search;
-
 const base = url || 'http://127.0.0.1:54321';
 const anon: string = key || 'missing-key';
 

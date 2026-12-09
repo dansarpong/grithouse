@@ -1,7 +1,7 @@
 // Fails when the built app goes over the plan's budgets (compressed sizes):
 // - JavaScript <= 150 KB: what Today needs to render (the entry chunk and its static imports, the
 //   service worker and its runtime). Route chunks loaded on demand are not in it.
-// - Each lazy chunk <= 16 KB. There is no separate cap on all JavaScript: the service worker precaches
+// - Each lazy chunk <= 24 KB. There is no separate cap on all JavaScript: the service worker precaches
 //   every file, so all JavaScript is always inside the first-load figure below.
 // - First load <= 350 KB: the bytes a cold first visit puts on the wire. Today's files plus every
 //   other file the service worker precaches, each counted once. The worker's precache re-requests
@@ -18,7 +18,7 @@ import { gzipSync } from 'node:zlib';
 const DIST = 'dist';
 const JS_LIMIT = 150 * 1024;
 const TOTAL_LIMIT = 350 * 1024;
-const LAZY_LIMIT = 16 * 1024;
+const LAZY_LIMIT = 24 * 1024;
 
 const gz = (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length;
 

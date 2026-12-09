@@ -12,9 +12,7 @@
   import TitleOnly from './components/TitleOnly.svelte';
   import { status } from './lib/status.svelte';
   import { createDb, dbNameFor, loadRecordContext, type GritDb } from './db';
-  import { SyncEngine } from './sync/engine';
-  import { supabaseRemote } from './sync/remote';
-  import { supabase } from './lib/supabase';
+  import type { SyncEngine } from './sync/engine';
   import SyncSheet from './components/SyncSheet.svelte';
   import LoadFailed from './components/LoadFailed.svelte';
   import DataError from './components/DataError.svelte';
@@ -346,14 +344,11 @@
     // Sync starts as soon as the account's data is open, whether or not the network is up: it
     // waits for a connection by itself.
     void loadRecordContext(db, id)
-      .then((ctx) => {
+      .then(async (ctx) => {
         if (closed) return;
-        engine = new SyncEngine({
-          db,
-          ctx,
-          remote: supabaseRemote(supabase),
-          build: typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : undefined,
-        });
+        const made = await import('./sync/boot').then((m) => m.createEngine(db, ctx));
+        if (closed) return;
+        engine = made;
         stopStatus();
         stopStatus = status.start(db, engine);
         engine.start();

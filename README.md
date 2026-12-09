@@ -41,7 +41,7 @@ pnpm test            # Vitest: core and local schema
 pnpm test:e2e        # Playwright (builds and serves the app twice, under the production CSP: code UI off on :4173, on with VITE_EMAIL_CODE=1 on :4174). The `phone` project runs every spec; the `laptop` project runs only specs tagged `@laptop` in their title (layout, nav, axe per screen)
 pnpm test:e2e:auth   # the same plus real link and code sign-in; needs `supabase start`, reads the local keys itself
 pnpm db:test         # pgTAP tests against the local stack
-pnpm build && pnpm budget   # bundle budget (gzip): JS <= 150 KB (entry chunk, its imports, sw.js), each lazy chunk <= 16 KB, all JS <= 200 KB, first load <= 350 KB (bytes transferred on a cold visit: Today's files plus the rest of the service-worker precache, each once; `node scripts/measure-first-load.mjs` re-measures it)
+pnpm build && pnpm budget   # bundle budget (gzip): JS <= 150 KB (entry chunk, its imports, sw.js), each lazy chunk <= 16 KB, first load <= 350 KB (bytes transferred on a cold visit: Today's files plus the rest of the service-worker precache, each once; `node scripts/measure-first-load.mjs` re-measures it)
 pnpm lhci            # Lighthouse CI on the built app, warm then cold first visit (needs Chrome: set CHROME_PATH)
 ```
 

@@ -7,7 +7,6 @@
   import { failureKind, habits } from '../lib/habits.svelte';
   import { journal } from '../lib/journal.svelte';
   import { rowDate } from '../lib/journal-text';
-  import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
   import type { Goal, Habit, JournalEntry, Project, Task } from '../core';
 
@@ -70,15 +69,16 @@
     `${r.kind === 'habit' ? 'Habit' : 'Goal'} · deleted ${shortDate(new Date(r.item.deleted_at!))} · ${daysLeftText(habits.deletedSeen[`${r.kind}:${r.item.id}`] ?? null, now)}`;
 
   async function restoreEntry(e: JournalEntry) {
-    // Restoring needs the key (the title is in the ciphertext): the unlock screen first.
-    if (journal.phase !== 'unlocked') return router.go('/journal');
     const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
     const at = buttons.findIndex((b) => b.dataset.id === e.id);
     const name = entryName(e);
+    // Restoring needs no key (it only clears the delete): locked, the title isn't known (#133).
+    const locked = journal.phase !== 'unlocked';
     try {
       const done = await journal.restore(e.id);
       if (!done)
         ui.showError(`${name} can’t be restored`, 'Its 30 days ran out, so it’s gone for good.');
+      else if (locked) ui.showToast('Journal entry restored', 'Back in Journal');
       else ui.showToast(`${name} restored`, 'Back in Journal');
       await refocus(at);
     } catch (err) {

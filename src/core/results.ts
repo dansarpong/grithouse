@@ -85,6 +85,8 @@ export interface ResultsInput {
   goals: readonly ResultsGoalInput[];
   /** Every goal's moves, as `goalMoves` derives them. */
   movesOf: (goalId: string) => readonly GoalMove[];
+  /** Amount, Run and Mixed goals: what the week moved, derived by their own rules (null: nothing moved). */
+  shiftOf?: (goalId: string, from: LocalDate, last: LocalDate) => TypedShift | null;
   /** The week's mood by day: the day's latest value, null once cleared; days without one are absent. */
   moods: Readonly<Record<LocalDate, MoodCheckin['mood']>>;
 }
@@ -100,6 +102,14 @@ export interface ResultsRow {
   hit: boolean;
 }
 
+export interface TypedShift {
+  kind: 'amount' | 'run' | 'mixed';
+  habits: string[];
+  from: number;
+  to: number;
+  unit: string;
+}
+
 export interface GoalShift {
   goalId: string;
   goal: string;
@@ -107,6 +117,9 @@ export interface GoalShift {
   habits: string[];
   from: number;
   to: number;
+  /** Set for an Amount, Run or Mixed goal: the sentence is worded for its type. */
+  kind?: TypedShift['kind'];
+  unit?: string;
 }
 
 export interface MoodCell {
@@ -181,6 +194,11 @@ export function weekResults(input: ResultsInput): WeekResults {
   const name = new Map(input.habits.map((h) => [h.id, h.name]));
   const shifts: GoalShift[] = [];
   for (const g of input.goals) {
+    const typed = input.shiftOf?.(g.id, input.week, last);
+    if (typed) {
+      shifts.push({ goalId: g.id, goal: g.name, ...typed });
+      continue;
+    }
     const moves = input.movesOf(g.id);
     const inWeek = moves.filter((m) => m.date >= input.week && m.date <= last);
     if (inWeek.length === 0) continue;

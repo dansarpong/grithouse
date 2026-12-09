@@ -1,25 +1,8 @@
-import type { Goal, GoalStatus, LocalDate } from '../core';
-import { closedOn } from '../core';
-import { mediumDate } from './dates';
-
-/** "19 / 48", "5 / 12 wks" or "Not started": a goal's count in the laptop list. */
-export function listCount(
-  goal: Pick<Goal, 'type' | 'target'>,
-  count: number,
-  status: GoalStatus,
-): string {
-  if (status === 'not_started') return 'Not started';
-  return `${count} / ${goal.target}${goal.type === 'consistency' ? ` ${wks(goal.target)}` : ''}`;
-}
+import type { Goal } from '../core';
 
 /** "19/48" or "5/12 wks": a goal's count as it reads on a goal line and the toast. */
 export function countText(goal: Pick<Goal, 'type' | 'target'>, count: number): string {
   return `${count}/${goal.target}${goal.type === 'consistency' ? ` ${wks(goal.target)}` : ''}`;
-}
-
-/** "Total · 19/48" / "Consistency · 5/12 wks": a goal in a checklist. */
-export function checklistSub(goal: Pick<Goal, 'type' | 'target'>, count: number): string {
-  return `${goal.type === 'total' ? 'Total' : 'Consistency'} · ${countText(goal, count)}`;
 }
 
 export interface GoalChange {
@@ -61,7 +44,17 @@ export function tickEffect(
     : week.hit
       ? 'Weekly target hit'
       : `${name} done${weekday ? ` for ${weekday}` : ''}`;
-  const shown = changes.find((c) => c.counts);
+  const shown = changes.find((c) => c.counts && (c.goal.type !== 'streak' || c.after > c.before));
+  if (shown?.goal.type === 'streak' || shown?.goal.type === 'mixed') {
+    const { goal: g, before, after } = shown;
+    const lead =
+      g.type === 'streak' ? `Day ${after} in a row ` : after > before ? `+${after - before}% ` : '';
+    return {
+      title: `${lead}→ ${g.name} · ${g.type === 'streak' ? `${after}/${g.target}` : `${after}%`}`,
+      line: '',
+      hot,
+    };
+  }
   if (!shown) {
     return {
       title,
@@ -109,21 +102,3 @@ export function unitText(goal: Pick<Goal, 'type' | 'unit'>, n: number): string {
 export const weeksText = (n: number) => `${n} ${one(n) ? 'week' : 'weeks'}`;
 
 const wks = (target: number) => (one(target) ? 'wk' : 'wks');
-
-/** The goals list line: the type, then one date. */
-export function goalMeta(
-  goal: Pick<Goal, 'type' | 'status' | 'starts_on' | 'ends_on' | 'achieved_on' | 'field_hlc'>,
-  today: LocalDate,
-  area?: string,
-): string {
-  const type = goal.type === 'total' ? 'Total' : 'Consistency';
-  const closed = closedOn(goal);
-  let date: string;
-  if (goal.status === 'achieved' && closed) date = `achieved ${mediumDate(closed)}`;
-  else if (goal.status === 'dropped' && closed) date = `dropped ${mediumDate(closed)}`;
-  else if (goal.starts_on && goal.starts_on > today) date = `starts ${mediumDate(goal.starts_on)}`;
-  else if (goal.ends_on)
-    date = `${goal.ends_on < today ? 'ended' : 'ends'} ${mediumDate(goal.ends_on)}`;
-  else date = 'no end date';
-  return `${area ? `${area} · ` : ''}${type} · ${date}`;
-}

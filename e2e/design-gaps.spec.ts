@@ -83,7 +83,10 @@ test.describe('Goal editor read-back cases (#90 to #92)', () => {
       'The end date has passed, so nothing more will count. Move it, or leave it to keep the goal as it ended.',
     );
 
-    await page.getByRole('button', { name: 'Consistency', exact: true }).first().click();
+    await page
+      .getByRole('radio', { name: /^Consistency/ })
+      .first()
+      .click();
     await page.getByLabel('Target').fill('10');
     await page.getByLabel('Ends').fill('2027-03-28');
     await expect(readBack(page)).toContainText(
@@ -120,7 +123,10 @@ test.describe('Goal editor read-back cases (#90 to #92)', () => {
     await page.getByRole('button', { name: 'Save habit' }).click();
     await expect(h1(page, 'Today')).toBeVisible();
     await page.goto('/goals/new');
-    await page.getByRole('button', { name: 'Consistency', exact: true }).first().click();
+    await page
+      .getByRole('radio', { name: /^Consistency/ })
+      .first()
+      .click();
     await expect(
       page.getByText('Tue · its week counts when that day is ticked').filter({ visible: true }),
     ).toBeVisible();
@@ -130,7 +136,10 @@ test.describe('Goal editor read-back cases (#90 to #92)', () => {
     await addHabit(page, 'Workout', 4);
     await page.goto('/goals/new');
     await page.getByRole('checkbox', { name: /Workout/ }).check();
-    await page.getByRole('button', { name: 'Consistency', exact: true }).first().click();
+    await page
+      .getByRole('radio', { name: /^Consistency/ })
+      .first()
+      .click();
     await page.getByLabel('Target').fill('14');
     await page.getByLabel('Starts').fill('2027-01-06');
     await page.getByLabel('Ends').fill('2027-03-25');

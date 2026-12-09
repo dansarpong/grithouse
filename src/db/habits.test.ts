@@ -1,7 +1,11 @@
 import 'fake-indexeddb/auto';
+import { createHabit, updateHabit } from './habit-write';
+import { logAmount } from './amount-log';
+import { hasCheckins } from './habit-logged';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   dayState,
+  dayTotal,
   formatHlc,
   isDue,
   scheduleInForce,
@@ -11,13 +15,11 @@ import {
 import { createSettings } from '../core/settings';
 import {
   createDb,
-  createHabit,
   deleteHabit,
   loadHabitData,
   loadRecordContext,
   setArchived,
   setCheckin,
-  updateHabit,
   type HabitInput,
 } from '.';
 
@@ -250,5 +252,73 @@ describe('input checks', () => {
       updateHabit(db, ctx, habit.id, { ...daily, name: ok }, TODAY),
     ).resolves.toBeTruthy();
     expect(await db.habit.count()).toBe(1);
+  });
+});
+
+describe('amount habits (M11)', () => {
+  const water: HabitInput = { ...daily, name: 'Water', amount: { target: 8, unit: 'glasses' } };
+
+  it('creates the kind, the unit and a target on its first schedule', async () => {
+    const { db, ctx } = await setup();
+    const { habit, schedule } = await createHabit(db, ctx, water, TODAY);
+    expect(habit).toMatchObject({ kind: 'quantity', unit: 'glasses' });
+    expect(schedule.quantity_target).toBe(8);
+  });
+
+  it('refuses a target or unit the database would', async () => {
+    const { db, ctx } = await setup();
+    for (const amount of [
+      { target: 0, unit: 'glasses' },
+      { target: 1.5, unit: 'glasses' },
+      { target: 1_000_001, unit: 'glasses' },
+      { target: 8, unit: '' },
+      { target: 8, unit: 'x'.repeat(21) },
+    ])
+      await expect(createHabit(db, ctx, { ...water, amount }, TODAY)).rejects.toThrow(RangeError);
+  });
+
+  it('appends every log, and a day is the adds minus the removes', async () => {
+    const { db, ctx } = await setup();
+    const { habit } = await createHabit(db, ctx, water, TODAY);
+    await logAmount(db, ctx, habit.id, TODAY, 3, 'add', TODAY);
+    await logAmount(db, ctx, habit.id, TODAY, 3, 'add', TODAY);
+    await logAmount(db, ctx, habit.id, TODAY, 2, 'remove', TODAY);
+    const rows = await db.checkin.toArray();
+    expect(rows).toHaveLength(3);
+    expect(dayTotal(rows, habit.id, TODAY)).toBe(4);
+  });
+
+  it('refuses to remove more than the day holds, or to log outside the window', async () => {
+    const { db, ctx } = await setup();
+    const { habit } = await createHabit(db, ctx, water, TODAY);
+    await logAmount(db, ctx, habit.id, TODAY, 2, 'add', TODAY);
+    await expect(logAmount(db, ctx, habit.id, TODAY, 3, 'remove', TODAY)).rejects.toThrow(
+      RangeError,
+    );
+    await expect(logAmount(db, ctx, habit.id, '2026-11-20', 1, 'add', TODAY)).rejects.toThrow(
+      RangeError,
+    );
+    await expect(logAmount(db, ctx, habit.id, TODAY, 0, 'add', TODAY)).rejects.toThrow(RangeError);
+    expect(await db.checkin.count()).toBe(1);
+  });
+
+  it('refuses to log an amount for a habit that is only ticked', async () => {
+    const { db, ctx } = await setup();
+    const { habit } = await createHabit(db, ctx, daily, TODAY);
+    await expect(logAmount(db, ctx, habit.id, TODAY, 1, 'add', TODAY)).rejects.toThrow(RangeError);
+  });
+
+  it('versions the target and renames the unit from today, and locks the kind once logged', async () => {
+    const { db, ctx } = await setup();
+    const { habit } = await createHabit(db, ctx, water, '2026-12-01');
+    await updateHabit(db, ctx, habit.id, { ...water, amount: { target: 10, unit: 'cups' } }, TODAY);
+    const versions = await db.habit_schedule.where('habit_id').equals(habit.id).toArray();
+    expect(versions.map((v) => v.quantity_target).sort()).toEqual([10, 8]);
+    expect((await db.habit.get(habit.id))?.unit).toBe('cups');
+    await logAmount(db, ctx, habit.id, TODAY, 1, 'add', TODAY);
+    expect(await hasCheckins(db, habit.id)).toBe(true);
+    await expect(updateHabit(db, ctx, habit.id, { ...daily, amount: null }, TODAY)).rejects.toThrow(
+      RangeError,
+    );
   });
 });

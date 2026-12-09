@@ -52,7 +52,7 @@ test.describe('Goal editor guide (#89)', () => {
     const y = async (loc: ReturnType<Page['locator']>) => (await loc.boundingBox())!.y;
     const order = [
       page.getByLabel('Goal', { exact: true }),
-      page.getByRole('group', { name: 'How habits count' }).first(),
+      page.getByRole('radiogroup', { name: 'How it counts' }),
       page.getByRole('checkbox', { name: /Code for an hour/ }),
       page.getByLabel('Target'),
       page.getByLabel('Unit'),
@@ -82,7 +82,10 @@ test.describe('Goal editor guide (#89)', () => {
     await expect(readBack(page)).toHaveAttribute('aria-live', 'polite');
     await expectNoAxeViolations(page);
 
-    await page.getByRole('button', { name: 'Consistency', exact: true }).first().click();
+    await page
+      .getByRole('radio', { name: /^Consistency/ })
+      .first()
+      .click();
     await expect(page.locator('#ge-target-u')).toHaveText('weeks');
     await expect(page.getByLabel('Unit')).toHaveCount(0);
     await expect(
@@ -111,7 +114,10 @@ test.describe('Goal editor guide (#89)', () => {
     await addHabit(page, 'Run');
     await page.goto('/goals/new');
     await page.getByLabel('Goal', { exact: true }).fill('Run lots');
-    await page.getByRole('button', { name: 'Consistency', exact: true }).first().click();
+    await page
+      .getByRole('radio', { name: /^Consistency/ })
+      .first()
+      .click();
     await page.getByRole('checkbox', { name: /Run/ }).check();
     await page.getByLabel('Starts').fill('2027-01-04');
     await page.getByLabel('Ends').fill('2027-03-28');
@@ -164,10 +170,7 @@ test.describe('Goal editor at 320px with 200% text', () => {
     await page.goto('/goals/new');
     await largeText(page);
     await page.getByLabel('Goal', { exact: true }).fill('Ship GritHouse Phase 1');
-    await page
-      .getByRole('button', { name: /^Consistency/ })
-      .last()
-      .click();
+    await page.getByRole('radio', { name: /^Consistency/ }).click();
     await page.getByRole('checkbox', { name: /Code for an hour/ }).check();
     await page.getByLabel('Target').fill('10');
     await page.getByLabel('Starts').fill('2027-01-06');
@@ -181,10 +184,7 @@ test.describe('Goal editor at 320px with 200% text', () => {
     await expectNoHorizontalOverflow(page, 'editor with the warning');
     expect(await splitWords(page)).toEqual([]);
 
-    await page
-      .getByRole('button', { name: /^Total/ })
-      .last()
-      .click();
+    await page.getByRole('radio', { name: /^Total/ }).click();
     await page.getByLabel('Unit').fill('workouts');
     await expectNoHorizontalOverflow(page, 'total editor');
     expect(await splitWords(page)).toEqual([]);

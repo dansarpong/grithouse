@@ -37,6 +37,9 @@ module.exports = {
     12: 'M9 · reminders: the notification, rules, editor, devices (#139–#143)',
     13: 'M10 · freezes (#145–#147, #151, #160)',
     14: 'M10 · areas and scores (#148–#150, #159, #161–#164)',
+    15: 'M11 · amount habits (#165–#167, #170)',
+    16: 'M11 · goal editor, five types (#168, #171)',
+    17: 'M11 · Amount, Run and Mixed goal pages (#169, #172)',
   },
   phase3: {
     0: 'Sign-up and onboarding (under 2 minutes)',

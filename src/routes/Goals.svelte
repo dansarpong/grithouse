@@ -8,7 +8,7 @@
   import AreaTag from '../components/AreaTag.svelte';
   import StatusTag from '../components/StatusTag.svelte';
   import { compareGoals, isActive, type Goal } from '../core';
-  import { goalMeta, listCount, unitText } from '../lib/goal-text';
+  import { figureOf, goalMeta, listCount, typeName } from '../lib/goal-figure';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
@@ -43,12 +43,13 @@
   const detailPage = $derived(!ui.laptop && router.goalId !== null);
 
   const meta = (g: Goal) => goalMeta(g, habits.today, habits.area(g.area_id)?.name);
-  const bigUnit = (g: Goal) => `/ ${g.target} ${unitText(g, g.target)}`;
   const fedBy = (g: Goal) =>
-    habits
-      .habitsOfGoal(g.id)
-      .map((h) => h.name)
-      .join(', ');
+    [
+      ...(g.type === 'mixed'
+        ? habits.projects.filter((p) => p.goal_id === g.id).map((p) => p.name)
+        : []),
+      ...habits.habitsOfGoal(g.id).map((h) => h.name),
+    ].join(', ');
 
   const neighbourOf = (id: string) => {
     const i = shown.findIndex((g) => g.id === id);
@@ -99,7 +100,7 @@
     <div class="gd-tagline">
       <StatusTag status={habits.statusOf(selected)} />
       <AreaTag id={selected.area_id} />
-      <span class="num gd-type">{selected.type === 'total' ? 'Total' : 'Consistency'}</span>
+      <span class="num gd-type">{typeName(selected.type)}</span>
     </div>
   {/if}
 {/snippet}
@@ -168,15 +169,22 @@
               </div>
               <span class="num gc-meta">{meta(g)}</span>
               <div class="gc-count">
-                <span class="num gc-big">{p.count}</span><span class="num gc-of">{bigUnit(g)}</span>
+                <span class="num gc-big">{figureOf(g, p.count, false).big}</span>
+                {#if figureOf(g, p.count, false).small}
+                  <span class="num gc-of">{figureOf(g, p.count, false).small}</span>
+                {/if}
               </div>
               <GoalBar pct={p.pct} tall={4} />
               {#if fed}
                 <span class="gc-fed">Fed by {fed}</span>
               {:else if isActive(g)}
                 <span class="gc-fed none">
-                  <Icon name="link" size={14} stroke={2} />No habits feed this yet ·
-                  <span class="gc-link">Link a habit</span>
+                  <Icon name="link" size={14} stroke={2} />
+                  {#if g.type === 'mixed'}
+                    Nothing counts towards this yet · <span class="gc-link">Edit goal</span>
+                  {:else}
+                    No habits feed this yet · <span class="gc-link">Link a habit</span>
+                  {/if}
                 </span>
               {:else}
                 <span class="gc-fed none">No habits fed this</span>

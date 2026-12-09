@@ -29,14 +29,18 @@ export function scheduleText(versions: readonly HabitSchedule[], today: LocalDat
   return run ? `${name(days[0]!)}–${name(days[days.length - 1]!)}` : days.map(name).join(', ');
 }
 
-/** "<schedule> · <cue>": the subline of a habit in a list. */
+/** "<schedule> · <cue>", with "8 glasses" after the schedule for an amount habit: the subline of a habit in a list. */
 export function habitSub(
-  habit: Pick<Habit, 'when_cue'>,
+  habit: Pick<Habit, 'when_cue'> & Partial<Pick<Habit, 'kind' | 'unit'>>,
   versions: readonly HabitSchedule[],
   today: LocalDate,
   area?: string,
 ): string {
-  const text = [area, scheduleText(versions, today), habit.when_cue].filter(Boolean).join(' · ');
+  const target = habit.kind === 'quantity' ? ruleOf(versions, today)?.quantity_target : null;
+  const amount = target && habit.unit ? `${target.toLocaleString('en')} ${habit.unit}` : null;
+  const text = [area, scheduleText(versions, today), amount, habit.when_cue]
+    .filter(Boolean)
+    .join(' · ');
   return text;
 }
 

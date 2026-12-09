@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checklistSub, countText, goalMeta, listCount, tickEffect, unitText } from './goal-text';
+import { checklistSub, goalMeta, listCount } from './goal-figure';
+import { countText, tickEffect, unitText } from './goal-text';
 
 const fit = { id: 'g1', name: 'Get fit by March', type: 'total' as const, target: 48 };
 const ship = { id: 'g2', name: 'Ship GritHouse', type: 'consistency' as const, target: 12 };
@@ -151,5 +152,31 @@ describe('goal text', () => {
     expect(unitText({ type: 'consistency', unit: 'x' }, 12)).toBe('weeks');
     expect(countText(ship1, 1)).toBe('1/1 wk');
     expect(listCount(ship1, 1, 'in_progress')).toBe('1 / 1 wk');
+  });
+});
+
+describe('tick toast for Run and Mixed goals (M11)', () => {
+  const run = { id: 'r', name: 'Meditate 30 days', type: 'streak' as const, target: 30 };
+  const mix = { id: 'm', name: 'Launch', type: 'mixed' as const, target: 100 };
+  const change = (goal: typeof run | typeof mix, before: number, after: number) => ({
+    goal,
+    before,
+    after,
+    counts: true,
+  });
+
+  it('names the day of the run once it grew, else it is the habit’s plain toast', () => {
+    const grew = tickEffect('Meditate', week(1, 7), [change(run, 3, 4)]);
+    expect(grew.title).toBe('Day 4 in a row → Meditate 30 days · 4/30');
+    expect(grew.line).toBe('');
+    expect(grew.hot).toEqual(['r']);
+    const plain = tickEffect('Meditate', week(1, 7), [change(run, 3, 3)]);
+    expect(plain.title).toBe('Meditate done');
+    expect(plain.line).toBe('1 of 7 this week');
+  });
+
+  it('shows the percent a Mixed goal gained, or only where it stands', () => {
+    expect(tickEffect('Code', week(1, 4), [change(mix, 42, 44)]).title).toBe('+2% → Launch · 44%');
+    expect(tickEffect('Code', week(1, 4), [change(mix, 44, 44)]).title).toBe('→ Launch · 44%');
   });
 });

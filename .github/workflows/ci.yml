@@ -55,7 +55,7 @@ jobs:
     name: Database, E2E, Lighthouse
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Checkout
         env:

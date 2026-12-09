@@ -17,7 +17,7 @@
   const src = $derived<AreaSources>({
     habits: habits.habits,
     schedulesOf: (id) => habits.schedulesOf(id),
-    checkins: habits.checkins,
+    checkins: habits.ticks,
     covered: habits.freeze.covered,
     weekStart: habits.weekStart,
     today: habits.today,

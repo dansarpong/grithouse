@@ -1,11 +1,20 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import AppShell from '../components/AppShell.svelte';
   import FieldError from '../components/FieldError.svelte';
   import Icon, { type IconName } from '../components/Icon.svelte';
-  import { scheduleInForce, type IsoWeekday, type ScheduleInput, type ScheduleRule } from '../core';
+  import {
+    MAX_UNIT_LENGTH,
+    scheduleInForce,
+    type IsoWeekday,
+    type ScheduleInput,
+    type ScheduleRule,
+  } from '../core';
+  import { amountError, parseAmount, type AmountError } from '../core/amount-input';
+  import { hasCheckins } from '../db/habit-logged';
   import { shortDate } from '../lib/dates';
-  import { checklistSub } from '../lib/goal-text';
+  import { checklistSub } from '../lib/goal-figure';
+  import { fmt } from '../lib/num';
   import { archivedAt, colourOf, HABIT_COLOURS, HABIT_ICONS, iconOf } from '../lib/habit-look';
   import { failureKind, habits } from '../lib/habits.svelte';
   import AreaField from '../components/AreaField.svelte';
@@ -43,6 +52,24 @@
   let count = $state(inForce?.times_per_week ?? 3);
   let days = $state<IsoWeekday[]>(inForce?.days ? [...inForce.days] : [1, 2, 3, 4, 5]);
   let cue = $state(habit?.when_cue ?? '');
+  // An amount habit (M11): "What counts", the day's target and the unit as typed.
+  let counts = $state<'tick' | 'amount'>(habit?.kind === 'quantity' ? 'amount' : 'tick');
+  let qtyTarget = $state(inForce?.quantity_target ? String(inForce.quantity_target) : '');
+  let qtyUnit = $state(habit?.unit ?? '');
+  // The kind can't change once a habit has any check-in; the answer comes from the database.
+  let kindLocked = $state<boolean | null>(editingId ? null : false);
+  $effect(() => {
+    const db = habits.database;
+    if (!editingId || !db || kindLocked !== null) return;
+    hasCheckins(db, editingId).then(
+      (yes) => (kindLocked = yes),
+      () => (kindLocked = true),
+    );
+  });
+  let targetError = $state<AmountError>(null);
+  let unitError = $state<'empty' | 'long' | null>(null);
+  let targetInput: HTMLInputElement | undefined = $state();
+  let unitInput: HTMLInputElement | undefined = $state();
   let remindOn = $state(habit?.reminder_enabled ?? false);
   let remTime = $state(habit?.reminder_time ?? DEFAULT_TIME);
   $effect(() => {
@@ -67,9 +94,21 @@
   let areaId = $state<string | null>(habit?.area_id ?? null);
   const here = editingId ? (`/habits/${editingId}` as const) : '/habits/new';
   // Back from New area (made from the picker): the fields come back, with the new area chosen.
+  // Opened by "+ New habit" on an Amount goal: An amount, the goal's unit, and Back and Save return there.
+  const fromGoal = untrack(() => {
+    const d = ui.areaDraft;
+    return !editingId && d && typeof d.state.newHabitUnit === 'string' ? d : null;
+  });
+  onDestroy(() => {
+    if (fromGoal && ui.areaDraft === fromGoal && router.route !== fromGoal.to) ui.areaDraft = null;
+  });
   function restore() {
     const draft = ui.areaDraft?.to === here ? ui.areaDraft.state : null;
-    ui.areaDraft = null;
+    if (ui.areaDraft?.to === here) ui.areaDraft = null;
+    if (fromGoal) {
+      counts = 'amount';
+      qtyUnit = fromGoal.state.newHabitUnit as string;
+    }
     if (draft) {
       ({ name, icon, colour, rule, count, days, cue, remindOn, remTime, picked, areaId } =
         draft as {
@@ -122,10 +161,26 @@
   /** Validate on save, never while typing; focus goes to the first field that needs fixing. */
   async function valid(): Promise<boolean> {
     nameInvalid = !name.trim();
+    const amount = counts === 'amount';
+    targetError = amount ? amountError(qtyTarget) : null;
+    unitError = !amount
+      ? null
+      : qtyUnit.trim() === ''
+        ? 'empty'
+        : [...qtyUnit.trim()].length > MAX_UNIT_LENGTH
+          ? 'long'
+          : null;
     daysInvalid = rule === 'set_days' && days.length === 0;
-    if (!nameInvalid && !daysInvalid) return true;
+    if (!nameInvalid && !targetError && !unitError && !daysInvalid) return true;
     await tick();
-    (nameInvalid ? nameInput : daysGroup)?.focus();
+    (nameInvalid
+      ? nameInput
+      : targetError
+        ? targetInput
+        : unitError
+          ? unitInput
+          : daysGroup
+    )?.focus();
     return false;
   }
 
@@ -140,6 +195,8 @@
       icon,
       color: colour,
       when_cue: cue.trim() || null,
+      // A habit that has check-ins keeps its kind: only its target and unit are edited.
+      amount: counts === 'amount' ? { target: parseAmount(qtyTarget), unit: qtyUnit.trim() } : null,
       area_id: areaId,
       reminder: {
         enabled: remindOn,
@@ -165,7 +222,7 @@
         await habits.update(editingId, input());
         await habits.setHabitGoals(editingId, picked);
       } else await habits.create(input(), picked);
-      router.go('/');
+      router.go(fromGoal ? fromGoal.to : '/');
     } catch (e) {
       // Nothing was saved and the form keeps every value: Save is the retry.
       saveError = failureKind(e);
@@ -233,7 +290,21 @@
     }
   }
 
-  const caption = $derived(
+  const TARGET_ERRORS: Record<Exclude<AmountError, null>, string> = {
+    empty: 'Give a target per day, like 8.',
+    low: 'The target must be at least 1.',
+    fraction: 'Use a whole number.',
+    high: 'The target can be at most 1,000,000.',
+  };
+  const UNIT_ERRORS = {
+    empty: 'Give the unit, like “glasses”.',
+    long: 'Keep the unit to 20 characters.',
+  } as const;
+  const KIND_HINT = {
+    tick: 'Tick it once a day when it’s done.',
+    amount: 'Log it as you go. The day is done when it reaches the target.',
+  } as const;
+  const oldCaption = $derived(
     (rule === 'times_per_week'
       ? count === 1
         ? 'Any day counts.'
@@ -242,6 +313,17 @@
         ? 'Only the days you pick count.'
         : 'Every day of the week counts.') +
       (editingId ? ' Changes apply from today; past weeks keep the schedule they had.' : ''),
+  );
+  const caption = $derived(
+    counts === 'amount'
+      ? `Done at ${amountError(qtyTarget) === null ? fmt(parseAmount(qtyTarget)) : qtyTarget.trim()} ${qtyUnit.trim()}, ${
+          rule === 'times_per_week'
+            ? `on any ${count} days`
+            : rule === 'set_days'
+              ? 'on the days you pick'
+              : 'every day'
+        }.${editingId ? ' Changes apply from today; past weeks keep the schedule they had.' : ''}`
+      : oldCaption,
   );
 </script>
 
@@ -301,7 +383,7 @@
     editor
     aside={countsTowardsAside}
     title={editingId ? 'Edit habit' : 'New habit'}
-    back={{ label: 'Today', to: '/' }}
+    back={fromGoal ? { label: fromGoal.label, to: fromGoal.to } : { label: 'Today', to: '/' }}
   >
     <form
       class="editor-form page-body"
@@ -366,6 +448,79 @@
           {/each}
         </div>
       </div>
+      <div class="field" style="gap: 6px;">
+        <span class="field-label" id="he-counts-l">What counts</span>
+        {#if kindLocked === true || (editingId && kindLocked === null)}
+          <div class="locked-kind">
+            <b>{counts === 'amount' ? 'An amount' : 'Done or not'}</b>
+          </div>
+          <span class="hint">
+            A habit with check-ins can’t switch. Make a new habit to count it the other way.
+          </span>
+        {:else}
+          <div role="group" aria-labelledby="he-counts-l" class="segmented two">
+            <button
+              type="button"
+              aria-pressed={counts === 'tick'}
+              onclick={() => (counts = 'tick')}
+            >
+              Done or not
+            </button>
+            <button
+              type="button"
+              aria-pressed={counts === 'amount'}
+              onclick={() => (counts = 'amount')}
+            >
+              An amount
+            </button>
+          </div>
+          <span class="hint">{KIND_HINT[counts]}</span>
+        {/if}
+      </div>
+      {#if counts === 'amount'}
+        <div class="qty-fields">
+          <div class="field qty-target">
+            <label for="he-target">Target per day</label>
+            <input
+              id="he-target"
+              class="num"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              aria-invalid={targetError ? 'true' : undefined}
+              aria-describedby={targetError ? 'he-target-err' : 'he-target-hint'}
+              bind:value={qtyTarget}
+              bind:this={targetInput}
+              oninput={() => (targetError = null)}
+            />
+            {#if targetError}
+              <FieldError id="he-target-err" text={TARGET_ERRORS[targetError]} />
+            {:else}
+              <span class="hint" id="he-target-hint">A whole number, 1 to 1,000,000.</span>
+            {/if}
+          </div>
+          <div class="field qty-unit">
+            <label for="he-unit">Unit</label>
+            <input
+              id="he-unit"
+              type="text"
+              autocomplete="off"
+              aria-invalid={unitError ? 'true' : undefined}
+              aria-describedby={unitError ? 'he-unit-err' : 'he-unit-hint'}
+              bind:value={qtyUnit}
+              bind:this={unitInput}
+              oninput={() => (unitError = null)}
+            />
+            {#if unitError}
+              <FieldError id="he-unit-err" text={UNIT_ERRORS[unitError]} />
+            {:else}
+              <span class="hint" id="he-unit-hint">
+                Up to 20 characters, shown exactly as you type it, like “glasses” or “min”.
+              </span>
+            {/if}
+          </div>
+        </div>
+      {/if}
       <AreaField value={areaId} onpick={(id) => (areaId = id)} onnew={newArea} />
       <div class="field" style="gap: 10px;">
         <div class="field" style="gap: 6px;">

@@ -432,7 +432,7 @@ test.describe('goals at 320px with 200% text', () => {
     await settle(page);
     const overflowing = () =>
       page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('.goal-detail *, .segmented *, .type-cards *')]
+        [...document.querySelectorAll<HTMLElement>('.goal-detail *, .segmented *, .type-list *')]
           // "This" is centred on its bar and may reach into the page gutter at the chart's edge.
           .filter((el) => !el.closest('.week-chart') && !el.querySelector('.wc-labels'))
           .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
@@ -479,40 +479,28 @@ test.describe('goals at 320px with 200% text', () => {
     await page.goto('/goals/new');
     await largeText(page);
     await settle(page);
-    const kind = page.getByRole('group', { name: 'How habits count' });
-    const kindTops = await kind
-      .getByRole('button')
-      .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().top));
-    expect(new Set(kindTops.map(Math.round)).size).toBe(2);
-    await expect(page.getByText('Consistency').filter({ visible: true }).first()).toBeVisible();
-    // A stacked cell never breaks a word: its title is one line.
-    const cells = await page
-      .locator('.type-cards b')
+    const kind = page.getByRole('radiogroup', { name: 'How it counts' });
+    await expect(kind.getByRole('radio')).toHaveCount(5);
+    // A stacked card never breaks a word: its title is one line, and the five cards share one width.
+    const titles = await page
+      .locator('.type-list b')
       .evaluateAll((bs) =>
         bs.map((b) => [b.getBoundingClientRect().height, parseFloat(getComputedStyle(b).fontSize)]),
       );
-    for (const [h, size] of cells!) expect(h).toBeLessThan(size! * 1.8);
+    for (const [h, size] of titles!) expect(h).toBeLessThan(size! * 1.8);
     const widths = await page
-      .locator('.type-cards button')
+      .locator('.type-list label')
       .evaluateAll((ds) => ds.map((d) => Math.round(d.getBoundingClientRect().width)));
     expect(new Set(widths).size).toBe(1);
     expect(widths[0]).toBeGreaterThan(200);
-    // Below 16em the two cards are the control: one group, two buttons, nothing else to tab through.
-    await expect(page.locator('.type-seg')).toBeHidden();
-    await expect(page.locator('.type-cells')).toBeHidden();
-    const total = kind.getByRole('button', { name: /^Total/ });
-    const consistency = kind.getByRole('button', { name: /^Consistency/ });
-    await expect(kind.getByRole('button')).toHaveCount(2);
-    await expect(total).toHaveAttribute('aria-pressed', 'true');
+    const total = kind.getByRole('radio', { name: /^Total/ });
+    const consistency = kind.getByRole('radio', { name: /^Consistency/ });
+    await expect(total).toBeChecked();
     await total.focus();
-    await page.keyboard.press('Tab');
-    await expect(consistency).toBeFocused();
-    await page.keyboard.press('Space');
-    await expect(consistency).toHaveAttribute('aria-pressed', 'true');
-    await expect(total).toHaveAttribute('aria-pressed', 'false');
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Enter');
-    await expect(total).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ArrowDown');
+    await expect(consistency).toBeChecked();
+    await page.keyboard.press('ArrowUp');
+    await expect(total).toBeChecked();
     expect(await overflowing()).toEqual([]);
     await expectNoHorizontalOverflow(page, 'goal editor stacked');
   });
@@ -558,7 +546,7 @@ async function newGoal(
 ) {
   await page.goto('/goals/new');
   await page.getByLabel('Goal', { exact: true }).fill(name);
-  if (consistency) await page.getByRole('button', { name: 'Consistency', exact: true }).click();
+  if (consistency) await page.getByRole('radio', { name: /^Consistency/ }).click();
   await page.getByLabel('Target').fill(target);
   if (habit) await page.getByRole('checkbox', { name: new RegExp(habit) }).check();
   await page.getByRole('button', { name: 'Create goal' }).click();

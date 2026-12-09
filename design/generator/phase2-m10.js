@@ -131,7 +131,7 @@ const ringsBoard = {
     slice('08', 'Area page: which habits', rules([
       'Live habits in the area. Archived and deleted ones aren’t listed or counted (from their archive or delete day).',
       'A habit added or with its schedule changed mid-week is asked only for the days it existed and was due (as a goal’s cut week): “2 of 2” on a Thursday start.',
-      'Quantity habits (M11): their amount against the weekly amount, “38 of 56 glasses”.',
+      'Amount habits (M11): days that reached the target, “4 of 7 days” (#167).',
       'A covered day: the line from P2-FrozenDay 03 under the list.',
     ]), ''),
     slice('09', 'Last 6 weeks', `<div class="num" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; text-align: center;">${[null, null, 55, '–', 84, 80].map((v, i) => `<div style="display: flex; flex-direction: column; gap: 4px;"><span style="height: 36px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; ${v === null ? `border: 1px dashed ${c('rule')}; color: ${c('muted')};` : v === '–' ? `border: 1px solid ${c('ink')}; color: ${c('muted')};` : i === 5 ? `background: ${c('ink')}; color: ${c('inv')};` : `border: 1px solid ${c('ink')};`}">${v === null ? '' : v}</span><span style="font-size: 10px; color: ${c('muted')};">${['26 Oct', '2 Nov', '9 Nov', '16 Nov', '23 Nov', 'Now'][i]}</span></div>`).join('')}</div>`, 'Weeks before the area existed are empty dashed squares, keeping six places. A week after it existed with nothing due (#162) is a solid square with “–” in muted text, as the ring; its name “Week of 16 Nov, nothing due”. Current week in ink.'),

@@ -6,6 +6,7 @@
   import LevelLine from '../components/LevelLine.svelte';
   import MoodScale from '../components/MoodScale.svelte';
   import { buzz, TICK_BUZZ } from '../lib/game';
+  import { logTap as amountTap } from '../lib/amount-log';
   import { setLevelPending } from '../db/game';
   import { welcomeDue } from '../lib/welcome';
   import AppShell from '../components/AppShell.svelte';
@@ -66,9 +67,17 @@
       .map((r) => ({
         habit: r.habit,
         done: habits.stateOf(r.habit.id, day) === 'done',
+        amount:
+          r.habit.kind === 'quantity'
+            ? {
+                total: habits.amountOf(r.habit.id, day),
+                target: habits.targetOf(r.habit.id, day) ?? 0,
+                unit: r.habit.unit ?? '',
+              }
+            : null,
         progress: weeklyProgress(
           r.schedules,
-          habits.checkins,
+          habits.ticks,
           r.habit.id,
           day,
           habits.weekStart,
@@ -83,7 +92,7 @@
       .map(({ goal, progress }) => ({
         id: goal.id,
         name: goal.name,
-        text: countText(goal, progress.count),
+        text: habits.lineOf(goal) ?? countText(goal, progress.count),
         pct: progress.pct,
       }));
   // Every open goal some habit feeds, in the order the habits are listed: "Goals this week" in the laptop aside.
@@ -127,6 +136,20 @@
     );
   }
 
+  // An amount habit (M11): the count changes at once; the toast and the rest follow from a file loaded after.
+  function logTap(id: string, n = 1, action: 'add' | 'remove' = 'add') {
+    amountTap(id, day, n, action, (ids) => {
+      clearTimeout(hitTimer);
+      hotGoals = ids;
+      if (ids.length) hitTimer = setTimeout(() => (hotGoals = []), TOAST_HOLD_MS);
+    });
+  }
+  function openLog(id: string, opener: HTMLElement, long = false) {
+    if (long) buzz(TICK_BUZZ);
+    ui.logFor = { id, date: day };
+    ui.toggle('log', opener);
+  }
+
   async function toggle(id: string) {
     const row = rows.find((r) => r.habit.id === id);
     if (!row) return;
@@ -148,7 +171,7 @@
       const f = goalWeekFigure(
         goal,
         habits.links,
-        { id, versions: habits.schedulesOf(id), events: habits.checkins },
+        { id, versions: habits.schedulesOf(id), events: habits.ticks },
         weekOfDay,
         { today: habits.today, weekStart: habits.weekStart },
       );
@@ -330,7 +353,7 @@
         <GoalLine
           id={g.id}
           name={g.name}
-          text={countText(g, habits.progressOf(g).count)}
+          text={habits.lineOf(g) ?? countText(g, habits.progressOf(g).count)}
           pct={habits.progressOf(g).pct}
           hot={hotGoals.includes(g.id)}
         />
@@ -527,6 +550,13 @@
           <HabitRow
             habit={r.habit}
             done={r.done}
+            amount={r.amount
+              ? { ...r.amount, days: { done: r.progress.done, target: r.progress.target } }
+              : undefined}
+            onplus={() => logTap(r.habit.id)}
+            onminus={() => logTap(r.habit.id, 1, 'remove')}
+            onlog={(opener) => openLog(r.habit.id, opener)}
+            onlong={(opener) => openLog(r.habit.id, opener, true)}
             progress={r.progress}
             when={past ? `on ${weekdayName(day)}` : 'today'}
             {past}

@@ -2,12 +2,9 @@ import {
   addDays,
   canLogOn,
   createAppendOnly,
-  createRecord,
   dayState,
   HlcDriftError,
   maxHlc,
-  sameRule,
-  scheduleInForce,
   setDeleted,
   settingsId,
   updateRecord,
@@ -32,6 +29,11 @@ export interface HabitInput {
   /** The area (M10); absent on callers that don't edit it (kept as stored), null for no area. */
   area_id?: string | null;
   schedule: ScheduleInput;
+  /**
+   * An amount habit's target per day (a whole number, 1 to 1,000,000) and unit as typed (M11). Absent
+   * on callers that don't edit them (kept as stored); null for a done-or-not habit.
+   */
+  amount?: { target: number; unit: string } | null;
 }
 
 export interface HabitData {
@@ -74,25 +76,6 @@ export async function loadHabitData(
 }
 
 /** The most characters a name or cue holds: the database's `char_length` counts code points. */
-export const MAX_TEXT_LENGTH = 200;
-
-const codePoints = (text: string) => [...text].length;
-
-/** Mirrors the database checks, so a bad write fails here rather than stalling the sync queue. */
-function assertValid(input: HabitInput): void {
-  if (codePoints(input.name) > MAX_TEXT_LENGTH) throw new RangeError('The name is too long');
-  if (input.when_cue !== null && codePoints(input.when_cue) > MAX_TEXT_LENGTH)
-    throw new RangeError('The cue is too long');
-  const { rule, times_per_week: n, days } = input.schedule;
-  if (rule === 'set_days') {
-    if (!days || days.length === 0) throw new RangeError('Set days needs at least one day');
-    if (days.some((d) => !Number.isInteger(d) || d < 1 || d > 7))
-      throw new RangeError('Days run from 1 to 7');
-  }
-  if (rule === 'times_per_week' && (!Number.isInteger(n) || n! < 1 || n! > 7))
-    throw new RangeError('Times a week runs from 1 to 7');
-}
-
 /** The stored, live events of one habit on one day: what the box should show. */
 export async function loadDayCheckins(
   db: GritDb,
@@ -103,88 +86,7 @@ export async function loadDayCheckins(
   return events.filter((c) => !c.deleted_at);
 }
 
-const scheduleBody = (habitId: string, today: LocalDate, s: ScheduleInput) => ({
-  habit_id: habitId,
-  effective_from: today,
-  rule: s.rule,
-  times_per_week: s.rule === 'times_per_week' ? s.times_per_week : null,
-  days: s.rule === 'set_days' ? [...(s.days ?? [])].sort() : null,
-  quantity_target: null,
-});
-
-const HABIT_TABLES = (db: GritDb) => [db.habit, db.habit_schedule, db.outbox, db.meta];
-
-/** A new habit and its first schedule version (effective from today), saved together. */
-export async function createHabit(
-  db: GritDb,
-  ctx: RecordContext,
-  input: HabitInput,
-  today: LocalDate,
-): Promise<{ habit: Habit; schedule: HabitSchedule }> {
-  assertValid(input);
-  return db.transaction('rw', HABIT_TABLES(db), async () => {
-    const last = await db.habit.orderBy('sort_order').last();
-    const habit = await writeRecord(db, ctx, 'habit', () => {
-      const record = createRecord<Habit>(ctx, {
-        name: input.name,
-        icon: input.icon,
-        color: input.color,
-        kind: 'yes_no',
-        unit: null,
-        archived: false,
-        when_cue: input.when_cue,
-        area_id: input.area_id ?? null,
-        sort_order: (last?.sort_order ?? 0) + 1,
-        reminder_time: input.reminder?.time ?? null,
-        reminder_enabled: input.reminder?.enabled ?? false,
-      });
-      return { record, fields: Object.keys(record.field_hlc) };
-    });
-    const schedule = await appendRecord(db, ctx, 'habit_schedule', () =>
-      createAppendOnly<HabitSchedule>(ctx, scheduleBody(habit.id, today, input.schedule)),
-    );
-    return { habit, schedule };
-  });
-}
-
-/**
- * Edit a habit. Names, colours and cues are per-field edits. A changed schedule appends a new
- * version effective from today, so past days keep the rule they had (conflict rule 4).
- */
-export async function updateHabit(
-  db: GritDb,
-  ctx: RecordContext,
-  habitId: string,
-  input: HabitInput,
-  today: LocalDate,
-  unarchive = false,
-): Promise<{ habit: Habit; schedule: HabitSchedule | null } | null> {
-  assertValid(input);
-  return db.transaction('rw', HABIT_TABLES(db), async () => {
-    const current = await db.habit.get(habitId);
-    if (!current || current.deleted_at) return null;
-    const habit = await writeRecord(db, ctx, 'habit', () =>
-      updateRecord(ctx, current, {
-        name: input.name,
-        icon: input.icon,
-        color: input.color,
-        when_cue: input.when_cue,
-        ...(input.reminder
-          ? { reminder_enabled: input.reminder.enabled, reminder_time: input.reminder.time }
-          : {}),
-        ...(input.area_id !== undefined ? { area_id: input.area_id } : {}),
-        ...(unarchive ? { archived: false } : {}),
-      }),
-    );
-    const versions = await db.habit_schedule.where('habit_id').equals(habitId).toArray();
-    const inForce = scheduleInForce(versions, today);
-    if (sameRule(inForce, input.schedule)) return { habit, schedule: null };
-    const schedule = await appendRecord(db, ctx, 'habit_schedule', () =>
-      createAppendOnly<HabitSchedule>(ctx, scheduleBody(habitId, today, input.schedule)),
-    );
-    return { habit, schedule };
-  });
-}
+export const HABIT_TABLES = (db: GritDb) => [db.habit, db.habit_schedule, db.outbox, db.meta];
 
 export async function setArchived(
   db: GritDb,

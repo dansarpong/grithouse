@@ -1,11 +1,12 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
-  import { addDays, weekDates } from '../core';
+  import { addDays, dayTotal, weekDates } from '../core';
   import { openWeekOf, resultsRange, weekResults, weeksAgo } from '../core/results';
   import { loadWeekData, type WeekData } from '../db/results';
   import { weekdayName, weekLabel } from '../lib/dates';
   import { resultsCoveredLine } from '../lib/freeze-text';
+  import { typedShift } from '../lib/goal-figure';
   import { habits } from '../lib/habits.svelte';
   import { moodWord } from '../lib/mood';
   import { archivedOn, reviewWeek } from '../lib/results';
@@ -66,10 +67,16 @@
             archivedOn: archivedOn(h),
           })),
           schedulesOf: (id) => habits.schedulesOf(id),
-          checkins: data.checkins,
+          checkins: habits.asTicks(data.checkins),
           links: habits.links,
           goals: habits.goals,
           movesOf: (id) => habits.movesOf(id),
+          shiftOf: (id, from, last) => {
+            const g = habits.goal(id);
+            return g
+              ? typedShift(g, habits.typed[id], from, last, (hid) => habits.habit(hid)?.name)
+              : null;
+          },
           moods: data.moods,
         })
       : null,
@@ -81,6 +88,16 @@
         )
       : [],
   );
+  /** An amount habit's total for the week on screen: "38 glasses this week". */
+  const amountLine = (id: string): string | null => {
+    const h = habits.habit(id);
+    if (!res || !data || h?.kind !== 'quantity') return null;
+    const total = weekDates(res.week, habits.weekStart).reduce(
+      (n, d) => n + (d <= habits.today ? dayTotal(data!.checkins, id, d) : 0),
+      0,
+    );
+    return `${total.toLocaleString('en')} ${h.unit} this week`;
+  };
   const sum = $derived(res && res.rows.length ? summaryText(res) : null);
   const bigCount = $derived(
     res
@@ -153,6 +170,7 @@
             <div>
               <b>{r.name}</b>
               <span>{r.goal ? `→ ${r.goal}` : 'Not linked to a goal'}</span>
+              {#if amountLine(r.id)}<span class="num">{amountLine(r.id)}</span>{/if}
             </div>
           </div>
           <span class="res-days num" role="cell">

@@ -8,7 +8,7 @@
 
   const days = $derived(
     stripDates(habits.today).map((date) => {
-      const { done, due } = dayProgress(scheduled, habits.checkins, date);
+      const { done, due } = dayProgress(scheduled, habits.ticks, date);
       return {
         date,
         done,

@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { requireAuth } from './mail-helpers';
-import { createAccount, localRows, seedAccount, serverRows } from './sync-helpers';
+import { createAccount, localRows, seedAccount, serverRows, type Account } from './sync-helpers';
 
 // Two devices of one account against the local Supabase stack: the server only ever holds ciphertext.
 requireAuth();
@@ -62,10 +62,33 @@ async function unlock(page: Page, pass = PASS) {
   await page.getByRole('button', { name: 'Unlock' }).click();
 }
 
-async function write(page: Page, title: string, body: string) {
-  await page.getByLabel('Title').fill(title);
+/**
+ * Fills the entry and waits for the save. With `account`, it waits for the stored text's stamp to change:
+ * "Saved, encrypted" can still be the label of an earlier save while the 1 s save pause is running, and a
+ * save that lands after the device is back online is a second edit over whatever it pulled. An unchanged
+ * title is not filled again: under load its input and the body's fall in two saves a pause apart, and
+ * each is an edit that can be kept as its own version.
+ */
+async function write(page: Page, title: string, body: string, account?: Account) {
+  const stamp = async () =>
+    account
+      ? (
+          await localRows<{ field_hlc: { body?: string }; conflict_of: string | null }>(
+            page,
+            account,
+            'journal_entry',
+          )
+        )
+          .filter((r) => !r.conflict_of)
+          .map((r) => r.field_hlc.body)
+          .join()
+      : '';
+  const before = await stamp();
+  const field = page.getByLabel('Title');
+  if ((await field.inputValue()) !== title) await field.fill(title);
   await page.getByLabel('Body').fill(body);
   await expect(page.getByText('Saved, encrypted')).toBeVisible();
+  if (account) await expect.poll(stamp).not.toBe(before);
 }
 
 test('the server holds ciphertext; a new device unlocks it with the passphrase', async ({
@@ -109,7 +132,7 @@ test('two devices edit one entry offline: both versions are kept and can be revi
   browser,
   request,
 }) => {
-  const { ctxA, a, ctxB, b } = await devices(browser, request, 'jr2');
+  const { account, ctxA, a, ctxB, b } = await devices(browser, request, 'jr2');
   await turnOn(a);
   await a.getByRole('link', { name: 'Write the first entry' }).click();
   await write(a, 'Sunday notes', 'Start.');
@@ -122,9 +145,9 @@ test('two devices edit one entry offline: both versions are kept and can be revi
   await ctxB.setOffline(true);
   await go(a, '/journal');
   await a.getByRole('link', { name: /Sunday notes/ }).click();
-  await write(a, 'Sunday notes', 'Edited on the first device.');
+  await write(a, 'Sunday notes', 'Edited on the first device.', account);
   await b.getByRole('link', { name: /Sunday notes/ }).click();
-  await write(b, 'Sunday notes', 'Edited on the second device.');
+  await write(b, 'Sunday notes', 'Edited on the second device.', account);
   await ctxA.setOffline(false);
   await ctxB.setOffline(false);
   await synced(a);

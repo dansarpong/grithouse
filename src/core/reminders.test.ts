@@ -84,7 +84,7 @@ describe('local time', () => {
 
   it('lists the days of check-ins a sweep reads', () => {
     expect(eventDays(new Date('2026-12-09T00:10:00Z'), 'Asia/Tokyo')).toEqual([
-      '2026-12-08',
+      '2026-12-02',
       '2026-12-09',
     ]);
   });
@@ -191,6 +191,84 @@ describe('habit reminders', () => {
       habit({ schedules: [{ ...daily(), rule: 'times_per_week', times_per_week: 3 }] }),
     ];
     expect(due('2026-12-09T18:00:00Z', { habits })).toHaveLength(1);
+  });
+
+  describe('a times-a-week habit once its target is met', () => {
+    const tpw = (n: number, over: Partial<ScheduleVersion> = {}): ScheduleVersion => ({
+      ...daily(),
+      rule: 'times_per_week',
+      times_per_week: n,
+      ...over,
+    });
+    // Monday 2026-12-07 to Sunday 2026-12-13; 2026-12-09 is a Wednesday.
+    const ticks = (...days: string[]) => days.map((d, i) => tick(d, 'add', i + 1));
+    const at = (day: string, habits: ReminderHabit[], events: CheckinEvent[], weekStart?: 1 | 7) =>
+      due(`${day}T18:00:00Z`, { habits, events, ...(weekStart ? { weekStart } : {}) });
+
+    it('reminds while the week is short of its target and stops for the rest of the week once met', () => {
+      const habits = [habit({ schedules: [tpw(2)] })];
+      expect(at('2026-12-09', habits, ticks('2026-12-07'))).toHaveLength(1);
+      const met = ticks('2026-12-07', '2026-12-08');
+      expect(at('2026-12-09', habits, met)).toEqual([]);
+      expect(at('2026-12-13', habits, met)).toEqual([]);
+      // The next week starts again.
+      expect(at('2026-12-14', habits, met)).toHaveLength(1);
+    });
+
+    it('counts a removed tick as not done', () => {
+      const habits = [habit({ schedules: [tpw(2)] })];
+      const events = [...ticks('2026-12-07', '2026-12-08'), tick('2026-12-08', 'remove', 9)];
+      expect(at('2026-12-09', habits, events)).toHaveLength(1);
+    });
+
+    it('follows the user week start', () => {
+      const habits = [habit({ schedules: [tpw(2)] })];
+      const met = ticks('2026-12-07', '2026-12-08');
+      // Sunday 12-13 starts a new week for a Sunday-start user, so the Monday ticks no longer count.
+      expect(at('2026-12-13', habits, met, 7)).toHaveLength(1);
+      expect(at('2026-12-13', habits, met, 1)).toEqual([]);
+    });
+
+    it('does not apply to daily or set-days habits, which are due every due day until done', () => {
+      expect(at('2026-12-09', [habit()], ticks('2026-12-07', '2026-12-08'))).toHaveLength(1);
+    });
+
+    it('judges a week cut short by a schedule change as Today does', () => {
+      // Target 3 until Tuesday; from Wednesday 12-09 it is 2 a week. Two ticks meet the new rule.
+      const swapped = habit({
+        schedules: [
+          tpw(3),
+          tpw(2, { id: 's2', effective_from: '2026-12-09', created_hlc: '000000000002-0000-a' }),
+        ],
+      });
+      expect(at('2026-12-09', [swapped], ticks('2026-12-07'))).toHaveLength(1);
+      expect(at('2026-12-10', [swapped], ticks('2026-12-07', '2026-12-08'))).toEqual([]);
+      // Raised later in the week: the target in force that day applies, so earlier ticks may fall short.
+      const raised = habit({
+        schedules: [
+          tpw(2),
+          tpw(4, { id: 's2', effective_from: '2026-12-10', created_hlc: '000000000002-0000-a' }),
+        ],
+      });
+      expect(at('2026-12-09', [raised], ticks('2026-12-07', '2026-12-08'))).toEqual([]);
+      expect(at('2026-12-10', [raised], ticks('2026-12-07', '2026-12-08'))).toHaveLength(1);
+    });
+
+    it('a habit that became times-a-week mid-week, or stopped being one, follows the rule of that day', () => {
+      // Daily until Tuesday, then 2 a week from Wednesday: Monday and Tuesday ticks were due days and count.
+      const toTpw = habit({
+        schedules: [
+          daily(),
+          tpw(2, { id: 's2', effective_from: '2026-12-09', created_hlc: '000000000002-0000-a' }),
+        ],
+      });
+      expect(at('2026-12-10', [toTpw], ticks('2026-12-07', '2026-12-08'))).toEqual([]);
+      // Times-a-week until Tuesday, daily from Wednesday: the daily rule is in force, so it keeps reminding.
+      const toDaily = habit({
+        schedules: [tpw(1), daily('2026-12-09')],
+      });
+      expect(at('2026-12-10', [toDaily], ticks('2026-12-07'))).toHaveLength(1);
+    });
   });
 });
 

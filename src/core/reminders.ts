@@ -1,4 +1,4 @@
-import { addDays, dayState, isDue, weekdayOf } from './habits';
+import { addDays, dayState, isDue, scheduleInForce, weekdayOf, weeklyProgress } from './habits';
 import type { CheckinEvent, ScheduleVersion } from './habits';
 import type { IsoWeekday, LocalDate } from './types';
 
@@ -129,6 +129,8 @@ export interface DueInput {
   /** Check-ins of the habits, at least for the candidate days. */
   events: readonly CheckinEvent[];
   sundayNudge: boolean;
+  /** The user's week start, 1 = Monday (settings); Monday when they have no settings row. */
+  weekStart?: IsoWeekday;
   /** Ledger keys already claimed (`reminderKey`). */
   sent?: ReadonlySet<string>;
   subscriptionId: string;
@@ -137,10 +139,10 @@ export interface DueInput {
 /**
  * The reminders to send now to one device. A habit's reminder is due when its time has come and
  * is less than the window old, the habit is on, live and due that day, not yet done that day, and
- * not already in the ledger. The Sunday nudge is due on a local Sunday from its time, by the same rule.
+ * not already in the ledger. A times-a-week habit whose target for the week is met gets none for the rest of that week. The Sunday nudge is due on a local Sunday from its time, by the same rule.
  */
 export function dueReminders(input: DueInput): Reminder[] {
-  const { now, timeZone, habits, events, sundayNudge, sent, subscriptionId } = input;
+  const { now, timeZone, habits, events, sundayNudge, sent, subscriptionId, weekStart = 1 } = input;
   const out: Reminder[] = [];
   const dates = candidateDates(now, timeZone);
   const claimed = (r: Reminder) => sent?.has(reminderKey(subscriptionId, r)) ?? false;
@@ -152,6 +154,12 @@ export function dueReminders(input: DueInput): Reminder[] {
       if (!inWindow(now.getTime(), localDate, time, timeZone)) continue;
       if (!isDue(h.schedules, localDate)) continue;
       if (dayState(events, h.id, localDate) === 'done') continue;
+      // A times-a-week habit stops reminding once the week's target is met, judged as Today judges it.
+      if (
+        scheduleInForce(h.schedules, localDate)?.rule === 'times_per_week' &&
+        weeklyProgress(h.schedules, events, h.id, localDate, weekStart, localDate).hit
+      )
+        continue;
       const r: Reminder = { kind: 'habit', refId: h.id, localDate };
       if (!claimed(r)) out.push(r);
     }
@@ -167,8 +175,8 @@ export function dueReminders(input: DueInput): Reminder[] {
   return out;
 }
 
-/** The days of check-ins a sweep must read for a time zone: today there, and the day before it. */
+/** The days of check-ins a sweep must read for a time zone: today there and the six days before it, enough for any week. */
 export function eventDays(now: Date, timeZone: string): [LocalDate, LocalDate] {
   const today = localDateIn(now, timeZone);
-  return [addDays(today, -1), today];
+  return [addDays(today, -7), today];
 }

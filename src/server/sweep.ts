@@ -9,6 +9,7 @@ import {
   type Reminder,
   type ReminderHabit,
 } from '../core/reminders';
+import type { IsoWeekday } from '../core/types';
 import type { PushResult, PushTarget } from '../core/webpush';
 
 export interface SubscriptionRow extends PushTarget {
@@ -37,8 +38,10 @@ export interface SweepStore {
   subscriptions(): Promise<SubscriptionRow[]>;
   /** Habits of these users that have a reminder on and are live. */
   habits(userIds: string[]): Promise<HabitRow[]>;
-  /** Users with the Sunday nudge on. */
-  nudgeUsers(userIds: string[]): Promise<Set<string>>;
+  /** Each user's settings; a user with no row is absent (nudge off, week starts Monday). */
+  settings(
+    userIds: string[],
+  ): Promise<Map<string, { sunday_nudge: boolean; week_start: IsoWeekday }>>;
   schedules(habitIds: string[]): Promise<(ScheduleVersion & { habit_id: string })[]>;
   /** Check-ins of these habits on or between two dates. */
   events(habitIds: string[], from: string, to: string): Promise<CheckinEvent[]>;
@@ -92,7 +95,7 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
   });
   if (subs.length === 0) return result;
   const users = [...new Set(subs.map((s) => s.user_id))];
-  const [habits, nudges] = await Promise.all([store.habits(users), store.nudgeUsers(users)]);
+  const [habits, settings] = await Promise.all([store.habits(users), store.settings(users)]);
 
   // Read schedules and check-ins only for habits whose time is inside a window for some device.
   const open = new Set<string>();
@@ -120,13 +123,15 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
       .filter((h) => h.user_id === s.user_id && open.has(h.id))
       .map((h) => ({ ...h, schedules: schedules.filter((v) => v.habit_id === h.id) }));
     const nudge =
-      nudges.has(s.user_id) && windowDates(now, s.timezone, SUNDAY_NUDGE_TIME).length > 0;
+      settings.get(s.user_id)?.sunday_nudge === true &&
+      windowDates(now, s.timezone, SUNDAY_NUDGE_TIME).length > 0;
     const due = dueReminders({
       now,
       timeZone: s.timezone,
       habits: mine,
       events,
       sundayNudge: nudge,
+      weekStart: settings.get(s.user_id)?.week_start ?? 1,
       subscriptionId: s.id,
     });
     result.due += due.length;

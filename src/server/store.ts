@@ -1,3 +1,4 @@
+import type { IsoWeekday } from '../core/types';
 import type { SweepStore } from './sweep';
 
 /** PostgREST with the service role: reads what a sweep needs, claims reminders and drops dead subscriptions. */
@@ -44,15 +45,15 @@ export function postgrestStore(
         (ids) =>
           `habit?user_id=${ids}&reminder_enabled=is.true&archived=is.false&deleted_at=is.null&reminder_time=not.is.null&select=id,user_id,name,when_cue,reminder_time,reminder_enabled,archived,deleted_at&order=id`,
       ),
-    nudgeUsers: async (userIds) =>
-      new Set(
+    settings: async (userIds) =>
+      new Map(
         (
-          await gather<{ id: string }>(
+          await gather<{ id: string; sunday_nudge: boolean; week_start: IsoWeekday }>(
             userIds,
             (ids) =>
-              `user_settings?id=${ids}&sunday_nudge=is.true&deleted_at=is.null&select=id&order=id`,
+              `user_settings?id=${ids}&deleted_at=is.null&select=id,sunday_nudge,week_start&order=id`,
           )
-        ).map((r) => r.id),
+        ).map((r) => [r.id, { sunday_nudge: r.sunday_nudge, week_start: r.week_start }]),
       ),
     schedules: (habitIds) =>
       gather(

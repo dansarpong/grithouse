@@ -42,7 +42,8 @@ function memory(init: {
   const store: SweepStore = {
     subscriptions: async () => init.subs.filter((s) => !dropped.includes(s.id)),
     habits: async () => init.habits ?? [],
-    nudgeUsers: async () => new Set(init.nudge ?? []),
+    settings: async () =>
+      new Map((init.nudge ?? []).map((id) => [id, { sunday_nudge: true, week_start: 1 as const }])),
     schedules: async (ids) => {
       reads.schedules += 1;
       return ids.map((habit_id) => ({

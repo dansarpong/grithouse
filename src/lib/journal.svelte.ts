@@ -338,10 +338,10 @@ class JournalStore {
   }
 
   /** Turn the journal on with a new passphrase. */
-  async turnOn(passphrase: string): Promise<void> {
+  async turnOn(passphrase: string, replace = false): Promise<void> {
     const db = this.db;
     if (!db) throw new Error('not open');
-    const key = await habits.enqueue((d, ctx) => turnOnJournal(d, ctx, passphrase), true);
+    const key = await habits.enqueue((d, ctx) => turnOnJournal(d, ctx, passphrase, replace), true);
     const check = (await db.user_settings.get(settingsId(this.userId)))?.journal_key;
     if (!key || !check) throw new Error('not turned on');
     this.ring = { current: { kid: kidOf(check), key }, previous: null };

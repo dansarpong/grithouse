@@ -56,13 +56,16 @@ export async function turnOnJournal(
   db: GritDb,
   ctx: RecordContext,
   passphrase: string,
+  replace = false,
 ): Promise<CryptoKey> {
   const existing = await db.user_settings.get(settingsId(ctx.userId));
-  if (existing?.journal_key) throw new Error('The journal is already on for this account');
+  if (existing?.journal_key && !(replace && (await noLiveEntries(db))))
+    throw new Error('The journal is already on for this account');
   const { key, check } = await createJournalKey(passphrase);
-  await db.transaction('rw', [db.user_settings, db.outbox, db.meta], async () => {
+  await db.transaction('rw', [db.user_settings, db.journal_entry, db.outbox, db.meta], async () => {
     const row = await db.user_settings.get(settingsId(ctx.userId));
-    if (row?.journal_key) throw new Error('The journal is already on for this account');
+    if (row?.journal_key && !(replace && (await noLiveEntries(db))))
+      throw new Error('The journal is already on for this account');
     await writeRecord(db, ctx, 'user_settings', () => {
       const base = row ?? createSettings(ctx.userId, ctx.deviceId);
       const change = updateRecord(ctx, base, { journal_key: check });
@@ -71,6 +74,12 @@ export async function turnOnJournal(
   });
   return key;
 }
+
+/** Start again with no entries replaces the old key check (a forgotten passphrase protects nothing). */
+const noLiveEntries = async (db: GritDb) =>
+  (await db.journal_entry
+    .filter((e) => !isErased(e) && !e.deleted_at && e.conflict_of === null)
+    .count()) === 0;
 
 /** The key for a passphrase against the account's stored check; throws `wrong-passphrase` if it differs. */
 export async function unlockJournal(

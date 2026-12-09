@@ -8,7 +8,7 @@
   import Icon from './Icon.svelte';
 
   /** Start again (Forgot your passphrase?) and Turn off journal: both delete every entry (P2-JournalUnlockStates 09 and 10, P2-JournalSettingsStates 05). */
-  let { mode }: { mode: 'again' | 'off' } = $props();
+  let { mode, onset }: { mode: 'again' | 'off'; onset?: () => void } = $props();
 
   let typed = $state('');
   let error = $state(false);
@@ -19,11 +19,14 @@
   const n = $derived(journal.count);
   const back = $derived(mode === 'again' ? '/journal' : '/settings/journal');
   const none = $derived(mode === 'off' && n === 0);
+  /** Start again with no entries: nothing to delete, so no confirmation field (#130). */
+  const empty = $derived(mode === 'again' && n === 0);
   const action = $derived(none ? 'Turn off journal' : `Delete ${entriesWord(n)}`);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (busy) return;
+    if (empty) return onset?.();
     failure = null;
     if (typed.trim().toLowerCase() !== 'delete') {
       error = true;
@@ -50,7 +53,12 @@
     <h2 class="title2">
       {mode === 'again' ? 'Start the journal again?' : 'Turn off the journal?'}
     </h2>
-    {#if mode === 'again'}
+    {#if empty}
+      <p class="body">
+        Nobody can open your journal without the passphrase, including us. You have no entries, so
+        nothing is lost: set a new passphrase.
+      </p>
+    {:else if mode === 'again'}
       <p class="body">
         Nobody can open your journal without the passphrase, including us. Starting again deletes
         all {entriesWord(n)} on every device, then asks for a new passphrase.
@@ -66,21 +74,23 @@
       <p class="body small">Export your data first if you want a copy you can read.</p>
     {/if}
   </div>
-  <div class="field">
-    <label for="je-confirm">Type “delete” to confirm</label>
-    <input
-      id="je-confirm"
-      bind:this={input}
-      bind:value={typed}
-      autocomplete="off"
-      autocapitalize="off"
-      spellcheck="false"
-      readonly={busy}
-      aria-invalid={error ? 'true' : undefined}
-      aria-describedby={error ? 'je-confirm-err' : undefined}
-    />
-    {#if error}<FieldError id="je-confirm-err" text="Type delete to confirm." />{/if}
-  </div>
+  {#if !empty}
+    <div class="field">
+      <label for="je-confirm">Type “delete” to confirm</label>
+      <input
+        id="je-confirm"
+        bind:this={input}
+        bind:value={typed}
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        readonly={busy}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={error ? 'je-confirm-err' : undefined}
+      />
+      {#if error}<FieldError id="je-confirm-err" text="Type delete to confirm." />{/if}
+    </div>
+  {/if}
   {#if failure}
     <div class="banner" role="alert">
       <Icon name="alert" />
@@ -95,7 +105,7 @@
     {#if busy}
       <span>Deleting…</span><Icon name="sync" class="spin" />
     {:else}
-      <span>{action}</span>
+      <span>{empty ? 'Set a new passphrase' : action}</span>
     {/if}
   </button>
   <a class="btn btn-secondary" href={back} onclick={(e) => router.click(e, back)}>

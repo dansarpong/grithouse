@@ -11,6 +11,7 @@
   import Passphrase from './Passphrase.svelte';
 
   /** Set a passphrase (P2-JournalLock, P2-JournalLockStates). One form, checked on Turn on journal. */
+  let { replace = false }: { replace?: boolean } = $props();
   let value = $state('');
   let again = $state('');
   let ack = $state(false);
@@ -57,7 +58,7 @@
     }
     busy = true;
     try {
-      await journal.turnOn(value);
+      await journal.turnOn(value, replace);
       value = again = '';
       shown = shown2 = false;
       ui.showToast('Journal is on', 'Only you can read it');

@@ -259,14 +259,34 @@ test('a key check from a newer version asks for an update; a damaged one offers 
   await expect(page.getByRole('button', { name: 'Delete 1 entry' })).toBeVisible();
 });
 
-test('Start again is not drawn for a journal with no entries', async ({ page }) => {
+test('Start again with no entries goes straight to a new passphrase', async ({ page }) => {
   await turnOn(page);
   await page.goto('/journal');
   await expect(page.getByText('Enter your passphrase to write in it.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Forgot your passphrase?' })).toHaveCount(0);
-  await go(page, '/journal/forgot');
-  await expect(page.getByRole('heading', { name: 'Start the journal again?' })).toHaveCount(0);
-  await expect(page).toHaveURL(/\/journal$/);
+  await page.getByRole('link', { name: 'Forgot your passphrase?' }).click();
+  await expect(page.getByRole('heading', { name: 'Start the journal again?' })).toBeVisible();
+  await expect(
+    page.getByText(
+      'Nobody can open your journal without the passphrase, including us. You have no entries, so nothing is lost: set a new passphrase.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel('Type “delete” to confirm')).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Set a new passphrase' }).click();
+  await expect(page.getByRole('button', { name: 'Turn on journal' })).toBeVisible();
+  const again = 'a different passphrase now';
+  await page.getByLabel('Passphrase', { exact: true }).fill(again);
+  await page.getByLabel('Type it again').fill(again);
+  await page.getByLabel('I understand a lost passphrase means a lost journal').check();
+  await page.getByRole('button', { name: 'Turn on journal' }).click();
+  await expect(page.getByText('Nothing written yet.')).toBeVisible();
+  await page.goto('/journal');
+  await page.getByLabel('Passphrase', { exact: true }).fill(PASS);
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByText('That isn’t the passphrase. Check it and try again.')).toBeVisible();
+  await page.getByLabel('Passphrase', { exact: true }).fill(again);
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByText('Nothing written yet.')).toBeVisible();
 });
 
 test('a browser that cannot encrypt says so', async ({ page }) => {

@@ -31,8 +31,8 @@
   const entryId = $derived(router.journalId);
   const reviewing = $derived(router.journalReviewing);
   const forgot = $derived(route === '/journal/forgot');
-  /** Start again is designed with the entries' count in it; with none it is not drawn (request #130). */
-  const canStartAgain = $derived(journal.count > 0);
+  /** Start again with no entries goes straight on to setting a new passphrase (#130). */
+  let settingNew = $state(false);
   const onEntry = $derived(entryId !== null);
 
   let tag = $state<string | null>(null);
@@ -140,8 +140,7 @@
 
   const backLabel = { label: 'Journal', to: '/journal' } as const;
   $effect(() => {
-    if (forgot && (phase === 'unlocked' || (!canStartAgain && phase !== 'loading')))
-      router.go('/journal');
+    if (forgot && phase === 'unlocked') router.go('/journal');
   });
   const finishing = $derived(journal.unfinished);
   const progress = $derived(journal.progress);
@@ -273,13 +272,17 @@
 
 {#if phase === 'loading'}
   <TitleOnly route="/journal" />
-{:else if forgot && canStartAgain && (phase === 'locked' || phase === 'damaged' || phase === 'newer')}
+{:else if forgot && settingNew && (phase === 'locked' || phase === 'damaged' || phase === 'newer')}
   <AppShell title="Journal" back={backLabel} editor wide nocapture>
-    <div class="page-body"><JournalErase mode="again" /></div>
+    <div class="page-body"><JournalSetup replace /></div>
+  </AppShell>
+{:else if forgot && (phase === 'locked' || phase === 'damaged' || phase === 'newer')}
+  <AppShell title="Journal" back={backLabel} editor wide nocapture>
+    <div class="page-body"><JournalErase mode="again" onset={() => (settingNew = true)} /></div>
   </AppShell>
 {:else if phase === 'unsupported' || phase === 'newer' || phase === 'damaged'}
   <AppShell title="Journal" wide nocapture>
-    <div class="page-body"><JournalFailure kind={phase} again={canStartAgain} /></div>
+    <div class="page-body"><JournalFailure kind={phase} again /></div>
   </AppShell>
 {:else if phase === 'arriving'}
   <AppShell title="Journal" wide nocapture>
@@ -300,7 +303,7 @@
   </AppShell>
 {:else if phase === 'locked'}
   <AppShell title="Journal" back={onEntry ? backLabel : undefined} wide nocapture>
-    <div class="page-body"><JournalUnlock entry={onEntry} forgot={canStartAgain} /></div>
+    <div class="page-body"><JournalUnlock entry={onEntry} forgot /></div>
   </AppShell>
 {:else if forgot}
   <TitleOnly route="/journal" />

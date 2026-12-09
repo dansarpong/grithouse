@@ -358,7 +358,7 @@ test.describe('XP and the level line', () => {
     await page.goto('/');
     await addHabit(page, 'Stretch');
     const id = await habitId(page, 'Stretch');
-    await patchRows(page, 'habit_schedule', { effective_from: '2026-11-01' });
+    await patchRows(page, 'habit_schedule', { effective_from: '2026-11-30' });
     await injectTicks(page, id, ['2026-12-04', '2026-12-05']);
     await expect(level(page).locator('.level-xp')).toHaveText('20 / 100 XP');
     await row(page, 'Stretch').click();

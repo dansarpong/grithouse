@@ -85,8 +85,8 @@ const areasScreen = {
 };
 const iconGrid = (sel) => `<div role="radiogroup" aria-label="Icon" style="display: grid; grid-template-columns: repeat(6, 44px); gap: 6px;">${AREA_ICONS.map((ic) => `<button role="radio" aria-checked="${ic === sel}" aria-label="${ic}" style="width: 44px; height: 44px; border: ${ic === sel ? 3 : 1}px solid ${c('ink')}; background: ${ic === sel ? c('ink') : 'transparent'}; color: ${ic === sel ? c('inv') : c('ink')}; display: flex; align-items: center; justify-content: center; padding: 0;">${icon(ic, 20, 2)}</button>`).join('')}</div>`;
 const areaStates = {
-  file: 'P2-AreaStates.dc.html', title: 'Areas: new, edit, delete, empty, limits', w: 1200, h: 1360, row: 14,
-  body: board('Managing areas', 'Request #148. Areas live in Settings (a row “Areas”, value the count), and Today’s rings link there when there are none. Same screens on laptop, in the main column.', [
+  file: 'P2-AreaStates.dc.html', title: 'Areas: new, edit, delete, empty, limits', w: 1200, h: 1620, row: 14,
+  body: board('Managing areas', 'Request #148. Areas live in Settings (a row “Areas”, value the count) and the area page’s “Edit areas” link. Same screens on laptop, in the main column.', [
     slice('01', 'New area / Edit area', `${L.field('Name', 'Health', { id: 'ar-n' })}<div style="display: flex; flex-direction: column; gap: 6px;"><span style="font-size: 13px; font-weight: 600;">Icon</span>${iconGrid('sun')}</div>${L.btnPrimary('Create area', { ic: null })}`, 'A screen (top bar “Areas” with Back). Name up to 30 characters; Icon one of these 12 (the first is chosen for a new area). “Create area” / “Save changes”. Edit adds “Delete area” at the end. Toast “Health added” / “Health saved”, no Undo.'),
     slice('02', 'Errors', `${L.fieldError('Name', '', 'Give the area a name, like “Health”.', { id: 'ar-e' })}${L.fieldError('Name', 'health', 'You already have an area called Health.', { id: 'ar-d' })}`, 'On Save, focus on the field. Names match ignoring case and outer spaces. Not saved: the banner above the Primary, as every editor (“This area wasn’t saved: this device is out of storage. Free up some space, then tap Create area again.” / “This area couldn’t be saved on this device. Tap Create area to try again.”).'),
     slice('03', 'Reorder', rules(['Up and down buttons on each row (no drag), saved at once; the order is the rings’ order. The first row’s up and the last row’s down are disabled. A failed move goes back with the not-saved toast “The order wasn’t saved”.']), ''),
@@ -95,6 +95,8 @@ const areaStates = {
     slice('06', 'Limit', `${small('You have 8 areas, the most there can be. Delete one to add another.')}`, 'Up to 8 (two rows of four rings). At 8 the + button stays and shows this line under the list when tapped, with focus moved to it.'),
     slice('07', 'Where it lives', `${L.listRow('Areas', { ic: 'target', right: '4', last: true })}`, 'In Settings, a row in its own “Areas” section after Game (value: the number of areas). Route /areas, title “Areas · GritHouse”. “Edit areas” is a text link at the end of the area page only (#159); the rings on Today link only to their area pages. A row on this list opens Edit area.'),
     slice('08', 'Large text, laptop', rules(['Below 15.5em the up/down buttons drop under the name, side by side. The icon grid wraps to fewer columns, each 44px. Laptop: a 560px column in the main area, sidebar with Settings current.']), ''),
+    slice('09', 'Restore with 8 areas (#162)', `${L.toastError('Health wasn’t restored', 'You have 8 areas, the most there can be. Delete one, then restore Health.')}`, 'On Recently deleted, Restore stays enabled on an Area row; tapping it at 8 live areas shows this not-saved toast and the row stays. No action link: the reader is already where the retry is.'),
+    slice('10', 'Restore with a name now taken (#162)', `${toast2('Health restored', 'Renamed Health 2: you already have a Health.', { undo: false })}`, 'Restored at once, never asked: it takes the first free “&lt;Name&gt; 2”, “&lt;Name&gt; 3”… (within 30 characters, cutting the name if needed) and keeps its habits and goals. Rename it in Edit area. A plain restore: “Health restored” / “Back in Areas”. No Undo on either.'),
   ]),
 };
 
@@ -132,7 +134,7 @@ const ringsBoard = {
       'Quantity habits (M11): their amount against the weekly amount, “38 of 56 glasses”.',
       'A covered day: the line from P2-FrozenDay 03 under the list.',
     ]), ''),
-    slice('09', 'Last 6 weeks', `<div class="num" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; text-align: center;">${[null, null, null, 55, 84, 80].map((v, i) => `<div style="display: flex; flex-direction: column; gap: 4px;"><span style="height: 36px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; ${v === null ? `border: 1px dashed ${c('rule')}; color: ${c('muted')};` : i === 5 ? `background: ${c('ink')}; color: ${c('inv')};` : `border: 1px solid ${c('ink')};`}">${v === null ? '' : v}</span><span style="font-size: 10px; color: ${c('muted')};">${['W44', 'W45', 'W46', 'W47', 'W48', 'W49'][i]}</span></div>`).join('')}</div>`, 'Weeks before the area existed are empty dashed squares, keeping six places. Current week in ink.'),
+    slice('09', 'Last 6 weeks', `<div class="num" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; text-align: center;">${[null, null, 55, '–', 84, 80].map((v, i) => `<div style="display: flex; flex-direction: column; gap: 4px;"><span style="height: 36px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; ${v === null ? `border: 1px dashed ${c('rule')}; color: ${c('muted')};` : v === '–' ? `border: 1px solid ${c('ink')}; color: ${c('muted')};` : i === 5 ? `background: ${c('ink')}; color: ${c('inv')};` : `border: 1px solid ${c('ink')};`}">${v === null ? '' : v}</span><span style="font-size: 10px; color: ${c('muted')};">${['26 Oct', '2 Nov', '9 Nov', '16 Nov', '23 Nov', 'Now'][i]}</span></div>`).join('')}</div>`, 'Weeks before the area existed are empty dashed squares, keeping six places. A week after it existed with nothing due (#162) is a solid square with “–” in muted text, as the ring; its name “Week of 16 Nov, nothing due”. Current week in ink.'),
     slice('10', 'Address, title, Help (#159)', rules([
       'Route <b>/areas/&lt;id&gt;</b> (the area’s id). Page title “Health · GritHouse” (the area’s name). Top bar Back “Today” on phone.',
       'Help’s entry is “Area page”. The page’s Help button sits in the title row on laptop only (L2-Area); on phone Help is in More.',
@@ -164,14 +166,26 @@ const lapArea = {
 };
 
 const answers = {
-  file: 'P2-AreaAnswers.dc.html', title: 'Areas and freezes: behaviours confirmed', w: 1200, h: 500, row: 14,
-  body: board('Behaviours confirmed', 'Request #161 (e)–(j). Built as the developer read them; nothing new to draw.', [
+  file: 'P2-AreaAnswers.dc.html', title: 'Areas and freezes: behaviours confirmed', w: 1200, h: 1260, row: 14,
+  body: board('Behaviours confirmed', 'Requests #161 (e)–(j), #163 (a)–(g) and #164 (a)–(e). Small rules met while building areas and freezes.', [
     slice('e', 'The prompt’s ×', rules(['Hides that day’s prompt on this device only, for good (not synced). Another device can still offer it; the next coverable day still shows here.']), ''),
     slice('f', 'Judging a perfect week', rules(['Once, for the week that just closed, whenever Today opens or its data changes while that week is inside the 7-day logging window. One earn event per week, whatever the devices; a later edit never takes it back (as XP).']), ''),
     slice('g', 'At 3', rules(['No event. The toast “Last week was perfect” / “Your freezes are full: you have 3.” shows once per device for that week (P2-FreezeStates 02).']), ''),
     slice('h', 'Undo on “Friday is covered”', rules(['Appends an “unspent” event cancelling that spend; the balance goes back up and the day can be covered again.']), ''),
     slice('i', 'A goal’s area', rules(['“First ticked habit” is the first checked in “Habits that feed it”, in list order. The area follows it until the user picks one in the field; after that it never changes by itself.']), ''),
     slice('j', 'Where taps go', rules(['A row on the Areas list opens Edit area. A ring on Today opens its area page. “Edit areas” on the area page opens Areas.']), ''),
+    slice('163a', 'Area restored', `${toast2('Health restored', 'Back in Areas', { undo: false })}`, 'From Recently deleted, as P2-AreaStates 10 (name taken: “Renamed Health 2: you already have a Health.”). No Undo.'),
+    slice('163b', 'Covered day’s name in the strip', rules(['The usual name with the covered part after the count: “Fri 4 December, 1 of 2 done, covered by a freeze”, then “, selected” when it is. P2-FrozenDay 01’s “Friday 4, covered by a freeze” was shorthand for that.']), ''),
+    slice('163c', 'Where the freeze Help goes', rules(['In Today’s Help, after Today’s own answers, as long as the Freezes section shows on Today (Game layer on, not hidden in Customize). The freeze sheet has no Help button.']), ''),
+    slice('163d', 'Game layer off', rules(['A perfect week still earns, silently: no toast, then or later. Turning the Game layer back on shows the balance as it is, with no catch-up toast.']), ''),
+    slice('163e', '“Making up the score” rows', rules(['Not links: a row only reports. Habits change in All habits (or from Today).', 'A habit archived this week isn’t listed or counted this week at all. Past weeks’ squares keep the scores they had.']), ''),
+    slice('163f', 'The area on the goal page', `<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">${L.statusTag('In progress')}<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600;">${icon('sun', 14, 2)}Health</span></div>`, 'After the status tag, 10px apart: the area’s icon (14px) and name, 13px 600, ink, no border, so it never reads as a second status. Not a link. No area: nothing shown.'),
+    slice('164a', 'Area page title row', rules(['The shared title row on both sizes: kicker “This week · resets Monday” above the H1, then the ring (112px) beside the definition line. P2-Area is redrawn so.']), ''),
+    slice('164b', 'A habit asked nothing this week', rules(['Every due day covered, or it began after this week’s due days: not listed and not in the score. If that leaves nothing, the ring shows “–”.']), ''),
+    slice('164c', 'Picker at 8 areas', `${small('You have 8 areas, the most there can be.')}`, 'In place of the “New area” row, at the end of the picker list: plain text, not a button.'),
+    slice('164d', 'Week labels', rules(['Each square’s Monday date (“26 Oct”), the current week “Now”, on phone and laptop. P2-AreaRings 09 now matches.']), ''),
+    slice('164e', 'A deleted area on a habit', rules(['Shown nowhere: All habits’ subline starts at the schedule, the editor field reads “No area”. Restoring the area brings it back everywhere.']), ''),
+    slice('163g', 'Edit area’s Back', rules(['Top bar Back “Areas”, to the list. Save and Delete go back to Areas too (with their toasts). Opened from the picker’s “New area”: Back carries the title of the editor it came from (“New habit”, “Edit goal”…), and Create returns to that editor with the area chosen.']), ''),
   ]),
 };
 

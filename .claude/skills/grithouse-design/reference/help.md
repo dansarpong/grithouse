@@ -97,7 +97,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 Capture has no Help button: it is a two-tap dialog, and Tasks' Help covers it.
 
-## Area page · P2-Area (M10)
+## Area page · P2-Area, L2-Area (M10)
 
 - **How is the score worked out?** Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each Monday. _Needs: areas_
 - **Why does an area show "–"?** None of its habits is due this week, so there is nothing to score. _Needs: areas_
@@ -109,6 +109,8 @@ Capture has no Help button: it is a two-tap dialog, and Tasks' Help covers it.
 - **What happens to a deleted area's habits?** They stay, with no area. Restore the area from Recently deleted within 30 days and they're back in it. _Needs: areas_
 
 ## Freezes · P2-Freeze (M10)
+
+Shown in Help · Today, after Today's own answers, while the Freezes section shows on Today (Game layer on, not hidden in Customize). The freeze sheet has no Help button.
 
 - **What does a freeze do?** It covers a past day in this week's area scores and the perfect-week check, so that day isn't asked of your habits. Nothing is marked done, and XP and goals don't change. _Needs: freezes_
 - **How do I earn one?** One for each perfect week: every habit due that week hit its weekly target. You can hold up to 3. _Needs: freezes_

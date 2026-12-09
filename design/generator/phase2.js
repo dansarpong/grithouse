@@ -107,11 +107,11 @@ const project = {
 };
 
 const area = {
-  file: 'P2-Area.dc.html', title: 'Area score', w: 390, h: 900, row: 0,
+  file: 'P2-Area.dc.html', title: 'Area score', w: 390, h: 1020, row: 0,
   body: phone(`
     ${topBar('Today', { back: 'P2-Today.dc.html' })}
-    <div style="display: flex; align-items: center; gap: 20px;">${L.ring(80, 'Health', { size: 112, sw: 10 })}<div style="display: flex; flex-direction: column; gap: 6px;">${label('This week · resets Monday', `color: ${c('muted')};`)}${h1('Health', 40)}</div></div>
-    ${p('Your habits in Health against their weekly targets, combined. 100 means every target in this area was hit.', 'font-size: 14px;')}
+    <div style="display: flex; flex-direction: column; gap: 4px;">${label('This week · resets Monday', `color: ${c('muted')};`)}${h1('Health', 40)}</div>
+    <div style="display: flex; align-items: center; gap: 16px;">${L.ring(80, 'Health', { size: 112, sw: 10 })}${p('Your habits in Health against their weekly targets, combined. 100 means every target in this area was hit.', 'font-size: 14px;')}</div>
     <div style="display: flex; flex-direction: column;">
       ${sectionHead('Making up the score')}
       ${[['Workout', HC.clay, '2 of 3', 67], ['Stretch, 10 min', HC.moss, '4 of 7', 57], ['Lights out by 11', HC.slate, '5 of 5', 100], ['Drink water', HC.teal, '38 of 56', 68]].map(([n, col, v, pc], i) => `<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 0; ${i < 3 ? `border-bottom: 1px solid ${c('rule')};` : ''}"><div style="display: flex; justify-content: space-between;"><span style="font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px;"><span aria-hidden="true" style="width: 8px; height: 8px; background: ${col};"></span>${n}</span><span class="num" style="font-size: 13px; color: ${c('muted')};">${v}</span></div>${bar(pc, { h: 3 })}</div>`).join('')}

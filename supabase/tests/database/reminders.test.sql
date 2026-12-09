@@ -20,7 +20,12 @@ insert into public.user_settings (id, user_id, created_hlc, updated_hlc, device_
 values ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid());
 select is((select sunday_nudge_time from public.user_settings), '19:00', 'the Sunday review time defaults to 19:00');
 select lives_ok($$update public.user_settings set sunday_nudge_time = '07:05'$$, 'a real time of day is accepted');
-select throws_ok($$update public.user_settings set sunday_nudge_time = '24:00'$$, '23514', null, 'an hour past 23 is refused');
+insert into auth.users (id, instance_id, aud, role, email)
+values ('aaaaaaaa-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'b@example.test');
+select throws_ok(
+  $$insert into public.user_settings (id, user_id, created_hlc, updated_hlc, device_id, sunday_nudge_time)
+    values ('aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000002', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), '24:00')$$,
+  '23514', null, 'an hour past 23 is refused');
 select is((select last_seen_on from public.push_subscription), null, 'a subscription has no last-seen day until the app records one');
 
 -- The ledger: the first claim wins, a repeat for the same device, kind, habit and day does not.

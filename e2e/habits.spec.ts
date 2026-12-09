@@ -392,8 +392,8 @@ test.describe('laptop layout @laptop', () => {
     expect(rule).toBe('2px');
     await expect(page.getByText('Counts towards').filter({ visible: true })).toHaveCount(1);
 
-    // The Primary follows the When field and isn't pinned to the bottom of the screen.
-    const when = (await page.locator('#he-when-hint').boundingBox())!;
+    // The Primary follows the When field and the reminder switch under it (#141), and isn't pinned to the bottom of the screen.
+    const when = (await page.locator('#he-remind').boundingBox())!;
     const save = (await page.getByRole('button', { name: 'Save habit' }).boundingBox())!;
     expect(save.y).toBeGreaterThan(when.y);
     expect(save.y - (when.y + when.height)).toBeLessThan(40);

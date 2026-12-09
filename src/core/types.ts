@@ -13,6 +13,12 @@ export interface JournalKey {
   salt: string;
   verifier: string;
   kdf: string;
+  /**
+   * Present only while a passphrase change is being carried out (re-encrypting every entry): the old
+   * check and each key wrapped by the other, so either passphrase opens both and an interrupted change
+   * can finish. Removed when the last entry is re-encrypted.
+   */
+  pending?: { prev: { salt: string; verifier: string; kdf: string }; a: string; b: string };
 }
 
 /**

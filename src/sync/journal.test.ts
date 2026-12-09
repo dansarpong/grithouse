@@ -8,7 +8,12 @@ import {
   deleteJournalEntry,
   loadGame,
   loadJournalEntries,
+  eraseJournal,
   loadRecordContext,
+  openJournalFor,
+  reencryptEntries,
+  rowsToReencrypt,
+  startPassphraseChange,
   restoreJournalEntry,
   turnOnJournal,
   unlockJournal,
@@ -341,5 +346,62 @@ describe('turning the journal on', () => {
     await expect(unlockJournal(b.db, USER, 'wrong passphrase!')).rejects.toMatchObject({
       kind: 'wrong-passphrase',
     });
+  });
+});
+
+describe('changing the passphrase and starting again', () => {
+  const NEW = 'the new passphrase';
+  it('re-encrypts in steps, survives an interruption and finishes on another passphrase', async () => {
+    const { a, b } = await pair();
+    const ringA = await openJournalFor(a.db, USER, PASS);
+    for (let i = 0; i < 5; i++)
+      await createJournalEntry(
+        a.db,
+        a.ctx,
+        ringA.current,
+        { title: `T${i}`, body: `body ${i}`, tags: ['x'], local_date: TODAY },
+        TODAY,
+      );
+    await sync(a, b);
+    const ring = await startPassphraseChange(a.db, a.ctx, PASS, NEW);
+    expect(await rowsToReencrypt(a.db, ring)).toHaveLength(5);
+    // Interrupted after 2: a later session opens with the OLD passphrase and carries on.
+    expect(await reencryptEntries(a.db, a.ctx, ring, 2)).toBe(3);
+    const again = await openJournalFor(a.db, USER, PASS);
+    expect(again.previous).not.toBeNull();
+    expect(await reencryptEntries(a.db, a.ctx, again, 20)).toBe(0);
+    expect((await a.db.user_settings.get(`${USER}`))!.journal_key!.pending).toBeUndefined();
+    await sync(a, b);
+    await sync(a, b);
+    // The other device, still on the old key, now needs the new passphrase.
+    await expect(openJournalFor(b.db, USER, PASS)).rejects.toMatchObject({
+      kind: 'wrong-passphrase',
+    });
+    const ringB = await openJournalFor(b.db, USER, NEW);
+    const rows = await loadJournalEntries(b.db);
+    expect(rows).toHaveLength(5);
+    for (const r of rows) {
+      const t = await decryptEntry(ringB.current.key, r);
+      expect(t.tags).toEqual(['x']);
+    }
+  });
+
+  it('start again erases every entry and the key check, on every device', async () => {
+    const { a, b, keyA } = await pair();
+    await createJournalEntry(
+      a.db,
+      a.ctx,
+      keyA,
+      { title: 'gone', body: 'soon', tags: [], local_date: TODAY },
+      TODAY,
+    );
+    await sync(a, b);
+    await eraseJournal(a.db, a.ctx);
+    await sync(a, b);
+    await sync(a, b);
+    expect(await loadJournalEntries(b.db)).toHaveLength(0);
+    expect((await b.db.user_settings.get(USER))!.journal_key).toBeNull();
+    expect((await b.db.journal_entry.toArray()).every((r) => r.body === '')).toBe(true);
+    await expect(openJournalFor(b.db, USER, PASS)).rejects.toThrow();
   });
 });

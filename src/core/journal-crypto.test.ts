@@ -138,3 +138,64 @@ describe('entry encryption', () => {
     ).rejects.toMatchObject({ kind: 'unsupported' });
   });
 });
+
+describe('changing the passphrase', () => {
+  it('opens both keys with either passphrase until it is finished', async () => {
+    const { beginChange, openJournal, finishedCheck, keyFor, kidOf } =
+      await import('./journal-crypto');
+    const NEW = 'a brand new passphrase';
+    const { check: pending, keys } = await beginChange(PASS, check, NEW);
+    expect(pending.pending).toBeDefined();
+    expect(JSON.stringify(pending)).not.toContain(PASS);
+    const oldSealed = await encryptEntry(
+      keys.previous!.key,
+      { title: 'o', body: 'o', tags: [] },
+      ID,
+      {},
+      kidOf(check),
+    );
+    const newSealed = await encryptEntry(
+      keys.current.key,
+      { title: 'n', body: 'n', tags: [] },
+      ID,
+      {},
+      kidOf(pending),
+    );
+    for (const phrase of [PASS, NEW]) {
+      const ring = await openJournal(phrase, pending);
+      expect(await decryptEntry(keyFor(ring, row(oldSealed))!, row(oldSealed))).toMatchObject({
+        title: 'o',
+      });
+      expect(await decryptEntry(keyFor(ring, row(newSealed))!, row(newSealed))).toMatchObject({
+        title: 'n',
+      });
+    }
+    await expect(openJournal('neither of them', pending)).rejects.toMatchObject({
+      kind: 'wrong-passphrase',
+    });
+    // Finished: only the new passphrase opens it, and only the new key.
+    const done = finishedCheck(pending);
+    const ring = await openJournal(NEW, done);
+    expect(ring.previous).toBeNull();
+    expect(keyFor(ring, row(oldSealed))).toBeNull();
+    await expect(openJournal(PASS, done)).rejects.toMatchObject({ kind: 'wrong-passphrase' });
+  });
+
+  it('refuses a wrong current passphrase and a short new one', async () => {
+    const { beginChange } = await import('./journal-crypto');
+    await expect(beginChange('not it at all', check, 'a long enough one')).rejects.toMatchObject({
+      kind: 'wrong-passphrase',
+    });
+    await expect(beginChange(PASS, check, 'short')).rejects.toMatchObject({ kind: 'too-short' });
+  });
+
+  it('tells a newer scheme from a damaged check', async () => {
+    const { checkState } = await import('./journal-crypto');
+    expect(checkState(check)).toBe('ok');
+    expect(checkState({ ...check, kdf: 'argon2id:3:1' })).toBe('newer');
+    expect(checkState({ ...check, kdf: 'pbkdf2-sha256:600000:2' })).toBe('newer');
+    expect(checkState({ salt: 1 })).toBe('damaged');
+    expect(checkState({ ...check, kdf: 'garbage' })).toBe('damaged');
+    expect(checkState(null)).toBe('damaged');
+  });
+});

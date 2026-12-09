@@ -9,6 +9,7 @@ import {
   type JournalEntry,
   type LocalDate,
   type RecordContext,
+  type UserSettings,
 } from '../core';
 import {
   MAX_ENTRY_CHARS,
@@ -19,11 +20,17 @@ import {
   vectorOf,
 } from '../core/journal';
 import {
+  beginChange,
   createJournalKey,
   decryptEntry,
   encryptEntry,
+  finishedCheck,
+  keyFor,
+  openJournal,
   unlockJournalKey,
   type EntryText,
+  type Key,
+  type Keyring,
 } from '../core/journal-crypto';
 import { createSettings } from '../core/settings';
 import type { GritDb } from './schema';
@@ -31,6 +38,10 @@ import { appendRecord, writeRecord } from './write';
 
 /** The database's cap on the ciphertext column (`journal_entry.body`). */
 export const MAX_CIPHERTEXT = 500_000;
+
+/** A bare key (tests) or a key with its id, which entries then record so a passphrase change can find them. */
+const unpack = (k: CryptoKey | Key): { key: CryptoKey; kid?: string } =>
+  'kid' in k ? { key: k.key, kid: k.kid } : { key: k };
 
 const TABLES = (db: GritDb) => [db.journal_entry, db.activity_event, db.outbox, db.meta];
 
@@ -116,14 +127,15 @@ export interface NewEntry extends EntryText {
 export async function createJournalEntry(
   db: GritDb,
   ctx: RecordContext,
-  key: CryptoKey,
+  keyArg: CryptoKey | Key,
   input: NewEntry,
   today: LocalDate,
 ): Promise<JournalEntry> {
   if (!DATE.test(input.local_date)) throw new RangeError('Not a date');
   assertText(input);
   const id = (ctx.newId ?? uuid7)();
-  const sealed = await encryptEntry(key, input, id, nextVector({}, ctx.deviceId));
+  const { key, kid } = unpack(keyArg);
+  const sealed = await encryptEntry(key, input, id, nextVector({}, ctx.deviceId), kid);
   if (sealed.body.length > MAX_CIPHERTEXT) throw new RangeError('The entry is too long');
   return db.transaction('rw', TABLES(db), async () => {
     const record = await writeRecord(db, ctx, 'journal_entry', () => ({
@@ -159,7 +171,7 @@ export interface EntryPatch {
 export async function updateJournalEntry(
   db: GritDb,
   ctx: RecordContext,
-  key: CryptoKey,
+  keyArg: CryptoKey | Key,
   id: string,
   patch: EntryPatch,
   today: LocalDate,
@@ -167,6 +179,7 @@ export async function updateJournalEntry(
   if (patch.local_date !== undefined && !DATE.test(patch.local_date))
     throw new RangeError('Not a date');
   if (patch.text) assertText(patch.text);
+  const { key, kid } = unpack(keyArg);
   for (let attempt = 0; attempt < 5; attempt++) {
     const seen = await db.journal_entry.get(id);
     if (!seen || seen.deleted_at) return null;
@@ -243,3 +256,137 @@ export async function loadJournalEntries(db: GritDb): Promise<JournalEntry[]> {
 /** Decrypt for display. The result lives in memory only. */
 export const readJournalEntry = (key: CryptoKey, entry: JournalEntry): Promise<EntryText> =>
   decryptEntry(key, entry);
+
+/** Marks an entry erased by Start again or Turn off: its text is gone, and Recently deleted doesn't list it. */
+export const ERASED_TAG = 'erased';
+
+export const isErased = (e: JournalEntry): boolean => e.tags.includes(ERASED_TAG);
+
+/** Unlock against the account's stored check: the keyring (two keys while a passphrase change is unfinished). */
+export async function openJournalFor(
+  db: GritDb,
+  userId: string,
+  passphrase: string,
+): Promise<Keyring> {
+  const check = (await db.user_settings.get(settingsId(userId)))?.journal_key;
+  if (!check) throw new Error('The journal is not on for this account');
+  return openJournal(passphrase, check);
+}
+
+async function writeCheck(
+  db: GritDb,
+  ctx: RecordContext,
+  check: UserSettings['journal_key'],
+): Promise<void> {
+  await db.transaction('rw', [db.user_settings, db.outbox, db.meta], async () => {
+    const row = await db.user_settings.get(settingsId(ctx.userId));
+    await writeRecord(db, ctx, 'user_settings', () => {
+      const base = row ?? createSettings(ctx.userId, ctx.deviceId);
+      const change = updateRecord(ctx, base, { journal_key: check });
+      return row ? change : { record: change.record, fields: Object.keys(change.record.field_hlc) };
+    });
+  });
+}
+
+/** Every stored entry row that is not erased, deleted ones and kept versions included: all hold ciphertext. */
+const allRows = (db: GritDb) => db.journal_entry.filter((e) => !isErased(e)).toArray();
+
+/** Rows still under another key than the current one: what Finish has left to do. */
+export async function rowsToReencrypt(db: GritDb, ring: Keyring): Promise<JournalEntry[]> {
+  return (await allRows(db)).filter((e) => {
+    const kid = (e.enc as { kid?: string }).kid;
+    return kid !== ring.current.kid && ring.previous !== null;
+  });
+}
+
+/**
+ * Change the passphrase, first step: the new check (with its `pending` wraps) is stored and synced, so
+ * every device can open the journal with either passphrase while the entries are re-encrypted.
+ */
+export async function startPassphraseChange(
+  db: GritDb,
+  ctx: RecordContext,
+  currentPassphrase: string,
+  newPassphrase: string,
+): Promise<Keyring> {
+  const check = (await db.user_settings.get(settingsId(ctx.userId)))?.journal_key;
+  if (!check) throw new Error('The journal is not on for this account');
+  const { check: next, keys } = await beginChange(currentPassphrase, check, newPassphrase);
+  await writeCheck(db, ctx, next);
+  return keys;
+}
+
+/**
+ * Re-encrypt up to `limit` entries under the current key; the last call also removes `pending` from the
+ * check. Each is a text edit by this device (the vector grows), so a concurrent edit elsewhere is kept as
+ * a version instead of being overwritten by the older text in new clothes. Returns how many are left.
+ */
+export async function reencryptEntries(
+  db: GritDb,
+  ctx: RecordContext,
+  ring: Keyring,
+  limit = 20,
+): Promise<number> {
+  const todo = await rowsToReencrypt(db, ring);
+  for (const row of todo.slice(0, limit)) {
+    const old = keyFor(ring, row) ?? ring.previous?.key;
+    if (!old) continue;
+    let text: EntryText;
+    try {
+      text = await decryptEntry(old, row);
+    } catch {
+      continue;
+    }
+    const sealed = await encryptEntry(
+      ring.current.key,
+      text,
+      (row.enc as { aid?: string }).aid ?? row.id,
+      nextVector(vectorOf(row), ctx.deviceId),
+      ring.current.kid,
+    );
+    await db.transaction('rw', TABLES(db), async () => {
+      const current = await db.journal_entry.get(row.id);
+      if (!current || current.field_hlc.body !== row.field_hlc.body) return;
+      await writeRecord(db, ctx, 'journal_entry', () =>
+        updateRecord(ctx, current, { body: sealed.body, enc: sealed.enc }),
+      );
+    });
+  }
+  const left = (await rowsToReencrypt(db, ring)).length;
+  if (left === 0) {
+    const check = (await db.user_settings.get(settingsId(ctx.userId)))?.journal_key;
+    if (check?.pending && check.verifier.slice(0, 8) === ring.current.kid)
+      await writeCheck(db, ctx, finishedCheck(check));
+  }
+  return left;
+}
+
+/** Entries that count for "N entries": current texts, not kept versions or erased ones. */
+export async function countEntries(db: GritDb): Promise<number> {
+  return db.journal_entry
+    .filter((e) => !e.deleted_at && e.conflict_of === null && !isErased(e))
+    .count();
+}
+
+/**
+ * Start again and Turn off: every entry loses its text for good (the ciphertext is overwritten and the
+ * row tombstoned, not listed in Recently deleted: nobody could read it there) and the key check is
+ * cleared. Works offline; a device holding the old key locks when the cleared check reaches it.
+ */
+export async function eraseJournal(db: GritDb, ctx: RecordContext): Promise<void> {
+  for (const row of await db.journal_entry.filter((e) => !isErased(e)).toArray()) {
+    await db.transaction('rw', TABLES(db), async () => {
+      const current = await db.journal_entry.get(row.id);
+      if (!current || isErased(current)) return;
+      const wiped = await writeRecord(db, ctx, 'journal_entry', () =>
+        updateRecord(ctx, current, { body: '', enc: {}, tags: [ERASED_TAG] }),
+      );
+      if (!wiped.deleted_at)
+        await writeRecord(db, ctx, 'journal_entry', () => ({
+          record: setDeleted(ctx, wiped, new Date().toISOString()),
+          fields: ['deleted_at'],
+        }));
+    });
+  }
+  await writeCheck(db, ctx, null);
+}

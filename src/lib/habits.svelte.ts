@@ -174,6 +174,10 @@ export class HabitsStore {
   /** Whether this tab is on screen (a hidden one doesn't claim Welcome back). */
   visible = $state(true);
   private db: GritDb | null = null;
+  /** The open account's database, for screens that read their own tables (the journal). */
+  get database(): GritDb | null {
+    return this.db;
+  }
   private ctx: RecordContext | null = null;
   private userId = '';
   private pending = new SvelteMap<string, { done: boolean; n: number }>();

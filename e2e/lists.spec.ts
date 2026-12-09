@@ -164,7 +164,7 @@ test.describe('Reading', () => {
     await page.getByRole('button', { name: 'Restore' }).click();
     await expect(toast(page)).toContainText('Restored to Reading.');
     await page.goto('/settings');
-    await expect(page.getByText('None').first()).toBeVisible();
+    await expect(page.locator('.row-right').filter({ hasText: 'None' })).toBeVisible();
   });
 
   test('Ideas use Working on, Later and Done, with their own empty state and tab links', async ({
@@ -375,6 +375,10 @@ test.describe('Appearance and names', () => {
     await page.getByRole('link', { name: 'Turn it on in Appearance and names' }).click();
     await expect(page).toHaveURL(/\/appearance$/);
     await page.getByRole('switch', { name: 'Reading and Ideas' }).click();
+    await expect(page.getByRole('switch', { name: 'Reading and Ideas' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await page.goto('/lists/reading');
     await expect(row(page, 'Atomic Habits')).toBeVisible();
     expect((await items(page)).filter((i) => !i.deleted_at)).toHaveLength(1);
@@ -453,7 +457,7 @@ test.describe('screens', () => {
       await page.getByRole('button', { name: 'Add book' }).click();
       await expectNoHorizontalOverflow(page, 'sheet');
       await page.keyboard.press('Escape');
-      await row(page, 'Designing').click();
+      await row(page, 'Designing.*').click();
       await expectNoHorizontalOverflow(page, 'item');
       expect(await splitWords(page, 'main')).toEqual([]);
       const where = page.getByRole('group', { name: 'Where' }).getByRole('button');

@@ -64,7 +64,15 @@ test('title on one device and status on the other both stay; a delete elsewhere 
       .getByRole('button', { name: 'Add book' })
       .click();
     await settled(a);
-    await nudge(b);
+    await expect
+      .poll(
+        async () => {
+          await nudge(b);
+          return (await itemsOf(b, account)).length;
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(1);
     await expect(b.getByRole('link', { name: 'Atomic Habits, next' })).toBeVisible({
       timeout: 20_000,
     });

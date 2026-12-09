@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 const toast = (page: Page) => page.getByRole('status').filter({ hasText: /\S/ });
 const largeText = (page: Page) => page.addStyleTag({ content: 'html { font-size: 200%; }' });
 const settle = (page: Page) => page.waitForTimeout(300);
-const kindOf = (page: Page, name: string) =>
+const kindOf = (page: Page, name: string | RegExp) =>
   page.getByRole('radiogroup', { name: 'How it counts' }).getByRole('radio', { name });
 
 async function addAmountHabit(page: Page, name: string, target: string, unit: string) {
@@ -40,7 +40,7 @@ async function addTickHabit(page: Page, name: string) {
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
 }
 
-async function newGoal(page: Page, type: RegExp, name: string) {
+async function newGoal(page: Page, type: string | RegExp, name: string) {
   await page.goto('/goals/new');
   await page.getByLabel('Goal', { exact: true }).fill(name);
   await kindOf(page, type).click();

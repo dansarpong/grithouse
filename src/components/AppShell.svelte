@@ -28,6 +28,7 @@
     huge = false,
     nonav = false,
     nosync = false,
+    phoneBack = false,
     nocapture = false,
     spanTitle = false,
     guard,
@@ -67,6 +68,8 @@
     nonav?: boolean;
     /** No sync pill in the phone top bar (Not found). */
     nosync?: boolean;
+    /** Back is for the phone's top bar only: a laptop reaches this screen from its sidebar (Reminders). */
+    phoneBack?: boolean;
     /** No capture + in the top bar: a writing or one-job screen (the journal's entry, unlock and passphrase screens). */
     nocapture?: boolean;
     /** Laptop: the title row spans the whole main area, with the columns under its rule (L1-WelcomeBack). */
@@ -98,7 +101,7 @@
 {#snippet titleRow(outside = false)}
   <div class="title-row" class:laptop-only={editor || outside} class:span={outside}>
     <div class="head-left">
-      {#if back}
+      {#if back && !phoneBack}
         <a class="back-link laptop-only" href={back.to} onclick={goBack}>
           <Icon name="back" size={20} />{back.label}
         </a>

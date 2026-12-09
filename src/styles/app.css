@@ -4467,3 +4467,126 @@ button.pill {
     flex: 1 1 0;
   }
 }
+
+/* Reminders (M9): a row is the habit's name and subline, then its time and switch (P2-ReminderRowStates) */
+.rem-box {
+  container-type: inline-size;
+}
+.rem-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.rem-row.last {
+  border-bottom: 0;
+}
+.rem-text {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rem-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+.rem-line {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+.rem-ctl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.rem-time,
+.rem-set {
+  min-height: var(--gh-target);
+  width: 104px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 2px solid var(--gh-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--gh-ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.rem-set {
+  border-style: dashed;
+  font-size: 0.875rem;
+}
+/* Below 15.5em the time and switch drop under the text, both keeping 44px. */
+@container (width < 15.5em) {
+  .rem-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+}
+.rem-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 0;
+}
+.dev-box {
+  container-type: inline-size;
+}
+.dev-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: var(--gh-rule-list);
+}
+.dev-row.last {
+  border-bottom: 0;
+}
+.dev-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dev-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.dev-sub {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+}
+@container (width < 15.5em) {
+  .dev-row {
+    flex-wrap: wrap;
+  }
+  .dev-text {
+    flex-basis: calc(100% - 32px);
+  }
+  .dev-row .btn-text {
+    margin-left: auto;
+  }
+}
+.how-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}

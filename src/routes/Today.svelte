@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import Lazy from '../components/Lazy.svelte';
   import LevelLine from '../components/LevelLine.svelte';
   import MoodScale from '../components/MoodScale.svelte';
@@ -41,6 +41,18 @@
   const empty = $derived(habits.ready && active.length === 0);
   // A new device with nothing stored yet and no pull finished: say so (#94, #116); the empty Today only after one.
   const gettingHabits = $derived(empty && habits.habits.length === 0 && !habits.synced);
+
+  // A tapped reminder: its habit's row scrolls into view and its tick box takes focus (P2-ReminderNotification 04).
+  $effect(() => {
+    const id = ui.focusHabit;
+    if (!id || !habits.ready) return;
+    void tick().then(() => {
+      const box = document.querySelector<HTMLElement>(`.check[data-habit="${id}"]`);
+      box?.scrollIntoView({ block: 'center' });
+      box?.focus();
+      ui.focusHabit = null;
+    });
+  });
 
   const day = $derived(habits.selected);
   const past = $derived(day !== habits.today);

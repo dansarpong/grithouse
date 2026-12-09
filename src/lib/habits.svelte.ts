@@ -1,4 +1,5 @@
 import { liveQuery } from 'dexie';
+import { setHabitReminder, type ReminderPatch } from '../db/reminders';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { resultsRange } from '../core/results';
@@ -779,6 +780,41 @@ export class HabitsStore {
       if (res.schedule) this.schedules = [...this.schedules, res.schedule];
       this.gen++;
     }, true);
+  }
+
+  /**
+   * A habit's reminder switch or time (Reminders screen). The screen shows the change at once and
+   * it goes back if the write fails, unless a later change has replaced it.
+   */
+  async setReminder(id: string, patch: ReminderPatch): Promise<SetDoneResult> {
+    const before = this.habits.find((h) => h.id === id);
+    if (!before) return { ok: false, kind: 'other' };
+    const apply = (changes: ReminderPatch) =>
+      (this.habits = this.habits.map((h) => (h.id === id ? { ...h, ...changes } : h)));
+    apply(patch);
+    let failed: SetDoneResult | null = null;
+    let ran = false;
+    await this.enqueue(async (db, ctx) => {
+      ran = true;
+      try {
+        const res = await setHabitReminder(db, ctx, id, patch);
+        if (this.db !== db) return;
+        if (res) this.habits = this.habits.map((h) => (h.id === id ? res : h));
+        else failed = { ok: false, kind: 'other' };
+      } catch (e) {
+        failed = { ok: false, kind: failureKind(e) };
+      }
+    });
+    if (!ran) failed = { ok: false, kind: 'other' };
+    if (failed) {
+      // Only what this call changed goes back: a later change to the same habit stays.
+      const now = this.habits.find((h) => h.id === id);
+      const back: ReminderPatch = {};
+      for (const k of Object.keys(patch) as (keyof ReminderPatch)[])
+        if (now && now[k] === patch[k]) Object.assign(back, { [k]: before[k] });
+      apply(back);
+    }
+    return failed ?? { ok: true };
   }
 
   /** Unarchive with edits: the edits, a schedule version from today, the links and the return, in one write. */

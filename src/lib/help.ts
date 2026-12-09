@@ -22,6 +22,7 @@ export type HelpScreen =
   | 'task'
   | 'project'
   | 'journal'
+  | 'reminders'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -287,6 +288,25 @@ const DELETED_HELP: HelpEntry = {
   a: 'Things you delete stay there for 30 days, so you can restore them.',
 };
 
+const REMINDERS: HelpEntry[] = [
+  {
+    q: 'What does a reminder say?',
+    a: 'The habit’s name and its “when” cue, on the days it’s due, once, and only if it isn’t done yet. It never says you missed something.',
+  },
+  {
+    q: 'Why does iPhone need the Home Screen?',
+    a: 'Safari only delivers reminders to a site added to the Home Screen. Add GritHouse there, open it from the icon, and turn a reminder on.',
+  },
+  {
+    q: 'I said no to notifications. Can I change my mind?',
+    a: 'Yes, in the browser’s settings for this site; How shows where. Your switches still work on your other devices meanwhile.',
+  },
+  {
+    q: 'Which devices get them?',
+    a: 'Every device where you allowed notifications and “Reminders on this device” is on.',
+  },
+];
+
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
@@ -320,6 +340,8 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return TASK;
     case 'project':
       return PROJECT;
+    case 'reminders':
+      return REMINDERS;
     case 'journal':
       return game ? [JOURNAL[0]!, JOURNAL[1]!, JOURNAL[2]!, JOURNAL_XP, JOURNAL[3]!] : JOURNAL;
     default:

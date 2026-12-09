@@ -6,6 +6,17 @@ import { defineConfig } from 'vitest/config';
 const pkg = JSON.parse(readFileSync('./package.json', 'utf8')) as { version: string };
 
 /**
+ * The Worker's VAPID public key, which the browser needs to subscribe to push. It is public and
+ * lives in wrangler.jsonc (`VAPID_PUBLIC_KEY`), so the build reads it from there; the
+ * `VITE_VAPID_PUBLIC_KEY` environment variable overrides it.
+ */
+function vapidPublicKey(): string {
+  if (process.env.VITE_VAPID_PUBLIC_KEY) return process.env.VITE_VAPID_PUBLIC_KEY;
+  const m = /"VAPID_PUBLIC_KEY"\s*:\s*"([^"]+)"/.exec(readFileSync('./wrangler.jsonc', 'utf8'));
+  return m?.[1] ?? '';
+}
+
+/**
  * `vite preview` applies the same headers Cloudflare serves from public/_headers (the `/*`
  * block), with the API origin swapped for the one this build talks to, so e2e and
  * Lighthouse run under the real CSP.
@@ -59,6 +70,7 @@ export default defineConfig({
     }),
   ],
   define: {
+    'import.meta.env.VITE_VAPID_PUBLIC_KEY': JSON.stringify(vapidPublicKey()),
     __APP_VERSION__: JSON.stringify(pkg.version),
     // Changes with every build: sync retries set-aside changes once per build.
     __BUILD_ID__: JSON.stringify(process.env.GITHUB_SHA ?? String(Date.now())),

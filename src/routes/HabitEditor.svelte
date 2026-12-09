@@ -8,6 +8,8 @@
   import { checklistSub } from '../lib/goal-text';
   import { archivedAt, colourOf, HABIT_COLOURS, HABIT_ICONS, iconOf } from '../lib/habit-look';
   import { failureKind, habits } from '../lib/habits.svelte';
+  import ReminderNotes from '../components/ReminderNotes.svelte';
+  import { DEFAULT_TIME, reminders } from '../lib/reminders.svelte';
   import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
 
@@ -40,6 +42,13 @@
   let count = $state(inForce?.times_per_week ?? 3);
   let days = $state<IsoWeekday[]>(inForce?.days ? [...inForce.days] : [1, 2, 3, 4, 5]);
   let cue = $state(habit?.when_cue ?? '');
+  let remindOn = $state(habit?.reminder_enabled ?? false);
+  let remTime = $state(habit?.reminder_time ?? DEFAULT_TIME);
+  $effect(() => {
+    void reminders.use();
+  });
+  // Any device note from P2-ReminderPermission (the iPhone banner has its own words).
+  const deviceLine = $derived(remindOn && !reminders.iphone && reminders.note !== null);
   const goals = habits.activeGoals;
   const closedLinks = editingId
     ? habits.links
@@ -94,6 +103,10 @@
       icon,
       color: colour,
       when_cue: cue.trim() || null,
+      reminder: {
+        enabled: remindOn,
+        time: remindOn ? remTime || DEFAULT_TIME : (habit?.reminder_time ?? null),
+      },
       schedule,
     };
   }
@@ -393,6 +406,47 @@
           Optional. A clear “when” makes a habit far more likely to happen.
         </span>
       </div>
+      <div class="field" style="gap: 0;">
+        <div class="switch-row" style="border-bottom: 0; padding: 0;">
+          <div class="switch-text">
+            <label for="he-remind" id="he-remind-l" class="row-title">Remind me</label>
+            <span class="row-sub">On its due days, at a time you pick.</span>
+          </div>
+          <button
+            id="he-remind"
+            type="button"
+            class="switch"
+            role="switch"
+            aria-labelledby="he-remind-l"
+            aria-checked={remindOn}
+            onclick={() => {
+              remindOn = !remindOn;
+              ui.edited = true;
+              if (remindOn) void reminders.wantHere();
+            }}
+          >
+            <span></span>
+          </button>
+        </div>
+      </div>
+      {#if remindOn}
+        <div class="field">
+          <label for="he-time">Time</label>
+          <input id="he-time" type="time" class="rem-time num" bind:value={remTime} />
+        </div>
+        {#if reminders.iphone}
+          <ReminderNotes />
+        {:else if deviceLine}
+          <span class="tip">
+            This device can’t show reminders. Fix it in <a
+              href="/reminders"
+              onclick={(e) => router.click(e, '/reminders')}
+            >
+              Reminders
+            </a>.
+          </span>
+        {/if}
+      {/if}
       <div class="counts-towards phone-only">{@render countsTowards()}</div>
       <div class="editor-actions">
         {#if saveError}

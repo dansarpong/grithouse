@@ -20,6 +20,8 @@
   import DataError from './components/DataError.svelte';
   import { ui } from './lib/ui.svelte';
   import { habits } from './lib/habits.svelte';
+  import { listenForReminderTaps } from './lib/notification-open';
+  import { HINT_KEY } from './lib/reminder-hint';
   import { shortDate, fromLocalDate } from './lib/dates';
   import type { HelpScreen } from './lib/help';
   import { OTHER_BROWSER } from './lib/magic-link';
@@ -125,6 +127,7 @@
       return { screen: 'journal', title };
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
+    if (route === '/reminders') return { screen: 'reminders', title };
     if (route === '/tasks') return { screen: 'tasks', title };
     if (router.taskId) return { screen: ui.laptop ? 'tasks' : 'task', title };
     if (route.startsWith('/projects/')) return { screen: 'project', title };
@@ -142,6 +145,19 @@
 
   onMount(() => {
     void auth.init();
+    listenForReminderTaps();
+  });
+
+  // A device that asked for reminders checks its subscription on every open (quietly re-subscribing
+  // one the server dropped). The hint keeps a device that never did from fetching the code.
+  $effect(() => {
+    if (auth.status !== 'signed-in' || !habits.ready) return;
+    try {
+      if (localStorage.getItem(HINT_KEY) !== '1') return;
+    } catch {
+      return;
+    }
+    void import('./lib/reminders.svelte').then((m) => m.reminders.use());
   });
 
   // The boot row from index.html goes as soon as the app knows who is here.
@@ -159,6 +175,7 @@
     | 'project'
     | 'results'
     | 'settings'
+    | 'reminders'
     | 'journal'
     | 'journal-settings'
     | 'more'
@@ -180,6 +197,7 @@
     if (route === '/more') return 'more';
     if (route.startsWith('/journal')) return 'journal';
     if (route.startsWith('/settings/journal')) return 'journal-settings';
+    if (route === '/reminders') return 'reminders';
     if (route === '/settings') return 'settings';
     if (route === '/settings/deleted') return 'deleted';
     if (route === '/habits') return 'habits';
@@ -198,6 +216,7 @@
     project: () => import('./routes/Project.svelte'),
     results: () => import('./routes/Results.svelte'),
     settings: () => import('./routes/Settings.svelte'),
+    reminders: () => import('./routes/Reminders.svelte'),
     more: () => import('./routes/More.svelte'),
     journal: () => import('./routes/Journal.svelte'),
     'journal-settings': () => import('./routes/JournalSettings.svelte'),
@@ -360,7 +379,7 @@
         <Today />
       {:else if view === 'not-found'}
         <NotFound kind="page" />
-      {:else if view === 'goals' || view === 'results' || view === 'settings' || view === 'more'}
+      {:else if view === 'goals' || view === 'results' || view === 'settings' || view === 'reminders' || view === 'more'}
         <Lazy load={CHUNKS[view]!} />
       {:else if habits.ready}
         {#if view === 'habit-editor' || view === 'goal-editor' || view === 'project-editor'}
@@ -420,6 +439,16 @@
     <Lazy
       sheet={{ title: ui.picker?.title ?? '', modal: true }}
       load={() => import('./components/PickerSheet.svelte')}
+    />
+  {:else if ui.panel === 'notify-how'}
+    <Lazy
+      sheet={{ title: 'Allow notifications', modal: true }}
+      load={() => import('./components/NotifyHowSheet.svelte')}
+    />
+  {:else if ui.panel === 'iphone-how'}
+    <Lazy
+      sheet={{ title: 'Add GritHouse to your Home Screen', modal: true }}
+      load={() => import('./components/HomeScreenSheet.svelte')}
     />
   {:else if ui.panel === 'link'}
     <Lazy

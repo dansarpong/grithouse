@@ -15,7 +15,12 @@ import { LEVEL_SEEN_KEY, latestMood, type DayMood } from './game';
 import type { GritDb } from './schema';
 import { appendRecord, writeRecord } from './write';
 
-type SettingsPatch = Partial<Pick<UserSettings, 'game_intensity' | 'celebrations' | 'haptics'>>;
+type SettingsPatch = Partial<
+  Pick<
+    UserSettings,
+    'game_intensity' | 'celebrations' | 'haptics' | 'sunday_nudge' | 'sunday_nudge_time'
+  >
+>;
 
 /** Change settings fields, making the account's one settings row first if this device has none. */
 export async function updateSettings(

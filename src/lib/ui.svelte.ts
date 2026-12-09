@@ -1,7 +1,8 @@
 import { tick } from 'svelte';
 import type { Route } from './router.svelte';
 
-export type Panel = 'help' | 'sync' | 'link' | 'energy' | 'confirm' | 'picker' | null;
+export type Panel =
+  'help' | 'sync' | 'link' | 'energy' | 'confirm' | 'picker' | 'notify-how' | 'iphone-how' | null;
 
 /** A choice sheet: a radio list, with None first when the caller adds it. */
 export interface PickerConfig {
@@ -110,6 +111,8 @@ class Ui {
   heldToast: Omit<Toast, 'id'> | null = $state(null);
   /** The Welcome back screen is showing in place of Today. */
   welcome = $state(false);
+  /** A reminder was tapped: Today scrolls this habit's row into view and focuses its tick box. */
+  focusHabit = $state<string | null>(null);
   /** Set when "+ New goal" is chosen from a habit: the goal editor starts with that habit checked. */
   newGoalFor: string | null = null;
 

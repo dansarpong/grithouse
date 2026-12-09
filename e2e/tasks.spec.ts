@@ -83,8 +83,8 @@ test('the nav has Tasks third and the five tabs fit', async ({ page }) => {
     'Today',
     'Goals',
     'Tasks',
-    'Results',
-    'Settings',
+    'Journal',
+    'More',
   ]);
   await nav(page).getByRole('link', { name: 'Tasks' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
@@ -426,11 +426,16 @@ test('a task deleted on another device keeps its editor open and Save brings it 
   await add(page, 'Book a physio session');
   await page.goto('/tasks');
   await page.getByRole('link', { name: 'Book a physio session' }).click();
+  // The editor must have seen the task before another device deletes it, or this is a link to a deleted task.
+  await expect(page.getByLabel('Title')).toHaveValue('Book a physio session');
   await patchRows(page, 'task', { deleted_at: '2026-12-06T10:30:00.000Z' });
-  await reread(page);
-  await expect(
-    page.getByText('This task was deleted on another device. Saving brings it back.'),
-  ).toBeVisible();
+  // The page re-reads when it is shown again; ask again until the stored tombstone has been read.
+  await expect(async () => {
+    await reread(page);
+    await expect(
+      page.getByText('This task was deleted on another device. Saving brings it back.'),
+    ).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByLabel('Title')).toHaveValue('Book a physio session');
   await page.getByRole('button', { name: 'Save task' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();

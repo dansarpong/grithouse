@@ -23,6 +23,8 @@ export interface XpData {
   reviews: string[];
   /** `task_completed` events: what task XP is counted from. */
   taskEvents: { ref_id: string; local_date: LocalDate }[];
+  /** `journal_entry` events: what journal XP is counted from. */
+  journalEvents: { ref_id: string; local_date: LocalDate }[];
 }
 
 export interface GameSettings {
@@ -94,6 +96,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         moods,
         reviews,
         taskEvents,
+        journalEvents,
         row,
         seen,
         level,
@@ -113,6 +116,10 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
           .where('[kind+ref_id]')
           .between(['task_completed', ''], ['task_completed', '\uffff'])
           .toArray(),
+        db.activity_event
+          .where('[kind+ref_id]')
+          .between(['journal_entry', ''], ['journal_entry', '\uffff'])
+          .toArray(),
         db.user_settings.get(settingsId(userId)),
         db.meta.get(WELCOME_KEY),
         db.meta.get(LEVEL_SEEN_KEY),
@@ -129,6 +136,9 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
           moodDates: moods.filter((m) => m.mood !== null).map((m) => m.local_date),
           reviews: reviews.filter((e) => !e.deleted_at).map((e) => e.ref_id),
           taskEvents: taskEvents
+            .filter((e) => !e.deleted_at)
+            .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date })),
+          journalEvents: journalEvents
             .filter((e) => !e.deleted_at)
             .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date })),
         },

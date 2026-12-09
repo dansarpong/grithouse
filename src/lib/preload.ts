@@ -20,6 +20,8 @@ export function preloadNow(): void {
     () => import('../components/PickerSheet.svelte'),
     () => import('../routes/Results.svelte'),
     () => import('../routes/Settings.svelte'),
+    () => import('../routes/More.svelte'),
+    () => import('../routes/Journal.svelte'),
     () => import('../components/HelpSheet.svelte'),
     () => import('../lib/game-write'),
     () => import('../lib/export'),

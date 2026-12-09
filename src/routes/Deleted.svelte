@@ -5,10 +5,17 @@
   import { shortDate } from '../lib/dates';
   import { daysLeftText } from '../lib/deleted-text';
   import { failureKind, habits } from '../lib/habits.svelte';
+  import { journal } from '../lib/journal.svelte';
+  import { rowDate } from '../lib/journal-text';
+  import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
-  import type { Goal, Habit, Project, Task } from '../core';
+  import type { Goal, Habit, JournalEntry, Project, Task } from '../core';
 
   let container: HTMLElement | undefined = $state();
+
+  $effect(() => {
+    if (habits.ready) journal.use();
+  });
 
   $effect(() => {
     const want = ui.focusDeleted;
@@ -32,19 +39,27 @@
     | { kind: 'habit'; item: Habit }
     | { kind: 'goal'; item: Goal }
     | { kind: 'task'; item: Task }
-    | { kind: 'project'; item: Project };
-  const nameOf = (r: Row) => (r.kind === 'task' ? r.item.title : r.item.name);
+    | { kind: 'project'; item: Project }
+    | { kind: 'journal_entry'; item: JournalEntry };
+  const entryName = (e: JournalEntry) => {
+    const title = journal.get(e.id)?.text?.title.trim();
+    return title || `Journal entry · ${rowDate(e.local_date)}`;
+  };
+  const nameOf = (r: Row) =>
+    r.kind === 'journal_entry' ? entryName(r.item) : r.kind === 'task' ? r.item.title : r.item.name;
   const rows = $derived<Row[]>(
     [
       ...habits.deleted.map((item): Row => ({ kind: 'habit', item })),
       ...habits.deletedGoals.map((item): Row => ({ kind: 'goal', item })),
       ...habits.deletedProjects.map((item): Row => ({ kind: 'project', item })),
       ...habits.deletedTasks.map((item): Row => ({ kind: 'task', item })),
+      ...journal.storedDeleted.map((item): Row => ({ kind: 'journal_entry', item })),
     ].sort((a, b) => (a.item.deleted_at! < b.item.deleted_at! ? 1 : -1)),
   );
   const left = (r: Row) => daysLeftText(habits.deletedSeen[`${r.kind}:${r.item.id}`] ?? null, now);
   const when = (r: Row) => {
     if (r.kind === 'task') return `Task · ${left(r)}`;
+    if (r.kind === 'journal_entry') return `Journal · ${left(r)}`;
     if (r.kind === 'project') {
       const n = habits.allTasks.filter((t) => t.project_id === r.item.id).length;
       return `Project · ${n} ${n === 1 ? 'task' : 'tasks'} · ${left(r)}`;
@@ -53,6 +68,28 @@
   };
   const legacyWhen = (r: Row & { kind: 'habit' | 'goal' }) =>
     `${r.kind === 'habit' ? 'Habit' : 'Goal'} · deleted ${shortDate(new Date(r.item.deleted_at!))} · ${daysLeftText(habits.deletedSeen[`${r.kind}:${r.item.id}`] ?? null, now)}`;
+
+  async function restoreEntry(e: JournalEntry) {
+    // Restoring needs the key (the title is in the ciphertext): the unlock screen first.
+    if (journal.phase !== 'unlocked') return router.go('/journal');
+    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
+    const at = buttons.findIndex((b) => b.dataset.id === e.id);
+    const name = entryName(e);
+    try {
+      const done = await journal.restore(e.id);
+      if (!done)
+        ui.showError(`${name} can’t be restored`, 'Its 30 days ran out, so it’s gone for good.');
+      else ui.showToast(`${name} restored`, 'Back in Journal');
+      await refocus(at);
+    } catch (err) {
+      ui.showError(
+        `${name} is still deleted`,
+        failureKind(err) === 'full'
+          ? 'This device is out of storage. Free up some space, then tap Restore again.'
+          : 'That change wasn’t saved on this device. Tap Restore to try again.',
+      );
+    }
+  }
 
   async function restoreOther(r: Row & { kind: 'task' | 'project' }) {
     const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
@@ -196,7 +233,9 @@
                   ? restore(r.item)
                   : r.kind === 'goal'
                     ? restoreGoal(r.item)
-                    : restoreOther(r)}
+                    : r.kind === 'journal_entry'
+                      ? restoreEntry(r.item)
+                      : restoreOther(r)}
             >
               <Icon name="restore" size={18} /><span>Restore</span>
             </button>

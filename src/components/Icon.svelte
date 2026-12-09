@@ -33,7 +33,11 @@
     | 'lock'
     | 'download'
     | 'inbox'
-    | 'tasks';
+    | 'tasks'
+    | 'key'
+    | 'trash'
+    | 'chevron-down'
+    | 'more';
 
   const PATHS: Record<IconName, string[]> = {
     phone: ['M7 3h10v18H7z', 'M11 18h2'],
@@ -80,6 +84,10 @@
     ],
     restore: ['M4 12a8 8 0 1 0 2.5-5.8L4 8.5', 'M4 4v4.5h4.5'],
     link: ['M10 14l4-4', 'M8.5 11.5l-2 2a3 3 0 0 0 4 4l2-2', 'M15.5 12.5l2-2a3 3 0 0 0-4-4l-2 2'],
+    key: ['M4 15a4 4 0 1 0 8 0 4 4 0 1 0-8 0', 'M11 12l9-9M17 6l3 3'],
+    trash: ['M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],
+    'chevron-down': ['M6 9l6 6 6-6'],
+    more: ['M5 12h.01M12 12h.01M19 12h.01'],
     star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'],
   };
 

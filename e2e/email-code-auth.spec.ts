@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { askForLink, codeIn, createUser, linkIn, mailTo, requireAuth } from './mail-helpers';
+import { openLow } from './helpers';
 
 // Real mail with the code UI on (`phone-code` project, VITE_EMAIL_CODE=1). Needs the local Supabase stack.
 requireAuth();
@@ -26,7 +27,7 @@ test('typing the code from the email signs in, and the session survives a reload
 
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-  await page.getByRole('link', { name: 'Settings' }).filter({ visible: true }).click();
+  await openLow(page, 'Settings');
   await expect(page.getByText(email)).toBeVisible();
 });
 

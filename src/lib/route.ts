@@ -7,9 +7,17 @@ export type Route =
   | `/tasks/${string}`
   | '/projects/new'
   | `/projects/${string}`
+  | '/more'
+  | '/journal'
+  | '/journal/new'
+  | '/journal/forgot'
+  | `/journal/${string}`
   | '/results'
   | '/settings'
   | '/settings/deleted'
+  | '/settings/journal'
+  | '/settings/journal/change'
+  | '/settings/journal/off'
   | '/not-found'
   | '/habits'
   | '/habits/new'
@@ -21,9 +29,16 @@ const ROUTES: string[] = [
   '/goals/new',
   '/tasks',
   '/projects/new',
+  '/more',
+  '/journal',
+  '/journal/new',
+  '/journal/forgot',
   '/results',
   '/settings',
   '/settings/deleted',
+  '/settings/journal',
+  '/settings/journal/change',
+  '/settings/journal/off',
   '/habits',
   '/habits/new',
 ];
@@ -36,6 +51,7 @@ export function routeOf(pathname: string): Route {
   if (/^\/habits\/[^/]+$/.test(p)) return p as Route;
   if (/^\/goals\/[^/]+(\/edit)?$/.test(p)) return p as Route;
   if (/^\/tasks\/[^/]+$/.test(p)) return p as Route;
+  if (/^\/journal\/[^/]+(\/review)?$/.test(p)) return p as Route;
   if (/^\/projects\/[^/]+(\/edit)?$/.test(p)) return p as Route;
   return '/not-found';
 }
@@ -47,6 +63,9 @@ export interface RouteIds {
   taskId: string | null;
   projectId: string | null;
   projectEditing: boolean;
+  /** The journal entry open, or 'new' for one not yet written. */
+  journalId: string | null;
+  journalReviewing: boolean;
 }
 
 /** The ids a route carries: the habit, goal, task or project it is about. */
@@ -55,7 +74,11 @@ export function idsOf(route: Route): RouteIds {
   const goal = /^\/goals\/([^/]+)(?:\/edit)?$/.exec(route);
   const task = /^\/tasks\/([^/]+)$/.exec(route);
   const project = /^\/projects\/([^/]+)(?:\/edit)?$/.exec(route);
+  const journal = /^\/journal\/([^/]+?)(\/review)?$/.exec(route);
+  const entry = journal && journal[1] !== 'forgot' ? journal[1]! : null;
   return {
+    journalId: entry,
+    journalReviewing: !!entry && !!journal![2],
     habitId: habit && habit[1] !== 'new' ? habit[1]! : null,
     goalId: goal && goal[1] !== 'new' ? goal[1]! : null,
     goalEditing: /^\/goals\/[^/]+\/edit$/.test(route),

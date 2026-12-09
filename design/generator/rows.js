@@ -30,6 +30,9 @@ module.exports = {
     5: 'M7 · tasks: nav, rows, Today, capture (#100–#102, #104, #105)',
     6: 'M7 · tasks screens, editor, projects, deleting, ticking (#103, #106–#109)',
     7: 'M7 · small cases (#111)',
+    8: 'M8 · journal: unlock, passphrase, settings (#118–#120, #125)',
+    9: 'M8 · journal: list, entry, tags, XP (#121–#123, #127)',
+    10: 'M8 · journal: conflicts, nav, failures, laptop (#124, #126, #128, #129)',
   },
   phase3: {
     0: 'Sign-up and onboarding (under 2 minutes)',

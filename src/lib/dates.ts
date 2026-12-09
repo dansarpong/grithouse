@@ -89,3 +89,11 @@ export function weekLabel(first: string, last: string, today?: string): string {
     ? `${a.getDate()} – ${b.getDate()} ${month(b)}${tail}`
     : `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)}${tail}`;
 }
+
+/** The ISO week number of a date. */
+export function isoWeek(d: Date): number {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const start = Date.UTC(t.getUTCFullYear(), 0, 1);
+  return Math.ceil(((t.getTime() - start) / 86_400_000 + 1) / 7);
+}

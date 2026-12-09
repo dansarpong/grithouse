@@ -96,6 +96,7 @@ const EMPTY_XP: XpData = {
   moodDates: [],
   reviews: [],
   taskEvents: [],
+  journalEvents: [],
 };
 
 /** Why a tick didn't save: storage full is named, anything else just failed. */
@@ -173,6 +174,10 @@ export class HabitsStore {
   /** Whether this tab is on screen (a hidden one doesn't claim Welcome back). */
   visible = $state(true);
   private db: GritDb | null = null;
+  /** The open account's database, for screens that read their own tables (the journal). */
+  get database(): GritDb | null {
+    return this.db;
+  }
   private ctx: RecordContext | null = null;
   private userId = '';
   private pending = new SvelteMap<string, { done: boolean; n: number }>();
@@ -526,6 +531,7 @@ export class HabitsStore {
       moodDates: [...d.moodDates, ...moodDates],
       reviews: d.reviews,
       taskEvents: d.taskEvents,
+      journalEvents: d.journalEvents,
       weekStart: this.weekStart,
       today: this.today,
     });
@@ -546,6 +552,7 @@ export class HabitsStore {
         moodDates: d.moodDates,
         reviews: d.reviews,
         taskEvents: d.taskEvents,
+        journalEvents: d.journalEvents,
         weekStart: this.weekStart,
         today: this.today,
       },

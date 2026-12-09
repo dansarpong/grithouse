@@ -843,7 +843,7 @@ for (const [width, pct, rows] of [
           };
         }),
       );
-      expect(items.map((i) => i.label)).toEqual(['Today', 'Goals', 'Tasks', 'Results', 'Settings']);
+      expect(items.map((i) => i.label)).toEqual(['Today', 'Goals', 'Tasks', 'Journal', 'More']);
       expect(new Set(items.map((i) => i.top)).size, 'rows').toBe(rows);
       for (const i of items) {
         expect(i.h, `${i.label} height`).toBeGreaterThanOrEqual(44);

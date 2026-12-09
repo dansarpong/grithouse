@@ -13,6 +13,12 @@ export interface JournalKey {
   salt: string;
   verifier: string;
   kdf: string;
+  /**
+   * Present only while a passphrase change is being carried out (re-encrypting every entry): the old
+   * check and each key wrapped by the other, so either passphrase opens both and an interrupted change
+   * can finish. Removed when the last entry is re-encrypted.
+   */
+  pending?: { prev: { salt: string; verifier: string; kdf: string }; a: string; b: string };
 }
 
 /**
@@ -221,7 +227,7 @@ export type ActivityKind =
 /**
  * Append-only record of an XP source that isn't a check-in. XP is derived from these
  * and never shrinks: reopening a task adds no event and removes none. `ref_id` names
- * what earned it (task id, goal id, the journal entry's id, the week start), and
+ * what earned it (task id, goal id, the local day for journal XP, the week start), and
  * (kind, ref_id) is unique, so two devices recording the same thing count once:
  * push with `insert ... on conflict do nothing` and no conflict target (a duplicate
  * (kind, ref_id) with a different id is a unique violation, which only a target-less

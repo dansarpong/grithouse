@@ -58,6 +58,7 @@ test('Delete habit is only on an archived habit, and it is a tombstone with Undo
 
 test('Recently deleted lists the habit with its days left and Restore brings it back', async ({
   page,
+  isMobile,
 }) => {
   await page.goto('/');
   await addHabit(page, 'Meditate');
@@ -88,7 +89,7 @@ test('Recently deleted lists the habit with its days left and Restore brings it 
     page
       .getByRole('navigation', { name: 'Main' })
       .filter({ visible: true })
-      .getByRole('link', { name: 'Settings' }),
+      .getByRole('link', { name: isMobile ? 'More' : 'Settings' }),
   ).toHaveAttribute('aria-current', 'page');
   await expectNoAxeViolations(page);
 

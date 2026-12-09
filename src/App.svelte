@@ -121,6 +121,8 @@
     const route = router.route;
     if (ui.noTab) return { screen: 'today', title };
     if (route === '/settings') return { screen: 'settings', title };
+    if (route.startsWith('/journal') || route.startsWith('/settings/journal'))
+      return { screen: 'journal', title };
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
     if (route === '/tasks') return { screen: 'tasks', title };
@@ -157,6 +159,9 @@
     | 'project'
     | 'results'
     | 'settings'
+    | 'journal'
+    | 'journal-settings'
+    | 'more'
     | 'deleted'
     | 'habits'
     | 'habit-editor'
@@ -172,6 +177,9 @@
     if (route === '/projects/new' || ids.projectEditing) return 'project-editor';
     if (ids.projectId) return 'project';
     if (route === '/results') return 'results';
+    if (route === '/more') return 'more';
+    if (route.startsWith('/journal')) return 'journal';
+    if (route.startsWith('/settings/journal')) return 'journal-settings';
     if (route === '/settings') return 'settings';
     if (route === '/settings/deleted') return 'deleted';
     if (route === '/habits') return 'habits';
@@ -190,6 +198,9 @@
     project: () => import('./routes/Project.svelte'),
     results: () => import('./routes/Results.svelte'),
     settings: () => import('./routes/Settings.svelte'),
+    more: () => import('./routes/More.svelte'),
+    journal: () => import('./routes/Journal.svelte'),
+    'journal-settings': () => import('./routes/JournalSettings.svelte'),
     deleted: () => import('./routes/Deleted.svelte'),
     habits: () => import('./routes/Habits.svelte'),
     'habit-editor': () => import('./routes/HabitEditor.svelte'),
@@ -349,7 +360,7 @@
         <Today />
       {:else if view === 'not-found'}
         <NotFound kind="page" />
-      {:else if view === 'goals' || view === 'results' || view === 'settings'}
+      {:else if view === 'goals' || view === 'results' || view === 'settings' || view === 'more'}
         <Lazy load={CHUNKS[view]!} />
       {:else if habits.ready}
         {#if view === 'habit-editor' || view === 'goal-editor' || view === 'project-editor'}

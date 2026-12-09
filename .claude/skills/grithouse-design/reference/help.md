@@ -97,6 +97,14 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 Capture has no Help button: it is a two-tap dialog, and Tasks' Help covers it.
 
+## Journal · P2-Journal, P2-JournalEntry, L2-Journal (M8)
+
+- **Who can read my journal?** Only you. Each entry is encrypted on this device with your passphrase before it syncs, tags included; the server keeps text it can't read. _Needs: journal_
+- **What if I forget my passphrase?** Nobody can open the journal without it, including us. "Forgot your passphrase?" lets you start again, which deletes every entry. _Needs: journal_
+- **Why does it lock?** When GritHouse closes, or after 15 minutes in the background, so a phone left open doesn't show it. Unlocking takes about a second. _Needs: journal_
+- **Does writing earn XP?** 5 XP once a day, the first time you write that day. _Needs: journal, game on_
+- **What does "Edited on two devices" mean?** The entry changed on two devices before they synced. The later one is current and the other is kept; review them when you like. _Needs: journal, sync_
+
 ## Any other screen
 
 - **Is my data safe offline?** Yes. Everything you log is saved on this device first and works offline.

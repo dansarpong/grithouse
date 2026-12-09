@@ -393,6 +393,9 @@ const QUESTS: HelpEntry[] = [
   {
     q: 'When do new ones come?',
     a: 'At the start of each week.',
+  },
+];
+
 const LISTS: HelpEntry[] = [
   {
     q: 'What are Reading and Ideas?',

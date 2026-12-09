@@ -688,6 +688,10 @@ test.describe('a tapped reminder', () => {
   });
 });
 
+// CI's Linux fallback font is wider than the Mac's: a wide face keeps the layout honest on both.
+const wideFont = (page: Page) =>
+  page.addStyleTag({ content: '*{font-family:Verdana,"DejaVu Sans",sans-serif !important}' });
+
 test.describe('at 320px with 200% text', () => {
   test.use({ viewport: { width: 320, height: 700 } });
   test('rows drop the time and switch under the text, and no word is split', async ({ page }) => {
@@ -697,6 +701,7 @@ test.describe('at 320px with 200% text', () => {
     await habitRow(page, 'Walk the dog').getByRole('switch').click();
     await page.setViewportSize({ width: 320, height: 1600 });
     await largeText(page);
+    await wideFont(page);
     await page.waitForTimeout(300);
     const row = habitRow(page, 'Walk the dog');
     const text = (await row.locator('.rem-text').boundingBox())!;
@@ -716,6 +721,7 @@ test.describe('at 320px with 200% text', () => {
     await openReminders(page);
     await habitRow(page, 'Workout').getByRole('switch').click();
     await largeText(page);
+    await wideFont(page);
     await page.waitForTimeout(300);
     await expectNoHorizontalOverflow(page);
     expect(await splitWords(page)).toEqual([]);

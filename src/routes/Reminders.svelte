@@ -24,7 +24,7 @@
   const deviceOn = $derived(reminders.flag === 'on');
 </script>
 
-<AppShell title="Reminders" back={{ label: 'More', to: '/more' }} phoneBack wide>
+<AppShell title="Reminders" back={{ label: 'More', to: '/more' }} phoneBack sub wide>
   <div class="page-body rem-column" style="display: flex; flex-direction: column; gap: 16px;">
     {#if habits.ready}
       <ReminderNotes />

@@ -9,6 +9,7 @@
   import { habits } from '../lib/habits.svelte';
   import { lists } from '../lib/lists.svelte';
   import { listRoute } from '../lib/list-route';
+  import { askToLeave } from '../lib/task-nav';
   import { router } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
 
@@ -42,6 +43,8 @@
     };
   });
 
+  let dirty = $state(false);
+
   const leave = () => {
     if (listRoute().itemId) router.go(`/lists/${kind}`);
   };
@@ -55,9 +58,16 @@
     back={{ label: listName(item.list), to: `/lists/${item.list}` }}
     sub
     wide
+    guard={() =>
+      askToLeave(
+        dirty,
+        leave,
+        null,
+        `Your changes to this ${item.list === 'reading' ? 'book' : 'idea'} will be lost.`,
+      )}
   >
     <div class="page-body">
-      {#key item.id}<ListItemForm itemId={item.id} {leave} />{/key}
+      {#key item.id}<ListItemForm itemId={item.id} {leave} bind:dirty />{/key}
     </div>
   </AppShell>
 {:else if id && lists.settled}

@@ -122,3 +122,10 @@ export function assertFinishedOn(on: LocalDate, today: LocalDate): void {
     throw new RangeError('Not a date');
   if (on > today) throw new RangeError('A finished day is today or earlier');
 }
+
+/** The text under a Finished on field that can't be saved, or null. `partial` is a half-typed date (the bound value is empty then). */
+export function finishedError(value: string, today: string, partial: boolean): string | null {
+  if (partial) return 'Use a full date, like 2 Nov 2026.';
+  if (value === '') return 'Give the day it was finished.';
+  return value > today ? 'It can’t be later than today.' : null;
+}

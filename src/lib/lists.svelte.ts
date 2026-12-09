@@ -1,5 +1,5 @@
 import { liveQuery, type Subscription } from 'dexie';
-import { settingsId, type ListItem, type ListKind } from '../core';
+import { settingsId, type ListItem, type ListItemStatus, type ListKind } from '../core';
 import { LISTS_PREF, sectionItems } from '../core/lists';
 import {
   createListItem,
@@ -18,6 +18,8 @@ import { habits } from './habits.svelte';
 class ListsStore {
   /** The items and the account's settings have been read. */
   settled = $state(false);
+  /** The Add sheet's text while the Leave without saving? question is up: Keep editing hands it back. */
+  draft: { title: string; note: string; where: ListItemStatus; finishedOn: string } | null = null;
   /** Reading and Ideas is on (`prefs.module_lists`, off by default). */
   on = $state(false);
   items = $state.raw<ListItem[]>([]);

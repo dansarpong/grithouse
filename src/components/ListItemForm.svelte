@@ -8,6 +8,7 @@
     STATUSES,
     TITLE_COUNT_FROM,
     codePoints,
+    finishedError,
     sectionName,
     thingName,
   } from '../core/lists';
@@ -18,7 +19,11 @@
   import FieldError from './FieldError.svelte';
   import Icon from './Icon.svelte';
 
-  let { itemId, leave }: { itemId: string; leave: () => void } = $props();
+  let {
+    itemId,
+    leave,
+    dirty = $bindable(false),
+  }: { itemId: string; leave: () => void; dirty?: boolean } = $props();
 
   const live = $derived(lists.get(itemId) ?? lists.deletedItem(itemId));
   const deletedElsewhere = $derived(!lists.get(itemId) && !!lists.deletedItem(itemId));
@@ -37,7 +42,14 @@
 
   const titleLength = $derived(codePoints(title));
   const noteLength = $derived(codePoints(note));
-  const dateInvalid = $derived(status === 'finished' && (finishedOn === '' || finishedOn > today));
+  let partialDate = $state(false);
+  const dateError = $derived(
+    status === 'finished' ? finishedError(finishedOn, today, partialDate) : null,
+  );
+  const dateInvalid = $derived(!!dateError);
+  $effect(() => {
+    dirty = title !== first.title || note !== (first.note ?? '');
+  });
 
   function oneLine() {
     if (/[\r\n]/.test(title)) title = title.replace(/\s*[\r\n]+\s*/g, ' ');
@@ -182,9 +194,11 @@
           min="2000-01-01"
           max={today}
           aria-invalid={dateInvalid ? 'true' : undefined}
-          aria-describedby="li-finished-hint"
+          aria-describedby={dateError ? 'li-finished-err li-finished-hint' : 'li-finished-hint'}
           bind:value={finishedOn}
+          oninput={(e) => (partialDate = e.currentTarget.validity.badInput)}
         />
+        {#if dateError}<FieldError id="li-finished-err" text={dateError} />{/if}
         <span class="hint" id="li-finished-hint">Today or an earlier day.</span>
       </div>
     {/if}

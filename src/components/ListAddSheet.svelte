@@ -8,12 +8,14 @@
     STATUSES,
     TITLE_COUNT_FROM,
     codePoints,
+    finishedError,
     sectionName,
     thingName,
   } from '../core/lists';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { lists } from '../lib/lists.svelte';
   import { listRoute } from '../lib/list-route';
+  import { askToLeave } from '../lib/task-nav';
   import { ui } from '../lib/ui.svelte';
   import FieldError from './FieldError.svelte';
   import Sheet from './Sheet.svelte';
@@ -21,10 +23,16 @@
   const list = $derived(listRoute().kind);
   const thing = $derived(thingName(list));
 
-  let title = $state('');
-  let note = $state('');
-  let where = $state<ListItemStatus>('next');
-  let finishedOn = $state(untrack(() => habits.today));
+  const draft = untrack(() => {
+    const d = lists.draft;
+    lists.draft = null;
+    return d;
+  });
+  let title = $state(draft?.title ?? '');
+  let note = $state(draft?.note ?? '');
+  let where = $state<ListItemStatus>(draft?.where ?? 'next');
+  let finishedOn = $state(draft?.finishedOn ?? untrack(() => habits.today));
+  let partialDate = $state(false);
   let invalid = $state<'empty' | null>(null);
   let added = $state('');
   let busy = false;
@@ -35,6 +43,22 @@
   const tooLong = $derived(length > MAX_LIST_TITLE);
 
   onMount(() => void tick().then(() => titleField?.focus()));
+
+  const dateError = $derived(
+    where === 'finished' ? finishedError(finishedOn, habits.today, partialDate) : null,
+  );
+
+  function guard(): boolean {
+    if (title === '' && note === '') return false;
+    lists.draft = { title, note, where, finishedOn };
+    return askToLeave(
+      true,
+      () => (lists.draft = null),
+      ui.opener,
+      `This ${thing} won’t be added.`,
+      () => (ui.panel = 'list-add'),
+    );
+  }
 
   function failed(e: unknown) {
     ui.showError(
@@ -48,7 +72,7 @@
   /** Adds the item. `again` keeps the sheet open and empties the fields. */
   async function add(again: boolean) {
     if (busy) return;
-    if (where === 'finished' && (finishedOn === '' || finishedOn > habits.today)) {
+    if (dateError) {
       document.getElementById('la-finished')?.focus();
       return;
     }
@@ -86,7 +110,7 @@
   }
 </script>
 
-<Sheet title={`Add ${thing}`}>
+<Sheet title={`Add ${thing}`} {guard}>
   <form
     class="editor-form list-fields"
     novalidate
@@ -149,10 +173,12 @@
           type="date"
           min="2000-01-01"
           max={habits.today}
-          aria-invalid={finishedOn === '' || finishedOn > habits.today ? 'true' : undefined}
-          aria-describedby="la-finished-hint"
+          aria-invalid={dateError ? 'true' : undefined}
+          aria-describedby={dateError ? 'la-finished-err la-finished-hint' : 'la-finished-hint'}
           bind:value={finishedOn}
+          oninput={(e) => (partialDate = e.currentTarget.validity.badInput)}
         />
+        {#if dateError}<FieldError id="la-finished-err" text={dateError} />{/if}
         <span class="hint" id="la-finished-hint">Today or an earlier day.</span>
       </div>
     {/if}

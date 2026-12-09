@@ -115,8 +115,8 @@
         ui.showError(`${i.title} can’t be restored`, 'Its 30 days ran out, so it’s gone for good.');
       } else {
         ui.showToast(
-          `Restored to ${listName(i.list)}.`,
-          lists.on ? '' : 'Reading and Ideas is off.',
+          `${i.title} restored`,
+          lists.on ? `Back in ${listName(i.list)}` : 'Reading and Ideas is off.',
         );
       }
       await refocus(at);

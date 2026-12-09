@@ -80,6 +80,10 @@
     ui.toggle('list-add', e.currentTarget as HTMLElement);
   }
 
+  $effect(() => {
+    if (ui.panel !== 'confirm' && ui.panel !== 'list-add') lists.draft = null;
+  });
+
   const counts = $derived({
     reading: openCount(lists.items, 'reading'),
     ideas: openCount(lists.items, 'ideas'),
@@ -170,9 +174,11 @@
             </span>
           </div>
         {:else}
-          {#if onlyFinished && kind === 'reading'}
+          {#if onlyFinished}
             <div class="empty-note">
-              <span class="empty-note-title">Nothing being read now.</span>
+              <span class="empty-note-title">
+                {kind === 'reading' ? 'Nothing being read now.' : 'Nothing being worked on now.'}
+              </span>
             </div>
           {/if}
           {@render section('now', now)}

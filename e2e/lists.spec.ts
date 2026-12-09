@@ -145,6 +145,10 @@ test.describe('Reading', () => {
     await page.getByLabel('Finished on').fill('2026-12-07');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByLabel('Finished on')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('It can’t be later than today.')).toBeVisible();
+    await page.getByLabel('Finished on').fill('');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Give the day it was finished.')).toBeVisible();
     expect((await items(page)).find((i) => i.status === 'finished')?.finished_on).toBe(
       '2026-11-02',
     );
@@ -162,7 +166,8 @@ test.describe('Reading', () => {
     await page.goto('/settings/deleted');
     await expect(page.getByText('Reading · 30 days left')).toBeVisible();
     await page.getByRole('button', { name: 'Restore' }).click();
-    await expect(toast(page)).toContainText('Restored to Reading.');
+    await expect(toast(page)).toContainText('Atomic Habits (2018) restored');
+    await expect(toast(page)).toContainText('Back in Reading');
     await page.goto('/settings');
     await expect(page.locator('.row-right').filter({ hasText: 'None' })).toBeVisible();
   });
@@ -219,6 +224,54 @@ test.describe('Reading', () => {
     await expect(page.getByText('Nothing being read now.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show finished · 1' })).toBeVisible();
     await expect((await items(page))[0]!.finished_on).toBe('2026-12-06');
+  });
+
+  test('the Ideas page with only finished ideas says Nothing being worked on now', async ({
+    page,
+  }) => {
+    await open(page, '/lists/ideas');
+    await page.getByRole('button', { name: 'Add idea' }).click();
+    const dialog = sheet(page, 'Add idea');
+    await dialog.getByLabel('Title').fill('Tiny app');
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Add idea' }).click();
+    await expect(page.getByText('Nothing being worked on now.')).toBeVisible();
+  });
+
+  test('leaving typed text asks first: Keep editing keeps it, Leave drops it', async ({ page }) => {
+    await open(page, '/lists/reading');
+    await page.getByRole('button', { name: 'Add book' }).click();
+    const dialog = sheet(page, 'Add book');
+    await dialog.getByRole('button', { name: 'Close' }).click(); // empty: closes at once
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Add book' }).click();
+    await dialog.getByLabel('Title').fill('Half typed');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    const ask = sheet(page, 'Leave without saving?');
+    await expect(ask.getByText('This book won’t be added.')).toBeVisible();
+    await ask.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(sheet(page, 'Add book').getByLabel('Title')).toHaveValue('Half typed');
+    await sheet(page, 'Add book').getByRole('button', { name: 'Close' }).click();
+    await sheet(page, 'Leave without saving?').getByRole('button', { name: 'Leave' }).click();
+    await expect(sheet(page, 'Add book')).toBeHidden();
+    expect(await items(page)).toHaveLength(0);
+    await page.getByRole('button', { name: 'Add book' }).click();
+    await expect(sheet(page, 'Add book').getByLabel('Title')).toHaveValue('');
+  });
+
+  test('an edit with changed text asks before Back; Keep editing stays', async ({ page }) => {
+    await open(page, '/lists/reading');
+    await addBook(page, 'Atomic Habits');
+    await row(page, 'Atomic Habits').click();
+    await page.getByLabel('Title').fill('Atomic Habits 2');
+    await page.getByRole('link', { name: 'Back' }).click();
+    const ask = sheet(page, 'Leave without saving?');
+    await expect(ask.getByText('Your changes to this book will be lost.')).toBeVisible();
+    await ask.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page.getByLabel('Title')).toHaveValue('Atomic Habits 2');
+    await page.getByRole('link', { name: 'Back' }).click();
+    await sheet(page, 'Leave without saving?').getByRole('button', { name: 'Leave' }).click();
+    await expect(page).toHaveURL(/\/lists\/reading$/);
   });
 
   test('reorder with the arrows, announced, saved and disabled at the ends', async ({ page }) => {

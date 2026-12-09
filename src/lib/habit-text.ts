@@ -40,13 +40,16 @@ export function habitSub(
 }
 
 /**
- * "<schedule> · its week counts at 4 ticks" ("at all 3" for set days): a habit's row in a
- * Consistency goal's editor (request #89). A single set day has no design, so it shows the schedule only.
+ * "<schedule> · its week counts at 4 ticks" ("at all 3" for set days, "when that day is ticked" for
+ * one): a habit's row in a Consistency goal's editor (requests #89, #92).
  */
 export function weeklyTargetText(versions: readonly HabitSchedule[], today: LocalDate): string {
   const text = scheduleText(versions, today);
   const rule = ruleOf(versions, today);
   const n = rule ? fullWeekTarget(rule) : 7;
-  if (rule?.rule === 'set_days') return n >= 2 ? `${text} · its week counts at all ${n}` : text;
+  if (rule?.rule === 'set_days')
+    return n >= 2
+      ? `${text} · its week counts at all ${n}`
+      : `${text} · its week counts when that day is ticked`;
   return `${text} · its week counts at ${n} ${n === 1 ? 'tick' : 'ticks'}`;
 }

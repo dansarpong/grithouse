@@ -140,6 +140,7 @@ describe('record envelope', () => {
       celebrations: true,
       haptics: true,
       sunday_nudge: false,
+      sunday_nudge_time: '19:00',
       journal_key: null,
       prefs: { theme: 'light', accent: 'red' },
     });

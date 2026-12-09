@@ -97,6 +97,30 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 Capture has no Help button: it is a two-tap dialog, and Tasks' Help covers it.
 
+## Area page · P2-Area (M10)
+
+- **How is the score worked out?** Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each Monday. _Needs: areas_
+- **Why does an area show "–"?** None of its habits is due this week, so there is nothing to score. _Needs: areas_
+- **How do I put a habit in an area?** Pick the area in the habit's editor. Areas themselves are in Settings › Areas. _Needs: areas_
+
+## Areas · P2-Areas (M10)
+
+- **What is an area?** A group of habits, like Health or Craft, with its own score each week and a ring on Today. _Needs: areas_
+- **What happens to a deleted area's habits?** They stay, with no area. Restore the area from Recently deleted within 30 days and they're back in it. _Needs: areas_
+
+## Freezes · P2-Freeze (M10)
+
+- **What does a freeze do?** It covers a past day in this week's area scores and the perfect-week check, so that day isn't asked of your habits. Nothing is marked done, and XP and goals don't change. _Needs: freezes_
+- **How do I earn one?** One for each perfect week: every habit due that week hit its weekly target. You can hold up to 3. _Needs: freezes_
+- **Which days can I cover?** Yesterday back to 6 days ago, when a habit was due and not done. _Needs: freezes_
+
+## Reminders · P2-RemindersM9, L2-Reminders (M9)
+
+- **What does a reminder say?** The habit's name and its "when" cue, on the days it's due, once, and only if it isn't done yet. It never says you missed something. _Needs: reminders_
+- **Why does iPhone need the Home Screen?** Safari only delivers reminders to a site added to the Home Screen. Add GritHouse there, open it from the icon, and turn a reminder on. _Needs: reminders_
+- **I said no to notifications. Can I change my mind?** Yes, in the browser's settings for this site; How shows where. Your switches still work on your other devices meanwhile. _Needs: reminders_
+- **Which devices get them?** Every device where you allowed notifications and "Reminders on this device" is on. _Needs: reminders_
+
 ## Journal · P2-Journal, P2-JournalEntry, L2-Journal (M8)
 
 - **Who can read my journal?** Only you. Each entry is encrypted on this device with your passphrase before it syncs, tags included; the server keeps text it can't read. _Needs: journal_

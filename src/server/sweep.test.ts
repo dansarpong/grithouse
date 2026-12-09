@@ -34,6 +34,8 @@ function memory(init: {
   subs: SubscriptionRow[];
   habits?: HabitRow[];
   nudge?: string[];
+  nudgeTime?: string;
+  reviewed?: string[];
   events?: CheckinEvent[];
 }) {
   const claimed = new Set<string>();
@@ -43,7 +45,17 @@ function memory(init: {
     subscriptions: async () => init.subs.filter((s) => !dropped.includes(s.id)),
     habits: async () => init.habits ?? [],
     settings: async () =>
-      new Map((init.nudge ?? []).map((id) => [id, { sunday_nudge: true, week_start: 1 as const }])),
+      new Map(
+        (init.nudge ?? []).map((id) => [
+          id,
+          {
+            sunday_nudge: true,
+            sunday_nudge_time: init.nudgeTime ?? '19:00',
+            week_start: 1 as const,
+          },
+        ]),
+      ),
+    reviewed: async () => (init.reviewed ?? []).map((ref_id) => ({ user_id: 'u1', ref_id })),
     schedules: async (ids) => {
       reads.schedules += 1;
       return ids.map((habit_id) => ({
@@ -140,6 +152,27 @@ describe('sweep', () => {
     expect(
       await sweep(new Date('2026-12-06T10:00:00Z'), { ...deps, store: off.store }),
     ).toMatchObject({ due: 0 });
+  });
+
+  it('sends the Sunday nudge at the time the user chose', async () => {
+    const m = memory({
+      subs: [sub('d1', { timezone: 'Asia/Tokyo' })],
+      nudge: ['u1'],
+      nudgeTime: '08:30',
+    });
+    const deps = { store: m.store, notificationFor: text, send: ok };
+    expect(await sweep(new Date('2026-12-06T10:00:00Z'), deps)).toMatchObject({ due: 0 });
+    expect(await sweep(new Date('2026-12-05T23:30:00Z'), deps)).toMatchObject({ sent: 1 });
+  });
+
+  it('skips the Sunday nudge once that week was reviewed', async () => {
+    const m = memory({
+      subs: [sub('d1', { timezone: 'Asia/Tokyo' })],
+      nudge: ['u1'],
+      reviewed: ['2026-11-30'],
+    });
+    const deps = { store: m.store, notificationFor: text, send: ok };
+    expect(await sweep(new Date('2026-12-06T10:00:00Z'), deps)).toMatchObject({ due: 0, sent: 0 });
   });
 
   it('sends to every device of the user, each by its own zone', async () => {

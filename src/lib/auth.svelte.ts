@@ -1,6 +1,7 @@
 import type { AuthChangeEvent, Session } from '@supabase/auth-js';
 import { createDb, dbNameFor, pendingCount } from '../db';
 import { clearIdentity, readIdentity, writeIdentity, type Identity } from './identity';
+import { HINT_KEY } from './reminder-hint';
 import { authErrorCode, hasLinkCode, OTHER_BROWSER } from './magic-link';
 import { classifyOtpError, isSilentDecline, type SendFailure } from './send-link';
 import { landedSearch, supabase } from './supabase';
@@ -197,6 +198,16 @@ class Auth {
       localStorage.setItem(SIGN_OUT_KEY, '1');
     } catch {
       /* storage unavailable: another tab may show the note */
+    }
+    // This device stops getting reminders: its subscription goes before the session does.
+    try {
+      if (localStorage.getItem(HINT_KEY) === '1')
+        await Promise.race([
+          import('./reminders.svelte').then((m) => m.leaveDevice()),
+          new Promise((resolve) => setTimeout(resolve, 2000)),
+        ]);
+    } catch {
+      /* the server drops a subscription the browser no longer holds */
     }
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     this.signingOut = false;

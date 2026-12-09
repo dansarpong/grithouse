@@ -160,7 +160,12 @@ Nav at M7: Today · Goals · Tasks · Results · Settings (`P2-NavM7`; three ove
 **P2-TaskTickStates**: the task tick toast ("<Task> done", the project's new count or the goal, +5 / +10 XP once per task ever), no chip on a repeat, Undo, no toast on unticking, not-saved toast, game off (#109).
 **P2-TaskGapStates**: the small M7 cases: project save, delete and restore failures; task and project not found or deleted (and deleted on another device while its editor is open); the delete sheet for 0 and 1 tasks; Restored toasts; Tasks due on the first-run Today; a laptop task opening in the right panel over a project page; Captured labels past 6 days (#111).
 **P2-Area**: big ring + H1 area; one-line definition; contributing habits with this week's count and a bar; last 6 weeks as squares (current = ink).
-**P2-Freeze**: sheet: freezes left; what a freeze does (the day counts as covered for streak goals and the area score; nothing is marked done); Primary "Use 1 freeze"; text link "Log Friday as done instead". When an offline merge spends more freezes than the balance, the latest spends are reversed and a banner says so (States board).
+**P2-Freeze**: sheet "Use a freeze on Friday?": freezes left ("You earn one for each perfect week, up to 3."); the day counts as covered in this week's area scores and the perfect-week check for the habits due that day (named); "Nothing is marked done. Your XP, goals and Results stay as they are."; Primary "Use 1 freeze"; text link "Log Friday as done instead".
+**P2-FreezeStates**: what a freeze does (whole day, scores only), earning (perfect week, toast, cap 3), which days (yesterday to 6 days ago, due and not done), the Today prompt and balance row, Undo and failure, the reversed-spend banner, laptop panel and large text (#145–#147).
+**P2-FrozenDay**: a covered day on the week strip (snowflake), the past day banner, Results line, area page line; goals and XP untouched (#151).
+**P2-Areas**, **P2-AreaStates**: Settings › Areas: list with up/down, New/Edit area (name up to 30, 12 icons), errors and duplicates, delete (habits and goals keep no area until restored), empty, up to 8 (#148).
+**P2-AreaPicker**: "Area" row in the habit and goal editors opening a picker (No area, areas, New area); no area counts in no ring; a goal's area starts as its first habit's (#149).
+**P2-AreaRings**: rings in four columns (two rows up to 8), "–" when nothing is due, 0 and 100, hidden with no areas, two columns below 20em, laptop eight across; the area page with no habits, which habits count, part weeks, the last 6 weeks with empty squares (#150).
 
 ### M8 · Journal
 **P2-Journal**: H1 + Lock and New entry buttons; lock line "Encrypted on this device before it syncs"; tag filters; month headings; entries (date label, title, 2-line excerpt, tags and mood).
@@ -180,6 +185,13 @@ Nav at M7: Today · Goals · Tasks · Results · Settings (`P2-NavM7`; three ove
 
 ### M9, M11–M13
 **P2-Reminders**: iPhone Home Screen banner; per-habit rows (name, cue, time button, switch); "Sunday review nudge" switch (Sunday 19:00). Reminder text never mentions misses.
+**P2-RemindersM9**, **P2-MoreM9**, **L2-Reminders**, **P2-NavM9**: Reminders at M9: More › Settings row "Reminders" ("N on" / "Off"), route /reminders, Back "More"; laptop sidebar lower group Results, Reminders, Settings, the screen one 640px column. "Reminders on this device" switch, Habits rows (schedule · cue, native time box, switch), Weekly "Sunday review" row, the no-miss line (#134). P2-Reminders stays the M14 picture.
+**P2-ReminderRowStates**: the row, the native time input, "Set time" (switch on sets 09:00), not-saved toasts, no habits, live habits only, long names, below 15.5em the time and switch drop under the text (#135).
+**P2-ReminderPermission**: no pre-prompt screen; one note at the top for this device: not answered (Allow), blocked (How sheet per browser), couldn't set up (Try again), offline, browser can't; the device switch; quiet re-subscribe (#136, #138).
+**P2-ReminderIPhone**: the Home Screen banner (iPhone/iPad outside the installed app, not dismissable, switches usable), the How sheet's three steps, iOS too old (#137).
+**P2-ReminderNotification**: title = habit, body = cue ("Due today." without one), Sunday "Your week is ready to review." / "See how each habit did this week.", house-mark badge, no actions, tap opens Today on the habit or Results; send rules (once a day, due and not done, 15-minute late limit, no snooze); the Sunday review rules (#139, #140, #143).
+**P2-HabitEditorReminder**: "Remind me" switch and Time under the cue in the habit editor; the device line; archive and schedule (#141).
+**P2-ReminderDevices**: "Devices that get reminders" list with Remove and Undo; sign-out removes a device (#142).
 **P2-GoalTypes**: the goal editor with all five types as a radio list (selected = ink fill) and, for Mixed, the weights list ("equal by default", editable %).
 **P2-Achievements**: 2-column grid; earned = 2px ink frame with the date; not yet = dashed with progress bar.
 **P2-Quests**: up to 3 weekly quests built from the user's own habits: title, XP in signal, part bars; completed quest = ink fill.

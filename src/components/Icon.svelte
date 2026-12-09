@@ -1,5 +1,6 @@
 <script lang="ts">
   export type IconName =
+    | 'bell'
     | 'phone'
     | 'laptop'
     | 'sync'
@@ -40,6 +41,7 @@
     | 'more';
 
   const PATHS: Record<IconName, string[]> = {
+    bell: ['M6 16V11a6 6 0 0 1 12 0v5l2 2H4z', 'M10 21h4'],
     phone: ['M7 3h10v18H7z', 'M11 18h2'],
     laptop: ['M5 5h14v10H5z', 'M2 19h20'],
     sync: ['M20 11a8 8 0 0 0-14-4L4 9', 'M4 4v5h5', 'M4 13a8 8 0 0 0 14 4l2-2', 'M20 20v-5h-5'],

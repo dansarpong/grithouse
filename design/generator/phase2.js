@@ -40,7 +40,7 @@ const today2 = {
       ${taskRow('Write the sync conflict tests', { sub: 'Sync engine · Ship GritHouse Phase 1', pr: 'High' })}
       ${taskRow('Book a physio session', { sub: 'Inbox · due today', last: true })}
     </div>
-    <div style="display: flex; align-items: center; gap: 10px; border: 1px dashed ${c('muted')}; padding: 10px 12px;">${icon('snow', 18, 2)}<span style="flex-grow: 1; font-size: 13px; line-height: 1.35;">Missed Friday’s workout? You have <b>2 freezes</b>.</span><a href="P2-Freeze.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 13px; font-weight: 700;">Use one</a></div>
+    <div style="display: flex; align-items: center; gap: 10px; border: 1px dashed ${c('muted')}; padding: 10px 12px;">${icon('snow', 18, 2)}<span style="flex-grow: 1; font-size: 13px; line-height: 1.35;">Friday had habits left to do. A freeze can cover it. You have <b>2</b>.</span><a href="P2-Freeze.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 13px; font-weight: 700;">Use one</a><button aria-label="Not now" style="width: 44px; height: 44px; border: 0; background: transparent; color: ${c('ink')}; display: flex; align-items: center; justify-content: center;">${icon('x', 16, 2)}</button></div>
     <div style="display: flex; justify-content: center;">${L.btnText('Edit Today’s sections', { href: 'P2-Customize.dc.html' })}</div>
   `, { nav: 'Today', navItems: NAV }),
 };
@@ -123,8 +123,9 @@ const area = {
 const freeze = {
   file: 'P2-Freeze.dc.html', title: 'Use a freeze', w: 390, h: 844, row: 0,
   body: L.sheetScreen('Use a freeze on Friday?', `
-    <div style="display: flex; align-items: center; gap: 14px;"><span style="width: 52px; height: 52px; border: 2px solid ${c('ink')}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${icon('snow', 28, 2)}</span><div style="display: flex; flex-direction: column; gap: 2px;"><span class="num" style="font-size: 17px; font-weight: 700;">2 freezes left</span>${small('You earn one for every perfect week.')}</div></div>
-    ${p('Friday 4 Dec will count as covered for <b>Workout</b>: your 30-day streak goal keeps running and Health keeps the day in its score. Nothing is marked as done.', 'font-size: 14px;')}
+    <div style="display: flex; align-items: center; gap: 14px;"><span style="width: 52px; height: 52px; border: 2px solid ${c('ink')}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${icon('snow', 28, 2)}</span><div style="display: flex; flex-direction: column; gap: 2px;"><span class="num" style="font-size: 17px; font-weight: 700;">2 freezes left</span>${small('You earn one for each perfect week, up to 3.')}</div></div>
+    ${p('Friday 4 Dec will count as covered: this week’s area scores and the perfect-week check won’t ask it of <b>Workout</b> and <b>Read 20 pages</b>.', 'font-size: 14px;')}
+    ${p('Nothing is marked done. Your XP, goals and Results stay as they are.', 'font-size: 14px;')}
     ${L.btnPrimary('Use 1 freeze', { ic: 'snow' })}
     <div style="display: flex; justify-content: center;">${L.btnText('Log Friday as done instead', { href: 'P1-PastDay.dc.html' })}</div>
   `, { behind: `${topBar('GritHouse')}<div style="padding-top: 16px;">${L.weekStrip(4, [3, 4, 2, 4, 0, 1, 2])}</div>` }),
@@ -411,4 +412,4 @@ const lapToday2 = {
 </div>`,
 };
 
-module.exports = [today2, capture, tasks, project, area, freeze, journal, journalEntry, journalLock, journalConflict, reminders, goalTypes, achievements, quests, lists, more, customize, appearance, trends, todayFull, lapToday2].concat(require('./phase2-m7.js')).concat(require('./phase2-m8.js'));
+module.exports = [today2, capture, tasks, project, area, freeze, journal, journalEntry, journalLock, journalConflict, reminders, goalTypes, achievements, quests, lists, more, customize, appearance, trends, todayFull, lapToday2].concat(require('./phase2-m7.js')).concat(require('./phase2-m8.js')).concat(require('./phase2-m9.js')).concat(require('./phase2-m10.js'));

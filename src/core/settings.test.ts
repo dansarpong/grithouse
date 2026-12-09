@@ -27,6 +27,7 @@ describe('createSettings', () => {
         'journal_key',
         'prefs',
         'sunday_nudge',
+        'sunday_nudge_time',
         'timezone',
         'week_start',
         'xp_experiment_group',

@@ -297,6 +297,7 @@ test('@laptop the list and the entry sit side by side', async ({ page }) => {
     'Tasks',
     'Journal',
     'Results',
+    'Reminders',
     'Settings',
   ]);
   await expect(side.getByRole('link', { name: 'Journal' })).toHaveAttribute('aria-current', 'page');

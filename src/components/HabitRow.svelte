@@ -40,6 +40,7 @@
   <button
     type="button"
     class="check"
+    data-habit={habit.id}
     class:on={done}
     aria-pressed={done}
     aria-label={`${habit.name}, ${done ? 'done' : 'not done'} ${when}, ${count}`}

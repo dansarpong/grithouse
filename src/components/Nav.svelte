@@ -15,6 +15,7 @@
   // The phone folds Results and Settings into More; the sidebar keeps them under a rule (P2-NavM8).
   const LOW: Item[] = [
     { path: '/results', label: 'Results', icon: 'results' },
+    { path: '/reminders', label: 'Reminders', icon: 'bell' },
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ];
   const ITEMS = $derived(
@@ -38,6 +39,7 @@
                 : path === '/more'
                   ? router.route === '/more' ||
                     router.route === '/results' ||
+                    router.route === '/reminders' ||
                     router.route.startsWith('/settings')
                   : router.route === path;
 

@@ -37,6 +37,8 @@ export interface UserSettings extends MutableEnvelope {
   haptics: boolean;
   /** Sunday review nudge switch (M9). */
   sunday_nudge: boolean;
+  /** Its time of day, `HH:MM`, on the device's local Sunday. */
+  sunday_nudge_time: string;
   /** Null until the journal is turned on (M8). */
   journal_key: JournalKey | null;
   /**
@@ -247,6 +249,8 @@ export interface PushSubscription extends MutableEnvelope {
   label: string | null;
   /** The device's IANA time zone: its reminders are due by this zone's clock. */
   timezone: string;
+  /** The local date this device's app last opened ("Last seen"). */
+  last_seen_on: LocalDate | null;
 }
 
 /** Everything the app stores, keyed by table name. */

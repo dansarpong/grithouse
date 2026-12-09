@@ -171,13 +171,20 @@ export async function splitWords(page: Page, root = 'body'): Promise<string[]> {
  * Opens Results or Settings from the main navigation: the laptop sidebar lists them, a phone reaches
  * them through More (P2-NavM8).
  */
-export async function openLow(page: Page, name: 'Results' | 'Settings') {
+export async function openLow(page: Page, name: 'Results' | 'Settings' | 'Reminders') {
   const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
   const direct = nav.getByRole('link', { name, exact: true });
   if (await direct.count()) return direct.click();
   await nav.getByRole('link', { name: 'More' }).click();
   await page
-    .getByRole('link', { name: name === 'Results' ? /Weekly results/ : /Game, data and account/ })
+    .getByRole('link', {
+      name:
+        name === 'Results'
+          ? /Weekly results/
+          : name === 'Reminders'
+            ? /^Reminders/
+            : /Game, data and account/,
+    })
     .click();
 }
 
@@ -185,4 +192,4 @@ export async function openLow(page: Page, name: 'Results' | 'Settings') {
 export const navLabels = (isMobile: boolean) =>
   isMobile
     ? ['Today', 'Goals', 'Tasks', 'Journal', 'More']
-    : ['Today', 'Goals', 'Tasks', 'Journal', 'Results', 'Settings'];
+    : ['Today', 'Goals', 'Tasks', 'Journal', 'Results', 'Reminders', 'Settings'];

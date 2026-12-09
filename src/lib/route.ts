@@ -13,6 +13,7 @@ export type Route =
   | '/journal/forgot'
   | `/journal/${string}`
   | '/results'
+  | '/reminders'
   | '/settings'
   | '/settings/deleted'
   | '/settings/journal'
@@ -34,6 +35,7 @@ const ROUTES: string[] = [
   '/journal/new',
   '/journal/forgot',
   '/results',
+  '/reminders',
   '/settings',
   '/settings/deleted',
   '/settings/journal',

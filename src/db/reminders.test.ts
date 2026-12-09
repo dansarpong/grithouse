@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
+import { createHabit, updateHabit } from './habit-write';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDb, createHabit, loadRecordContext, updateHabit, type HabitInput } from '.';
+import { createDb, loadRecordContext, type HabitInput } from '.';
 import {
   SERVER_DEVICE,
   liveSubscriptions,

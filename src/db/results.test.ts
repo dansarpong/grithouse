@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
+import { createHabit } from './habit-write';
 import { afterEach, describe, expect, it } from 'vitest';
 import { computeXp } from '../core';
-import { createDb, loadGame, loadRecordContext, setCheckin, createHabit, type HabitInput } from '.';
+import { createDb, loadGame, loadRecordContext, setCheckin, type HabitInput } from '.';
 import { setMood } from './game-settings';
 import { loadWeekData, recordReview } from './results';
 

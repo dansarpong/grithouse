@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto';
+import { createHabit } from './habit-write';
 import { logAmount } from './amount-log';
 import { afterEach, describe, expect, it } from 'vitest';
 import { computeXp } from '../core';
 import {
   createDb,
-  createHabit,
   loadGame,
   loadRecordContext,
   claimLevel,

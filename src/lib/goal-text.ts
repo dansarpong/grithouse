@@ -46,13 +46,11 @@ export function tickEffect(
       : `${name} done${weekday ? ` for ${weekday}` : ''}`;
   const shown = changes.find((c) => c.counts && (c.goal.type !== 'streak' || c.after > c.before));
   if (shown?.goal.type === 'streak' || shown?.goal.type === 'mixed') {
-    const { goal, before, after } = shown;
-    const run = goal.type === 'streak';
-    const gain = after - before;
+    const { goal: g, before, after } = shown;
+    const lead =
+      g.type === 'streak' ? `Day ${after} in a row ` : after > before ? `+${after - before}% ` : '';
     return {
-      title: run
-        ? `Day ${after} in a row → ${goal.name} · ${after}/${goal.target}`
-        : `${gain > 0 ? `+${gain}% ` : ''}→ ${goal.name} · ${after}%`,
+      title: `${lead}→ ${g.name} · ${g.type === 'streak' ? `${after}/${g.target}` : `${after}%`}`,
       line: '',
       hot,
     };

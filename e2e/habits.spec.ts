@@ -413,8 +413,17 @@ test.describe('laptop layout @laptop', () => {
 });
 
 const toast = (page: Page) => page.getByRole('status').filter({ hasText: /\S/ });
-const idOf = async (page: Page, name: string) =>
-  (await readTable<{ id: string; name: string }>(page, 'habit')).find((h) => h.name === name)!.id;
+const idOf = async (page: Page, name: string) => {
+  let id = '';
+  await expect
+    .poll(async () => {
+      const rows = await readTable<{ id: string; name: string }>(page, 'habit');
+      id = rows.find((h) => h.name === name)?.id ?? '';
+      return id;
+    })
+    .not.toBe('');
+  return id;
+};
 
 test.describe('Today actions and All habits', () => {
   test('Today ends its list with Add a habit and All habits, and All habits lists them @laptop', async ({

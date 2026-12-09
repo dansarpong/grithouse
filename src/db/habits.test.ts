@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { createHabit, updateHabit } from './habit-write';
 import { logAmount } from './amount-log';
 import { hasCheckins } from './habit-logged';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -14,13 +15,11 @@ import {
 import { createSettings } from '../core/settings';
 import {
   createDb,
-  createHabit,
   deleteHabit,
   loadHabitData,
   loadRecordContext,
   setArchived,
   setCheckin,
-  updateHabit,
   type HabitInput,
 } from '.';
 

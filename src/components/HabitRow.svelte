@@ -78,6 +78,22 @@
 </script>
 
 <div class="habit-row">
+  {#snippet plusBtn()}
+    <button
+      type="button"
+      class="qty-btn plus"
+      aria-label={`Add 1 to ${habit.name}`}
+      onclick={ui.laptop ? onplus : plus}
+      onpointerdown={ui.laptop ? undefined : press}
+      onpointerup={release}
+      onpointerleave={release}
+      onpointercancel={release}
+      oncontextmenu={ui.laptop ? undefined : (e) => e.preventDefault()}
+    >
+      <Icon name="plus" size={18} stroke={2.5} />
+    </button>
+  {/snippet}
+
   {#if amount}
     <div class="qty" class:wide={ui.laptop} role="group" aria-label={habit.name}>
       {#if ui.laptop}
@@ -91,19 +107,7 @@
           <Icon name="minus" size={18} stroke={2.5} />
         </button>
       {:else}
-        <button
-          type="button"
-          class="qty-btn plus"
-          aria-label={`Add 1 to ${habit.name}`}
-          onclick={plus}
-          onpointerdown={press}
-          onpointerup={release}
-          onpointerleave={release}
-          onpointercancel={release}
-          oncontextmenu={(e) => e.preventDefault()}
-        >
-          <Icon name="plus" size={18} stroke={2.5} />
-        </button>
+        {@render plusBtn()}
       {/if}
       <button
         type="button"
@@ -115,16 +119,7 @@
       >
         {fmt(amount.total)}{ui.laptop ? ' / ' : '/'}{fmt(amount.target)}
       </button>
-      {#if ui.laptop}
-        <button
-          type="button"
-          class="qty-btn plus"
-          aria-label={`Add 1 to ${habit.name}`}
-          onclick={onplus}
-        >
-          <Icon name="plus" size={18} stroke={2.5} />
-        </button>
-      {/if}
+      {#if ui.laptop}{@render plusBtn()}{/if}
     </div>
   {:else}<button
       type="button"

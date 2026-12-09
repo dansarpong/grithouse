@@ -57,7 +57,6 @@ import {
 } from '../core';
 import {
   createGoal,
-  createHabit,
   createProject,
   createTask,
   deleteGoal,
@@ -100,7 +99,6 @@ import {
   restoreHabit,
   setArchived,
   setCheckin,
-  updateHabit,
   type GoalInput,
   type GritDb,
   type HabitInput,
@@ -503,68 +501,10 @@ export class HabitsStore {
   }
 
   /** Put a day in a state. Days outside the logging window are refused, never queued. */
-  async setDone(habitId: string, date: LocalDate, done: boolean): Promise<SetDoneResult> {
-    if (!this.db || !this.ctx || !canLogOn(date, this.today)) return { ok: true };
-    const key = `${habitId}|${date}`;
-    const n = ++this.seq;
-    const today = this.today;
-    this.pending.set(key, { done, n });
-    const pendingEvent: Checkin = {
-      id: `pending-${n}`,
-      user_id: this.userId,
-      habit_id: habitId,
-      local_date: date,
-      value: 1,
-      action: done ? 'add' : 'remove',
-      created_hlc: '\uffff',
-      updated_hlc: '\uffff',
-      device_id: '',
-      deleted_at: null,
-    };
-    this.inflight.push(pendingEvent);
-    const outcome = await this.enqueue(async (db, ctx): Promise<SetDoneResult> => {
-      try {
-        let written: Checkin | null = null;
-        let failed: SetDoneResult | null = null;
-        try {
-          written = await setCheckin(db, ctx, habitId, date, done, today);
-        } catch (e) {
-          // The box goes back to what is stored.
-          failed = { ok: false, kind: failureKind(e) };
-        }
-        if (this.db !== db) return failed ?? { ok: true };
-        if (written) {
-          this.checkins.push(written);
-          this.goalCheckins.push(written);
-          if (written.action === 'add')
-            this.xpData = {
-              ...this.xpData,
-              ticks: [
-                ...this.xpData.ticks,
-                { habit_id: habitId, local_date: date, created_hlc: written.created_hlc },
-              ],
-            };
-        } else {
-          // Refused, or another tab already wrote that state: show what is stored.
-          try {
-            const stored = await loadDayCheckins(db, habitId, date);
-            if (this.db !== db) return failed ?? { ok: true };
-            const other = (c: Checkin) => c.habit_id !== habitId || c.local_date !== date;
-            this.checkins = [...this.checkins.filter(other), ...stored];
-            this.goalCheckins = [...this.goalCheckins.filter(other), ...stored];
-          } catch (e) {
-            failed ??= { ok: false, kind: failureKind(e) };
-          }
-        }
-        this.gen++;
-        return failed ?? { ok: true };
-      } finally {
-        if (this.pending.get(key)?.n === n) this.pending.delete(key);
-        this.inflight = this.inflight.filter((c) => c.id !== pendingEvent.id);
-      }
-    });
-    // Skipped because the store closed or the account changed: nothing was written, nothing to say.
-    return outcome ?? { ok: true };
+  setDone(habitId: string, date: LocalDate, done: boolean): Promise<SetDoneResult> {
+    return this.submit(habitId, date, 1, done ? 'add' : 'remove', true, (db, ctx, today) =>
+      setCheckin(db, ctx, habitId, date, done, today),
+    );
   }
 
   /**
@@ -573,15 +513,31 @@ export class HabitsStore {
    * never merged (two offline "+10" logs both count), and an amount habit's tick reaches the XP data
    * only once its day reaches the target.
    */
-  async logAmount(
+  logAmount(
     habitId: string,
     date: LocalDate,
     value: number,
     action: Checkin['action'] = 'add',
   ): Promise<SetDoneResult> {
+    return this.submit(habitId, date, value, action, false, async (db, ctx, today) => {
+      const { logAmount } = await import('../db/amount-log');
+      return logAmount(db, ctx, habitId, date, value, action, today);
+    });
+  }
+
+  private async submit(
+    habitId: string,
+    date: LocalDate,
+    value: number,
+    action: Checkin['action'],
+    track: boolean,
+    write: (db: GritDb, ctx: RecordContext, today: LocalDate) => Promise<Checkin | null>,
+  ): Promise<SetDoneResult> {
     if (!this.db || !this.ctx || !canLogOn(date, this.today)) return { ok: true };
+    const key = `${habitId}|${date}`;
     const n = ++this.seq;
     const today = this.today;
+    if (track) this.pending.set(key, { done: action === 'add', n });
     const pendingEvent: Checkin = {
       id: `pending-${n}`,
       user_id: this.userId,
@@ -600,33 +556,50 @@ export class HabitsStore {
         let written: Checkin | null = null;
         let failed: SetDoneResult | null = null;
         try {
-          const { logAmount } = await import('../db/amount-log');
-          written = await logAmount(db, ctx, habitId, date, value, action, today);
+          written = await write(db, ctx, today);
         } catch (e) {
+          // The box goes back to what is stored.
           failed = { ok: false, kind: failureKind(e) };
         }
         if (this.db !== db) return failed ?? { ok: true };
         if (written) {
           this.checkins.push(written);
           this.goalCheckins.push(written);
-          const reached = this.asTicks(
-            this.checkins.filter((c) => c.habit_id === habitId && c.local_date === date),
-          ).find((c) => c.action === 'add');
-          if (reached)
+          const tick = this.amountIds.includes(habitId)
+            ? this.asTicks(
+                this.checkins.filter((c) => c.habit_id === habitId && c.local_date === date),
+              ).find((c) => c.action === 'add')
+            : written.action === 'add'
+              ? written
+              : undefined;
+          if (tick)
             this.xpData = {
               ...this.xpData,
               ticks: [
                 ...this.xpData.ticks,
-                { habit_id: habitId, local_date: date, created_hlc: reached.created_hlc },
+                { habit_id: habitId, local_date: date, created_hlc: tick.created_hlc },
               ],
             };
+        } else {
+          // Refused, or another tab already wrote that state: show what is stored.
+          try {
+            const stored = await loadDayCheckins(db, habitId, date);
+            if (this.db !== db) return failed ?? { ok: true };
+            const other = (c: Checkin) => c.habit_id !== habitId || c.local_date !== date;
+            this.checkins = [...this.checkins.filter(other), ...stored];
+            this.goalCheckins = [...this.goalCheckins.filter(other), ...stored];
+          } catch (e) {
+            failed ??= { ok: false, kind: failureKind(e) };
+          }
         }
         this.gen++;
         return failed ?? { ok: true };
       } finally {
+        if (track && this.pending.get(key)?.n === n) this.pending.delete(key);
         this.inflight = this.inflight.filter((c) => c.id !== pendingEvent.id);
       }
     });
+    // Skipped because the store closed or the account changed: nothing was written, nothing to say.
     return outcome ?? { ok: true };
   }
 
@@ -999,6 +972,7 @@ export class HabitsStore {
 
   async create(input: HabitInput, goalIds: readonly string[] = []): Promise<void> {
     await this.enqueue(async (db, ctx) => {
+      const { createHabit } = await import('../db/habit-write');
       const { habit, schedule } = await createHabit(db, ctx, input, this.today);
       if (this.db !== db) return;
       this.habits = [...this.habits, habit];
@@ -1013,6 +987,7 @@ export class HabitsStore {
 
   async update(id: string, input: HabitInput): Promise<void> {
     await this.enqueue(async (db, ctx) => {
+      const { updateHabit } = await import('../db/habit-write');
       const res = await updateHabit(db, ctx, id, input, this.today);
       if (!res || this.db !== db) return;
       this.habits = this.habits.map((h) => (h.id === id ? res.habit : h));

@@ -18,7 +18,7 @@ import {
   type RecordContext,
 } from '../core';
 import type { GritDb } from './schema';
-import { updateHabit, type HabitInput } from './habits';
+import type { HabitInput } from './habits';
 import { appendRecord, writeRecord } from './write';
 
 export interface GoalInput {
@@ -246,7 +246,8 @@ export async function unarchiveHabit(
   input: HabitInput,
   goalIds: readonly string[],
   today: LocalDate,
-): Promise<Awaited<ReturnType<typeof updateHabit>>> {
+): Promise<Awaited<ReturnType<typeof import('./habit-write').updateHabit>>> {
+  const { updateHabit } = await import('./habit-write');
   return db.transaction('rw', [...GOAL_TABLES(db), db.habit_schedule, db.checkin], async () => {
     const res = await updateHabit(db, ctx, habitId, input, today, true);
     if (res) await setHabitGoals(db, ctx, habitId, goalIds, today);

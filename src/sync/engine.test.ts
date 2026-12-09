@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { createHabit, updateHabit } from '../db/habit-write';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAppendOnly,
@@ -12,12 +13,10 @@ import {
   appendRecord,
   createDb,
   readCursor,
-  createHabit,
   deleteHabit,
   loadRecordContext,
   setArchived,
   setCheckin,
-  updateHabit,
   type GritDb,
   type HabitInput,
 } from '../db';

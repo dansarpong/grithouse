@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto';
+import { createHabit } from './habit-write';
 import { afterEach, describe, expect, it } from 'vitest';
 import { goalProgress, type Goal } from '../core';
 import {
   createDb,
   createGoal,
-  createHabit,
   deleteGoal,
   loadDeletedGoals,
   loadGoalData,

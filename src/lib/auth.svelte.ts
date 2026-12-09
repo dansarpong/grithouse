@@ -4,7 +4,7 @@ import { clearIdentity, readIdentity, writeIdentity, type Identity } from './ide
 import { HINT_KEY } from './reminder-hint';
 import { authErrorCode, hasLinkCode, OTHER_BROWSER } from './magic-link';
 import { classifyOtpError, isSilentDecline, type SendFailure } from './send-link';
-import { landedSearch, supabase } from './supabase';
+import { landedSearch } from './landed';
 import { recordSend, secondsUntilNextSend } from './send-rate';
 import { classifyVerifyError, normaliseCode, type CodeFailure } from './verify-code';
 import {
@@ -35,6 +35,35 @@ function readEnded(): SessionEnded | null {
   }
 }
 
+/** The auth client (about a third of the page's code) loads on demand, after Today has painted. */
+const loadClient = () => import('./supabase').then((m) => m.supabase);
+
+/** Resolves once the page has painted (or after 1.5 s in a tab that isn't drawing). */
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 1500);
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        clearTimeout(timer);
+        resolve();
+      }, 0),
+    );
+  });
+}
+
+/** A session the auth client stored in this browser (its key: `sb-<project>-auth-token`). */
+function hasStoredSession(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith('sb-') && k.endsWith('-auth-token')) return true;
+    }
+  } catch {
+    return true;
+  }
+  return false;
+}
+
 type Status = 'loading' | 'signed-out' | 'signed-in';
 
 class Auth {
@@ -63,6 +92,19 @@ class Auth {
       'storage',
       (e) => e.key === SIGN_OUT_KEY && e.newValue && this.clearEnded(),
     );
+
+    // Nothing stored and no link to follow: signed out without loading the client.
+    if (!cached && !linkCode && !hasStoredSession()) {
+      this.status = 'signed-out';
+      return;
+    }
+    if (cached) await afterPaint();
+    const supabase = await loadClient().catch(() => null);
+    if (!supabase) {
+      // The client's file didn't arrive: a cached identity stays, otherwise Sign in shows.
+      if (!cached) this.status = 'signed-out';
+      return;
+    }
 
     supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
       this.apply(event, session);
@@ -123,6 +165,7 @@ class Auth {
     if (!navigator.onLine) return { ok: false, kind: 'offline', waitSeconds: 0 };
     const wait = secondsUntilNextSend(email);
     if (wait > 0) return { ok: false, kind: 'rate', waitSeconds: wait };
+    const supabase = await loadClient();
     const { error } = await supabase.auth
       .signInWithOtp({
         email,
@@ -149,6 +192,7 @@ class Auth {
     const token = normaliseCode(code);
     if (!token) return { ok: false, kind: 'wrong' };
     if (!navigator.onLine) return { ok: false, kind: 'offline' };
+    const supabase = await loadClient();
     const { error } = await supabase.auth
       .verifyOtp({ email, token, type: 'email' })
       .catch((e: unknown) => ({ error: { name: 'AuthRetryableFetchError', message: String(e) } }));
@@ -209,7 +253,9 @@ class Auth {
     } catch {
       /* the server drops a subscription the browser no longer holds */
     }
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    await loadClient()
+      .then((supabase) => supabase.auth.signOut({ scope: 'local' }))
+      .catch(() => undefined);
     this.signingOut = false;
     clearIdentity();
     this.identity = null;

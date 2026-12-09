@@ -47,6 +47,9 @@
             <div class="toast-text">
               <span class="toast-title">{toast.title}</span>
               {#if toast.line}<span class="toast-line num">{toast.line}</span>{/if}
+              {#each toast.extra ?? [] as more (more)}
+                <span class="toast-line num">{more}</span>
+              {/each}
             </div>
           {/if}
           {#if toast.error}
@@ -71,18 +74,32 @@
             >
               <Icon name="close" size={18} stroke={2} />
             </button>
-          {:else if toast.undo}
+          {:else}
             {#if toast.xp}<span class="toast-xp num">+{toast.xp} XP</span>{/if}
-            <button
-              type="button"
-              class="toast-undo"
-              onclick={() => {
-                toast.undo?.();
-                ui.dismissToast();
-              }}
-            >
-              Undo
-            </button>
+            {#if toast.see}
+              {@const see = toast.see}
+              <a
+                class="toast-undo"
+                href={see.to}
+                onclick={(e) => {
+                  router.click(e, see.to);
+                  if (e.defaultPrevented) ui.dismissToast();
+                }}
+              >
+                {see.label}
+              </a>
+            {:else if toast.undo}
+              <button
+                type="button"
+                class="toast-undo"
+                onclick={() => {
+                  toast.undo?.();
+                  ui.dismissToast();
+                }}
+              >
+                Undo
+              </button>
+            {/if}
           {/if}
         </div>
       </div>

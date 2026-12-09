@@ -177,6 +177,7 @@ class JournalStore {
     this.reset();
     this.db = db;
     this.userId = id;
+    let earnedSeen = false;
     this.subs = [
       liveQuery(() => db.user_settings.get(settingsId(id))).subscribe({
         next: (row) => {
@@ -193,7 +194,13 @@ class JournalStore {
         error: () => {},
       }),
       liveQuery(() => readEarned(db)).subscribe({
-        next: (e) => (this.earned = e),
+        next: (e) => {
+          // Today's first entry just earned its XP: it can finish a quest or unlock an achievement.
+          if (earnedSeen && this.earned === null && e !== null)
+            void import('./progress').then((m) => m.settle());
+          earnedSeen = true;
+          this.earned = e;
+        },
         error: () => {},
       }),
       liveQuery(() => db.mood_checkin.filter((m) => !m.deleted_at).toArray()).subscribe({

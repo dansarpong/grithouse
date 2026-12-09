@@ -47,6 +47,8 @@
                 : path === '/more'
                   ? router.route === '/more' ||
                     router.route === '/results' ||
+                    router.route === '/quests' ||
+                    router.route === '/achievements' ||
                     router.route === '/reminders' ||
                     router.route.startsWith('/settings') ||
                     isAreaManage()

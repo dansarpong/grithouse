@@ -34,12 +34,15 @@ export interface XpData {
 export interface GameSettings {
   /** The game layer switch (M5): on is Subtle. */
   game: boolean;
+  /** Intensity is Full (M14 sets it): the Today quest card shows. Never a switch of its own. */
+  full: boolean;
   celebrations: boolean;
   haptics: boolean;
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
   game: true,
+  full: false,
   celebrations: true,
   haptics: true,
 };
@@ -169,6 +172,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         },
         settings: {
           game: !on || row.game_intensity !== 'off',
+          full: !!on && row.game_intensity === 'full',
           celebrations: !on || row.celebrations,
           haptics: !on || row.haptics,
         },

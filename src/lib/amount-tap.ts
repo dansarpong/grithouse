@@ -25,7 +25,15 @@ export interface LogTap {
 }
 
 /** The taps the toast on screen holds, so quick taps merge into it and Undo takes them all back. */
-let held: { toast: number; habit: string; date: string; taps: number } | null = null;
+let held: {
+  toast: number;
+  habit: string;
+  date: string;
+  taps: number;
+  /** What the merged taps added to the toast: quest and achievement lines, and their XP. */
+  lines: string[];
+  xp: number;
+} | null = null;
 
 const when = (date: string) => (date === habits.today ? 'today' : weekdayName(date));
 
@@ -73,10 +81,11 @@ export async function afterLog(tap: LogTap): Promise<void> {
   buzz(TICK_BUZZ);
   const total = habits.amountOf(tap.id, tap.date);
   const target = tap.target;
-  const taps =
+  const merged =
     held && held.toast === ui.toast?.id && held.habit === tap.id && held.date === tap.date
-      ? held.taps + tap.n
-      : tap.n;
+      ? held
+      : null;
+  const taps = merged ? merged.taps + tap.n : tap.n;
   const done = habits.stateOf(tap.id, tap.date) === 'done';
   const reached = tap.total < target && total >= target;
   const changes = tap.goals.map(([goal, before]) => ({
@@ -121,19 +130,26 @@ export async function afterLog(tap: LogTap): Promise<void> {
       if (!r.ok) notSaved({ ...tap, action: 'remove', total }, habit.name, unit, r.kind);
     });
   };
-  const gained = habits.settings.game ? tap.gain : 0;
-  const crosses = gained > 0 && levelAt(tap.xpBefore + gained).level > levelAt(tap.xpBefore).level;
+  const more = await import('./progress')
+    .then((m) => m.afterTap())
+    .catch(() => ({ lines: [] as string[], xp: 0 }));
+  const lines = [...(merged?.lines ?? []), ...more.lines];
+  const questXp = (merged?.xp ?? 0) + more.xp;
+  const gained = (habits.settings.game ? tap.gain : 0) + questXp;
+  // What this tap itself earned: a merged tap's earlier quest XP is already in `xpBefore`.
+  const earned = (habits.settings.game ? tap.gain : 0) + more.xp;
+  const crosses = earned > 0 && levelAt(tap.xpBefore + earned).level > levelAt(tap.xpBefore).level;
   if (crosses)
     await habits.enqueue((db) =>
-      setLevelPending(db, levelAt(tap.xpBefore + gained).level, levelAt(tap.xpBefore).level),
+      setLevelPending(db, levelAt(tap.xpBefore + earned).level, levelAt(tap.xpBefore).level),
     );
   const leveled =
     crosses &&
     (await import('./game-write')
-      .then((m) => m.levelUpFor(tap.xpBefore, gained, tap.opener))
+      .then((m) => m.levelUpFor(tap.xpBefore, earned, tap.opener))
       .catch(() => false));
   if (!habits.ready) return;
-  if (leveled) ui.holdToast(title, line, undo, gained);
-  else ui.showToast(title, line, undo, gained);
-  held = { toast: ui.toast?.id ?? 0, habit: tap.id, date: tap.date, taps };
+  if (leveled) ui.holdToast(title, line, undo, gained, lines);
+  else ui.showToast(title, line, undo, gained, lines);
+  held = { toast: ui.toast?.id ?? 0, habit: tap.id, date: tap.date, taps, lines, xp: questXp };
 }

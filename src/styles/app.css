@@ -1824,6 +1824,11 @@ button.pill {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+a.toast-undo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -5123,4 +5128,170 @@ button.pill {
 }
 .run-grid .today {
   border: 2px dashed var(--gh-ink);
+}
+
+/* Achievements and quests (M12): P2-AchievementsM12, P2-QuestsM12 */
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr));
+  gap: 10px;
+}
+.ach-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px dashed var(--gh-muted);
+  background: transparent;
+  color: var(--gh-muted);
+  font: inherit;
+  text-align: left;
+}
+.ach-tile.earned {
+  border: 2px solid var(--gh-ink);
+  color: var(--gh-ink);
+}
+.ach-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+.ach-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--gh-muted);
+}
+.ach-tile.earned .ach-icon {
+  border: 0;
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.ach-new {
+  border: 2px solid var(--gh-ink);
+  padding: 2px 6px;
+  color: var(--gh-ink);
+  font-size: var(--gh-text-label);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ach-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  color: var(--gh-ink2);
+}
+.ach-tile.earned .ach-title {
+  color: inherit;
+}
+.ach-line {
+  font-size: var(--gh-text-small);
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+.ach-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ach-sheet-line {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.quest-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--gh-ink);
+  color: var(--gh-ink);
+  text-decoration: none;
+}
+.quest-card.done {
+  background: var(--gh-ink);
+  color: var(--gh-inv);
+}
+.quest-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.quest-title {
+  flex: 1 1 12em;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+.quest-xp {
+  flex-shrink: 0;
+  font-size: var(--gh-text-meta);
+  font-weight: 700;
+  color: var(--gh-signal);
+}
+.quest-card.done .quest-xp {
+  color: inherit;
+}
+.quest-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.quest-part-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: var(--gh-text-meta);
+}
+.quest-part-row b {
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.quest-card.done .bar {
+  background: var(--gh-muted);
+}
+.quest-card.done .bar i {
+  background: var(--gh-inv);
+}
+.quest-note {
+  font-size: var(--gh-text-meta);
+  line-height: 1.4;
+  color: var(--gh-muted);
+}
+.quest-card.done .quest-note {
+  color: inherit;
+}
+.quest-card.mini {
+  gap: 8px;
+  padding: 12px 14px;
+}
+.quest-card.mini .quest-title {
+  font-size: 0.9375rem;
+  flex-basis: auto;
+}
+@media (min-width: 1024px) {
+  .ach-grid {
+    grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
+    gap: 12px;
+  }
+  .quest-list.wide {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18em, 1fr));
+  }
 }

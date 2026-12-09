@@ -222,7 +222,11 @@
         hotGoals = [];
       }, TOAST_HOLD_MS);
     }
-    const gained = habits.settings.game ? gain : 0;
+    // A quest this tick finished and an achievement it unlocked join the toast (M12).
+    const more = await import('../lib/progress')
+      .then((m) => m.afterTap())
+      .catch(() => ({ lines: [], xp: 0 }));
+    const gained = (habits.settings.game ? gain : 0) + more.xp;
     const undo = () => {
       if (hitId === id) hitId = null;
       hotGoals = [];
@@ -246,8 +250,8 @@
         .catch(() => false));
     // Signed out while the file loaded: the toast names the account that left.
     if (!habits.ready) return;
-    if (leveled) ui.holdToast(effect.title, effect.line, undo, gained);
-    else ui.showToast(effect.title, effect.line, undo, gained);
+    if (leveled) ui.holdToast(effect.title, effect.line, undo, gained, more.lines);
+    else ui.showToast(effect.title, effect.line, undo, gained, more.lines);
   }
 
   const todayDate = $derived(fromLocalDate(habits.today));
@@ -425,6 +429,9 @@
     {#if showMood && ui.laptop}
       {#if sunday}{@render sundayBanner()}{/if}
       {#if habits.settings.game}<LevelLine />{/if}
+      {#if habits.settings.game && habits.settings.full}
+        <Lazy load={() => import('../components/TodayQuest.svelte')} />
+      {/if}
       <AreaRings wide />
       <MoodScale />
     {/if}
@@ -534,6 +541,9 @@
       {#if update.banner && ui.laptop}{@render updateBanner()}{/if}
       {#if showMood && !ui.laptop}
         {#if habits.settings.game}<LevelLine />{/if}
+        {#if habits.settings.game && habits.settings.full}
+          <Lazy load={() => import('../components/TodayQuest.svelte')} />
+        {/if}
         <AreaRings />
         {#if sunday}{@render sundayBanner()}{/if}
         {#if update.banner}{@render updateBanner()}{/if}

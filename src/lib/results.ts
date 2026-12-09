@@ -14,6 +14,8 @@ export async function reviewWeek(week: string): Promise<boolean> {
   if (!habits.xpData.reviews.includes(week))
     habits.xpData = { ...habits.xpData, reviews: [...habits.xpData.reviews, week] };
   if (!done) return false;
+  // A weekly review can unlock an achievement or finish a quest: its own toast.
+  void import('./progress').then((m) => m.settle());
   const from = levelAt(before).level;
   const level = levelAt(habits.xp.total).level;
   if (habits.settings.game && level > from)

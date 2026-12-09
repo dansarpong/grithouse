@@ -53,6 +53,9 @@
       if (route.startsWith('/settings/journal'))
         return { title: 'Journal', back: { label: 'Settings', to: '/settings' }, sub: true };
       if (route === '/habits') return { title: 'Habits', back: { label: 'Today', to: '/' } };
+      if (route === '/quests') return { title: 'This week’s quests', back: { label: 'More', to: '/more' } };
+      if (route === '/achievements')
+        return { title: 'Achievements', back: { label: 'More', to: '/more' } };
       return {
         title:
           {

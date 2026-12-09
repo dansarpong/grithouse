@@ -244,6 +244,13 @@
       return;
     }
     const word = next === 'achieved' ? 'achieved' : 'dropped';
+    // An achieved goal can unlock First goal reached or finish a quest: its lines join this toast.
+    const more =
+      next === 'achieved'
+        ? await import('../lib/progress')
+            .then((m) => m.afterTap())
+            .catch(() => ({ lines: [] as string[], xp: 0 }))
+        : { lines: [] as string[], xp: 0 };
     ui.showToast(
       `${name} ${word}`,
       `Find it under ${next === 'achieved' ? 'Achieved' : 'Dropped'}`,
@@ -257,6 +264,8 @@
           );
         });
       },
+      more.xp || undefined,
+      more.lines,
     );
     await focusTitle();
   }

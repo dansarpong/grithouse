@@ -35,7 +35,7 @@ export async function tickTask(task: Task, opener: HTMLElement | null = null): P
   const wasDone = habits.taskDone(task);
   if (ui.toast?.error && ui.toast.key === `task|${task.id}`) ui.dismissToast();
   const xpBefore = habits.xp.total;
-  const gain = wasDone || !habits.settings.game ? 0 : habits.taskGain(task);
+  let gain = wasDone || !habits.settings.game ? 0 : habits.taskGain(task);
   const result = await habits.setTaskDone(task.id, !wasDone);
   if (!result.ok) {
     notSaved(task, wasDone, result.kind);
@@ -51,6 +51,10 @@ export async function tickTask(task: Task, opener: HTMLElement | null = null): P
       if (!r.ok) notSaved(task, true, r.kind);
     });
   };
+  const more = await import('./progress')
+    .then((m) => m.afterTap())
+    .catch(() => ({ lines: [] as string[], xp: 0 }));
+  gain += more.xp;
   const crosses = gain > 0 && levelAt(xpBefore + gain).level > levelAt(xpBefore).level;
   if (crosses)
     await habits.enqueue((db) =>
@@ -62,6 +66,6 @@ export async function tickTask(task: Task, opener: HTMLElement | null = null): P
       .then((m) => m.levelUpFor(xpBefore, gain, opener))
       .catch(() => false));
   if (!habits.ready) return;
-  if (leveled) ui.holdToast(`${task.title} done`, lineFor(task), undo, gain);
-  else ui.showToast(`${task.title} done`, lineFor(task), undo, gain);
+  if (leveled) ui.holdToast(`${task.title} done`, lineFor(task), undo, gain, more.lines);
+  else ui.showToast(`${task.title} done`, lineFor(task), undo, gain, more.lines);
 }

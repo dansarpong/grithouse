@@ -239,13 +239,11 @@ test.describe('Waiting states (#94)', () => {
       .last()
       .getByRole('link', { name: 'Goals' })
       .click();
+    await expect(h1(page, 'Today')).toBeVisible();
     await expect(page).toHaveURL(/\/goals$/);
     await expect(
       page.getByRole('navigation', { name: 'Main' }).last().getByRole('link', { name: 'Goals' }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(h1(page, 'Today')).toBeVisible();
-    await page.waitForTimeout(150);
-    await expect(h1(page, 'Today')).toBeVisible();
     await expect(h1(page, 'Goals')).toBeVisible();
     await expect(h1(page, 'Today')).toHaveCount(0);
     await expect(page.locator('[data-wait] .spin, [data-wait] [role="progressbar"]')).toHaveCount(

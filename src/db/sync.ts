@@ -10,6 +10,7 @@ import {
   restamp,
   TABLE_KINDS,
   type Envelope,
+  type JournalEntry,
   type MutableEnvelope,
   type MutableTableName,
   type PendingRecord,
@@ -17,7 +18,9 @@ import {
   type RecordContext,
   type TableName,
 } from '../core';
+import { journalLoser } from '../core/journal';
 import { adoptStoredClock, saveClock } from './device';
+import { keepLosingVersion } from './journal-conflict';
 import type { GritDb, OutboxEntry } from './schema';
 
 const CURSOR_KEY = 'pull_cursor';
@@ -261,7 +264,7 @@ export async function applyPulled(
   const result: ApplyResult = { applied: 0, clamped: 0, rejected: 0 };
   await db.transaction(
     'rw',
-    db.tables.filter((t) => t.name in TABLE_KINDS || t.name === 'meta'),
+    db.tables.filter((t) => t.name in TABLE_KINDS || t.name === 'meta' || t.name === 'outbox'),
     async () => {
       await adoptStoredClock(db, ctx);
       const seen = await readSeen(db);
@@ -355,6 +358,13 @@ export async function applyPulled(
           await store.put(remote);
           if (!orphan) result.applied++;
         } else if (TABLE_KINDS[table] === 'mutable') {
+          // Plan rule 6: two devices edited one journal entry. The later text becomes current by the
+          // merge below; the other is kept as a version of the entry, not dropped.
+          if (table === 'journal_entry') {
+            const mine = local as unknown as JournalEntry;
+            const loser = journalLoser(mine, remote as unknown as JournalEntry);
+            if (loser && (await keepLosingVersion(db, ctx, mine, loser))) result.applied++;
+          }
           const merged = mergeRecord(
             local as unknown as MutableEnvelope,
             remote as unknown as MutableEnvelope,

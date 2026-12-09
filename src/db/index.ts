@@ -6,3 +6,5 @@ export * from './sync';
 export * from './goals';
 export * from './game';
 export * from './tasks';
+export * from './journal';
+export * from './journal-conflict';

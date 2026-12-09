@@ -60,6 +60,17 @@ describe('computeXp', () => {
       moods: 0,
       reviews: 0,
       tasks: 0,
+      journal: 0,
+    });
+  });
+
+  it('pays 5 per journal entry, once, from its event', () => {
+    const ev = (ref_id: string, local_date = day(0)) => ({ ref_id, local_date });
+    expect(
+      computeXp(input({ journalEvents: [ev('e1'), ev('e1', day(1)), ev('e2')] })),
+    ).toMatchObject({
+      total: 10,
+      journal: 2,
     });
   });
 

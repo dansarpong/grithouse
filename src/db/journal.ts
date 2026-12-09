@@ -1,0 +1,227 @@
+import {
+  createAppendOnly,
+  createRecord,
+  setDeleted,
+  settingsId,
+  updateRecord,
+  uuid7,
+  type ActivityEvent,
+  type JournalEntry,
+  type LocalDate,
+  type RecordContext,
+} from '../core';
+import { nextVector, vectorOf } from '../core/journal';
+import {
+  createJournalKey,
+  decryptEntry,
+  encryptEntry,
+  unlockJournalKey,
+  type EntryText,
+} from '../core/journal-crypto';
+import { createSettings } from '../core/settings';
+import type { GritDb } from './schema';
+import { appendRecord, writeRecord } from './write';
+
+/** The database's caps (`journal_entry` checks): the ciphertext column and the tag list. */
+export const MAX_CIPHERTEXT = 500_000;
+export const MAX_TAGS = 50;
+
+const TABLES = (db: GritDb) => [db.journal_entry, db.activity_event, db.outbox, db.meta];
+
+/**
+ * Turn the journal on: derive the key from the passphrase, store its check in the account's settings
+ * row and return the key (held by the caller in memory only). Refuses when the account already has
+ * a check, so a second device never replaces the first one's key.
+ */
+export async function turnOnJournal(
+  db: GritDb,
+  ctx: RecordContext,
+  passphrase: string,
+): Promise<CryptoKey> {
+  const existing = await db.user_settings.get(settingsId(ctx.userId));
+  if (existing?.journal_key) throw new Error('The journal is already on for this account');
+  const { key, check } = await createJournalKey(passphrase);
+  await db.transaction('rw', [db.user_settings, db.outbox, db.meta], async () => {
+    const row = await db.user_settings.get(settingsId(ctx.userId));
+    if (row?.journal_key) throw new Error('The journal is already on for this account');
+    await writeRecord(db, ctx, 'user_settings', () => {
+      const base = row ?? createSettings(ctx.userId, ctx.deviceId);
+      const change = updateRecord(ctx, base, { journal_key: check });
+      return row ? change : { record: change.record, fields: Object.keys(change.record.field_hlc) };
+    });
+  });
+  return key;
+}
+
+/** The key for a passphrase against the account's stored check; throws `wrong-passphrase` if it differs. */
+export async function unlockJournal(
+  db: GritDb,
+  userId: string,
+  passphrase: string,
+): Promise<CryptoKey> {
+  const check = (await db.user_settings.get(settingsId(userId)))?.journal_key;
+  if (!check) throw new Error('The journal is not on for this account');
+  return unlockJournalKey(passphrase, check);
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function assertTags(tags: readonly string[]): string[] {
+  const clean = [...new Set(tags.map((t) => t.trim()).filter((t) => t !== ''))];
+  if (clean.length > MAX_TAGS) throw new RangeError('Too many tags');
+  return clean;
+}
+
+const hasText = (t: EntryText) => t.title.trim() !== '' || t.body.trim() !== '';
+
+/** One `journal_entry` event per entry ever, the first time it holds text: +5 XP, never taken back. */
+async function recordEntryXp(db: GritDb, ctx: RecordContext, id: string, today: LocalDate) {
+  const had = await db.activity_event.where('[kind+ref_id]').equals(['journal_entry', id]).count();
+  if (had === 0)
+    await appendRecord(db, ctx, 'activity_event', () =>
+      createAppendOnly<ActivityEvent>(ctx, {
+        kind: 'journal_entry',
+        local_date: today,
+        ref_id: id,
+      }),
+    );
+}
+
+export interface NewEntry extends EntryText {
+  local_date: LocalDate;
+  tags?: readonly string[];
+}
+
+/** A new entry: encrypted before anything is stored, so no plain text touches IndexedDB or the outbox. */
+export async function createJournalEntry(
+  db: GritDb,
+  ctx: RecordContext,
+  key: CryptoKey,
+  input: NewEntry,
+  today: LocalDate,
+): Promise<JournalEntry> {
+  if (!DATE.test(input.local_date)) throw new RangeError('Not a date');
+  const tags = assertTags(input.tags ?? []);
+  const id = (ctx.newId ?? uuid7)();
+  const sealed = await encryptEntry(key, input, id, nextVector({}, ctx.deviceId));
+  if (sealed.body.length > MAX_CIPHERTEXT) throw new RangeError('The entry is too long');
+  return db.transaction('rw', TABLES(db), async () => {
+    const record = await writeRecord(db, ctx, 'journal_entry', () => ({
+      record: createRecord<JournalEntry>(
+        { ...ctx, newId: () => id },
+        {
+          local_date: input.local_date,
+          body: sealed.body,
+          enc: sealed.enc,
+          tags,
+          conflict_of: null,
+        },
+      ),
+      fields: ['*'],
+    }));
+    if (hasText(input)) await recordEntryXp(db, ctx, id, today);
+    return record;
+  });
+}
+
+export interface EntryPatch {
+  /** The whole new text; omitted when only tags or the date change. */
+  text?: EntryText;
+  tags?: readonly string[];
+  local_date?: LocalDate;
+}
+
+/**
+ * Save an edit. A text change makes a new version: its vector is the stored one plus one edit by this
+ * device, which is what lets sync tell an edit made from the current text from one made beside it.
+ * Encryption is async, so the entry is re-read in the write and the save retried if another tab or a
+ * pull changed its text meanwhile (the vector must come from the text that is really being replaced).
+ */
+export async function updateJournalEntry(
+  db: GritDb,
+  ctx: RecordContext,
+  key: CryptoKey,
+  id: string,
+  patch: EntryPatch,
+  today: LocalDate,
+): Promise<JournalEntry | null> {
+  if (patch.local_date !== undefined && !DATE.test(patch.local_date))
+    throw new RangeError('Not a date');
+  const tags = patch.tags ? assertTags(patch.tags) : undefined;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const seen = await db.journal_entry.get(id);
+    if (!seen || seen.deleted_at) return null;
+    const sealed = patch.text
+      ? await encryptEntry(key, patch.text, id, nextVector(vectorOf(seen), ctx.deviceId))
+      : null;
+    if (sealed && sealed.body.length > MAX_CIPHERTEXT)
+      throw new RangeError('The entry is too long');
+    const saved = await db.transaction('rw', TABLES(db), async () => {
+      const current = await db.journal_entry.get(id);
+      if (!current || current.deleted_at) return 'gone' as const;
+      if (current.field_hlc.body !== seen.field_hlc.body) return 'changed' as const;
+      const record = await writeRecord(db, ctx, 'journal_entry', () =>
+        updateRecord(ctx, current, {
+          ...(sealed ? { body: sealed.body, enc: sealed.enc } : {}),
+          ...(tags ? { tags } : {}),
+          ...(patch.local_date ? { local_date: patch.local_date } : {}),
+          // Editing a kept version makes it a version of its own, so its text is no longer "the other one".
+          ...(sealed && current.conflict_of !== null ? { conflict_of: null } : {}),
+        }),
+      );
+      if (patch.text && hasText(patch.text)) await recordEntryXp(db, ctx, id, today);
+      return record;
+    });
+    if (saved === 'gone') return null;
+    if (saved !== 'changed') return saved;
+  }
+  throw new Error('The entry kept changing while it was being saved');
+}
+
+export async function deleteJournalEntry(
+  db: GritDb,
+  ctx: RecordContext,
+  id: string,
+): Promise<JournalEntry | null> {
+  return db.transaction('rw', TABLES(db), async () => {
+    const current = await db.journal_entry.get(id);
+    if (!current || current.deleted_at) return null;
+    return writeRecord(db, ctx, 'journal_entry', () => ({
+      record: setDeleted(ctx, current, new Date().toISOString()),
+      fields: ['deleted_at'],
+    }));
+  });
+}
+
+export async function restoreJournalEntry(
+  db: GritDb,
+  ctx: RecordContext,
+  id: string,
+): Promise<JournalEntry | null> {
+  return db.transaction('rw', TABLES(db), async () => {
+    const current = await db.journal_entry.get(id);
+    if (!current || !current.deleted_at) return null;
+    return writeRecord(db, ctx, 'journal_entry', () => ({
+      record: setDeleted(ctx, current, null),
+      fields: ['deleted_at'],
+    }));
+  });
+}
+
+/** Stored entries (ciphertext), newest day first. Nothing here is readable without the key. */
+export async function loadJournalEntries(db: GritDb): Promise<JournalEntry[]> {
+  const rows = await db.journal_entry.filter((e) => !e.deleted_at).toArray();
+  return rows.sort((a, b) =>
+    a.local_date === b.local_date
+      ? a.created_hlc < b.created_hlc
+        ? 1
+        : -1
+      : a.local_date < b.local_date
+        ? 1
+        : -1,
+  );
+}
+
+/** Decrypt for display. The result lives in memory only. */
+export const readJournalEntry = (key: CryptoKey, entry: JournalEntry): Promise<EntryText> =>
+  decryptEntry(key, entry);

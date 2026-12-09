@@ -363,7 +363,7 @@ class Reminders {
   async removeDevice(row: SubscriptionRow): Promise<void> {
     const gone = await habits.enqueue((d, ctx) => removeSubscription(d, ctx, row.id));
     if (!gone) return;
-    ui.showToast(`${row.label ?? 'That device'} won’t get reminders`, '', () => {
+    ui.showToast(`${row.label ?? 'A device'} won’t get reminders`, '', () => {
       void habits.enqueue((d, ctx) => restoreSubscription(d, ctx, row.id));
     });
   }

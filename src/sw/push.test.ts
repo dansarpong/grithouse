@@ -61,10 +61,10 @@ describe('push service worker', () => {
       },
     ]);
   });
-  it('shows nothing while a GritHouse tab is visible', async () => {
+  it('shows it while a GritHouse tab is visible too (every push shows a notification, #156)', async () => {
     const s = scope([{ visibilityState: 'visible', url: 'https://grithouse.test/' }]);
     await s.push(note);
-    expect(s.shown).toEqual([]);
+    expect(s.shown).toHaveLength(1);
   });
   it('shows it when the only tabs are hidden', async () => {
     const s = scope([{ visibilityState: 'hidden', url: 'https://grithouse.test/goals' }]);

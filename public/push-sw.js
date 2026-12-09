@@ -12,9 +12,7 @@ async function showReminder(event) {
     note = null;
   }
   if (!note || typeof note.title !== 'string') return;
-  // The app is in front of the person: no reminder is shown on this device (P2-ReminderNotification 04).
-  const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  if (open.some((c) => c.visibilityState === 'visible')) return;
+  // Always shown, visible tab or not: the subscription is userVisibleOnly and Safari revokes it after silent pushes (#156).
   await self.registration.showNotification(note.title, {
     body: typeof note.body === 'string' ? note.body : '',
     tag: typeof note.tag === 'string' ? note.tag : undefined,

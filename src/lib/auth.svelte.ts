@@ -93,12 +93,11 @@ class Auth {
       (e) => e.key === SIGN_OUT_KEY && e.newValue && this.clearEnded(),
     );
 
-    // Nothing stored and no link to follow: signed out without loading the client.
-    if (!cached && !linkCode && !hasStoredSession()) {
-      this.status = 'signed-out';
-      return;
-    }
-    if (cached) await afterPaint();
+    // Nothing stored and no link to follow: Sign in shows at once, the client (and its listener,
+    // for a sign-in finished in this or another tab) loads after the paint.
+    const nothingStored = !cached && !linkCode && !hasStoredSession();
+    if (nothingStored) this.status = 'signed-out';
+    if (cached || nothingStored) await afterPaint();
     const supabase = await loadClient().catch(() => null);
     if (!supabase) {
       // The client's file didn't arrive: a cached identity stays, otherwise Sign in shows.

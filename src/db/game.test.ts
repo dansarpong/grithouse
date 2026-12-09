@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { logAmount } from './amount-log';
 import { afterEach, describe, expect, it } from 'vitest';
 import { computeXp } from '../core';
 import {
@@ -6,7 +7,6 @@ import {
   createHabit,
   loadGame,
   loadRecordContext,
-  logAmount,
   claimLevel,
   clearLevelPending,
   giveBackLevel,

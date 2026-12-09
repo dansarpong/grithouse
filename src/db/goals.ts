@@ -71,9 +71,8 @@ function assertValid(input: GoalInput): void {
     throw new RangeError('An Amount goal needs its unit');
   if (input.type === 'mixed') {
     if (!input.ends_on) throw new RangeError('A Mixed goal needs an end date');
-    for (const w of Object.values(input.weights ?? {}))
-      if (!Number.isInteger(w) || w < 0 || w > 100)
-        throw new RangeError('A weight is a whole number from 0 to 100');
+    if (Object.values(input.weights ?? {}).some((w) => !Number.isInteger(w) || w < 0 || w > 100))
+      throw new RangeError('A weight is a whole number from 0 to 100');
   }
   if (input.starts_on && input.ends_on && input.ends_on < input.starts_on)
     throw new RangeError('The goal ends before it starts');

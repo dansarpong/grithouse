@@ -99,7 +99,6 @@ import {
   readTombstoneSeen,
   restoreHabit,
   setArchived,
-  logAmount,
   setCheckin,
   updateHabit,
   type GoalInput,
@@ -601,6 +600,7 @@ export class HabitsStore {
         let written: Checkin | null = null;
         let failed: SetDoneResult | null = null;
         try {
+          const { logAmount } = await import('../db/amount-log');
           written = await logAmount(db, ctx, habitId, date, value, action, today);
         } catch (e) {
           failed = { ok: false, kind: failureKind(e) };

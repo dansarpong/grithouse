@@ -519,4 +519,13 @@ test.describe('streak freezes', () => {
     await expect(toast(page)).toContainText('Your freezes are full: you have 3.');
     expect(await readTable(page, 'freeze_event')).toHaveLength(3);
   });
+
+  test('the picker at 8 areas ends with a plain line instead of New area', async ({ page }) => {
+    for (let i = 1; i <= 8; i++) await addArea(page, `Area ${i}`);
+    await page.goto('/habits/new');
+    await page.getByRole('button', { name: /^Area/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Area' });
+    await expect(sheet.getByText('You have 8 areas, the most there can be.')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'New area' })).toHaveCount(0);
+  });
 });

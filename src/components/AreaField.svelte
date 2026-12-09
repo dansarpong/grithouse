@@ -22,7 +22,9 @@
       ],
       value: current ? value : null,
       onpick,
-      link: habits.areas.length >= MAX_AREAS ? undefined : { label: 'New area', run: onnew },
+      ...(habits.areas.length >= MAX_AREAS
+        ? { empty: 'You have 8 areas, the most there can be.' }
+        : { link: { label: 'New area', run: onnew } }),
     };
     ui.toggle('picker', opener);
   }

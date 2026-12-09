@@ -99,6 +99,8 @@ export interface Quest {
   met: boolean;
   /** Every habit it was about went away this week: nothing is left to judge. */
   ended: boolean;
+  /** One of the habits that went away was deleted, not archived (request #210). */
+  goneDeleted: boolean;
 }
 
 export const questRef = (week: LocalDate, key: QuestKey): string => `${week}:${key}`;
@@ -274,6 +276,7 @@ export function weekQuests(input: QuestInput): Quest[] {
       journalDays: 0,
       more: 0,
       ended: false,
+      goneDeleted: false,
     };
     let parts: QuestPart[] = [];
     let lost = false;
@@ -301,8 +304,10 @@ export function weekQuests(input: QuestInput): Quest[] {
             })[0]!;
       base.habitName = h.name;
       base.habitDays = targets.get(h.id) ?? 0;
-      if (wentAway(h)) lost = true;
-      else parts.push(habitPart(h, 'days'));
+      if (wentAway(h)) {
+        lost = true;
+        base.goneDeleted = h.deletedOn !== null;
+      } else parts.push(habitPart(h, 'days'));
       if (key === 'pair') {
         base.journalDays = journalAsked;
         parts.push(journalPart());
@@ -318,6 +323,7 @@ export function weekQuests(input: QuestInput): Quest[] {
       const members = alive.filter((h) => h.area_id === area.id);
       const kept = members.filter((h) => !wentAway(h));
       lost = kept.length === 0;
+      base.goneDeleted = members.some((h) => wentAway(h) && h.deletedOn !== null);
       parts = kept.map((h) => habitPart(h, 'target'));
       base.more = Math.max(0, parts.length - MAX_PARTS_LISTED);
     } else if (key === 'mood') {

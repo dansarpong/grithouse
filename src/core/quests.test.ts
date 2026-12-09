@@ -323,3 +323,17 @@ describe('pick rules (#205)', () => {
     expect(pair ?? area).toBeDefined();
   });
 });
+
+describe('ended by a deleted habit (#210)', () => {
+  it('says whether the habit was deleted', () => {
+    const q = (extra: Partial<QuestHabit>) =>
+      weekQuests(
+        base({
+          moodOn: false,
+          habits: [habit('read', [sched('times_per_week', { times_per_week: 4 })], extra)],
+        }),
+      ).find((x) => x.key === 'habit')!;
+    expect(q({ deletedOn: '2026-12-08' })).toMatchObject({ ended: true, goneDeleted: true });
+    expect(q({ archivedOn: '2026-12-08' })).toMatchObject({ ended: true, goneDeleted: false });
+  });
+});

@@ -31,7 +31,9 @@ export function viewOf(q: Quest, finished: ReadonlySet<string>): QuestView {
     more: q.parts.length > 3 ? q.parts.length - 3 : 0,
     note:
       q.ended && !done
-        ? 'Ended: its habit was archived.'
+        ? q.goneDeleted
+          ? '' // no wording for a deleted habit yet (request #210)
+          : 'Ended: its habit was archived.'
         : cant
           ? 'Can’t be finished this week. It costs nothing.'
           : '',

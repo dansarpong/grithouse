@@ -2,6 +2,7 @@ import { levelAt, type Task } from '../core';
 import { buzz, TICK_BUZZ } from './game';
 import { setLevelPending } from '../db/game';
 import { habits } from './habits.svelte';
+import { tapExtras } from './progress-lazy';
 import { projectProgress } from '../core/tasks';
 import { ui } from './ui.svelte';
 
@@ -51,9 +52,7 @@ export async function tickTask(task: Task, opener: HTMLElement | null = null): P
       if (!r.ok) notSaved(task, true, r.kind);
     });
   };
-  const more = await import('./progress')
-    .then((m) => m.afterTap())
-    .catch(() => ({ lines: [] as string[], xp: 0 }));
+  const more = await tapExtras();
   gain += more.xp;
   const crosses = gain > 0 && levelAt(xpBefore + gain).level > levelAt(xpBefore).level;
   if (crosses)

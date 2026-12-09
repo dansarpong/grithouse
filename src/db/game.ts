@@ -142,6 +142,12 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         db.meta.get('last_pulled'),
         db.meta.get(LEVEL_PENDING_KEY),
       ]);
+      const live = (
+        rows: { ref_id: string; local_date: LocalDate; deleted_at?: string | null }[],
+      ) =>
+        rows
+          .filter((e) => !e.deleted_at)
+          .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date }));
       const on = row && !row.deleted_at;
       // An amount habit's day is ticked at the log entry that first reached its target.
       const amount = new Set(habits.filter((h) => h.kind === 'quantity').map((h) => h.id));
@@ -160,15 +166,9 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
           links,
           moodDates: moods.filter((m) => m.mood !== null).map((m) => m.local_date),
           reviews: reviews.filter((e) => !e.deleted_at).map((e) => e.ref_id),
-          taskEvents: taskEvents
-            .filter((e) => !e.deleted_at)
-            .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date })),
-          journalEvents: journalEvents
-            .filter((e) => !e.deleted_at)
-            .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date })),
-          questEvents: questEvents
-            .filter((e) => !e.deleted_at)
-            .map((e) => ({ ref_id: e.ref_id, local_date: e.local_date })),
+          taskEvents: live(taskEvents),
+          journalEvents: live(journalEvents),
+          questEvents: live(questEvents),
         },
         settings: {
           game: !on || row.game_intensity !== 'off',

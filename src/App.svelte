@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { settleLater } from './lib/progress-lazy';
   import { onMount, tick, untrack, type Component } from 'svelte';
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
@@ -329,7 +330,7 @@
     if (!habits.pulled && navigator.onLine) return;
     const timer = setTimeout(() => {
       caughtUp = true;
-      void import('./lib/progress').then((m) => m.settle());
+      settleLater();
     }, 600);
     return () => clearTimeout(timer);
   });

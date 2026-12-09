@@ -116,7 +116,7 @@ export async function checkProgress(): Promise<Moment> {
 /**
  * What a tap's own toast gains (#176a): a line per finished quest, then a line for an unlocked
  * achievement, and the quests' XP for the chip. Game Off shows nothing. A tap that earns two or more
- * achievements adds no line (the wording for it is request #199): they are recorded and show on the page.
+ * achievements adds no line (the wording for it is request #204): they are recorded and show on the page.
  */
 export function momentExtras(m: Moment): { lines: string[]; xp: number } {
   if (!habits.settings.game) return { lines: [], xp: 0 };
@@ -158,7 +158,7 @@ export async function announce(m: Moment, opener: HTMLElement | null = null): Pr
       .then((g) => g.levelUpFor(before, m.xp, opener))
       .catch(() => false));
   if (!habits.ready) return;
-  const see = many ? { label: 'See', to: '/achievements' as const } : undefined;
+  const see = many ? ('/achievements' as const) : undefined;
   const show = leveled ? ui.holdToast.bind(ui) : ui.showToast.bind(ui);
   show(lines[0]!, lines[1] ?? '', undefined, m.xp || undefined, lines.slice(2), see);
 }

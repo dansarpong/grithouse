@@ -80,13 +80,13 @@
               {@const see = toast.see}
               <a
                 class="toast-undo"
-                href={see.to}
+                href={see}
                 onclick={(e) => {
-                  router.click(e, see.to);
+                  router.click(e, see);
                   if (e.defaultPrevented) ui.dismissToast();
                 }}
               >
-                {see.label}
+                See
               </a>
             {:else if toast.undo}
               <button

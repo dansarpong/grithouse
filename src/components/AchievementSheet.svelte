@@ -20,8 +20,10 @@
           onclick={(e) => {
             router.click(e, link.to);
             if (e.defaultPrevented) ui.close();
-          }}>{link.label}</a
+          }}
         >
+          {link.label}
+        </a>
       {/if}
     </div>
   </Sheet>

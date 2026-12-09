@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tapExtras } from '../lib/progress-lazy';
   import { onDestroy, tick } from 'svelte';
   import Lazy from '../components/Lazy.svelte';
   import AreaRings from '../components/AreaRings.svelte';
@@ -223,9 +224,7 @@
       }, TOAST_HOLD_MS);
     }
     // A quest this tick finished and an achievement it unlocked join the toast (M12).
-    const more = await import('../lib/progress')
-      .then((m) => m.afterTap())
-      .catch(() => ({ lines: [], xp: 0 }));
+    const more = await tapExtras();
     const gained = (habits.settings.game ? gain : 0) + more.xp;
     const undo = () => {
       if (hitId === id) hitId = null;

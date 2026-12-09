@@ -3,6 +3,7 @@ import { setLevelPending } from '../db/game';
 import { buzz, TICK_BUZZ } from './game';
 import { weekdayName } from './dates';
 import { habits } from './habits.svelte';
+import { tapExtras } from './progress-lazy';
 import { tickEffect } from './goal-text';
 import { fmt } from './num';
 import { ui } from './ui.svelte';
@@ -130,9 +131,7 @@ export async function afterLog(tap: LogTap): Promise<void> {
       if (!r.ok) notSaved({ ...tap, action: 'remove', total }, habit.name, unit, r.kind);
     });
   };
-  const more = await import('./progress')
-    .then((m) => m.afterTap())
-    .catch(() => ({ lines: [] as string[], xp: 0 }));
+  const more = await tapExtras();
   const lines = [...(merged?.lines ?? []), ...more.lines];
   const questXp = (merged?.xp ?? 0) + more.xp;
   const gained = (habits.settings.game ? tap.gain : 0) + questXp;

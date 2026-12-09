@@ -61,7 +61,7 @@ export interface Toast {
   /** More lines under `line`: a finished quest, an unlocked achievement (M12). */
   extra?: string[];
   /** A link in place of Undo (the "See" of "3 achievements earned"). */
-  see?: { label: string; to: Route };
+  see?: Route;
 }
 
 /** How long a toast holds before it goes (components.md, Tick toast). */

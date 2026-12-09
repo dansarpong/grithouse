@@ -55,7 +55,13 @@
 {#if failed}
   <DataError />
 {:else}
-  <AppShell title="This week’s quests" back={{ label: 'More', to: '/more' }} label={kicker} sub wide>
+  <AppShell
+    title="This week’s quests"
+    back={{ label: 'More', to: '/more' }}
+    label={kicker}
+    sub
+    wide
+  >
     <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
       {#if !habits.ready}
         <span></span>

@@ -27,6 +27,7 @@
     bare = false,
     huge = false,
     nonav = false,
+    nosync = false,
     spanTitle = false,
     guard,
   }: {
@@ -63,6 +64,8 @@
     huge?: boolean;
     /** No bottom nav on a phone (Welcome back). */
     nonav?: boolean;
+    /** No sync pill in the phone top bar (Not found). */
+    nosync?: boolean;
     /** Laptop: the title row spans the whole main area, with the columns under its rule (L1-WelcomeBack). */
     spanTitle?: boolean;
     /** Asked before Back leaves: true means it asked a question instead (an unsaved editor). */
@@ -142,7 +145,7 @@
             {/if}
           </div>
           <div class="topbar-right">
-            {#if !editor}<SyncPill />{/if}
+            {#if !editor && !nosync}<SyncPill />{/if}
             {#if !editor && !nonav}<span class="phone-only">
                 {@render captureButton()}
               </span>{/if}<HelpButton />

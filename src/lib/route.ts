@@ -10,6 +10,7 @@ export type Route =
   | '/results'
   | '/settings'
   | '/settings/deleted'
+  | '/not-found'
   | '/habits'
   | '/habits/new'
   | `/habits/${string}`;
@@ -27,13 +28,39 @@ const ROUTES: string[] = [
   '/habits/new',
 ];
 
-/** The route a path resolves to: unknown paths and /index.html-style leftovers map to Today. */
+/** The route a path resolves to: /index.html maps to Today; any other unknown path is '/not-found' (the address itself stays as typed). */
 export function routeOf(pathname: string): Route {
   const p = pathname.replace(/\/+$/, '') || '/';
+  if (p === '/index.html') return '/';
   if (ROUTES.includes(p)) return p as Route;
   if (/^\/habits\/[^/]+$/.test(p)) return p as Route;
   if (/^\/goals\/[^/]+(\/edit)?$/.test(p)) return p as Route;
   if (/^\/tasks\/[^/]+$/.test(p)) return p as Route;
   if (/^\/projects\/[^/]+(\/edit)?$/.test(p)) return p as Route;
-  return '/';
+  return '/not-found';
+}
+
+export interface RouteIds {
+  habitId: string | null;
+  goalId: string | null;
+  goalEditing: boolean;
+  taskId: string | null;
+  projectId: string | null;
+  projectEditing: boolean;
+}
+
+/** The ids a route carries: the habit, goal, task or project it is about. */
+export function idsOf(route: Route): RouteIds {
+  const habit = /^\/habits\/([^/]+)$/.exec(route);
+  const goal = /^\/goals\/([^/]+)(?:\/edit)?$/.exec(route);
+  const task = /^\/tasks\/([^/]+)$/.exec(route);
+  const project = /^\/projects\/([^/]+)(?:\/edit)?$/.exec(route);
+  return {
+    habitId: habit && habit[1] !== 'new' ? habit[1]! : null,
+    goalId: goal && goal[1] !== 'new' ? goal[1]! : null,
+    goalEditing: /^\/goals\/[^/]+\/edit$/.test(route),
+    taskId: task ? task[1]! : null,
+    projectId: project && project[1] !== 'new' ? project[1]! : null,
+    projectEditing: /^\/projects\/[^/]+\/edit$/.test(route),
+  };
 }

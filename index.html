@@ -8,8 +8,22 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>GritHouse</title>
+    <style>
+      #boot {
+        visibility: hidden;
+        animation: boot 1ms 300ms forwards;
+      }
+      @keyframes boot {
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
   </head>
   <body>
+    <main id="boot" class="load-failed">
+      <header class="lf-head"><span class="lf-mark">GritHouse</span></header>
+    </main>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

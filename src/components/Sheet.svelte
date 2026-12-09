@@ -15,7 +15,7 @@
     closeLabel?: string;
     /** On a laptop the panel is modal too: scrim and trapped focus (the link panel). */
     modal?: boolean;
-    children: Snippet;
+    children?: Snippet;
   } = $props();
 
   let dialog: HTMLElement | undefined = $state();
@@ -69,5 +69,5 @@
       <Icon name="close" size={22} />
     </button>
   </div>
-  {@render children()}
+  {@render children?.()}
 </div>

@@ -647,7 +647,7 @@ test.describe('Achieve, drop, reopen and delete', () => {
   test('says a goal is not here for an unknown id', async ({ page }) => {
     await page.goto('/goals/0190aaaa-0000-7000-8000-0000000000bb');
     await expect(page.getByRole('heading', { name: 'This goal isn’t here.' })).toBeVisible();
-    await expect(page).toHaveTitle('Goal not found · GritHouse');
+    await expect(page).toHaveTitle('Not found · GritHouse');
     await expect(page.getByRole('link', { name: 'Go to Goals' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Recently deleted' })).toBeVisible();
     await expectNoAxeViolations(page);

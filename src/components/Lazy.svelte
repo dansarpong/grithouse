@@ -51,7 +51,11 @@
   }
 </script>
 
-{#await loaded then m}
+{#await loaded}
+  {#if sheet}
+    <Sheet title={sheet.title} closeLabel={sheet.closeLabel} modal={sheet.modal} />
+  {/if}
+{:then m}
   <m.default {...props} />
   <span hidden use:mounted></span>
 {:catch}

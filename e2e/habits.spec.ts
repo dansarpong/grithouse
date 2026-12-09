@@ -158,9 +158,10 @@ test.describe('Habit editor', () => {
     expect(await readTable(page, 'checkin')).toHaveLength(1);
   });
 
-  test('an unknown habit goes back to Today', async ({ page }) => {
+  test('an unknown habit says so and offers Today', async ({ page }) => {
     await page.goto('/habits/does-not-exist');
-    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This habit isn’t here.' })).toBeVisible();
+    await expect(page).toHaveTitle('Not found · GritHouse');
   });
 });
 
@@ -478,7 +479,7 @@ test.describe('Today actions and All habits', () => {
     await page.getByRole('button', { name: 'Unarchive habit' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     await expect(toast(page)).toContainText('Meditate is back on Today');
-    await expect(toast(page)).toContainText('0 of 1 this week');
+    await expect(toast(page)).toContainText('Counts from today');
     await expect(toast(page).getByRole('button', { name: 'Undo' })).toHaveCount(0);
     await expect(row(page, 'Meditate')).toBeVisible();
     const [saved] = await readTable<{ archived: boolean }>(page, 'habit');

@@ -29,6 +29,8 @@
   import { countText, tickEffect } from '../lib/goal-text';
   import { habits } from '../lib/habits.svelte';
   import { router } from '../lib/router.svelte';
+  import { status } from '../lib/status.svelte';
+  import { update } from '../lib/update.svelte';
   import { TOAST_HOLD_MS, ui } from '../lib/ui.svelte';
 
   const active = $derived(habits.habits.filter((h) => !h.archived));
@@ -37,6 +39,10 @@
   );
   const archivedCount = $derived(habits.habits.length - active.length);
   const empty = $derived(habits.ready && active.length === 0);
+  // A new device with nothing stored yet and its first sync not through: say so (#94).
+  const gettingHabits = $derived(
+    empty && habits.habits.length === 0 && !habits.synced && (!status.online || !status.failure),
+  );
 
   const day = $derived(habits.selected);
   const past = $derived(day !== habits.today);
@@ -319,6 +325,14 @@
   </div>
 {/snippet}
 
+{#snippet updateBanner()}
+  <div class="banner">
+    <Icon name="sync" size={18} />
+    <span>GritHouse has an update. It takes a second.</span>
+    <button type="button" onclick={() => update.now()}>Update</button>
+  </div>
+{/snippet}
+
 {#snippet tasksDue()}
   <div class="task-list">
     <div class="section-head">
@@ -380,9 +394,20 @@
       : ''}
     status={habits.ready && rows.length ? `${doneCount} of ${rows.length} done` : ''}
     compact={past && habits.ready}
-    aside={empty ? howItWorks : showAside ? todayAside : undefined}
+    aside={gettingHabits ? undefined : empty ? howItWorks : showAside ? todayAside : undefined}
   >
-    {#if empty}
+    {#if gettingHabits}
+      <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="empty">
+          {#if status.online}
+            <h2 class="title2">Getting your habits from your account…</h2>
+            <p class="body">This is the first sync on this device. It takes a moment.</p>
+          {:else}
+            <h2 class="title2">Your habits will appear when this device is online.</h2>
+          {/if}
+        </div>
+      </div>
+    {:else if empty}
       <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
         <div class="empty">
           <h2 class="title2">Start with one habit you already half-do.</h2>
@@ -439,10 +464,14 @@
           </button>
         </div>
       {/if}
+      {#if update.banner && ui.laptop}{@render updateBanner()}{/if}
       {#if showMood && !ui.laptop}
         {#if habits.settings.game}<LevelLine />{/if}
         {#if sunday}{@render sundayBanner()}{/if}
+        {#if update.banner}{@render updateBanner()}{/if}
         <MoodScale />
+      {:else if update.banner && !ui.laptop}
+        {@render updateBanner()}
       {/if}
       <div class="habit-list">
         <div class="section-head">

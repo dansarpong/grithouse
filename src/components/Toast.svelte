@@ -4,18 +4,31 @@
   import Icon from './Icon.svelte';
 
   let height = $state(0);
+  // A toast raised under a modal panel waits for it to close, then holds for its 4 s.
+  const waiting = $derived(ui.toastBlocked);
+  $effect(() => {
+    if (ui.toast && !waiting) ui.armToast();
+  });
+
+  // On a laptop the toast is as wide as the column it sits under, at most 480px (CSS).
+  let colWidth = $state<string | undefined>();
+  $effect(() => {
+    void ui.toast?.id;
+    const w = ui.laptop ? document.querySelector('.col-main')?.getBoundingClientRect().width : 0;
+    colWidth = w ? `${w}px` : undefined;
+  });
 
   // Scroll padding grows by the toast's height while one shows, so a focused box is never under it.
   $effect(() => {
     const root = document.documentElement;
-    if (ui.toast && height) root.style.setProperty('--gh-toast-h', `${height + 16}px`);
+    if (ui.toast && !waiting && height) root.style.setProperty('--gh-toast-h', `${height + 16}px`);
     else root.style.removeProperty('--gh-toast-h');
     return () => root.style.removeProperty('--gh-toast-h');
   });
 </script>
 
-<div class="toast-region" role="status">
-  {#if ui.toast}
+<div class="toast-region" role="status" style:--gh-toast-w={colWidth}>
+  {#if ui.toast && !waiting}
     {@const toast = ui.toast}
     {#key toast.id}
       <div class="toast-box">

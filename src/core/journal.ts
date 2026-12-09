@@ -83,3 +83,29 @@ export function keptVersionId(entryId: string, loserBodyStamp: string): string {
 /** An entry that is a kept version, not a current one. */
 export const isKeptVersion = (entry: Pick<JournalEntry, 'conflict_of'>): boolean =>
   entry.conflict_of !== null;
+
+/** The design's limits (P2-JournalEntryStates, P2-JournalTags). */
+export const MAX_TITLE = 200;
+export const MAX_ENTRY_CHARS = 300_000;
+export const MAX_TAG_CHARS = 30;
+export const MAX_ENTRY_TAGS = 10;
+
+export type TagResult =
+  { ok: true; tags: string[]; added: boolean } | { ok: false; reason: 'too-long' | 'too-many' };
+
+/**
+ * Add a typed tag to an entry's tags: ends trimmed, runs of spaces made one, matched ignoring case
+ * (the first spelling wins, so typing "Work" when "work" exists adds nothing new), up to 30
+ * characters and 10 per entry. A comma is a separator, never part of a tag. An empty or already-present
+ * tag changes nothing.
+ */
+export function addTag(current: readonly string[], typed: string): TagResult {
+  const tag = typed.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+  if (tag === '') return { ok: true, tags: [...current], added: false };
+  if ([...tag].length > MAX_TAG_CHARS) return { ok: false, reason: 'too-long' };
+  const lower = tag.toLowerCase();
+  if (current.some((t) => t.toLowerCase() === lower))
+    return { ok: true, tags: [...current], added: false };
+  if (current.length >= MAX_ENTRY_TAGS) return { ok: false, reason: 'too-many' };
+  return { ok: true, tags: [...current, tag], added: true };
+}

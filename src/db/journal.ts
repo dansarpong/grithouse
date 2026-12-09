@@ -10,7 +10,14 @@ import {
   type LocalDate,
   type RecordContext,
 } from '../core';
-import { nextVector, vectorOf } from '../core/journal';
+import {
+  MAX_ENTRY_CHARS,
+  MAX_ENTRY_TAGS,
+  MAX_TAG_CHARS,
+  MAX_TITLE,
+  nextVector,
+  vectorOf,
+} from '../core/journal';
 import {
   createJournalKey,
   decryptEntry,
@@ -22,9 +29,8 @@ import { createSettings } from '../core/settings';
 import type { GritDb } from './schema';
 import { appendRecord, writeRecord } from './write';
 
-/** The database's caps (`journal_entry` checks): the ciphertext column and the tag list. */
+/** The database's cap on the ciphertext column (`journal_entry.body`). */
 export const MAX_CIPHERTEXT = 500_000;
-export const MAX_TAGS = 50;
 
 const TABLES = (db: GritDb) => [db.journal_entry, db.activity_event, db.outbox, db.meta];
 
@@ -66,10 +72,14 @@ export async function unlockJournal(
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function assertTags(tags: readonly string[]): string[] {
-  const clean = [...new Set(tags.map((t) => t.trim()).filter((t) => t !== ''))];
-  if (clean.length > MAX_TAGS) throw new RangeError('Too many tags');
-  return clean;
+/** Mirrors the design's limits and the database's, so a bad write fails here rather than stalling the queue. */
+function assertText(text: EntryText): void {
+  if ([...text.title].length > MAX_TITLE) throw new RangeError('The title is too long');
+  if ([...text.title].length + [...text.body].length > MAX_ENTRY_CHARS)
+    throw new RangeError('The entry is too long');
+  if (text.tags.length > MAX_ENTRY_TAGS) throw new RangeError('Too many tags');
+  if (text.tags.some((t) => [...t].length > MAX_TAG_CHARS))
+    throw new RangeError('A tag is too long');
 }
 
 const hasText = (t: EntryText) => t.title.trim() !== '' || t.body.trim() !== '';
@@ -89,7 +99,6 @@ async function recordEntryXp(db: GritDb, ctx: RecordContext, id: string, today: 
 
 export interface NewEntry extends EntryText {
   local_date: LocalDate;
-  tags?: readonly string[];
 }
 
 /** A new entry: encrypted before anything is stored, so no plain text touches IndexedDB or the outbox. */
@@ -101,7 +110,7 @@ export async function createJournalEntry(
   today: LocalDate,
 ): Promise<JournalEntry> {
   if (!DATE.test(input.local_date)) throw new RangeError('Not a date');
-  const tags = assertTags(input.tags ?? []);
+  assertText(input);
   const id = (ctx.newId ?? uuid7)();
   const sealed = await encryptEntry(key, input, id, nextVector({}, ctx.deviceId));
   if (sealed.body.length > MAX_CIPHERTEXT) throw new RangeError('The entry is too long');
@@ -113,7 +122,7 @@ export async function createJournalEntry(
           local_date: input.local_date,
           body: sealed.body,
           enc: sealed.enc,
-          tags,
+          tags: [],
           conflict_of: null,
         },
       ),
@@ -125,9 +134,8 @@ export async function createJournalEntry(
 }
 
 export interface EntryPatch {
-  /** The whole new text; omitted when only tags or the date change. */
+  /** The whole new text with its tags; omitted when only the date changes. */
   text?: EntryText;
-  tags?: readonly string[];
   local_date?: LocalDate;
 }
 
@@ -147,7 +155,7 @@ export async function updateJournalEntry(
 ): Promise<JournalEntry | null> {
   if (patch.local_date !== undefined && !DATE.test(patch.local_date))
     throw new RangeError('Not a date');
-  const tags = patch.tags ? assertTags(patch.tags) : undefined;
+  if (patch.text) assertText(patch.text);
   for (let attempt = 0; attempt < 5; attempt++) {
     const seen = await db.journal_entry.get(id);
     if (!seen || seen.deleted_at) return null;
@@ -163,7 +171,6 @@ export async function updateJournalEntry(
       const record = await writeRecord(db, ctx, 'journal_entry', () =>
         updateRecord(ctx, current, {
           ...(sealed ? { body: sealed.body, enc: sealed.enc } : {}),
-          ...(tags ? { tags } : {}),
           ...(patch.local_date ? { local_date: patch.local_date } : {}),
           // Editing a kept version makes it a version of its own, so its text is no longer "the other one".
           ...(sealed && current.conflict_of !== null ? { conflict_of: null } : {}),

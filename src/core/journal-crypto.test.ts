@@ -41,8 +41,8 @@ describe('journal key', () => {
 
   it('unlocks with the passphrase and refuses another', async () => {
     const again = await unlockJournalKey(PASS, check);
-    const sealed = await encryptEntry(key, { title: 't', body: 'b' }, ID, { d: 1 });
-    expect(await decryptEntry(again, row(sealed))).toEqual({ title: 't', body: 'b' });
+    const sealed = await encryptEntry(key, { title: 't', body: 'b', tags: [] }, ID, { d: 1 });
+    expect(await decryptEntry(again, row(sealed))).toEqual({ title: 't', body: 'b', tags: [] });
     await expect(unlockJournalKey(`${PASS}!`, check)).rejects.toMatchObject({
       kind: 'wrong-passphrase',
     });
@@ -78,23 +78,28 @@ describe('journal key', () => {
 
 describe('entry encryption', () => {
   it('round-trips unicode text and keeps the plain text out of the stored value', async () => {
-    const text = { title: 'Sunday', body: 'Good week. \u{1F600} naïve café\n\nNext: sleep.' };
+    const text = {
+      title: 'Sunday',
+      body: 'Good week. \u{1F600} naïve café\n\nNext: sleep.',
+      tags: ['work', 'health'],
+    };
     const sealed = await encryptEntry(key, text, ID, { d: 1 });
     expect(sealed.body).not.toContain('Sunday');
+    expect(atob(sealed.body)).not.toContain('work');
     expect(atob(sealed.body)).not.toContain('Good week');
     expect(JSON.stringify(sealed.enc)).not.toContain('Sunday');
     expect(await decryptEntry(key, row(sealed))).toEqual(text);
   });
 
   it('uses a fresh IV every time', async () => {
-    const a = await encryptEntry(key, { title: 'x', body: 'y' }, ID, {});
-    const b = await encryptEntry(key, { title: 'x', body: 'y' }, ID, {});
+    const a = await encryptEntry(key, { title: 'x', body: 'y', tags: [] }, ID, {});
+    const b = await encryptEntry(key, { title: 'x', body: 'y', tags: [] }, ID, {});
     expect(a.enc.iv).not.toBe(b.enc.iv);
     expect(a.body).not.toBe(b.body);
   });
 
   it('detects a changed ciphertext', async () => {
-    const sealed = await encryptEntry(key, { title: 'x', body: 'y' }, ID, {});
+    const sealed = await encryptEntry(key, { title: 'x', body: 'y', tags: [] }, ID, {});
     const bytes = fromBase64(sealed.body);
     bytes[0] = bytes[0]! ^ 1;
     const tampered = { ...sealed, body: btoa(String.fromCharCode(...bytes)) };
@@ -102,7 +107,7 @@ describe('entry encryption', () => {
   });
 
   it('refuses a ciphertext moved to another entry', async () => {
-    const sealed = await encryptEntry(key, { title: 'x', body: 'y' }, ID, {});
+    const sealed = await encryptEntry(key, { title: 'x', body: 'y', tags: [] }, ID, {});
     const moved = '0190aaaa-0000-7000-8000-000000000002';
     await expect(decryptEntry(key, row(sealed, moved))).rejects.toMatchObject({
       kind: 'unreadable',
@@ -115,14 +120,18 @@ describe('entry encryption', () => {
   });
 
   it('reads a kept version under its own id because it points at the original', async () => {
-    const sealed = await encryptEntry(key, { title: 'x', body: 'y' }, ID, {});
+    const sealed = await encryptEntry(key, { title: 'x', body: 'y', tags: [] }, ID, {});
     const copy = '0190aaaa-0000-7000-8000-0000000000cc';
-    expect(await decryptEntry(key, row(sealed, copy, ID))).toEqual({ title: 'x', body: 'y' });
+    expect(await decryptEntry(key, row(sealed, copy, ID))).toEqual({
+      title: 'x',
+      body: 'y',
+      tags: [],
+    });
   });
 
   it('refuses the wrong key and an unknown scheme', async () => {
     const other = (await createJournalKey('another long passphrase')).key;
-    const sealed = await encryptEntry(key, { title: 'x', body: 'y' }, ID, {});
+    const sealed = await encryptEntry(key, { title: 'x', body: 'y', tags: [] }, ID, {});
     await expect(decryptEntry(other, row(sealed))).rejects.toBeInstanceOf(JournalCryptoError);
     await expect(
       decryptEntry(key, row({ body: sealed.body, enc: { ...sealed.enc, scheme: 'x' } })),

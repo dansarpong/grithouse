@@ -10,7 +10,7 @@ import type { JournalEntry, JournalKey } from './types';
  *   It is the one KDF every browser's WebCrypto has; Argon2 would need a library in the bundle.
  * - One derivation yields 512 bits: the first 256 are the AES-256-GCM key (imported non-extractable), the
  *   last 256 are the verifier. The verifier is therefore independent of the key and reveals nothing of it.
- * - Each save encrypts `{title, body}` as JSON under a fresh random 96-bit IV, bound to the entry by its
+ * - Each save encrypts the title, body and tags as JSON under a fresh random 96-bit IV, bound to the entry by its
  *   id as additional data, so the server can't move a ciphertext from one entry to another.
  * - The passphrase is NFKC-normalised first, so a passphrase typed on two platforms derives one key.
  */
@@ -37,6 +37,8 @@ export interface EntryEnc {
 export interface EntryText {
   title: string;
   body: string;
+  /** Inside the ciphertext with the text: the server never sees a tag (the design's default, owner to confirm). */
+  tags: string[];
 }
 
 export class JournalCryptoError extends Error {
@@ -133,7 +135,7 @@ export async function encryptEntry(
   const cipher = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: aad(aid) },
     key,
-    enc.encode(JSON.stringify({ t: text.title, b: text.body })),
+    enc.encode(JSON.stringify({ t: text.title, b: text.body, g: text.tags })),
   );
   return {
     body: toBase64(new Uint8Array(cipher)),
@@ -160,9 +162,10 @@ export async function decryptEntry(
       key,
       fromBase64(entry.body),
     );
-    const parsed = JSON.parse(dec.decode(plain)) as { t?: unknown; b?: unknown };
+    const parsed = JSON.parse(dec.decode(plain)) as { t?: unknown; b?: unknown; g?: unknown };
     if (typeof parsed.t !== 'string' || typeof parsed.b !== 'string') throw new Error('shape');
-    return { title: parsed.t, body: parsed.b };
+    const tags = Array.isArray(parsed.g) ? parsed.g.filter((x) => typeof x === 'string') : [];
+    return { title: parsed.t, body: parsed.b, tags };
   } catch {
     throw new JournalCryptoError('unreadable', 'Entry could not be decrypted');
   }

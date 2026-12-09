@@ -84,7 +84,7 @@ describe('journal across two devices', () => {
       a.db,
       a.ctx,
       keyA,
-      { title: 'Secret title', body: 'Secret body text', local_date: TODAY, tags: ['work'] },
+      { title: 'Secret title', body: 'Secret body text', tags: ['secret-tag'], local_date: TODAY },
       TODAY,
     );
     await sync(a, b);
@@ -93,12 +93,12 @@ describe('journal across two devices', () => {
       server.rows('user_settings'),
       server.rows('activity_event'),
     ]);
-    expect(wire).not.toMatch(/Secret/);
+    expect(wire).not.toMatch(/Secret|secret-tag/);
     expect(wire).not.toContain(PASS);
     const stored = JSON.stringify(await a.db.journal_entry.toArray());
-    expect(stored).not.toMatch(/Secret/);
+    expect(stored).not.toMatch(/Secret|secret-tag/);
     expect(await texts(b, keyB)).toEqual([
-      { title: 'Secret title', body: 'Secret body text', kept: false },
+      { title: 'Secret title', body: 'Secret body text', tags: ['secret-tag'], kept: false },
     ]);
     // The outbox holds field names, not text.
     expect(JSON.stringify(await a.db.outbox.toArray())).not.toMatch(/Secret/);
@@ -112,14 +112,21 @@ describe('plan rule 6: two devices edited one entry', () => {
       a.db,
       a.ctx,
       keyA,
-      { title: 'Sunday notes', body: 'Start', local_date: TODAY },
+      { title: 'Sunday notes', body: 'Start', tags: [], local_date: TODAY },
       TODAY,
     );
     await sync(a, b);
     return { server, a, b, keyA, keyB, id: entry.id };
   }
   const edit = (d: Device, key: CryptoKey, id: string, body: string) =>
-    updateJournalEntry(d.db, d.ctx, key, id, { text: { title: 'Sunday notes', body } }, TODAY);
+    updateJournalEntry(
+      d.db,
+      d.ctx,
+      key,
+      id,
+      { text: { title: 'Sunday notes', body, tags: [] } },
+      TODAY,
+    );
 
   it.each([
     ['phone first', 'a'],
@@ -158,7 +165,7 @@ describe('plan rule 6: two devices edited one entry', () => {
     await edit(b, keyB, id, 'B after A');
     await sync(b, a);
     expect(await texts(a, keyA)).toEqual([
-      { title: 'Sunday notes', body: 'B after A', kept: false },
+      { title: 'Sunday notes', body: 'B after A', tags: [], kept: false },
     ]);
     expect(await texts(b, keyB)).toHaveLength(1);
   });
@@ -210,16 +217,16 @@ describe('plan rule 6: two devices edited one entry', () => {
       ]);
   });
 
-  it('a tag change on one device and a text edit on another is not a conflict', async () => {
+  it('a date change on one device and a text edit on another is not a conflict', async () => {
     const { a, b, keyA, keyB, id } = await setup();
-    await updateJournalEntry(a.db, a.ctx, keyA, id, { tags: ['health'] }, TODAY);
+    await updateJournalEntry(a.db, a.ctx, keyA, id, { local_date: '2026-12-01' }, TODAY);
     await edit(b, keyB, id, 'Edited text');
     await sync(a, b);
     await sync(a, b);
     expect(await texts(a, keyA)).toEqual([
-      { title: 'Sunday notes', body: 'Edited text', kept: false },
+      { title: 'Sunday notes', body: 'Edited text', tags: [], kept: false },
     ]);
-    expect((await a.db.journal_entry.get(id))!.tags).toEqual(['health']);
+    expect((await a.db.journal_entry.get(id))!.local_date).toBe('2026-12-01');
   });
 
   it('a delete on one device beats an edit on the other without a kept version', async () => {
@@ -253,7 +260,7 @@ describe('journal XP', () => {
       a.db,
       a.ctx,
       keyA,
-      { title: 'Day', body: 'text', local_date: TODAY },
+      { title: 'Day', body: 'text', tags: [], local_date: TODAY },
       TODAY,
     );
     await updateJournalEntry(
@@ -261,14 +268,21 @@ describe('journal XP', () => {
       a.ctx,
       keyA,
       e.id,
-      { text: { title: 'Day', body: 'more' } },
+      { text: { title: 'Day', body: 'more', tags: [] } },
       TODAY,
     );
     await deleteJournalEntry(a.db, a.ctx, e.id);
     await restoreJournalEntry(a.db, a.ctx, e.id);
     expect(await xp(a)).toBe(5);
     await sync(a, b);
-    await updateJournalEntry(b.db, b.ctx, keyB, e.id, { text: { title: 'Day', body: 'b' } }, TODAY);
+    await updateJournalEntry(
+      b.db,
+      b.ctx,
+      keyB,
+      e.id,
+      { text: { title: 'Day', body: 'b', tags: [] } },
+      TODAY,
+    );
     await sync(b, a);
     expect(await xp(a)).toBe(5);
     expect(await xp(b)).toBe(5);
@@ -276,7 +290,7 @@ describe('journal XP', () => {
       a.db,
       a.ctx,
       keyA,
-      { title: '', body: 'second', local_date: TODAY },
+      { title: '', body: 'second', tags: [], local_date: TODAY },
       TODAY,
     );
     expect(await xp(a)).toBe(10);
@@ -288,11 +302,18 @@ describe('journal XP', () => {
       a.db,
       a.ctx,
       keyA,
-      { title: '', body: '  ', local_date: TODAY },
+      { title: '', body: '  ', tags: [], local_date: TODAY },
       TODAY,
     );
     expect(await xp(a)).toBe(0);
-    await updateJournalEntry(a.db, a.ctx, keyA, e.id, { text: { title: '', body: 'now' } }, TODAY);
+    await updateJournalEntry(
+      a.db,
+      a.ctx,
+      keyA,
+      e.id,
+      { text: { title: '', body: 'now', tags: [] } },
+      TODAY,
+    );
     expect(await xp(a)).toBe(5);
   });
 });

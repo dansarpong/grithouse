@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { dominates, journalLoser, keptVersionId, nextVector, vectorOf } from './journal';
+import {
+  addTag,
+  dominates,
+  journalLoser,
+  keptVersionId,
+  MAX_ENTRY_TAGS,
+  nextVector,
+  vectorOf,
+} from './journal';
 import type { JournalEntry } from './types';
 
 const entry = (vv: Record<string, number>, stamp: string, extra: Partial<JournalEntry> = {}) =>
@@ -75,5 +83,27 @@ describe('keptVersionId', () => {
       expect(keptVersionId(`e${i}`, `s${i}`)).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
       );
+  });
+});
+
+describe('addTag (P2-JournalTags)', () => {
+  it('trims, collapses spaces and drops commas', () => {
+    expect(addTag([], '  big   idea ,')).toEqual({ ok: true, tags: ['big idea'], added: true });
+  });
+
+  it('matches ignoring case and keeps the first spelling', () => {
+    expect(addTag(['work'], 'Work')).toEqual({ ok: true, tags: ['work'], added: false });
+  });
+
+  it('adds nothing for an empty tag', () => {
+    expect(addTag(['a'], '   ')).toEqual({ ok: true, tags: ['a'], added: false });
+  });
+
+  it('limits a tag to 30 characters and an entry to 10 tags', () => {
+    expect(addTag([], 'x'.repeat(31))).toEqual({ ok: false, reason: 'too-long' });
+    expect(addTag([], 'x'.repeat(30)).ok).toBe(true);
+    const ten = Array.from({ length: MAX_ENTRY_TAGS }, (_, i) => `t${i}`);
+    expect(addTag(ten, 'more')).toEqual({ ok: false, reason: 'too-many' });
+    expect(addTag(ten, 'T3')).toMatchObject({ ok: true, added: false });
   });
 });

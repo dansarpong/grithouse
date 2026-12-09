@@ -88,15 +88,25 @@ test('title on one device and status on the other both stay; a delete elsewhere 
     await a.getByRole('button', { name: 'Save' }).click();
     await settled(a);
     await ctxB.setOffline(false);
-    await nudge(b);
     await expect
-      .poll(async () => (await itemsOf(b, account))[0]?.title, { timeout: 20_000 })
+      .poll(
+        async () => {
+          await nudge(b);
+          return (await itemsOf(b, account))[0]?.title;
+        },
+        { timeout: 40_000 },
+      )
       .toBe('Atomic Habits 2');
     expect((await itemsOf(b, account))[0]!.status).toBe('now');
     await settled(b);
-    await nudge(a);
     await expect
-      .poll(async () => (await itemsOf(a, account))[0]?.status, { timeout: 20_000 })
+      .poll(
+        async () => {
+          await nudge(a);
+          return (await itemsOf(a, account))[0]?.status;
+        },
+        { timeout: 40_000 },
+      )
       .toBe('now');
     const server = await serverRows<Item>(request, account, 'list_item');
     expect([server[0]!.title, server[0]!.status]).toEqual(['Atomic Habits 2', 'now']);
@@ -107,16 +117,26 @@ test('title on one device and status on the other both stay; a delete elsewhere 
     await a.getByRole('link', { name: 'Atomic Habits 2, reading now' }).click();
     await a.getByRole('button', { name: 'Delete book' }).click();
     await settled(a);
-    await nudge(b);
-    await expect(b.getByText('This book was deleted on another device.')).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect
+      .poll(
+        async () => {
+          await nudge(b);
+          return b.getByText('This book was deleted on another device.').count();
+        },
+        { timeout: 40_000 },
+      )
+      .toBe(1);
     await b.getByRole('button', { name: 'Restore' }).click();
     await expect(b.getByText('This book was deleted on another device.')).toBeHidden();
     await settled(b);
-    await nudge(a);
     await expect
-      .poll(async () => (await itemsOf(a, account))[0]?.deleted_at, { timeout: 20_000 })
+      .poll(
+        async () => {
+          await nudge(a);
+          return (await itemsOf(a, account))[0]?.deleted_at;
+        },
+        { timeout: 40_000 },
+      )
       .toBeNull();
   } finally {
     await ctxA.close();

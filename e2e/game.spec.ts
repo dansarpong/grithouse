@@ -22,6 +22,7 @@ test.use({ timezoneId: 'Africa/Accra' });
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(FIXED_NOW);
   await seedSession(page);
+  trackPulls(page);
 });
 
 const toast = (page: Page) => page.getByRole('status').filter({ hasText: /\S/ });
@@ -86,10 +87,16 @@ const pulledToken = async (page: Page) =>
     (m) => m.key === 'last_pulled',
   )?.value;
 
-/** Reloads, then waits for the pull that load makes to finish (the token is new). */
-async function reloadAndPull(page: Page, before: unknown) {
-  await page.reload();
-  await expect.poll(() => pulledToken(page)).not.toBe(before);
+/** The pulls this page's current load has had answered (the stubbed pull_changes). */
+const loads = new WeakMap<Page, { pulls: number }>();
+function trackPulls(page: Page) {
+  const load = { pulls: 0 };
+  loads.set(page, load);
+  page.on(
+    'request',
+    (r) => r.isNavigationRequest() && r.frame() === page.mainFrame() && (load.pulls = 0),
+  );
+  page.on('response', (r) => r.url().includes('/rpc/pull_changes') && load.pulls++);
 }
 
 /** Rows written straight into IndexedDB (older than the strip can log), then a reload. */
@@ -99,9 +106,19 @@ async function injectRows(
   rows: Record<string, unknown>[],
   welcomeSeen: string | null = null,
 ) {
-  // Let this load's first pull finish, then wait out the reload's: one landing after the rows
-  // would judge Welcome back on them.
-  await expect.poll(() => pulledToken(page)).toBeDefined();
+  // Let this load's first pull finish. The token alone can't say it did (an earlier load left
+  // one); a pull landing after the rows would judge Welcome back on them and mark it seen before
+  // the reload.
+  const load = loads.get(page);
+  if (load) await expect.poll(() => load.pulls).toBeGreaterThan(0);
+  else await expect.poll(() => pulledToken(page)).toBeDefined();
+  await expect
+    .poll(async () => {
+      const token = await pulledToken(page);
+      await page.waitForTimeout(250);
+      return token === (await pulledToken(page));
+    })
+    .toBe(true);
   const before = await pulledToken(page);
   await page.evaluate(
     ({ name, table, rows, user, at, seen }) =>
@@ -140,7 +157,8 @@ async function injectRows(
       seen: welcomeSeen,
     },
   );
-  await reloadAndPull(page, before);
+  await page.reload();
+  await expect.poll(() => pulledToken(page)).not.toBe(before);
 }
 
 /** Welcome back is marked seen for these days unless `welcome` is true (the Welcome back tests). */

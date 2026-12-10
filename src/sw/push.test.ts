@@ -96,6 +96,20 @@ describe('push service worker', () => {
       await t.push({ ...note, url });
       expect(t.shown[0]!.options.data).toEqual({ url: '/' });
     }
+    for (const url of [
+      '/.//evil.test/',
+      '/..//evil.test/',
+      '/a/..//evil.test/',
+      '/x/..//evil.test/',
+      '/%2e//evil.test/',
+      'https://grithouse.test//evil.test/',
+    ]) {
+      const t = scope();
+      await t.push({ ...note, url });
+      const got = (t.shown[0]!.options.data as { url: string }).url;
+      expect(got).toMatch(/^\/(?!\/)/);
+      expect(new URL(got, 'https://grithouse.test').origin).toBe('https://grithouse.test');
+    }
   });
   it('opens the app on a tap when no tab is open', async () => {
     const s = scope();

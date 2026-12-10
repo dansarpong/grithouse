@@ -91,7 +91,7 @@ jobs:
             [ -f "$RUNNER_TEMP/supabase.exit" ] && break
             sleep 5
           done
-          cat "$RUNNER_TEMP/supabase.log"
+          grep -v -i -E "key|secret|jwt|token|password|eyJ" "$RUNNER_TEMP/supabase.log" || true
           test "$(cat "$RUNNER_TEMP/supabase.exit" 2>/dev/null)" = 0
       - name: Database and RLS tests
         run: pnpm db:test
@@ -101,6 +101,9 @@ jobs:
         if: always()
         run: supabase stop --no-backup
       - run: pnpm build
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_VAPID_PUBLIC_KEY: BCZpXu_h5TjvwpheWQG1MQy6fxeUF4WNMG_TVxp7oFA-1YBloghvwXzfNHaUEUPMb5FNFTrW2HJeMssYmyDhDiI # gitleaks:allow
       - name: Lighthouse CI
         run: |
           real="$(command -v google-chrome)"

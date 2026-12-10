@@ -517,7 +517,9 @@ test.describe('signed out', () => {
       'What do you store about me?',
       'Is GritHouse open source?',
     ]);
-    await expect(dialog.getByText(/6-digit|sign-in code/i)).toHaveCount(0);
+    await expect(
+      dialog.getByText(/code/i).filter({ hasNotText: 'github.com/dansarpong/grithouse' }),
+    ).toHaveCount(0);
     await expect(
       dialog.getByText('Works offline. The text changes with the screen you opened it from.'),
     ).toBeVisible();

@@ -45,7 +45,7 @@ node -e "(async()=>{const c=require('node:crypto').webcrypto;const p=await c.sub
 ## 3. Cloudflare
 
 1. Add your domain to Cloudflare (DNS must be on Cloudflare for a Worker custom domain).
-2. Create an API token with "Edit Cloudflare Workers" permission and note your account ID.
+2. Create an API token and note your account ID. Don't use the account-wide "Edit Cloudflare Workers" template as it comes: scope the token to the one account and the one zone (your domain) it deploys to, with Workers Scripts edit on the account and Workers Routes edit on that zone.
 3. Set the Worker's secrets once. The first deploy creates the Worker; if `wrangler secret put` complains it doesn't exist, run the deploy first and set them after:
 
    ```sh
@@ -81,7 +81,7 @@ Variables:
 | `SUPABASE_URL`     | the same API URL as the secret (the Worker's `SUPABASE_URL`)        |
 | `VAPID_PUBLIC_KEY` | the public key from step 2                                          |
 
-`VAPID_SUBJECT` is `https://<APP_DOMAIN>`, set by the workflow. The deploy step stops with an error naming any variable that is missing.
+`VAPID_SUBJECT` is `https://<APP_DOMAIN>`, set by the workflow. The workflow passes these as `--var` values, so the Cloudflare dashboard shows them as hidden; the repository variables are the source of truth. The deploy step stops with an error naming any variable that is missing.
 
 Then push to `main`. The workflow lints and tests, builds with your values (the CSP's API origin comes from `VITE_SUPABASE_URL`), pushes migrations, deploys the Worker and checks the site is live.
 
@@ -91,7 +91,7 @@ Open `https://<APP_DOMAIN>`, sign in with the account from step 1 (the link open
 
 ## Running locally against your own project
 
-`pnpm dev` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_VAPID_PUBLIC_KEY` in `.env.local` (see `.env.example`). For the Worker, `pnpm exec wrangler dev --var SUPABASE_URL:<url> --var VAPID_PUBLIC_KEY:<key> --var VAPID_SUBJECT:https://<domain>` with the two secrets in a `.dev.vars` file.
+`pnpm dev` with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_VAPID_PUBLIC_KEY` in `.env.local` (see `.env.example`). For the Worker, `pnpm exec wrangler dev --var SUPABASE_URL:<url> --var VAPID_PUBLIC_KEY:<key> --var VAPID_SUBJECT:https://<domain>` with the two secrets in a `.dev.vars` file (git-ignored; never commit it).
 
 ## License
 

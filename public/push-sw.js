@@ -18,7 +18,12 @@ async function showReminder(event) {
     tag: typeof note.tag === 'string' ? note.tag : undefined,
     icon: '/icon-192.png',
     badge: '/badge-96.png',
-    data: { url: typeof note.url === 'string' && note.url.startsWith('/') ? note.url : '/' },
+    data: {
+      url:
+        typeof note.url === 'string' && note.url.startsWith('/') && !/^\/[/\\]/.test(note.url)
+          ? note.url
+          : '/',
+    },
   });
 }
 

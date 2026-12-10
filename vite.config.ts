@@ -11,7 +11,12 @@ const pkg = JSON.parse(readFileSync('./package.json', 'utf8')) as { version: str
 const ORIGIN_PLACEHOLDER = '__SUPABASE_ORIGIN__';
 
 /** The origin the app's API calls go to: `VITE_SUPABASE_URL`'s, or the local stack's. */
-function supabaseOrigin(env: Record<string, string>): string {
+function supabaseOrigin(env: Record<string, string>, production: boolean): string {
+  if (!env.VITE_SUPABASE_URL && production) {
+    throw new Error(
+      'VITE_SUPABASE_URL is not set: a production build needs it for the CSP and the API',
+    );
+  }
   return new URL(env.VITE_SUPABASE_URL || 'http://127.0.0.1:54321').origin;
 }
 
@@ -51,12 +56,12 @@ function headersFile(origin: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = { ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env } as Record<
     string,
     string
   >;
-  const origin = supabaseOrigin(env);
+  const origin = supabaseOrigin(env, command === 'build' && mode === 'production');
   return {
     preview: { headers: previewHeaders(origin) },
     plugins: [

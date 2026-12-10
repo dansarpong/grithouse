@@ -85,6 +85,11 @@ describe('push service worker', () => {
     expect(s.shown).toEqual([]);
     await s.push({ ...note, url: 'https://evil.test/' });
     expect(s.shown[0]!.options.data).toEqual({ url: '/' });
+    for (const url of ['//evil.test/', '/\\evil.test/']) {
+      const t = scope();
+      await t.push({ ...note, url });
+      expect(t.shown[0]!.options.data).toEqual({ url: '/' });
+    }
   });
   it('opens the app on a tap when no tab is open', async () => {
     const s = scope();

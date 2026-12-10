@@ -47,6 +47,10 @@ The size budgets are enforced: Today's JavaScript must stay at or under 150 KB g
 - Row-level security stays on every table, and secrets never go in the repository.
 - A pull request merges (squash) when CI is green and review findings are fixed.
 
+## Sensitive files
+
+Changes to `CLAUDE.md`, anything under `.claude/` and the workflows in `.github/workflows/` get extra maintainer review, because they steer tooling and CI. Don't edit the design skill (`.claude/skills/grithouse-design/`) at all: it belongs to the designer.
+
 ## Security
 
 Don't open a public issue for a vulnerability: see [SECURITY.md](SECURITY.md).

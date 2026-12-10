@@ -15,15 +15,18 @@ import {
 import { loadAreaData } from '../db/areas';
 import { loadFreezeDevice, loadFreezeEvents, type FreezeDevice } from '../db/freezes';
 import type { TypedFigure } from '../core/goal-types';
+import { parsePrefs, type Prefs } from '../core/prefs';
+import { readCache, writeCache } from './appearance';
 import { archivedOn } from './archived';
 import { routeOf } from './route';
 import { ui } from './ui.svelte';
 import {
   canLogOn,
   computeXp,
+  xpToday,
   levelAt,
   levelStart,
-  weekdayOf,
+  weekEnd,
   xpAtLevel,
   dayState,
   dayTotal,
@@ -49,10 +52,11 @@ import {
   type Project,
   type Task,
   type HabitSchedule,
-  type IsoWeekday,
+  type WeekRule,
   type LocalDate,
   type RecordContext,
   type TickDay,
+  type XpInput,
   type XpTotals,
 } from '../core';
 import {
@@ -168,6 +172,15 @@ export class HabitsStore {
   xpData = $state.raw<XpData>(EMPTY_XP);
   /** The game, celebrations and haptics switches. */
   settings = $state<GameSettings>(DEFAULT_GAME_SETTINGS);
+  /**
+   * The account's preferences (M14): theme, sections, names, modules, week starts. Starts as what
+   * this device last saw (`lib/appearance.ts`), so the first screen is already right.
+   */
+  private cached = readCache();
+  prefs = $state.raw<Prefs>(this.cached.prefs);
+  /** The stored `prefs` object a change is built on. */
+  rawPrefs = $state.raw<Record<string, unknown>>({});
+  hubName = $state<string | null>(this.cached.hub);
   /** A sync has gone all the way through on this device at some point (seeds the level mark). */
   synced = $state(false);
   /**
@@ -203,7 +216,7 @@ export class HabitsStore {
   serverOffset = $state(0);
   /** When the server last saw each deleted habit's tombstone (`habit:<id>`): days left count from it. */
   deletedSeen = $state<Record<string, string>>({});
-  weekStart = $state<IsoWeekday>(1);
+  weekStart = $state<WeekRule>(1);
   today = $state<LocalDate>(dateNow());
   /** The day Today is showing: today, or a past day picked in the week strip. */
   selected = $state<LocalDate>(this.today);
@@ -438,6 +451,13 @@ export class HabitsStore {
       // Never lowered: a read begun before the pull landed would otherwise undo what settled it.
       this.pulled = this.pulled || this.pulledSince(game.pulledToken);
       this.settings = game.settings;
+      // No settings row yet (a new device before its first pull): keep what this device last saw.
+      if (game.stored) {
+        this.rawPrefs = game.stored.prefs;
+        this.prefs = parsePrefs(game.stored.prefs);
+        this.hubName = game.stored.hubName;
+        writeCache(game.stored.prefs, game.stored.hubName);
+      }
       this.mood = game.mood;
       this.welcomeSeen = game.welcomeSeen;
       // A level this device's own tap crossed whose screen never showed (its file failed to load):
@@ -643,8 +663,16 @@ export class HabitsStore {
     moodDates: LocalDate[] = [],
     only?: readonly TickDay[],
   ): XpTotals {
+    return computeXp(this.xpInput(ticks, moodDates, only));
+  }
+
+  private xpInput(
+    ticks: TickDay[] = [],
+    moodDates: LocalDate[] = [],
+    only?: readonly TickDay[],
+  ): XpInput {
     const d = this.xpData;
-    return computeXp({
+    return {
       ticks: only ?? [
         ...d.ticks,
         ...this.inflight.filter((c) => c.action === 'add' && !this.amountIds.includes(c.habit_id)),
@@ -659,7 +687,7 @@ export class HabitsStore {
       questEvents: d.questEvents,
       weekStart: this.weekStart,
       today: this.today,
-    });
+    };
   }
 
   /**
@@ -689,6 +717,9 @@ export class HabitsStore {
 
   /** XP so far, counted from everything ever logged plus ticks in flight (never shrinks). */
   xp = $derived.by((): XpTotals => this.xpOf());
+
+  /** XP dated today's local date (the Full level card's "+N today"), whatever day the strip shows. */
+  xpToday = $derived.by((): number => xpToday(this.xpInput()));
 
   /** What ticking this (habit, day) earns now: 0 when the day was counted already. */
   gainOf(tick: TickDay): number {
@@ -722,7 +753,7 @@ export class HabitsStore {
 
   /** It's Sunday and the week ending today hasn't been reviewed (here or on another device). */
   reviewDue = $derived(
-    weekdayOf(this.today) === 7 &&
+    weekEnd(this.today, this.weekStart) === this.today &&
       this.resultsWeek !== null &&
       !this.xpData.reviews.includes(this.resultsWeek),
   );

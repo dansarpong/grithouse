@@ -1,9 +1,8 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
-  import { addDays } from '../core';
-  import { openWeekOf } from '../core/results';
-  import { fromLocalDate, isoWeek } from '../lib/dates';
+  import { openWeekOf, weeksAgo } from '../core/results';
+  import { weekTitle } from '../lib/results-text';
   import { openCount } from '../core/lists';
   import { habits } from '../lib/habits.svelte';
   import { weekStartOf } from '../core';
@@ -45,6 +44,7 @@
           quests: (w) => questsFor(data, w, today),
           finished: data.finished,
           firstHabitDay: habits.firstHabitDay,
+          weekStart: habits.weekStart,
         });
         questValue = page.total ? `${page.doneCount} of ${page.total}` : '';
         const tiles = achievementTiles({
@@ -63,10 +63,12 @@
     return () => (live = false);
   });
 
-  // The week Results opens on, numbered by the ISO week of its middle day.
+  // The week Results opens on: "This week" on its last day, otherwise "Last week".
   const week = $derived(
     habits.ready
-      ? `Week ${isoWeek(fromLocalDate(addDays(openWeekOf(habits.today, habits.weekStart), 3)))}`
+      ? weekTitle(
+          weeksAgo(openWeekOf(habits.today, habits.weekStart), habits.today, habits.weekStart),
+        )
       : '',
   );
 </script>
@@ -83,6 +85,11 @@
             <span class="row-sub"><span class="row-inline">{week}</span></span>
           </span>
           <span class="row-right num">{week}</span>
+          <Icon name="chevron-right" size={18} />
+        </a>
+        <a class="list-row" href="/trends" onclick={(e) => router.click(e, '/trends')}>
+          <Icon name="results" size={20} />
+          <span class="row-main"><span class="row-title">Trends</span></span>
           <Icon name="chevron-right" size={18} />
         </a>
         {#if habits.ready && habits.settings.game}
@@ -152,11 +159,18 @@
           <span class="row-right num">{remindersValue}</span>
           <Icon name="chevron-right" size={18} />
         </a>
+        <a
+          class="list-row"
+          href="/today/sections"
+          onclick={(e) => router.click(e, '/today/sections')}
+        >
+          <Icon name="tasks" size={20} />
+          <span class="row-main"><span class="row-title">Today’s sections</span></span>
+          <Icon name="chevron-right" size={18} />
+        </a>
         <a class="list-row" href="/appearance" onclick={(e) => router.click(e, '/appearance')}>
           <Icon name="sun" size={20} />
-          <span class="row-main">
-            <span class="row-title">Appearance and names</span>
-          </span>
+          <span class="row-main"><span class="row-title">Appearance and names</span></span>
           <Icon name="chevron-right" size={18} />
         </a>
         <a

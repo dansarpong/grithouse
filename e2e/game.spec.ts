@@ -6,6 +6,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
+import { expectGame, gameGroup, setGame } from './game-level';
 import {
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
@@ -645,7 +646,7 @@ test.describe('Level up', () => {
     await addHabit(page, 'Stretch');
     await injectTicks(page, await habitId(page, 'Stretch'), NINE);
     await page.goto('/settings');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
+    await setGame(page, 'Off');
     await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(1);
     await page.goto('/');
     await row(page, 'Stretch').click();
@@ -718,24 +719,33 @@ test.describe('Level up, judged once', () => {
 });
 
 test.describe('Settings › Game', () => {
-  test('lists the three switches with their descriptions @laptop', async ({ page, isMobile }) => {
+  test('Game is Off, Subtle or Full with a line that follows the choice, then the two switches @laptop', async ({
+    page,
+    isMobile,
+  }) => {
     await spyVibrate(page);
     await page.goto('/settings');
     await expect(page.getByText('Game', { exact: true })).toBeVisible();
-    const game = page.getByRole('switch', { name: 'Game layer' });
+    await expectGame(page, 'Subtle');
     const cel = page.getByRole('switch', { name: 'Celebrations' });
     const hap = page.getByRole('switch', { name: 'Haptics' });
-    for (const s of [game, cel, hap]) await expect(s).toHaveAttribute('aria-checked', 'true');
-    await expect(
-      page.getByText('XP and levels as feedback on progress. Goal progress shows either way.'),
-    ).toBeVisible();
+    for (const s of [cel, hap]) await expect(s).toHaveAttribute('aria-checked', 'true');
+    for (const [level, line] of [
+      ['Off', 'No XP or levels. Ticks, goals and results stay.'],
+      ['Subtle', 'A level line on Today and XP in the toast.'],
+      ['Full', 'Adds the level card, the week’s quest on Today and XP on each row.'],
+    ] as const) {
+      await setGame(page, level);
+      await expectGame(page, level);
+      await expect(page.getByText(line, { exact: true })).toBeVisible();
+    }
     await expect(
       page.getByText(
         `Tick and level-up animations. Off automatically when your ${isMobile ? 'phone' : 'device'} asks for reduced motion.`,
       ),
     ).toBeVisible();
     await expect(page.getByText('A short buzz on each tick.')).toBeVisible();
-    for (const s of [game, cel, hap]) {
+    for (const s of [cel, hap]) {
       const b = (await s.boundingBox())!;
       expect(b.width).toBe(52);
       expect(b.height).toBe(32);
@@ -752,7 +762,7 @@ test.describe('Settings › Game', () => {
       delete (Navigator.prototype as unknown as Record<string, unknown>).vibrate;
     });
     await page.goto('/settings');
-    await expect(page.getByRole('switch', { name: 'Game layer' })).toBeVisible();
+    await expect(gameGroup(page)).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Haptics' })).toHaveCount(0);
   });
 
@@ -767,11 +777,8 @@ test.describe('Settings › Game', () => {
     // The tick is on screen at once; leave only when it is stored.
     await expect.poll(async () => (await readTable(page, 'checkin')).length).toBe(1);
     await page.goto('/settings');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
-    await expect(page.getByRole('switch', { name: 'Game layer' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
+    await setGame(page, 'Off');
+    await expectGame(page, 'Off');
     await expect(page.getByText('The tick animation. Off automatically when your')).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Celebrations' })).toBeEnabled();
     await expect(page.getByRole('switch', { name: 'Haptics' })).toBeEnabled();
@@ -800,7 +807,7 @@ test.describe('Settings › Game', () => {
     // The tick buzz is the habit's, not the game's.
     expect((await buzzes(page)).length).toBeGreaterThan(0);
     await page.goto('/settings');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
+    await setGame(page, 'Subtle');
     await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(2);
     await page.goto('/');
     await expect(level(page).locator('.level-xp')).toHaveText('10 / 100 XP');
@@ -904,15 +911,12 @@ test.describe('Settings › Game', () => {
     await expectNoAxeViolations(page);
     // It stays until the next tap, which fails another way and replaces it.
     await failWith(page, 'AbortError');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
-    await expect(alert).toContainText('Game layer is still on');
+    await setGame(page, 'Off');
+    await expect(alert).toContainText('Game is still Subtle');
     await expect(alert).toContainText(
-      'That change wasn’t saved on this device. Tap the switch to try again.',
+      'That change wasn’t saved on this device. Pick it again to try again.',
     );
-    await expect(page.getByRole('switch', { name: 'Game layer' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await expectGame(page, 'Subtle');
     expect(await readTable(page, 'user_settings')).toHaveLength(0);
     // A save that works takes it away.
     await failWith(page, null);
@@ -945,7 +949,7 @@ test.describe('Settings › Game', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 2600 });
     await page.goto('/settings');
-    await expect(page.getByRole('switch', { name: 'Game layer' })).toBeVisible();
+    await expect(gameGroup(page)).toBeVisible();
     // A value sits at the right of a roomy row.
     await expect(page.locator('.list-row .row-right').first()).toBeVisible();
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });
@@ -1349,7 +1353,7 @@ test.describe('Welcome back', () => {
     await page.goto('/');
     await addHabit(page, 'Stretch');
     await page.goto('/settings');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
+    await setGame(page, 'Off');
     await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(1);
     await page.goto('/');
     await injectTicks(page, await habitId(page, 'Stretch'), ['2026-11-20'], true);

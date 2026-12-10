@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { setGame } from './game-level';
 import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
@@ -189,7 +190,7 @@ test.describe('Results', () => {
   test('says Reviewed without the XP once the game is off', async ({ page }) => {
     await seedWeeks(page, SUNDAY);
     await page.goto('/settings');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
+    await setGame(page, 'Off');
     await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(1);
     await page.goto('/results');
     await expect(page.getByText('Reviewed on Sunday', { exact: true })).toBeVisible();
@@ -525,6 +526,7 @@ test.describe('Export', () => {
     await seedWeeks(page, SUNDAY);
     await page.goto('/settings');
     await expect(page.getByText('Export everything')).toBeVisible();
+    await page.evaluate(() => navigator.serviceWorker.ready);
     await context.setOffline(true);
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'JSON' }).click();

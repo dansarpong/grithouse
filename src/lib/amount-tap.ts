@@ -5,6 +5,7 @@ import { weekdayName } from './dates';
 import { habits } from './habits.svelte';
 import { tapExtras } from './progress-lazy';
 import { tickEffect } from './goal-text';
+import { rowXpNote } from '../core/xp';
 import { fmt } from './num';
 import { ui } from './ui.svelte';
 
@@ -131,6 +132,8 @@ export async function afterLog(tap: LogTap): Promise<void> {
       if (!r.ok) notSaved({ ...tap, action: 'remove', total }, habit.name, unit, r.kind);
     });
   };
+  const note = habits.settings.game && habits.settings.full ? rowXpNote(tap.gain) : null;
+  if (note) ui.rowXp = { id: tap.id, date: tap.date, text: note };
   const more = await tapExtras();
   const lines = [...(merged?.lines ?? []), ...more.lines];
   const questXp = (merged?.xp ?? 0) + more.xp;

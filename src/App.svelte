@@ -1,6 +1,7 @@
 <script lang="ts">
   import { settleLater } from './lib/progress-lazy';
   import { onMount, tick, untrack, type Component } from 'svelte';
+  import { applyAppearance, watchPhoneTheme } from './lib/appearance';
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
   import { preloadNow, preloadScreens } from './lib/preload';
@@ -9,7 +10,9 @@
   import Lazy from './components/Lazy.svelte';
   import { router } from './lib/router.svelte';
   import { idsOf, type Route } from './lib/route';
+  import ModuleOff from './components/ModuleOff.svelte';
   import NotFound from './components/NotFound.svelte';
+  import { moduleOf, offModuleOf, type ModuleId } from './lib/modules';
   import TitleOnly from './components/TitleOnly.svelte';
   import { status } from './lib/status.svelte';
   import { createDb, dbNameFor, loadRecordContext, type GritDb } from './db';
@@ -25,7 +28,8 @@
   import type { HelpScreen } from './lib/help';
   import { OTHER_BROWSER } from './lib/magic-link';
   import { isPendingFresh, readPendingSentAt } from './lib/pending-email';
-  import { pageTitle, routeName, type ScreenName } from './lib/titles';
+  import { pageTitle, routeName, tabOf, type ScreenName } from './lib/titles';
+  import { tabName } from './core/prefs';
   import Today from './routes/Today.svelte';
 
   let sentTo = $state<string | null>(null);
@@ -58,6 +62,14 @@
       isPendingFresh(readPendingSentAt())
     )
       sentTo = auth.pendingEmail;
+  });
+
+  // A module switched off elsewhere leaves an open screen of it alone: the switch is read when a
+  // route is entered, never reactively.
+  let offModule = $state<ModuleId | null>(null);
+  $effect(() => {
+    const r = router.route;
+    offModule = untrack(() => offModuleOf(r, habits.prefs));
   });
 
   // The screen on show: the route once its file has arrived (below).
@@ -106,9 +118,17 @@
         ? 'Not found'
         : 'Sign in';
   });
+  // A renamed tab names its main screen in the title; Help keeps the default words.
+  const titleName = $derived.by(() => {
+    const tab = auth.status === 'signed-in' ? tabOf(router.route) : null;
+    return tab && name === routeName(router.route) ? tabName(habits.prefs, tab) : name;
+  });
   $effect(() => {
     if (auth.status !== 'loading')
-      document.title = pageTitle(ui.loadFailed ? 'Couldn’t load' : name);
+      document.title = pageTitle(
+        ui.loadFailed ? 'Couldn’t load' : titleName,
+        auth.status === 'signed-in' ? habits.hubName : null,
+      );
   });
 
   const linkTitle = $derived.by(() => {
@@ -130,11 +150,24 @@
     const route = router.route;
     if (ui.noTab) return { screen: 'today', title };
     if (route === '/settings') return { screen: 'settings', title };
+    if (
+      route === '/appearance/hub-name' ||
+      route === '/appearance/tab-names' ||
+      route === '/appearance/level-names'
+    )
+      return { screen: 'names', title };
+    if (route === '/appearance/mood-words') return { screen: 'mood-words', title };
     if (route.startsWith('/journal') || route.startsWith('/settings/journal'))
       return { screen: 'journal', title };
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
     if (route === '/quests') return { screen: 'quests', title };
+    if (route === '/appearance/week-start') return { screen: 'week-start', title };
+    if (route === '/appearance/journal-tags') return { screen: 'journal-tags', title };
+    if (route === '/trends') return { screen: 'trends', title };
+    if (route === '/appearance') return { screen: 'appearance', title };
+    if (route === '/more') return { screen: 'more', title };
+    if (route === '/today/sections') return { screen: 'sections', title };
     if (route === '/achievements') return { screen: 'achievements', title };
     if (route === '/reminders') return { screen: 'reminders', title };
     if (route === '/areas') return { screen: 'areas', title };
@@ -191,6 +224,14 @@
     | 'quests'
     | 'achievements'
     | 'settings'
+    | 'trends'
+    | 'sections'
+    | 'hub-name'
+    | 'tab-names'
+    | 'level-names'
+    | 'week-start'
+    | 'mood-words'
+    | 'journal-tags'
     | 'reminders'
     | 'areas'
     | 'area-editor'
@@ -211,13 +252,21 @@
     if (route === '/tasks' || (ids.taskId && laptop)) return 'tasks';
     if (ids.taskId) return 'task';
     if (route.startsWith('/lists/')) return 'lists';
-    if (route === '/appearance') return 'appearance';
     if (route === '/projects/new' || ids.projectEditing) return 'project-editor';
     if (ids.projectId) return 'project';
     if (route === '/results') return 'results';
     if (route === '/quests') return 'quests';
     if (route === '/achievements') return 'achievements';
     if (route === '/more') return 'more';
+    if (route === '/trends') return 'trends';
+    if (route === '/today/sections') return 'sections';
+    if (route === '/appearance') return 'appearance';
+    if (route === '/appearance/hub-name') return 'hub-name';
+    if (route === '/appearance/tab-names') return 'tab-names';
+    if (route === '/appearance/level-names') return 'level-names';
+    if (route === '/appearance/week-start') return 'week-start';
+    if (route === '/appearance/mood-words') return 'mood-words';
+    if (route === '/appearance/journal-tags') return 'journal-tags';
     if (route.startsWith('/journal')) return 'journal';
     if (route.startsWith('/settings/journal')) return 'journal-settings';
     if (route === '/reminders') return 'reminders';
@@ -239,13 +288,21 @@
     tasks: () => import('./routes/Tasks.svelte'),
     task: () => import('./routes/TaskScreen.svelte'),
     lists: () => import('./routes/Lists.svelte'),
-    appearance: () => import('./routes/Appearance.svelte'),
     'project-editor': () => import('./routes/ProjectEditor.svelte'),
     project: () => import('./routes/Project.svelte'),
     results: () => import('./routes/Results.svelte'),
     quests: () => import('./routes/Quests.svelte'),
     achievements: () => import('./routes/Achievements.svelte'),
     settings: () => import('./routes/Settings.svelte'),
+    trends: () => import('./routes/Trends.svelte'),
+    sections: () => import('./routes/Sections.svelte'),
+    appearance: () => import('./routes/Appearance.svelte'),
+    'hub-name': () => import('./routes/HubName.svelte'),
+    'tab-names': () => import('./routes/TabNames.svelte'),
+    'level-names': () => import('./routes/LevelNames.svelte'),
+    'week-start': () => import('./routes/WeekStart.svelte'),
+    'mood-words': () => import('./routes/MoodWords.svelte'),
+    'journal-tags': () => import('./routes/JournalTags.svelte'),
     reminders: () => import('./routes/Reminders.svelte'),
     areas: () => import('./routes/Areas.svelte'),
     'area-editor': () => import('./routes/AreaEditor.svelte'),
@@ -313,6 +370,13 @@
       if (latchedFor !== null && latchedFor !== r) latchedFor = null;
     });
     if (r && stored(r)) untrack(() => (latchedFor = r));
+  });
+
+  // Theme, accent and spacing: the account's preferences (this device's last known ones until they load).
+  $effect(() => {
+    const p = habits.prefs;
+    applyAppearance(p);
+    if (p.theme === 'match') return watchPhoneTheme(() => applyAppearance(p));
   });
 
   // Celebrations off: the tick, the goal bar and the level-up fade run instantly.
@@ -424,11 +488,13 @@
       {@const route = shownRoute}
       {@const ids = idsOf(route)}
       {@const view = viewOf(route, ui.laptop)}
-      {#if view === 'today'}
+      {#if offModule && moduleOf(route) === offModule}
+        <ModuleOff module={offModule} title={routeName(route)} />
+      {:else if view === 'today'}
         <Today />
       {:else if view === 'not-found'}
         <NotFound kind="page" />
-      {:else if view === 'goals' || view === 'results' || view === 'quests' || view === 'achievements' || view === 'settings' || view === 'reminders' || view === 'more' || view === 'areas'}
+      {:else if view === 'goals' || view === 'results' || view === 'quests' || view === 'achievements' || view === 'settings' || view === 'reminders' || view === 'more' || view === 'areas' || view === 'trends' || view === 'sections' || view === 'appearance' || view === 'hub-name' || view === 'tab-names' || view === 'level-names' || view === 'week-start' || view === 'mood-words' || view === 'journal-tags'}
         <Lazy load={CHUNKS[view]!} />
       {:else if habits.ready}
         {#if view === 'area' || (view === 'area-editor' && ids.areaEditing)}

@@ -42,8 +42,11 @@ export function summaryText(r: WeekResults): { label: string; sentence: string }
 }
 
 /** "Average 3.8 (Good)." or "No mood logged this week." */
-export function moodNote(r: Pick<WeekResults, 'moodAverage' | 'moodNearest'>): string {
+export function moodNote(
+  r: Pick<WeekResults, 'moodAverage' | 'moodNearest'>,
+  words?: readonly string[],
+): string {
   return r.moodAverage === null || r.moodNearest === null
     ? 'No mood logged this week.'
-    : `Average ${r.moodAverage} (${moodWord(r.moodNearest)}).`;
+    : `Average ${r.moodAverage} (${moodWord(r.moodNearest, words)}).`;
 }

@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { claimLevel, clearLevelPending, giveBackLevel } from '../db/game';
   import { firstXpDay, xpSpanDays } from '../core';
-  import { levelName } from '../core/level-names';
+  import { levelNameOf } from '../core/prefs';
   import { buzz } from '../lib/game';
   import { levelUpSentence } from '../lib/game-text';
   import { habits } from '../lib/habits.svelte';
@@ -123,10 +123,10 @@
           class="lu-head"
           tabindex="-1"
           bind:this={head}
-          aria-label="Level {level}, {levelName(level)}"
+          aria-label="Level {level}, {levelNameOf(habits.prefs, level)}"
         >
           <span class="lu-n num" aria-hidden="true">{level}</span>
-          <span class="lu-name" aria-hidden="true">{levelName(level)}</span>
+          <span class="lu-name" aria-hidden="true">{levelNameOf(habits.prefs, level)}</span>
         </h2>
         <p class="lu-line">{sentence}</p>
         <div class="lu-actions">

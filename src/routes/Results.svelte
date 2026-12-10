@@ -2,15 +2,17 @@
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
   import ResultsGame from '../components/ResultsGame.svelte';
-  import { addDays, dayTotal, weekDates } from '../core';
+  import { dayTotal, weekDates, weekEnd, weeksFrom } from '../core';
   import { openWeekOf, resultsRange, weekResults, weeksAgo } from '../core/results';
   import { loadWeekData, type WeekData } from '../db/results';
   import { weekdayName, weekLabel } from '../lib/dates';
   import { resultsCoveredLine } from '../lib/freeze-text';
   import { typedShift } from '../lib/goal-figure';
   import { habits } from '../lib/habits.svelte';
+  import { moodWordsOf } from '../core/prefs';
   import { moodWord } from '../lib/mood';
   import { archivedOn, reviewWeek } from '../lib/results';
+  import { endName, startName } from '../lib/week-text';
   import { moodNote, summaryText, weekTitle } from '../lib/results-text';
   import { router } from '../lib/router.svelte';
 
@@ -118,12 +120,12 @@
   const atLast = $derived(!range || shown === range.last);
   const step = (n: number) => {
     if (!range || !target) return;
-    const next = addDays(target, 7 * n);
+    const next = weeksFrom(target, n, habits.weekStart);
     if (next < range.first || next > range.last) return;
     picked = next;
   };
   const moodName = (date: string, mood: number | null) =>
-    `${weekdayName(date)}: ${mood === null ? 'no mood logged' : `${moodWord(mood)}, ${mood}`}`;
+    `${weekdayName(date)}: ${mood === null ? 'no mood logged' : `${moodWord(mood, moodWordsOf(habits.prefs))}, ${mood}`}`;
   const goHome = (e: MouseEvent) => {
     e.preventDefault();
     router.go('/');
@@ -133,7 +135,7 @@
     habits.ready
       ? weekLabel(
           openWeekOf(habits.today, habits.weekStart),
-          addDays(openWeekOf(habits.today, habits.weekStart), 6),
+          weekEnd(openWeekOf(habits.today, habits.weekStart), habits.weekStart),
           habits.today,
         )
       : '',
@@ -226,7 +228,7 @@
         </div>
       {/each}
     </div>
-    <span class="res-note">{moodNote(r)}</span>
+    <span class="res-note">{moodNote(r, moodWordsOf(habits.prefs))}</span>
   </div>
 {/snippet}
 
@@ -238,7 +240,7 @@
     ? ''
     : !range || !shown
       ? emptyLabel
-      : weekLabel(shown, addDays(shown, 6), habits.today)}
+      : weekLabel(shown, weekEnd(shown, habits.weekStart), habits.today)}
   action={habits.ready && range ? nav : undefined}
   wide
 >
@@ -249,8 +251,9 @@
       <div class="empty">
         <h2 class="title2">Nothing to count yet.</h2>
         <p class="body">
-          Each week, this shows how every habit did against its weekly target, Monday to Sunday.
-          Your first check-in starts it.
+          Each week, this shows how every habit did against its weekly target, {startName(
+            habits.weekStart,
+          )} to {endName(habits.weekStart)}. Your first check-in starts it.
         </p>
       </div>
       <div class="skeleton-box">

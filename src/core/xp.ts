@@ -1,14 +1,15 @@
 import type { LinkLike } from './goals';
 import {
-  addDays,
   daysBetween,
+  weekEnd,
   weekStartOf,
+  type WeekRule,
   weeklyProgress,
   type CheckinEvent,
   type ScheduleVersion,
 } from './habits';
 import { taskXpEntries, XP_TASK, XP_TASK_HIGH } from './tasks';
-import type { IsoWeekday, LocalDate } from './types';
+import type { LocalDate } from './types';
 
 export const XP_TICK = 10;
 export const XP_TICK_LINKED = 15;
@@ -63,7 +64,7 @@ export interface XpInput {
   journalEvents?: readonly { ref_id: string; local_date: LocalDate }[];
   /** Every `quest_completed` event (`ref_id` is `<week's first day>:<template>`): paid once, never taken back. */
   questEvents?: readonly { ref_id: string; local_date: LocalDate }[];
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   today: LocalDate;
 }
 
@@ -105,8 +106,8 @@ export interface XpTotals {
  * one exception: two devices' offline edits merging out of stamp order (an earlier-stamped target
  * raise or unlink from the other device, pulled after this one's tick) re-judge a week or a link
  * and can lower the total. That is accepted, not stored away.
- * Weeks are bucketed by `weekStart`; the week start is fixed at Monday until a rule exists for weeks
- * already paid (a different start would re-bucket them).
+ * Weeks are bucketed by the week rule in force on each tick's day, so a change of start never
+ * re-buckets weeks already paid.
  */
 export function computeXp(input: XpInput): XpTotals {
   // One entry per (habit, day), stamped with its earliest add.
@@ -163,7 +164,7 @@ export function computeXp(input: XpInput): XpTotals {
     return list;
   };
   for (const { habit, week, ticks } of byWeek.values()) {
-    const last = addDays(week, 6);
+    const last = weekEnd(week, input.weekStart);
     const rules = rulesOf(habit);
     // A rule that takes effect after the week ends can't change its answer.
     const from = rules.findIndex((v) => v.effective_from <= last);
@@ -288,7 +289,7 @@ export function xpAtLevel(
     ...[...new Set(input.moodDates)].map((day): Replayed => ({ kind: 1, day })),
     ...[...new Set(input.reviews ?? [])].map((week): Replayed => ({
       kind: 2,
-      day: addDays(week, 6),
+      day: weekEnd(week, input.weekStart),
       week,
     })),
     ...(input.taskEvents ?? []).map((e): Replayed => ({
@@ -338,4 +339,36 @@ export function xpAtLevel(
     else lo = mid + 1;
   }
   return { totals: upTo(lo), endDay: events[lo - 1]?.day ?? null };
+}
+
+/**
+ * The XP dated today's local date: ticks, week bonuses (dated by the tick that met the target),
+ * mood, journal, tasks, quests and a review (dated its week's last day). The total less the total
+ * of everything dated before today, so it is never negative.
+ */
+export function xpToday(input: XpInput): number {
+  const before = (d: LocalDate) => d < input.today;
+  const earlier = computeXp({
+    ...input,
+    ticks: input.ticks.filter((t) => before(t.local_date)),
+    moodDates: input.moodDates.filter(before),
+    reviews: (input.reviews ?? []).filter((w) => before(weekEnd(w, input.weekStart))),
+    taskEvents: (input.taskEvents ?? []).filter((e) => before(e.local_date)),
+    journalEvents: (input.journalEvents ?? []).filter((e) => before(e.local_date)),
+    questEvents: (input.questEvents ?? []).filter((e) => before(e.local_date)),
+  });
+  return Math.max(0, computeXp(input).total - earlier.total);
+}
+
+/**
+ * The note under a row after a tick (Full): "+15 XP", "+15 XP · target hit +50", or just
+ * "Target hit +50" when the tick itself earned nothing. Null when the tap earned nothing.
+ * Ticks pay 10 or 15, so a gain of 50 or more carries the week's bonus.
+ */
+export function rowXpNote(gain: number): string | null {
+  if (gain <= 0) return null;
+  const bonus = gain >= XP_WEEK_TARGET ? XP_WEEK_TARGET : 0;
+  const tick = gain - bonus;
+  if (!tick) return `Target hit +${bonus}`;
+  return bonus ? `+${tick} XP · target hit +${bonus}` : `+${tick} XP`;
 }

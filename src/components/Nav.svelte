@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tabName, type TabId } from '../core/prefs';
   import { habits } from '../lib/habits.svelte';
   import { router, type Route } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
@@ -7,12 +8,19 @@
   let { variant }: { variant: 'bottom' | 'side' } = $props();
 
   type Item = { path: Route; label: string; icon: IconName };
-  const HIGH: Item[] = [
-    { path: '/', label: 'Today', icon: 'today' },
-    { path: '/goals', label: 'Goals', icon: 'goals' },
-    { path: '/tasks', label: 'Tasks', icon: 'tasks' },
-    { path: '/journal', label: 'Journal', icon: 'pen' },
-  ];
+  // A module that is off leaves its tab out (P2-ModulesM14); a tab shows the user's name for it.
+  const HIGH = $derived<Item[]>(
+    (
+      [
+        ['today', '/', 'today', true],
+        ['goals', '/goals', 'goals', true],
+        ['tasks', '/tasks', 'tasks', habits.prefs.tasks],
+        ['journal', '/journal', 'pen', habits.prefs.journal],
+      ] as [TabId, Route, IconName, boolean][]
+    )
+      .filter(([, , , on]) => on)
+      .map(([id, path, icon]) => ({ path, label: tabName(habits.prefs, id), icon })),
+  );
   // The phone folds Results and Settings into More; the sidebar keeps them under a rule (P2-NavM8).
   const GAME: Item[] = [
     { path: '/quests', label: 'Quests', icon: 'target' },
@@ -20,12 +28,15 @@
   ];
   const LOW = $derived<Item[]>([
     { path: '/results', label: 'Results', icon: 'results' },
+    { path: '/trends', label: 'Trends', icon: 'results' },
     ...(habits.settings.game ? GAME : []),
     { path: '/reminders', label: 'Reminders', icon: 'bell' },
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ]);
   const ITEMS = $derived(
-    variant === 'bottom' ? [...HIGH, { path: '/more', label: 'More', icon: 'more' } as Item] : HIGH,
+    variant === 'bottom'
+      ? [...HIGH, { path: '/more', label: tabName(habits.prefs, 'more'), icon: 'more' } as Item]
+      : HIGH,
   );
 
   // Areas lives under Settings (the list, New area and Edit area); an area's own page belongs to Today.
@@ -49,14 +60,20 @@
             : path === '/journal'
               ? router.route.startsWith('/journal')
               : path === '/settings'
-                ? router.route.startsWith('/settings') || isAreaManage()
+                ? router.route.startsWith('/settings') ||
+                  router.route.startsWith('/appearance') ||
+                  router.route === '/today/sections' ||
+                  isAreaManage()
                 : path === '/more'
                   ? router.route === '/more' ||
                     router.route === '/results' ||
                     router.route === '/quests' ||
                     router.route === '/achievements' ||
                     router.route === '/reminders' ||
-                    /^\/(lists|appearance)/.test(router.route) ||
+                    router.route === '/trends' ||
+                    router.route === '/today/sections' ||
+                    router.route.startsWith('/appearance') ||
+                    /^\/lists/.test(router.route) ||
                     router.route.startsWith('/settings') ||
                     isAreaManage()
                   : router.route === path;

@@ -1,10 +1,12 @@
 import {
   createAppendOnly,
   HlcDriftError,
+  MAP_FIELDS,
   maxHlc,
   type MoodCheckin,
   settingsId,
   updateRecord,
+  type GameIntensity,
   type GameSwitchEvent,
   type LocalDate,
   type RecordContext,
@@ -18,9 +20,18 @@ import { appendRecord, writeRecord } from './write';
 type SettingsPatch = Partial<
   Pick<
     UserSettings,
-    'game_intensity' | 'celebrations' | 'haptics' | 'sunday_nudge' | 'sunday_nudge_time'
+    | 'game_intensity'
+    | 'celebrations'
+    | 'haptics'
+    | 'sunday_nudge'
+    | 'sunday_nudge_time'
+    | 'hub_name'
+    | 'week_start'
   >
->;
+> & {
+  /** Preference keys to set (a null value removes one); every other key keeps its own stamp. */
+  prefs?: Record<string, unknown>;
+};
 
 /** Change settings fields, making the account's one settings row first if this device has none. */
 export async function updateSettings(
@@ -32,21 +43,30 @@ export async function updateSettings(
     const row = await db.user_settings.get(settingsId(ctx.userId));
     await writeRecord(db, ctx, 'user_settings', () => {
       const base = row ?? createSettings(ctx.userId, ctx.deviceId);
-      const change = updateRecord(ctx, base, patch);
+      const { prefs, ...fields } = patch;
+      const change = updateRecord(
+        ctx,
+        base,
+        prefs ? { ...fields, prefs: { ...base.prefs, ...prefs } } : fields,
+        { maps: MAP_FIELDS.user_settings },
+      );
       return row ? change : { record: change.record, fields: Object.keys(change.record.field_hlc) };
     });
   });
 }
 
-/** Switch the game on (Subtle) or off, and record the change with its time. */
-export async function setGameOn(db: GritDb, ctx: RecordContext, on: boolean): Promise<void> {
-  const intensity = on ? 'subtle' : 'off';
+/** Set the game to Off, Subtle or Full, and record every change with its time. */
+export async function setGameIntensity(
+  db: GritDb,
+  ctx: RecordContext,
+  intensity: GameIntensity,
+): Promise<void> {
   await db.transaction(
     'rw',
     [db.user_settings, db.game_switch_event, db.outbox, db.meta],
     async () => {
       const row = await db.user_settings.get(settingsId(ctx.userId));
-      if (row && !row.deleted_at && (row.game_intensity !== 'off') === on) return;
+      if (row && !row.deleted_at && row.game_intensity === intensity) return;
       await updateSettings(db, ctx, { game_intensity: intensity });
       await appendRecord(db, ctx, 'game_switch_event', () =>
         createAppendOnly<GameSwitchEvent>(ctx, {

@@ -27,6 +27,14 @@ export type HelpScreen =
   | 'areas'
   | 'achievements'
   | 'quests'
+  | 'week-start'
+  | 'trends'
+  | 'appearance'
+  | 'more'
+  | 'sections'
+  | 'names'
+  | 'mood-words'
+  | 'journal-tags'
   | 'lists'
   | 'other';
 
@@ -99,7 +107,7 @@ const TODAY: HelpEntry[] = [
   },
   {
     q: 'What does “3 of 4 this week” mean?',
-    a: 'Ticks so far this week against the habit’s weekly target. Weeks run Monday to Sunday.',
+    a: 'Ticks so far this week against the habit’s weekly target. A week starts on the day set in Week starts on (Monday unless you change it).',
   },
 ];
 
@@ -214,7 +222,7 @@ const GOAL_EDITOR: HelpEntry[] = [
   },
   {
     q: 'What is a habit’s weekly target?',
-    a: 'It’s the How often you set on the habit: 4 times a week means 4 ticks between Monday and Sunday. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal.',
+    a: 'It’s the How often you set on the habit: 4 times a week means 4 ticks in one week. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal.',
   },
   ...AMOUNT_GOALS,
 ];
@@ -239,7 +247,10 @@ const RESULTS: HelpEntry[] = [
     q: 'What does “2 short” mean?',
     a: 'That habit was 2 check-ins under its weekly target. Missed days can still be logged if they’re in the last 7 days.',
   },
-  { q: 'When does a week end?', a: 'Sunday night. The review is ready on Sunday.' },
+  {
+    q: 'When does a week end?',
+    a: 'At midnight on its last day, the day before your week starts. The review is ready on that last day.',
+  },
 ];
 
 const TASKS: HelpEntry[] = [
@@ -303,8 +314,8 @@ const JOURNAL_XP: HelpEntry = {
 };
 
 const GAME_HELP: HelpEntry = {
-  q: 'What does Game change?',
-  a: 'Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message. Finishing a quest adds its XP. Achievements give no XP: they’re a record. Undoing a tick never takes either back.',
+  q: 'What do Off, Subtle and Full do?',
+  a: 'Off: no XP or levels. Subtle: a level line and XP in the toast. Full: also a level card, the week’s quest and XP on each row. Your goals and results are the same in all three.',
 };
 
 const EXPORT_HELP: HelpEntry = {
@@ -339,7 +350,7 @@ const REMINDERS: HelpEntry[] = [
 const AREA_PAGE: HelpEntry[] = [
   {
     q: 'How is the score worked out?',
-    a: 'Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each Monday.',
+    a: 'Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each week.',
   },
   {
     q: 'Why does an area show “–”?',
@@ -362,6 +373,13 @@ const AREAS: HelpEntry[] = [
   },
 ];
 
+const MORE: HelpEntry[] = [
+  {
+    q: 'What’s in More?',
+    a: 'Your progress pages, lists, and settings. Pages for parts you’ve turned off aren’t listed.',
+  },
+];
+
 const ACHIEVEMENTS: HelpEntry[] = [
   {
     q: 'What are achievements?',
@@ -375,6 +393,15 @@ const ACHIEVEMENTS: HelpEntry[] = [
     q: 'Why does 100 days show 61?',
     a: 'It counts the days your closest habit was done, in total.',
   },
+];
+
+const SECTIONS: HelpEntry[] = [
+  {
+    q: 'How do I reorder Today?',
+    a: 'Edit Today’s sections, at the end of Today: drag a handle, or use the arrows.',
+  },
+  { q: 'Why can’t I hide Habits?', a: 'It’s what Today is for.' },
+  { q: 'Does hiding delete anything?', a: 'No.' },
 ];
 
 const QUESTS: HelpEntry[] = [
@@ -393,6 +420,64 @@ const QUESTS: HelpEntry[] = [
   {
     q: 'When do new ones come?',
     a: 'At the start of each week.',
+  },
+];
+
+const APPEARANCE: HelpEntry[] = [
+  {
+    q: 'Can I change the colours?',
+    a: 'Pick a theme and one of four accents in Appearance and names. Your other devices follow.',
+  },
+  {
+    q: 'What does Compact do?',
+    a: 'Tightens the spacing; buttons keep their size.',
+  },
+  {
+    q: 'What does turning a module off do?',
+    a: 'Hides it everywhere. Nothing is deleted, and turning it back on brings everything back.',
+  },
+];
+
+const NAMES: HelpEntry[] = [
+  {
+    q: 'Can I rename Today?',
+    a: 'Yes, in Appearance and names › Tab names. Help keeps the usual names.',
+  },
+  {
+    q: 'What if I clear a name?',
+    a: 'The default comes back.',
+  },
+];
+
+const MOOD_WORDS_HELP: HelpEntry[] = [
+  {
+    q: 'Can I change the mood words?',
+    a: 'Yes, in Appearance and names › Mood words. The scale stays 1 to 5.',
+  },
+];
+
+const TRENDS: HelpEntry[] = [
+  {
+    q: 'What do the bars mean?',
+    a: 'Each bar is a week (a month in Year): how many weekly targets you hit, how many ticks, your average mood.',
+  },
+  {
+    q: 'Why is this week’s bar outlined?',
+    a: 'The week isn’t over yet.',
+  },
+];
+
+const JOURNAL_TAGS: HelpEntry[] = [
+  {
+    q: 'How do I rename a tag?',
+    a: 'Appearance and names › Journal tags. Every entry with it is updated on this device and synced, still encrypted.',
+  },
+];
+
+const WEEK_START: HelpEntry[] = [
+  {
+    q: 'Can my week start on Sunday?',
+    a: 'Yes: Appearance and names › Week starts on. It applies from that day on; the week in progress ends early and past weeks stay as they were.',
   },
 ];
 
@@ -446,14 +531,30 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return AREA_PAGE;
     case 'areas':
       return AREAS;
+    case 'more':
+      return MORE;
     case 'achievements':
       return ACHIEVEMENTS;
     case 'quests':
       return QUESTS;
+    case 'week-start':
+      return [...WEEK_START, ...OTHER];
+    case 'journal-tags':
+      return [...JOURNAL_TAGS, ...OTHER];
+    case 'trends':
+      return TRENDS;
+    case 'appearance':
+      return APPEARANCE;
+    case 'sections':
+      return SECTIONS;
     case 'lists':
       return LISTS;
     case 'journal':
       return game ? [JOURNAL[0]!, JOURNAL[1]!, JOURNAL[2]!, JOURNAL_XP, JOURNAL[3]!] : JOURNAL;
+    case 'names':
+      return NAMES;
+    case 'mood-words':
+      return [...MOOD_WORDS_HELP, ...OTHER];
     default:
       return OTHER;
   }

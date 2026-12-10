@@ -6,12 +6,15 @@ import {
   isDue,
   localDateOf,
   scheduleInForce,
+  nextWeek,
   weekDates,
   weekStartOf,
+  weeksFrom,
   type CheckinEvent,
   type ScheduleVersion,
+  type WeekRule,
 } from './habits';
-import type { Goal, GoalStatus, HabitGoalLink, IsoWeekday, LocalDate } from './types';
+import type { Goal, GoalStatus, HabitGoalLink, LocalDate } from './types';
 
 /** The goal types that ship in Phase 1; amount, streak and mixed arrive in M11. */
 export const GOAL_TYPES_P1 = ['total', 'consistency'] as const;
@@ -81,7 +84,7 @@ export interface GoalMove {
 
 export interface GoalContext {
   today: LocalDate;
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   /** A habit's schedule versions. */
   schedulesOf: (habitId: string) => readonly ScheduleVersion[];
   /** Check-ins of the linked habits, from the earliest day any link covers. */
@@ -156,7 +159,8 @@ export function habitWeekFigure(
 ) {
   const dates = weekDates(week, ctx.weekStart);
   const part = dates.filter((d) => inWindow(window, d) && h.own.some((l) => linkCovers(l, d)));
-  const ref = scheduleInForce(h.versions, ctx.today < dates[6]! ? ctx.today : dates[6]!);
+  const lastDay = dates[dates.length - 1]!;
+  const ref = scheduleInForce(h.versions, ctx.today < lastDay ? ctx.today : lastDay);
   if (!ref || part.length === 0) return null;
   const events = dates.flatMap((d) => h.days.get(d) ?? []);
   const counting: LocalDate[] = [];
@@ -177,7 +181,7 @@ export function habitWeekFigure(
     part,
     counting,
     partFrom: part[0]! > week ? part[0]! : null,
-    partTo: part[part.length - 1]! < dates[6]! ? part[part.length - 1]! : null,
+    partTo: part[part.length - 1]! < lastDay ? part[part.length - 1]! : null,
   };
 }
 
@@ -237,7 +241,11 @@ export function goalMoves(
       own: mine.filter((l) => l.habit_id === id),
       days: byDate(countedEvents(id, mine, window, eventsOf.get(id) ?? [])),
     }));
-    for (let week = weekStartOf(from, ctx.weekStart); week <= stop; week = addDays(week, 7)) {
+    for (
+      let week = weekStartOf(from, ctx.weekStart);
+      week <= stop;
+      week = nextWeek(week, ctx.weekStart)
+    ) {
       const dates = weekDates(week, ctx.weekStart);
       let best: GoalMove | null = null;
       for (const h of perHabit) {
@@ -398,12 +406,11 @@ export function diffLinks(
 export function ticksPerWeek(
   moves: readonly GoalMove[],
   today: LocalDate,
-  weekStart: IsoWeekday,
+  weekStart: WeekRule,
   weeks = 8,
 ): { week: LocalDate; count: number }[] {
-  const last = weekStartOf(today, weekStart);
   const out = Array.from({ length: weeks }, (_, i) => ({
-    week: addDays(last, (i - (weeks - 1)) * 7),
+    week: weeksFrom(today, i - (weeks - 1), weekStart),
     count: 0,
   }));
   for (const m of moves) {

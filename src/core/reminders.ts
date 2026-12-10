@@ -1,6 +1,16 @@
-import { addDays, dayState, isDue, scheduleInForce, weekdayOf, weeklyProgress } from './habits';
+import {
+  addDays,
+  dayState,
+  isDue,
+  scheduleInForce,
+  weekEnd,
+  weekStartOf,
+  weeklyProgress,
+  type WeekRule,
+} from './habits';
+
 import type { CheckinEvent, ScheduleVersion } from './habits';
-import type { IsoWeekday, LocalDate } from './types';
+import type { LocalDate } from './types';
 
 /**
  * Reminder scheduling (M9), pure so the server's sweep and the tests share it. A sweep runs about
@@ -129,12 +139,12 @@ export interface DueInput {
   /** Check-ins of the habits, at least for the candidate days. */
   events: readonly CheckinEvent[];
   sundayNudge: boolean;
-  /** The nudge's time of day on the local Sunday; 19:00 by default. */
+  /** The nudge's time of day on the local last day of the week (Sunday by default); 19:00 by default. */
   sundayTime?: string;
-  /** First days (Monday) of the weeks already reviewed in Results: that week's nudge is skipped. */
+  /** First days of the weeks already reviewed in Results: that week's nudge is skipped. */
   reviewedWeeks?: ReadonlySet<LocalDate>;
   /** The user's week start, 1 = Monday (settings); Monday when they have no settings row. */
-  weekStart?: IsoWeekday;
+  weekStart?: WeekRule;
   /** Ledger keys already claimed (`reminderKey`). */
   sent?: ReadonlySet<string>;
   subscriptionId: string;
@@ -180,9 +190,9 @@ export function dueReminders(input: DueInput): Reminder[] {
     }
     if (
       sundayNudge &&
-      (weekdayOf(localDate) as IsoWeekday) === 7 &&
+      weekEnd(localDate, weekStart) === localDate &&
       inWindow(now.getTime(), localDate, sundayTime, timeZone) &&
-      !reviewedWeeks?.has(addDays(localDate, -6))
+      !reviewedWeeks?.has(weekStartOf(localDate, weekStart))
     ) {
       const r: Reminder = { kind: 'sunday', refId: 'sunday', localDate };
       if (!claimed(r)) out.push(r);

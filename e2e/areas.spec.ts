@@ -333,7 +333,7 @@ test.describe('rings and the area page', () => {
       .filter({ visible: true })
       .click();
     await expect(page).toHaveTitle('Health · GritHouse');
-    await expect(page.getByText('This week · resets Monday').first()).toBeVisible();
+    await expect(page.getByText('This week · resets every Monday').first()).toBeVisible();
     await expect(page.getByText('Making up the score')).toBeVisible();
     await expect(page.getByText('1 of 7')).toBeVisible();
     await expect(page.getByText('Last 6 weeks')).toBeVisible();

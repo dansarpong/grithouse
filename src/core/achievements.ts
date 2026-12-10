@@ -1,17 +1,19 @@
 import { habitWeekFigure } from './areas';
 import {
-  addDays,
   dayState,
   daysBetween,
   isDue,
   scheduleInForce,
+  nextWeek,
   weekDates,
+  weekEnd,
   weekStartOf,
+  type WeekRule,
   type CheckinEvent,
   type ScheduleVersion,
 } from './habits';
 import { isPerfectWeek } from './freezes';
-import type { IsoWeekday, LocalDate } from './types';
+import type { LocalDate } from './types';
 
 export type AchievementKey =
   | 'first-tick'
@@ -226,7 +228,7 @@ export interface AchievementHabit {
 }
 
 export interface AchievementInput {
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   today: LocalDate;
   habits: readonly AchievementHabit[];
   /** Every check-in as a tick event (an amount habit's day is done at its target). */
@@ -299,7 +301,7 @@ export function runsOf(
   h: AchievementHabit,
   events: readonly CheckinEvent[],
   covered: ReadonlySet<LocalDate>,
-  weekStart: IsoWeekday,
+  weekStart: WeekRule,
   today: LocalDate,
   marks: readonly number[],
 ): Run {
@@ -316,9 +318,9 @@ export function runsOf(
     out.best = Math.max(out.best, run);
     for (const m of marks) if (run >= m && !out.at.has(m)) out.at.set(m, date);
   };
-  for (let w = weekStartOf(first, weekStart); w <= today; w = addDays(w, 7)) {
+  for (let w = weekStartOf(first, weekStart); w <= today; w = nextWeek(w, weekStart)) {
     const days = weekDates(w, weekStart);
-    const last = days[6]!;
+    const last = days[days.length - 1]!;
     const rule = scheduleInForce(h.schedules, today < last ? today : last);
     if (rule?.rule === 'times_per_week') {
       const fig = habitWeekFigure(h.schedules, mine, h.id, w, covered, weekStart, today);
@@ -350,7 +352,7 @@ export function perfectWeeks(
   habits: readonly AchievementHabit[],
   events: readonly CheckinEvent[],
   covered: ReadonlySet<LocalDate>,
-  weekStart: IsoWeekday,
+  weekStart: WeekRule,
   today: LocalDate,
 ): LocalDate[] {
   const first = habits
@@ -364,8 +366,12 @@ export function perfectWeeks(
     else byHabit.set(e.habit_id, [e]);
   }
   const out: LocalDate[] = [];
-  for (let w = weekStartOf(first, weekStart); addDays(w, 6) < today; w = addDays(w, 7)) {
-    const last = addDays(w, 6);
+  for (
+    let w = weekStartOf(first, weekStart);
+    weekEnd(w, weekStart) < today;
+    w = nextWeek(w, weekStart)
+  ) {
+    const last = weekEnd(w, weekStart);
     const figures = habits
       .filter((h) => h.goneOn === null || w <= h.goneOn)
       .map((h) => {

@@ -10,7 +10,7 @@
   import { journal } from '../lib/journal.svelte';
   import { router } from '../lib/router.svelte';
 
-  /** Settings › Journal, Change passphrase and Turn off journal (P2-JournalSettings, P2-JournalSettingsStates). */
+  /** Settings › Journal, Change passphrase and Erase journal (P2-JournalSettings, P2-JournalSettingsStates). */
   $effect(() => {
     if (habits.ready) journal.use();
   });
@@ -59,7 +59,7 @@
           onclick={(e) => router.click(e, '/settings/journal/off')}
         >
           <Icon name="trash" size={20} />
-          <span class="row-main"><span class="row-title">Turn off journal</span></span>
+          <span class="row-main"><span class="row-title">Erase journal</span></span>
           <Icon name="chevron-right" size={18} />
         </a>
       </div>

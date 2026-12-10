@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectGame, setGame } from './game-level';
 import { formatHlc } from '../src/core/hlc';
 import {
   expectNoAxeViolations,
@@ -166,11 +167,9 @@ test.describe('Achievements (M12)', () => {
   }) => {
     await addHabit(page, 'Read');
     await page.goto('/settings');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
-    await expect(page.getByRole('switch', { name: 'Game layer' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    );
+    await setGame(page, 'Off');
+    await expectGame(page, 'Off');
+    await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(1);
     await page.goto('/');
     await tick(page, 'Read').click();
     await expect.poll(() => events(page, 'achievement_unlocked')).toEqual(['first-tick']);
@@ -184,11 +183,9 @@ test.describe('Achievements (M12)', () => {
     await expect(page.getByRole('link', { name: /^Quests/ })).toHaveCount(0);
     // On again: it shows, and nothing was lost.
     await page.goto('/settings');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
-    await expect(page.getByRole('switch', { name: 'Game layer' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await setGame(page, 'Subtle');
+    await expectGame(page, 'Subtle');
+    await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(2);
     await page.goto('/achievements');
     await expect(page.getByRole('button', { name: 'First tick, earned 6 December' })).toBeVisible();
   });
@@ -329,9 +326,9 @@ test.describe('Weekly quests (M12)', () => {
   test('Full puts the closest quest on Today, and it opens the page @laptop', async ({ page }) => {
     await habitFromNovember(page);
     await page.goto('/settings');
-    await page.getByRole('switch', { name: 'Game layer' }).click();
-    await page.getByRole('switch', { name: 'Game layer' }).click();
-    await patchRows(page, 'user_settings', { game_intensity: 'full' });
+    await setGame(page, 'Full');
+    await expectGame(page, 'Full');
+    await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(1);
     await page.goto('/');
     const card = page.locator('.quest-card.mini').filter({ visible: true });
     await expect(card).toContainText('Quest');

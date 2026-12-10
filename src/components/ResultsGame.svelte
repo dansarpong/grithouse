@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addDays } from '../core';
+  import { weekEnd } from '../core';
   import { ACHIEVEMENTS } from '../core/achievements';
   import { loadProgress, type ProgressData } from '../db/progress';
   import { habits } from '../lib/habits.svelte';
@@ -32,7 +32,7 @@
   );
   const earned = $derived.by(() => {
     if (!data || !habits.settings.game) return [];
-    const last = addDays(week, 6);
+    const last = weekEnd(week, habits.weekStart);
     return [...data.unlocked]
       .filter(([, day]) => day >= week && day <= last)
       .sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))

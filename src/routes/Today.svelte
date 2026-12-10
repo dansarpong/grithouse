@@ -4,6 +4,8 @@
   import Lazy from '../components/Lazy.svelte';
   import AreaRings from '../components/AreaRings.svelte';
   import FreezeSection from '../components/FreezeSection.svelte';
+  import { rowXpNote } from '../core/xp';
+  import LevelCard from '../components/LevelCard.svelte';
   import LevelLine from '../components/LevelLine.svelte';
   import MoodScale from '../components/MoodScale.svelte';
   import { buzz, TICK_BUZZ } from '../lib/game';
@@ -29,6 +31,8 @@
   } from '../core';
   import { dayWithMonth, fromLocalDate, longDate, shortDate, weekdayName } from '../lib/dates';
   import GoalLine from '../components/GoalLine.svelte';
+  import { columns, shownIds } from '../core/sections';
+  import type { SectionId } from '../core/prefs';
   import { goalWeekFigure, goalWindow, linkCovers, weekStartOf, type Goal } from '../core';
   import { countText, tickEffect } from '../lib/goal-text';
   import { habits } from '../lib/habits.svelte';
@@ -36,6 +40,7 @@
   import { status } from '../lib/status.svelte';
   import { update } from '../lib/update.svelte';
   import { reversedText } from '../lib/freeze-text';
+  import { endDayOf } from '../lib/week-text';
   import { TOAST_HOLD_MS, ui } from '../lib/ui.svelte';
 
   const active = $derived(habits.habits.filter((h) => !h.archived));
@@ -106,7 +111,18 @@
   });
   const due = $derived(dueTasks(habits.tasks, habits.today));
   $effect(() => () => (ui.taskPanel = null));
-  const showDue = $derived(habits.ready && !past && due.length > 0);
+  // The row's XP note goes with a new day or a change of Game intensity.
+  $effect(() => {
+    void habits.today;
+    void habits.settings.game;
+    void habits.settings.full;
+    ui.rowXp = null;
+  });
+  const order = $derived(shownIds(habits.prefs.sections, habits.prefs));
+  const cols = $derived(columns(order));
+  const showDue = $derived(
+    habits.ready && !past && due.length > 0 && habits.prefs.tasks && order.includes('tasks'),
+  );
   const textCtx = $derived({ today: habits.today, projects: habits.projects, goals: habits.goals });
 
   const doneCount = $derived(rows.filter((r) => r.done).length);
@@ -139,6 +155,7 @@
 
   // An amount habit (M11): the count changes at once; the toast and the rest follow from a file loaded after.
   function logTap(id: string, n = 1, action: 'add' | 'remove' = 'add') {
+    ui.rowXp = null;
     amountTap(id, day, n, action, (ids) => {
       clearTimeout(hitTimer);
       hotGoals = ids;
@@ -186,6 +203,7 @@
     };
     // Tapping the same box again is the retry: its failure toast is done with.
     if (ui.toast?.error && ui.toast.key === `${id}|${date}`) ui.dismissToast();
+    ui.rowXp = null;
     const xpBefore = habits.xp.total;
     const gain = wasDone ? 0 : habits.gainOf({ habit_id: id, local_date: date });
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -226,6 +244,8 @@
     // A quest this tick finished and an achievement it unlocked join the toast (M12).
     const more = await tapExtras();
     const gained = (habits.settings.game ? gain : 0) + more.xp;
+    const note = habits.settings.game && habits.settings.full ? rowXpNote(gain) : null;
+    if (note) ui.rowXp = { id, date, text: note };
     const undo = () => {
       if (hitId === id) hitId = null;
       hotGoals = [];
@@ -299,14 +319,19 @@
       () => {},
     );
   });
-  onDestroy(() => (ui.welcome = false));
+  onDestroy(() => {
+    ui.welcome = false;
+    ui.rowXp = null;
+  });
   // A toast held for a Level-up appears once the screen is closed and Today is showing.
   $effect(() => {
     if (ui.heldToast && !ui.levelUp) ui.releaseToast();
   });
   const showMood = $derived(habits.ready && !empty && !past);
+  const showAreas = $derived(showMood && order.includes('areas'));
+  const showMoodRow = $derived(showMood && order.includes('mood'));
   // Freezes (M10): the balance row and prompt need the game layer on; covered days count either way.
-  const showFreeze = $derived(showMood && habits.settings.game);
+  const showFreeze = $derived(showMood && habits.settings.game && order.includes('freezes'));
   const reversed = $derived(habits.settings.game ? habits.reversedUnseen : []);
   // The first Today of a new week announces the freeze last week earned (once per device).
   $effect(() => {
@@ -317,7 +342,9 @@
     await m.acknowledgeReversed(reversed.map((r) => r.id));
   }
   const sunday = $derived(habits.reviewDue);
-  const showAside = $derived(empty || feeding.length > 0 || (ui.laptop && (showMood || showDue)));
+  const showAside = $derived(
+    empty || feeding.length > 0 || (ui.laptop && habits.ready && !gettingHabits && !past),
+  );
 </script>
 
 {#snippet howItWorks()}
@@ -368,7 +395,9 @@
 {#snippet sundayBanner()}
   <div class="banner signal">
     <Icon name="results" size={18} />
-    <span>It’s Sunday. Your week is ready to review.</span>
+    <span>
+      {endDayOf(habits.weekStart) === 7 ? 'It’s Sunday. ' : ''}Your week is ready to review.
+    </span>
     <a class="banner-action" href="/results" onclick={(e) => router.click(e, '/results')}>
       Review
     </a>
@@ -423,19 +452,106 @@
   </div>
 {/snippet}
 
+{#snippet editLink()}
+  <div class="section-edit">
+    <a class="btn-text" href="/today/sections" onclick={(e) => router.click(e, '/today/sections')}>
+      Edit Today’s sections
+    </a>
+  </div>
+{/snippet}
+
+{#snippet section(id: SectionId, aside: boolean)}
+  {#if id === 'areas'}
+    {#if showAreas}<AreaRings wide={aside} />{/if}
+  {:else if id === 'mood'}
+    {#if showMoodRow}<MoodScale />{/if}
+  {:else if id === 'tasks'}
+    {#if showDue}{@render tasksDue()}{/if}
+  {:else if id === 'freezes'}
+    {#if showFreeze}<FreezeSection />{/if}
+  {:else if id === 'reading'}
+    <Lazy load={() => import('../components/TodayReading.svelte')} />
+  {:else if id === 'habits'}
+    {@render habitsBlock()}
+  {/if}
+{/snippet}
+
+{#snippet habitsBlock()}
+  <div class="habit-list">
+    <div class="section-head">
+      <span class="label">{past ? 'Scheduled that day' : 'Habits'}</span>
+      <span class="label muted num">{rows.length}{past ? '' : ' today'}</span>
+    </div>
+    {#each rows as r (r.habit.id)}
+      <HabitRow
+        habit={r.habit}
+        done={r.done}
+        amount={r.amount
+          ? { ...r.amount, days: { done: r.progress.done, target: r.progress.target } }
+          : undefined}
+        onplus={() => logTap(r.habit.id)}
+        onminus={() => logTap(r.habit.id, 1, 'remove')}
+        onlog={(opener) => openLog(r.habit.id, opener)}
+        onlong={(opener) => openLog(r.habit.id, opener, true)}
+        progress={r.progress}
+        when={past ? `on ${weekdayName(day)}` : 'today'}
+        {past}
+        justHit={hitId === r.habit.id && r.done}
+        goals={goalsOf(r.habit.id)}
+        hotGoal={hotGoals}
+        xpNote={ui.rowXp?.id === r.habit.id &&
+        ui.rowXp.date === day &&
+        habits.settings.game &&
+        habits.settings.full
+          ? ui.rowXp.text
+          : undefined}
+        ontoggle={() => toggle(r.habit.id)}
+        onlink={(opener) => {
+          ui.linkHabit = r.habit.id;
+          ui.toggle('link', opener);
+        }}
+      />
+    {:else}
+      <div class="empty-day">
+        {#if past}
+          <span class="a">Nothing was scheduled on {weekdayName(day)}.</span>
+          <span class="b">
+            Habits count only on their set days, and only from the day they were added.
+          </span>
+        {:else}
+          <span class="a">Nothing due today.</span>
+          <span class="b">Your habits are set for other days.</span>
+        {/if}
+      </div>
+    {/each}
+  </div>
+  {#if !past}
+    <div class="habit-actions">
+      <a class="btn-text" href="/habits/new" onclick={(e) => router.click(e, '/habits/new')}>
+        + Add a habit
+      </a>
+      <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
+        All habits
+      </a>
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet todayAside()}
   <div class="aside-stack">
     {#if showMood && ui.laptop}
       {#if sunday}{@render sundayBanner()}{/if}
-      {#if habits.settings.game}<LevelLine />{/if}
+      {#if habits.settings.game}{#if habits.settings.full}<LevelCard />{:else}<LevelLine
+          />{/if}{/if}
       {#if habits.settings.game && habits.settings.full}
         <Lazy load={() => import('../components/TodayQuest.svelte')} />
       {/if}
-      <AreaRings wide />
-      <MoodScale />
     {/if}
-    {#if showDue && ui.laptop}{@render tasksDue()}{/if}
+    {#if ui.laptop}
+      {#each cols.aside as id (id)}{@render section(id, true)}{/each}
+    {/if}
     {#if feeding.length}{@render goalsThisWeek()}{/if}
+    {#if ui.laptop && habits.ready && !empty && !past}{@render editLink()}{/if}
   </div>
 {/snippet}
 
@@ -539,71 +655,21 @@
       {/if}
       {#if update.banner && ui.laptop}{@render updateBanner()}{/if}
       {#if showMood && !ui.laptop}
-        {#if habits.settings.game}<LevelLine />{/if}
+        {#if habits.settings.game}{#if habits.settings.full}<LevelCard />{:else}<LevelLine
+            />{/if}{/if}
         {#if habits.settings.game && habits.settings.full}
           <Lazy load={() => import('../components/TodayQuest.svelte')} />
         {/if}
-        <AreaRings />
         {#if sunday}{@render sundayBanner()}{/if}
         {#if update.banner}{@render updateBanner()}{/if}
-        <MoodScale />
       {:else if update.banner && !ui.laptop}
         {@render updateBanner()}
       {/if}
-      <div class="habit-list">
-        <div class="section-head">
-          <span class="label">{past ? 'Scheduled that day' : 'Habits'}</span>
-          <span class="label muted num">{rows.length}{past ? '' : ' today'}</span>
-        </div>
-        {#each rows as r (r.habit.id)}
-          <HabitRow
-            habit={r.habit}
-            done={r.done}
-            amount={r.amount
-              ? { ...r.amount, days: { done: r.progress.done, target: r.progress.target } }
-              : undefined}
-            onplus={() => logTap(r.habit.id)}
-            onminus={() => logTap(r.habit.id, 1, 'remove')}
-            onlog={(opener) => openLog(r.habit.id, opener)}
-            onlong={(opener) => openLog(r.habit.id, opener, true)}
-            progress={r.progress}
-            when={past ? `on ${weekdayName(day)}` : 'today'}
-            {past}
-            justHit={hitId === r.habit.id && r.done}
-            goals={goalsOf(r.habit.id)}
-            hotGoal={hotGoals}
-            ontoggle={() => toggle(r.habit.id)}
-            onlink={(opener) => {
-              ui.linkHabit = r.habit.id;
-              ui.toggle('link', opener);
-            }}
-          />
-        {:else}
-          <div class="empty-day">
-            {#if past}
-              <span class="a">Nothing was scheduled on {weekdayName(day)}.</span>
-              <span class="b">
-                Habits count only on their set days, and only from the day they were added.
-              </span>
-            {:else}
-              <span class="a">Nothing due today.</span>
-              <span class="b">Your habits are set for other days.</span>
-            {/if}
-          </div>
-        {/each}
-      </div>
-      {#if !past}
-        <div class="habit-actions">
-          <a class="btn-text" href="/habits/new" onclick={(e) => router.click(e, '/habits/new')}>
-            + Add a habit
-          </a>
-          <a class="btn-text" href="/habits" onclick={(e) => router.click(e, '/habits')}>
-            All habits
-          </a>
-        </div>
+      {#if ui.laptop}
+        {@render habitsBlock()}
+      {:else}
+        {#each order as id (id)}{@render section(id, false)}{/each}
       {/if}
-      {#if showDue && !ui.laptop}{@render tasksDue()}{/if}
-      {#if showFreeze}<FreezeSection />{/if}
       <span class="tip foot">
         {#if past}
           {weekdayName(day)} is judged by the schedule you had on {weekdayName(day)}. You can log it
@@ -612,6 +678,7 @@
           Missed a day? Tap it in the week strip to log it: any of the last 7 days. Nothing resets.
         {/if}
       </span>
+      {#if !ui.laptop && !past}{@render editLink()}{/if}
     {/if}
   </AppShell>
   {#if ui.laptop && ui.taskPanel}

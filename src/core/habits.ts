@@ -1,3 +1,4 @@
+import type { WeekStarts } from './prefs';
 import type { Checkin, HabitSchedule, IsoWeekday, LocalDate } from './types';
 
 /** Logging is allowed for today and up to this many days before it: the 7 cells of the week strip. */
@@ -40,14 +41,65 @@ export function weekdayOf(date: LocalDate): IsoWeekday {
   return (js === 0 ? 7 : js) as IsoWeekday;
 }
 
-/** First day of the week containing `date`; `weekStart` is 1 = Monday ... 7 = Sunday. */
-export function weekStartOf(date: LocalDate, weekStart: IsoWeekday = 1): LocalDate {
-  return addDays(date, -((weekdayOf(date) - weekStart + 7) % 7));
+/**
+ * The week start in force: one day (1 = Monday ... 7 = Sunday) for every date, or a list of
+ * `[from, day]` entries (oldest first) so weeks before a change keep the start they had.
+ */
+export type WeekRule = IsoWeekday | WeekStarts;
+
+function dayInForce(date: LocalDate, rule: WeekRule): { day: IsoWeekday; from: LocalDate | null } {
+  if (typeof rule === 'number') return { day: rule, from: null };
+  let found: { day: IsoWeekday; from: LocalDate | null } = { day: rule[0]?.[1] ?? 1, from: null };
+  for (const [from, day] of rule) {
+    if (from > date) break;
+    found = { day, from };
+  }
+  return found;
 }
 
-export function weekDates(date: LocalDate, weekStart: IsoWeekday = 1): LocalDate[] {
-  const first = weekStartOf(date, weekStart);
-  return Array.from({ length: 7 }, (_, i) => addDays(first, i));
+/** First day of the week containing `date`. A week begun by a change of start never begins before it. */
+export function weekStartOf(date: LocalDate, rule: WeekRule = 1): LocalDate {
+  const { day, from } = dayInForce(date, rule);
+  const start = addDays(date, -((weekdayOf(date) - day + 7) % 7));
+  return from !== null && start < from ? from : start;
+}
+
+/** Last day of the week containing `date`: the day before a change of start ends the week early. */
+export function weekEnd(date: LocalDate, rule: WeekRule = 1): LocalDate {
+  const first = weekStartOf(date, rule);
+  const full = addDays(first, 6);
+  if (typeof rule === 'number') return full;
+  for (const [from] of rule) if (from > first) return from <= full ? addDays(from, -1) : full;
+  return full;
+}
+
+/** The days of the week containing `date`: seven, or fewer in the week a change of start cuts short. */
+export function weekDates(date: LocalDate, rule: WeekRule = 1): LocalDate[] {
+  const first = weekStartOf(date, rule);
+  const length = daysBetween(first, weekEnd(date, rule)) + 1;
+  return Array.from({ length }, (_, i) => addDays(first, i));
+}
+
+/** The first day of the week after the one that starts on `week`. */
+export function nextWeek(week: LocalDate, rule: WeekRule = 1): LocalDate {
+  return addDays(weekEnd(week, rule), 1);
+}
+
+/** The first day of the week before the one containing `date`. */
+export function prevWeek(date: LocalDate, rule: WeekRule = 1): LocalDate {
+  return weekStartOf(addDays(weekStartOf(date, rule), -1), rule);
+}
+
+/** How many days the week containing `date` has. */
+export function weekLength(date: LocalDate, rule: WeekRule = 1): number {
+  return daysBetween(weekStartOf(date, rule), weekEnd(date, rule)) + 1;
+}
+
+/** The week's first day moved `n` weeks (negative: earlier). */
+export function weeksFrom(week: LocalDate, n: number, rule: WeekRule = 1): LocalDate {
+  let w = weekStartOf(week, rule);
+  for (let i = 0; i < Math.abs(n); i++) w = n > 0 ? nextWeek(w, rule) : prevWeek(w, rule);
+  return w;
 }
 
 /** Today and the 6 days before it, oldest first: the week strip. Every one of them is loggable. */
@@ -157,11 +209,11 @@ export function weeklyProgress(
   events: readonly CheckinEvent[],
   habitId: string,
   date: LocalDate,
-  weekStart: IsoWeekday = 1,
+  weekStart: WeekRule = 1,
   today?: LocalDate,
 ): WeekProgress {
   const days = weekDates(date, weekStart);
-  const last = days[6]!;
+  const last = days[days.length - 1]!;
   const reference = scheduleInForce(versions, today && today < last ? today : last);
   if (!reference) return { done: 0, target: 0, hit: false };
   let done = 0;
@@ -172,7 +224,9 @@ export function weeklyProgress(
     if (dayState(events, habitId, day) === 'done') done += 1;
   }
   const target =
-    reference.rule === 'times_per_week' ? Math.max(1, reference.times_per_week ?? 1) : due;
+    reference.rule === 'times_per_week'
+      ? Math.min(Math.max(1, reference.times_per_week ?? 1), days.length)
+      : due;
   return { done, target, hit: target > 0 && done >= target };
 }
 

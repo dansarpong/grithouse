@@ -1,5 +1,6 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
+  import { startName } from '../lib/week-text';
   import GoalBar from '../components/GoalBar.svelte';
   import NotFound from '../components/NotFound.svelte';
   import Ring from '../components/Ring.svelte';
@@ -42,7 +43,7 @@
 {:else if area}
   <AppShell
     title={area.name}
-    label="This week · resets Monday"
+    label={`This week · resets every ${startName(habits.weekStart)}`}
     back={{ label: 'Today', to: '/' }}
     wide
   >

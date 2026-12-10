@@ -64,6 +64,8 @@ export function latestMood(events: readonly MoodCheckin[]): DayMood | null {
 
 export interface GameData {
   xp: XpData;
+  /** The account's preferences as stored (`user_settings.prefs`) and its hub name; null with no settings row yet. */
+  stored: { prefs: Record<string, unknown>; hubName: string | null } | null;
   settings: GameSettings;
   /** Today's mood and energy as stored; null with no event. */
   mood: DayMood | null;
@@ -160,6 +162,7 @@ export async function loadGame(db: GritDb, userId: string, today: LocalDate): Pr
         checkins,
       ).filter((c) => c.action === 'add');
       return {
+        stored: on ? { prefs: row.prefs ?? {}, hubName: row.hub_name } : null,
         xp: {
           ticks: adds,
           schedules,

@@ -26,7 +26,17 @@ const EMPTY: Moment = { quests: [], achievements: [], xp: 0 };
 const titleOf = (key: AchievementKey) => ACHIEVEMENTS.find((a) => a.key === key)!.title;
 
 /** A week's quests from what was read. */
-export function questsFor(data: ProgressData, week: string, today: string): Quest[] {
+export function questsFor(data: ProgressData, week: string, today: string, all = false): Quest[] {
+  const qs = pickedQuests(data, week, today);
+  return all ? qs : qs.filter((q) => !offModule(q));
+}
+
+/** A quest that asks for tasks or journal days while that module is switched off (request #215). */
+const offModule = (q: Quest): boolean =>
+  (!habits.prefs.tasks && q.parts.some((p) => p.kind === 'tasks')) ||
+  (!habits.prefs.journal && q.parts.some((p) => p.kind === 'journal'));
+
+function pickedQuests(data: ProgressData, week: string, today: string): Quest[] {
   return weekQuests({
     userId: data.userId,
     week,
@@ -78,8 +88,8 @@ export async function checkProgress(): Promise<Moment> {
       .map((p) => ({ key: p.key, on: p.on! }));
     const current = weekStartOf(today, data.weekStart);
     const done: Quest[] = [];
-    for (const week of openQuestWeeks(today, current))
-      for (const q of questsFor(data, week, today))
+    for (const week of openQuestWeeks(today, current, data.weekStart))
+      for (const q of questsFor(data, week, today, true))
         if (q.met && !q.ended && !data.finished.has(q.ref)) done.push(q);
     if (unlocks.length === 0 && done.length === 0) return EMPTY;
     const wrote = await recordProgress(
@@ -89,8 +99,10 @@ export async function checkProgress(): Promise<Moment> {
       unlocks,
       done.map((q) => q.ref),
     );
-    const quests = done
-      .filter((q) => wrote.finished.includes(q.ref))
+    const finished = done.filter((q) => wrote.finished.includes(q.ref));
+    // A quest of a module that is off finishes quietly: its XP counts, nothing is said.
+    const quests = finished
+      .filter((q) => !offModule(q))
       .map((q) => ({ ref: q.ref, title: questTitle(q), xp: q.xp }));
     const moment: Moment = {
       quests,
@@ -100,12 +112,12 @@ export async function checkProgress(): Promise<Moment> {
       })),
       xp: quests.reduce((n, q) => n + q.xp, 0),
     };
-    if (quests.length)
+    if (finished.length)
       habits.xpData = {
         ...habits.xpData,
         questEvents: [
           ...habits.xpData.questEvents,
-          ...quests.map((q) => ({ ref_id: q.ref, local_date: today })),
+          ...finished.map((q) => ({ ref_id: q.ref, local_date: today })),
         ],
       };
     return moment;

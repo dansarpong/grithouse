@@ -405,14 +405,34 @@ b,
 }
 /* Large text (P2-NavM7): below 20em of nav width, three over two on a 6-column grid. */
 @container (width < 20em) {
-  .bottom-nav {
+  .bottom-nav:not([data-tabs='4'], [data-tabs='3']) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .bottom-nav a {
+  .bottom-nav:not([data-tabs='4'], [data-tabs='3']) a {
     grid-column: span 2;
   }
-  .bottom-nav a:nth-child(n + 4) {
+  .bottom-nav:not([data-tabs='4'], [data-tabs='3']) a:nth-child(n + 4) {
     grid-column: span 3;
+    border-top: var(--gh-rule-list);
+  }
+}
+/* A module that is off leaves its tab out (P2-ModulesM14): four share the width, and below 14em
+   they are two rows of two; three stay on one row with their labels wrapping under the icons. */
+.bottom-nav[data-tabs='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bottom-nav[data-tabs='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bottom-nav[data-tabs='3'] a {
+  padding: 0 4px;
+  overflow-wrap: break-word;
+}
+@container (width < 14em) {
+  .bottom-nav[data-tabs='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bottom-nav[data-tabs='4'] a:nth-child(n + 3) {
     border-top: var(--gh-rule-list);
   }
 }
@@ -1611,6 +1631,12 @@ button.pill {
 
 /* Today's end-of-list actions and the days with nothing to list */
 .habit-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.section-edit {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -5294,6 +5320,386 @@ a.toast-undo {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(18em, 1fr));
   }
+}
+
+/* Compact spacing (P2-TodayCompact): row padding 8px instead of 12, gaps 12px instead of 16.
+   Targets, the top bar and the nav keep their size. The page-body rule needs !important because
+   those gaps are written inline on each screen. */
+[data-spacing='compact'] {
+  --gh-s4: 12px;
+}
+[data-spacing='compact'] .habit-row,
+[data-spacing='compact'] .switch-row,
+[data-spacing='compact'] .deleted-row,
+[data-spacing='compact'] .score-row,
+[data-spacing='compact'] .share-row,
+[data-spacing='compact'] .jrow {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+[data-spacing='compact'] .section-head {
+  padding-top: 8px;
+}
+[data-spacing='compact'] .page-body {
+  gap: 12px !important;
+}
+
+/* Appearance and names (P2-AppearanceM14). The swatches show all four accents at once, so these repeat the tokens.css values. */
+.accent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.5em, 1fr));
+  gap: 8px;
+}
+.accent-grid button {
+  min-height: 64px;
+  border: 2px solid var(--gh-rule);
+  background: transparent;
+  color: var(--gh-ink);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  font-size: var(--gh-text-small);
+  font-weight: 500;
+}
+.accent-grid button[aria-checked='true'] {
+  border-color: var(--gh-ink);
+  font-weight: 700;
+}
+.accent-grid .chip {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.accent-grid .chip.ink {
+  color: #f4f2ee;
+}
+:root[data-theme='dark'] .accent-grid .chip,
+:root[data-theme='dark'] .accent-grid .chip.ink {
+  color: #141412;
+}
+.accent-grid .chip.red {
+  background: #c8290f;
+}
+.accent-grid .chip.blue {
+  background: #1f4fd8;
+}
+.accent-grid .chip.green {
+  background: #0e7c5a;
+}
+.accent-grid .chip.ink {
+  background: #111;
+}
+:root[data-theme='dark'] .accent-grid .chip.red {
+  background: #ff6a4d;
+}
+:root[data-theme='dark'] .accent-grid .chip.blue {
+  background: #7c9cff;
+}
+:root[data-theme='dark'] .accent-grid .chip.green {
+  background: #3fc79a;
+}
+:root[data-theme='dark'] .accent-grid .chip.ink {
+  background: #edebe6;
+}
+
+.topbar-left {
+  min-width: 0;
+}
+.topbar-left .label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-brand {
+  min-width: 0;
+}
+.brand-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lu-name {
+  overflow-wrap: break-word;
+}
+.name-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--gh-s2);
+}
+.name-field {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+.name-field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.name-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gh-s3);
+}
+.name-reset {
+  min-height: var(--gh-target);
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+.name-lead {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--gh-ink2);
+}
+.name-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gh-s4);
+}
+
+/* Game › Full: the level card replaces the level line (P2-TodayFull). */
+.level-card-box {
+  container-type: inline-size;
+}
+.level-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border: 2px solid var(--gh-ink);
+  padding: 12px 14px;
+}
+.level-card-num {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 52px;
+}
+.level-card-n {
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--gh-signal);
+}
+.level-card-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.level-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.level-card-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.level-card-next,
+.level-card-xp {
+  font-size: var(--gh-text-small);
+  color: var(--gh-muted);
+}
+.level-card-top .level-card-next {
+  flex-shrink: 0;
+}
+@container (width < 18em) {
+  .level-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .level-card-num {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .level-card-top {
+    flex-wrap: wrap;
+  }
+}
+.row-xp {
+  font-size: var(--gh-text-small);
+  font-weight: 700;
+  color: var(--gh-signal);
+}
+
+/* Trends (P2-TrendsM14, L2-Trends) */
+.tr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20em, 100%), 1fr));
+  gap: 32px;
+}
+.tr-chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tr-head {
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.tr-line {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.tr-bars {
+  height: 88px;
+  display: grid;
+  gap: 3px;
+  align-items: end;
+  border-bottom: 2px solid var(--gh-ink);
+  touch-action: manipulation;
+}
+.tr-bars.dense {
+  gap: 2px;
+}
+.tr-bar {
+  background: var(--gh-ink);
+  box-sizing: border-box;
+}
+.tr-bar.current {
+  border: 2px solid var(--gh-signal);
+  border-bottom: 0;
+  background: var(--gh-track);
+}
+.tr-bar.picked {
+  outline: 2px solid var(--gh-ink);
+  outline-offset: 1px;
+}
+.tr-gap {
+  height: 0;
+  border-top: 2px dotted var(--gh-muted);
+}
+.tr-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.6875rem;
+  color: var(--gh-muted);
+}
+.tr-toggle {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gh-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.tr-table th,
+.tr-table td {
+  text-align: left;
+  padding: 7px 8px 7px 0;
+  border-bottom: 1px solid var(--gh-rule);
+  font-weight: 400;
+}
+.tr-table thead th {
+  border-bottom: 2px solid var(--gh-ink);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.tr-table tbody th {
+  font-weight: 600;
+}
+.tr-range {
+  max-width: 320px;
+}
+
+/* Journal tags (P2-TagsM14) */
+.tag-box {
+  container-type: inline-size;
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 52px;
+  border-bottom: var(--gh-rule-list);
+}
+.tag-name {
+  flex: 1 1 6em;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.tag-count {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+}
+.tag-trash {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--gh-ink);
+}
+.tag-work {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@container (width < 15.5em) {
+  .tag-count {
+    order: 1;
+    flex-basis: 100%;
+    margin-top: -8px;
+    padding-bottom: 6px;
+  }
+}
+
+.week-box {
+  border: 2px solid var(--gh-ink);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.week-box-title {
+  font-size: var(--gh-text-meta);
+  font-weight: 700;
+}
+.week-box-text {
+  font-size: var(--gh-text-meta);
+  line-height: 1.45;
+}
+.week-start-btn[aria-disabled='true'] {
+  background: transparent;
+  color: var(--gh-muted);
+  border: 2px solid var(--gh-rule);
+  cursor: default;
 }
 
 /* Reading and Ideas (P2-ListsM13, P2-IdeasM13, P2-ListAdd, P2-ListItem, L2-Lists) */

@@ -1,4 +1,4 @@
-import { addDays, type CheckinEvent, type ScheduleVersion } from '../core/habits';
+import { type CheckinEvent, type ScheduleVersion } from '../core/habits';
 import {
   SUNDAY_NUDGE_TIME,
   dueReminders,
@@ -9,7 +9,7 @@ import {
   type Reminder,
   type ReminderHabit,
 } from '../core/reminders';
-import type { IsoWeekday } from '../core/types';
+import { weekStartOf, type WeekRule } from '../core/habits';
 import type { PushResult, PushTarget } from '../core/webpush';
 
 export interface SubscriptionRow extends PushTarget {
@@ -42,7 +42,7 @@ export interface SweepStore {
   settings(
     userIds: string[],
   ): Promise<
-    Map<string, { sunday_nudge: boolean; sunday_nudge_time: string; week_start: IsoWeekday }>
+    Map<string, { sunday_nudge: boolean; sunday_nudge_time: string; week_start: WeekRule }>
   >;
   /** The `ref_id`s (a week's first day) of the weeks each user already reviewed in Results. */
   reviewed(userIds: string[], weeks: string[]): Promise<{ user_id: string; ref_id: string }[]>;
@@ -125,7 +125,10 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
   for (const s of subs) {
     if (settings.get(s.user_id)?.sunday_nudge !== true) continue;
     for (const d of windowDates(now, s.timezone, nudgeTime(s.user_id)))
-      nudgeWeeks.set(s.user_id, [...(nudgeWeeks.get(s.user_id) ?? []), addDays(d, -6)]);
+      nudgeWeeks.set(s.user_id, [
+        ...(nudgeWeeks.get(s.user_id) ?? []),
+        weekStartOf(d, settings.get(s.user_id)?.week_start ?? 1),
+      ]);
   }
   const reviewed = new Set<string>();
   if (nudgeWeeks.size > 0) {

@@ -394,10 +394,14 @@
             {/if}
           </div>
           <span class="num share-sub">
-            {i.kind === 'project' ? 'Project' : 'Habit'} · {note ??
-              (i.kind === 'project' && i.state === 'archived'
-                ? `archived · ${itemLine(i)}`
-                : `${itemLine(i)} · weight ${i.weight}`)}
+            {i.kind === 'project' ? 'Project' : 'Habit'} · {i.kind === 'project' &&
+            !habits.prefs.tasks &&
+            i.state !== 'deleted'
+              ? 'Tasks are off · still counts'
+              : (note ??
+                (i.kind === 'project' && i.state === 'archived'
+                  ? `archived · ${itemLine(i)}`
+                  : `${itemLine(i)} · weight ${i.weight}`))}
           </span>
           {#if i.state !== 'deleted'}<GoalBar pct={Math.round(i.share * 100)} />{/if}
         </div>

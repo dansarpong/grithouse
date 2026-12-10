@@ -1,8 +1,10 @@
 <script lang="ts">
   import { habits } from '../lib/habits.svelte';
-  import { MOOD_WORDS, energyWord } from '../lib/mood';
+  import { energyWordsOf, moodWordsOf } from '../core/prefs';
   import { ui } from '../lib/ui.svelte';
 
+  const moodWords = $derived(moodWordsOf(habits.prefs));
+  const energyWords = $derived(energyWordsOf(habits.prefs));
   const cur = $derived(habits.mood?.mood ?? null);
   const energy = $derived(cur === null ? null : (habits.mood?.energy ?? null));
   let live = $state('');
@@ -40,22 +42,23 @@
       <button
         type="button"
         class="btn-text mood-energy"
-        aria-label={energy === null ? undefined : `Energy, ${energyWord(energy)}. Change`}
+        aria-label={energy === null ? undefined : `Energy, ${energyWords[energy - 1]}. Change`}
         aria-haspopup="dialog"
         onclick={(e) => {
           ui.energyFrom = 'button';
           ui.toggle('energy', e.currentTarget);
         }}
       >
-        {energy === null ? 'Add energy' : `Energy · ${energyWord(energy)}`}
+        {energy === null ? 'Add energy' : `Energy · ${energyWords[energy - 1]}`}
       </button>
     {/if}
   </div>
   <div class="mood-scale" role="group" aria-label="Mood">
-    {#each MOOD_WORDS as word, i (word)}
+    {#each moodWords as word, i (i)}
       <button
         type="button"
         aria-pressed={cur === i + 1}
+        aria-label="{i + 1}, {word}"
         onclick={(e) => pick((i + 1) as 1 | 2 | 3 | 4 | 5, e.currentTarget)}
       >
         <span class="num mood-n">{i + 1}</span><span class="mood-w">{word}</span>

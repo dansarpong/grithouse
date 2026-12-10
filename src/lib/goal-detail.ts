@@ -1,11 +1,13 @@
 import {
-  addDays,
   daysBetween,
+  nextWeek,
   ticksPerWeek,
+  weekDates,
   weekStartOf,
+  weeksFrom,
   type Goal,
-  type IsoWeekday,
   type LocalDate,
+  type WeekRule,
 } from '../core';
 import { fullDate, fromLocalDate, shortDate } from './dates';
 import type { RunState } from '../core/goal-types';
@@ -149,21 +151,21 @@ export function weekCells(
   counted: ReadonlySet<LocalDate>,
   from: LocalDate,
   today: LocalDate,
-  weekStart: IsoWeekday,
+  weekStart: WeekRule,
 ): WeekCell[] {
   const first = weekStartOf(from, weekStart);
   const thisWeek = weekStartOf(today, weekStart);
   const last = goal.ends_on
     ? weekStartOf(goal.ends_on, weekStart)
-    : addDays(first, (goal.target - 1) * 7);
+    : weeksFrom(first, goal.target - 1, weekStart);
   const end = last > thisWeek ? last : thisWeek;
-  const n = Math.min(MAX_CELLS, Math.floor(daysBetween(first, end) / 7) + 1);
-  return Array.from({ length: n }, (_, i) => {
-    const w = addDays(first, i * 7);
-    if (w > thisWeek) return 'ahead';
-    if (w === thisWeek) return counted.has(w) ? 'nowhit' : 'now';
-    return counted.has(w) ? 'hit' : 'open';
-  });
+  const out: WeekCell[] = [];
+  for (let w = first; w <= end && out.length < MAX_CELLS; w = nextWeek(w, weekStart)) {
+    if (w > thisWeek) out.push('ahead');
+    else if (w === thisWeek) out.push(counted.has(w) ? 'nowhit' : 'now');
+    else out.push(counted.has(w) ? 'hit' : 'open');
+  }
+  return out;
 }
 
 export function weeksLabel(cells: readonly WeekCell[], target: number): string {
@@ -240,7 +242,7 @@ export function typedFacts(
 export function amountWeeks(
   moves: readonly { date: LocalDate; amount: number }[],
   today: LocalDate,
-  weekStart: IsoWeekday,
+  weekStart: WeekRule,
 ): { week: LocalDate; count: number }[] {
   const out = ticksPerWeek([], today, weekStart);
   for (const m of moves) {
@@ -256,12 +258,16 @@ export type RunCell = 'kept' | 'missed' | 'none' | 'covered' | 'today' | 'blank'
 export function runCells(
   days: readonly { date: LocalDate; kind: Exclude<RunCell, 'blank'> }[],
   today: LocalDate,
-  weekStart: IsoWeekday,
+  weekStart: WeekRule,
   weeks = 8,
 ): RunCell[] {
   const byDate = new Map(days.map((d) => [d.date, d.kind]));
-  const first = addDays(weekStartOf(today, weekStart), -(weeks - 1) * 7);
-  return Array.from({ length: weeks * 7 }, (_, i) => byDate.get(addDays(first, i)) ?? 'blank');
+  const out: RunCell[] = [];
+  for (let i = 0; i < weeks; i++) {
+    const dates = weekDates(weeksFrom(today, i - (weeks - 1), weekStart), weekStart);
+    for (let j = 0; j < 7; j++) out.push((dates[j] && byDate.get(dates[j]!)) || 'blank');
+  }
+  return out;
 }
 
 export function runLabel(cells: readonly RunCell[]): string {

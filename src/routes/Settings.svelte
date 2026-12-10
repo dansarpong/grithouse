@@ -4,7 +4,8 @@
   import Icon from '../components/Icon.svelte';
   import { auth } from '../lib/auth.svelte';
   import { isPhone } from '../lib/device-label';
-  import { flipSwitch } from '../lib/game-write';
+  import { flipSwitch, setIntensity } from '../lib/game-write';
+  import type { GameIntensity } from '../core';
   import { habits } from '../lib/habits.svelte';
   import { journal } from '../lib/journal.svelte';
   import { lists } from '../lib/lists.svelte';
@@ -60,10 +61,37 @@
   }
   const device = isPhone() ? 'phone' : 'device';
   // The Haptics row is left out on a device that can't vibrate.
+  const LEVELS: { key: GameIntensity; label: string; desc: string }[] = [
+    { key: 'off', label: 'Off', desc: 'No XP or levels. Ticks, goals and results stay.' },
+    { key: 'subtle', label: 'Subtle', desc: 'A level line on Today and XP in the toast.' },
+    {
+      key: 'full',
+      label: 'Full',
+      desc: 'Adds the level card, the week’s quest on Today and XP on each row.',
+    },
+  ];
+  const level = $derived<GameIntensity>(
+    !habits.settings.game ? 'off' : habits.settings.full ? 'full' : 'subtle',
+  );
+  async function pick(key: GameIntensity) {
+    if (key === level) return;
+    if (ui.toast?.error && ui.toast.key === 'switch') ui.dismissToast();
+    const r = await setIntensity(key);
+    if (r.ok) {
+      if (ui.toast?.error && ui.toast.key === 'switch') ui.dismissToast();
+      return;
+    }
+    ui.showError(
+      `Game is still ${LEVELS.find((l) => l.key === level)!.label}`,
+      'That change wasn’t saved on this device. Pick it again to try again.',
+      undefined,
+      'switch',
+    );
+  }
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
 </script>
 
-{#snippet toggle(id: 'game' | 'celebrations' | 'haptics', label: string, desc: string)}
+{#snippet toggle(id: 'celebrations' | 'haptics', label: string, desc: string)}
   <div class="switch-row">
     <div class="switch-text">
       <label for="sw-{id}" id="sw-{id}-l" class="row-title">{label}</label>
@@ -83,16 +111,46 @@
   </div>
 {/snippet}
 
-<!-- Rows are added as their features ship (P1-NotBuiltYet): Week starts on is left out (request #86). -->
 <AppShell title="Settings" wide>
   <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
+    <div class="laptop-only" style="flex-direction: column;">
+      <div class="section-head"><span class="label">Customize</span></div>
+      <div class="row-box">
+        <a
+          class="list-row"
+          href="/today/sections"
+          onclick={(e) => router.click(e, '/today/sections')}
+        >
+          <Icon name="tasks" size={20} />
+          <span class="row-main"><span class="row-title">Today’s sections</span></span>
+          <Icon name="chevron-right" size={18} />
+        </a>
+        <a
+          class="list-row"
+          href="/appearance"
+          style="border-bottom: 0;"
+          onclick={(e) => router.click(e, '/appearance')}
+        >
+          <Icon name="sun" size={20} />
+          <span class="row-main"><span class="row-title">Appearance and names</span></span>
+          <Icon name="chevron-right" size={18} />
+        </a>
+      </div>
+    </div>
     <div>
       <div class="section-head"><span class="label">Game</span></div>
-      {@render toggle(
-        'game',
-        'Game layer',
-        'XP and levels as feedback on progress. Goal progress shows either way.',
-      )}
+      <div class="field" style="gap: 8px;">
+        <div class="segmented stack-wide" role="group" aria-label="Game">
+          {#each LEVELS as l (l.key)}
+            <button type="button" aria-pressed={level === l.key} onclick={() => pick(l.key)}>
+              {l.label}
+            </button>
+          {/each}
+        </div>
+        <span class="hint" id="game-desc" aria-live="polite">
+          {LEVELS.find((l) => l.key === level)?.desc}
+        </span>
+      </div>
       {@render toggle(
         'celebrations',
         'Celebrations',
@@ -121,6 +179,27 @@
         </a>
       </div>
     </div>
+    {#if journal.settled}
+      <div>
+        <div class="section-head"><span class="label">Journal</span></div>
+        <div class="row-box">
+          <a
+            class="list-row"
+            href={journalHref}
+            style="border-bottom: 0;"
+            onclick={(e) => router.click(e, journalHref)}
+          >
+            <Icon name="pen" size={20} />
+            <span class="row-main">
+              <span class="row-title">Journal</span>
+              <span class="row-sub"><span class="row-inline">{journalValue}</span></span>
+            </span>
+            <span class="row-right num">{journalValue}</span>
+            <Icon name="chevron-right" size={18} />
+          </a>
+        </div>
+      </div>
+    {/if}
     <div>
       <div class="section-head"><span class="label">Your data</span></div>
       <div class="row-box">
@@ -200,27 +279,6 @@
         </a>
       </div>
     </div>
-    {#if journal.settled}
-      <div>
-        <div class="section-head"><span class="label">Journal</span></div>
-        <div class="row-box">
-          <a
-            class="list-row"
-            href={journalHref}
-            style="border-bottom: 0;"
-            onclick={(e) => router.click(e, journalHref)}
-          >
-            <Icon name="pen" size={20} />
-            <span class="row-main">
-              <span class="row-title">Journal</span>
-              <span class="row-sub"><span class="row-inline">{journalValue}</span></span>
-            </span>
-            <span class="row-right num">{journalValue}</span>
-            <Icon name="chevron-right" size={18} />
-          </a>
-        </div>
-      </div>
-    {/if}
     <div>
       <div class="section-head"><span class="label">Account</span></div>
       <div class="list-row">

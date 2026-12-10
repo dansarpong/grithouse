@@ -1,14 +1,14 @@
 import {
-  addDays,
   dayState,
   isDue,
   scheduleInForce,
   weekDates,
-  weekStartOf,
+  weeksFrom,
   type CheckinEvent,
   type ScheduleVersion,
+  type WeekRule,
 } from './habits';
-import type { Area, IsoWeekday, LocalDate } from './types';
+import type { Area, LocalDate } from './types';
 
 /** Most areas there can be: two rows of four rings. */
 export const MAX_AREAS = 8;
@@ -52,11 +52,11 @@ export function habitWeekFigure(
   habitId: string,
   date: LocalDate,
   covered: ReadonlySet<LocalDate>,
-  weekStart: IsoWeekday = 1,
+  weekStart: WeekRule = 1,
   today?: LocalDate,
 ): HabitWeekFigure {
   const days = weekDates(date, weekStart);
-  const last = days[6]!;
+  const last = days[days.length - 1]!;
   const reference = scheduleInForce(versions, today && today < last ? today : last);
   if (!reference) return { done: 0, target: 0 };
   let due = 0;
@@ -156,10 +156,6 @@ export function movedOrder(
 }
 
 /** The first day of the week `weeksBack` weeks before the one holding `today`. */
-export function weekBack(
-  today: LocalDate,
-  weeksBack: number,
-  weekStart: IsoWeekday = 1,
-): LocalDate {
-  return addDays(weekStartOf(today, weekStart), -7 * weeksBack);
+export function weekBack(today: LocalDate, weeksBack: number, weekStart: WeekRule = 1): LocalDate {
+  return weeksFrom(today, -weeksBack, weekStart);
 }

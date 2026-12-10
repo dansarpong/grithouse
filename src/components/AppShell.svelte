@@ -1,5 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { DEFAULT_HUB_NAME, DEFAULT_TAB_NAMES, tabName } from '../core/prefs';
+  import { tabOf } from '../lib/titles';
+  import { habits } from '../lib/habits.svelte';
   import { router, type Route } from '../lib/router.svelte';
   import { ui } from '../lib/ui.svelte';
   import HelpButton from './HelpButton.svelte';
@@ -78,6 +81,14 @@
     guard?: () => boolean;
   } = $props();
 
+  const tabCount = $derived(3 + (habits.prefs.tasks ? 1 : 0) + (habits.prefs.journal ? 1 : 0));
+
+  // A tab's own screen shows the name the user gave the tab; every other title is as passed.
+  const shown = $derived.by(() => {
+    const tab = tabOf(router.route);
+    return tab && title === DEFAULT_TAB_NAMES[tab] ? tabName(habits.prefs, tab) : title;
+  });
+
   function goBack(e: MouseEvent) {
     if (!back || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -87,15 +98,15 @@
 </script>
 
 {#snippet captureButton()}
-  <button
-    type="button"
-    class="capture-btn"
-    aria-label="Capture to inbox"
-    aria-haspopup="dialog"
-    onclick={(e) => ui.openCapture(e.currentTarget)}
-  >
-    <Icon name="plus" size={22} stroke={2.5} />
-  </button>
+  {#if habits.prefs.tasks}<button
+      type="button"
+      class="capture-btn"
+      aria-label="Capture to inbox"
+      aria-haspopup="dialog"
+      onclick={(e) => ui.openCapture(e.currentTarget)}
+    >
+      <Icon name="plus" size={22} stroke={2.5} />
+    </button>{/if}
 {/snippet}
 
 {#snippet titleRow(outside = false)}
@@ -109,7 +120,7 @@
       {#if label}<span class="label muted">{label}</span>{/if}
       {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
       {#if lead}{@render lead()}{/if}
-      <h1 class="display" class:compact class:sub class:huge tabindex="-1">{title}</h1>
+      <h1 class="display" class:compact class:sub class:huge tabindex="-1">{shown}</h1>
     </div>
     {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
     {#if status}<span class="status num phone-only">{status}</span>{/if}
@@ -124,7 +135,9 @@
 
 <div class="shell">
   <nav class="sidebar" aria-label="Main">
-    <div class="sidebar-brand">GritHouse</div>
+    <div class="sidebar-brand">
+      <span class="brand-name" dir="auto">{habits.hubName ?? DEFAULT_HUB_NAME}</span>
+    </div>
     <Nav variant="side" />
     <div class="sidebar-foot"><SyncPill /></div>
   </nav>
@@ -145,9 +158,11 @@
               </a>
             {/if}
             {#if editor}
-              <h1 class="label" tabindex="-1">{title}</h1>
+              <h1 class="label" tabindex="-1">{shown}</h1>
             {:else}
-              <span class="label">{back ? back.label : 'GritHouse'}</span>
+              <span class="label" dir={back ? undefined : 'auto'}>
+                {back ? back.label : (habits.hubName ?? DEFAULT_HUB_NAME)}
+              </span>
             {/if}
           </div>
           <div class="topbar-right">
@@ -180,7 +195,9 @@
       <Toast />
       {#if !editor && !nonav}
         <div class="nav-box">
-          <nav class="bottom-nav" aria-label="Main"><Nav variant="bottom" /></nav>
+          <nav class="bottom-nav" data-tabs={tabCount} aria-label="Main">
+            <Nav variant="bottom" />
+          </nav>
         </div>
       {/if}
     </div>

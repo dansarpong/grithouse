@@ -51,6 +51,13 @@ export async function seedSession(page: Page, { withSession = true } = {}) {
 }
 
 export async function expectNoAxeViolations(page: Page) {
+  // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
+  // where its padding keeps the last row clear, as a person who scrolled down sees it.
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  // A toast mid-fade reads as low contrast: wait for its entry animation to end, so it is scanned at its resting state.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.toast')].every((t) => t.getAnimations().length === 0),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -188,7 +195,7 @@ export async function openLow(page: Page, name: 'Results' | 'Settings' | 'Remind
     .click();
 }
 
-/** The main navigation's labels: five on a phone (Journal, More), six in the laptop sidebar. */
+/** The main navigation's labels: five on a phone (Journal, More), ten in the laptop sidebar. */
 export const navLabels = (isMobile: boolean) =>
   isMobile
     ? ['Today', 'Goals', 'Tasks', 'Journal', 'More']
@@ -198,6 +205,7 @@ export const navLabels = (isMobile: boolean) =>
         'Tasks',
         'Journal',
         'Results',
+        'Trends',
         'Quests',
         'Achievements',
         'Reminders',

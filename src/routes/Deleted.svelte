@@ -6,14 +6,19 @@
   import { daysLeftText } from '../lib/deleted-text';
   import { failureKind, habits } from '../lib/habits.svelte';
   import { journal } from '../lib/journal.svelte';
+  import { lists } from '../lib/lists.svelte';
   import { rowDate } from '../lib/journal-text';
   import { ui } from '../lib/ui.svelte';
-  import type { Area, Goal, Habit, JournalEntry, Project, Task } from '../core';
+  import type { Area, Goal, Habit, JournalEntry, ListItem, Project, Task } from '../core';
+  import { listName } from '../core/lists';
 
   let container: HTMLElement | undefined = $state();
 
   $effect(() => {
-    if (habits.ready) journal.use();
+    if (habits.ready) {
+      journal.use();
+      lists.use();
+    }
   });
 
   $effect(() => {
@@ -40,13 +45,18 @@
     | { kind: 'area'; item: Area }
     | { kind: 'task'; item: Task }
     | { kind: 'project'; item: Project }
-    | { kind: 'journal_entry'; item: JournalEntry };
+    | { kind: 'journal_entry'; item: JournalEntry }
+    | { kind: 'list_item'; item: ListItem };
   const entryName = (e: JournalEntry) => {
     const title = journal.get(e.id)?.text?.title.trim();
     return title || `Journal entry · ${rowDate(e.local_date)}`;
   };
   const nameOf = (r: Row) =>
-    r.kind === 'journal_entry' ? entryName(r.item) : r.kind === 'task' ? r.item.title : r.item.name;
+    r.kind === 'journal_entry'
+      ? entryName(r.item)
+      : r.kind === 'task' || r.kind === 'list_item'
+        ? r.item.title
+        : r.item.name;
   const rows = $derived<Row[]>(
     [
       ...habits.deleted.map((item): Row => ({ kind: 'habit', item })),
@@ -55,6 +65,7 @@
       ...habits.deletedProjects.map((item): Row => ({ kind: 'project', item })),
       ...habits.deletedTasks.map((item): Row => ({ kind: 'task', item })),
       ...journal.storedDeleted.map((item): Row => ({ kind: 'journal_entry', item })),
+      ...lists.deleted.map((item): Row => ({ kind: 'list_item', item })),
     ].sort((a, b) => (a.item.deleted_at! < b.item.deleted_at! ? 1 : -1)),
   );
   const left = (r: Row) => daysLeftText(habits.deletedSeen[`${r.kind}:${r.item.id}`] ?? null, now);
@@ -62,6 +73,7 @@
     if (r.kind === 'task') return `Task · ${left(r)}`;
     if (r.kind === 'area') return `Area · ${left(r)}`;
     if (r.kind === 'journal_entry') return `Journal · ${left(r)}`;
+    if (r.kind === 'list_item') return `${listName(r.item.list)} · ${left(r)}`;
     if (r.kind === 'project') {
       const n = habits.allTasks.filter((t) => t.project_id === r.item.id).length;
       return `Project · ${n} ${n === 1 ? 'task' : 'tasks'} · ${left(r)}`;
@@ -88,6 +100,30 @@
       ui.showError(
         `${name} is still deleted`,
         failureKind(err) === 'full'
+          ? 'This device is out of storage. Free up some space, then tap Restore again.'
+          : 'That change wasn’t saved on this device. Tap Restore to try again.',
+      );
+    }
+  }
+
+  async function restoreItem(i: ListItem) {
+    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.restore') ?? [])];
+    const at = buttons.findIndex((b) => b.dataset.id === i.id);
+    try {
+      const done = await lists.restore(i.id);
+      if (!done) {
+        ui.showError(`${i.title} can’t be restored`, 'Its 30 days ran out, so it’s gone for good.');
+      } else {
+        ui.showToast(
+          `${i.title} restored`,
+          lists.on ? `Back in ${listName(i.list)}` : 'Reading and Ideas is off.',
+        );
+      }
+      await refocus(at);
+    } catch (e) {
+      ui.showError(
+        `${i.title} is still deleted`,
+        failureKind(e) === 'full'
           ? 'This device is out of storage. Free up some space, then tap Restore again.'
           : 'That change wasn’t saved on this device. Tap Restore to try again.',
       );
@@ -270,7 +306,9 @@
                       ? restoreArea(r.item)
                       : r.kind === 'journal_entry'
                         ? restoreEntry(r.item)
-                        : restoreOther(r)}
+                        : r.kind === 'list_item'
+                          ? restoreItem(r.item)
+                          : restoreOther(r)}
             >
               <Icon name="restore" size={18} /><span>Restore</span>
             </button>

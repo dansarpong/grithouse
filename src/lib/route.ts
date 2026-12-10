@@ -15,7 +15,11 @@ export type Route =
   | '/results'
   | '/quests'
   | '/achievements'
+  | '/lists/reading'
+  | '/lists/ideas'
+  | `/lists/${'reading' | 'ideas'}/${string}`
   | '/reminders'
+  | '/appearance'
   | '/areas'
   | '/areas/new'
   | `/areas/${string}`
@@ -42,7 +46,10 @@ const ROUTES: string[] = [
   '/results',
   '/quests',
   '/achievements',
+  '/lists/reading',
+  '/lists/ideas',
   '/reminders',
+  '/appearance',
   '/areas',
   '/areas/new',
   '/settings',
@@ -62,6 +69,7 @@ export function routeOf(pathname: string): Route {
   if (/^\/habits\/[^/]+$/.test(p)) return p as Route;
   if (/^\/goals\/[^/]+(\/edit)?$/.test(p)) return p as Route;
   if (/^\/tasks\/[^/]+$/.test(p)) return p as Route;
+  if (/^\/lists\/(reading|ideas)\/[^/]+$/.test(p)) return p as Route;
   if (/^\/journal\/[^/]+(\/review)?$/.test(p)) return p as Route;
   if (/^\/projects\/[^/]+(\/edit)?$/.test(p)) return p as Route;
   if (/^\/areas\/[^/]+(\/edit)?$/.test(p)) return p as Route;

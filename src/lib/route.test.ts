@@ -19,6 +19,14 @@ describe('routeOf', () => {
     expect(routeOf('/journal/abc/review')).toBe('/journal/abc/review');
     expect(routeOf('/settings/journal/change')).toBe('/settings/journal/change');
     expect(routeOf('/more')).toBe('/more');
+    expect(routeOf('/appearance')).toBe('/appearance');
+    expect(routeOf('/lists/reading/')).toBe('/lists/reading');
+    expect(routeOf('/lists/ideas/abc')).toBe('/lists/ideas/abc');
+  });
+
+  it('sends an unknown list or a deeper list address to not found', () => {
+    for (const p of ['/lists', '/lists/books', '/lists/reading/a/b'])
+      expect(routeOf(p)).toBe('/not-found');
   });
 
   it('reads the ids a route carries', () => {

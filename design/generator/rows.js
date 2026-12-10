@@ -42,7 +42,7 @@ module.exports = {
     17: 'M11 · Amount, Run and Mixed goal pages (#169, #172)',
     18: 'M12 · rules, achievements (#173, #174)',
     19: 'M12 · quests, moments (#175, #176)',
-    20: 'M13 · Reading and Ideas (#177–#179)',
+    20: 'M13 · Reading and Ideas (#177–#179, #199, #200)',
     21: 'M14 · rules, Today’s sections (#180, #181)',
     22: 'M14 · appearance, dark, game intensity (#182, #183)',
     23: 'M14 · modules, names, week start (#184–#186)',

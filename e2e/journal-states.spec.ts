@@ -322,6 +322,8 @@ test('an interrupted passphrase change shows the Finish banner', async ({ page }
   await go(page, '/journal');
   await expect(page.getByText(/Finishing your passphrase change: \d+ of 2 done\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Finish' })).toBeVisible();
+  // The toast fades out on its own; axe would read its colours mid-fade.
+  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 10_000 });
   await expectNoAxeViolations(page);
 });
 

@@ -28,7 +28,7 @@ interface ItemRow {
 }
 
 const items = (page: Page) => readTable<ItemRow>(page, 'list_item');
-const toast = (page: Page) => page.getByRole('status').filter({ hasText: /\S/ });
+const toast = (page: Page) => page.locator('.toast-region');
 const largeText = (page: Page) => page.addStyleTag({ content: 'html { font-size: 200%; }' });
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name });
 const row = (page: Page, title: string) =>

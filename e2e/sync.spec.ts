@@ -73,6 +73,8 @@ async function twoDevices(
     const page = await context.newPage();
     await page.goto('/');
     await expect(today(page)).toBeVisible();
+    // Offline steps need the service worker's precache, which a slow runner may not have finished.
+    await page.evaluate(() => navigator.serviceWorker.ready);
     return [context, page];
   };
   const [ctxA, a] = await open();

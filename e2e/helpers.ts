@@ -119,10 +119,19 @@ export async function expectNoAxeViolations(page: Page) {
       if (t.getAnimations().length > 0 || getComputedStyle(t).opacity !== '1')
         t.setAttribute('data-axe-skip', '');
   });
+  // A toast that arrives after the check above would be scanned mid-slide: with its animation off it is in its final colours at once.
+  await page.evaluate(() => {
+    const style = document.createElement('style');
+    style.id = 'axe-still';
+    style.textContent =
+      '.toast { animation: none !important; transition: none !important; opacity: 1 !important; }';
+    document.head.append(style);
+  });
   const results = await new AxeBuilder({ page })
     .exclude('[data-axe-skip]')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate(() => document.getElementById('axe-still')?.remove());
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 }
 

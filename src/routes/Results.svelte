@@ -12,6 +12,7 @@
   import { moodWordsOf } from '../core/prefs';
   import { moodWord } from '../lib/mood';
   import { archivedOn, reviewWeek } from '../lib/results';
+  import { endName, startName } from '../lib/week-text';
   import { moodNote, summaryText, weekTitle } from '../lib/results-text';
   import { router } from '../lib/router.svelte';
 
@@ -250,8 +251,9 @@
       <div class="empty">
         <h2 class="title2">Nothing to count yet.</h2>
         <p class="body">
-          Each week, this shows how every habit did against its weekly target, Monday to Sunday.
-          Your first check-in starts it.
+          Each week, this shows how every habit did against its weekly target, {startName(
+            habits.weekStart,
+          )} to {endName(habits.weekStart)}. Your first check-in starts it.
         </p>
       </div>
       <div class="skeleton-box">

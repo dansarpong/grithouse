@@ -1,6 +1,5 @@
 import { habitWeekFigure } from './areas';
 import {
-  addDays,
   dayState,
   daysBetween,
   isDue,

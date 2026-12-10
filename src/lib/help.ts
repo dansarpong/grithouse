@@ -27,6 +27,7 @@ export type HelpScreen =
   | 'areas'
   | 'achievements'
   | 'quests'
+  | 'week-start'
   | 'trends'
   | 'appearance'
   | 'more'
@@ -469,6 +470,13 @@ const JOURNAL_TAGS: HelpEntry[] = [
   },
 ];
 
+const WEEK_START: HelpEntry[] = [
+  {
+    q: 'Can my week start on Sunday?',
+    a: 'Yes: Appearance and names › Week starts on. It applies from that day on; the week in progress ends early and past weeks stay as they were.',
+  },
+];
+
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
@@ -514,6 +522,8 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return ACHIEVEMENTS;
     case 'quests':
       return QUESTS;
+    case 'week-start':
+      return [...WEEK_START, ...OTHER];
     case 'journal-tags':
       return [...JOURNAL_TAGS, ...OTHER];
     case 'trends':

@@ -162,6 +162,7 @@
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
     if (route === '/quests') return { screen: 'quests', title };
+    if (route === '/appearance/week-start') return { screen: 'week-start', title };
     if (route === '/appearance/journal-tags') return { screen: 'journal-tags', title };
     if (route === '/trends') return { screen: 'trends', title };
     if (route === '/appearance') return { screen: 'appearance', title };

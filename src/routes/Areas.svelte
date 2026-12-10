@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import AppShell from '../components/AppShell.svelte';
+  import { endName, startName } from '../lib/week-text';
   import Icon, { type IconName } from '../components/Icon.svelte';
   import { MAX_AREAS } from '../core/areas';
   import { areaSubline } from '../lib/freeze-text';
@@ -74,8 +75,9 @@
       </a>
     {:else}
       <p class="body">
-        Each area scores its habits every week, Monday to Sunday. Its ring on Today shows how this
-        week is going.
+        Each area scores its habits every week, {startName(habits.weekStart)} to {endName(
+          habits.weekStart,
+        )}. Its ring on Today shows how this week is going.
       </p>
       <div class="area-list">
         {#each habits.areas as a, i (a.id)}

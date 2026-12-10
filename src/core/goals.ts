@@ -14,7 +14,7 @@ import {
   type ScheduleVersion,
   type WeekRule,
 } from './habits';
-import type { Goal, GoalStatus, HabitGoalLink, IsoWeekday, LocalDate } from './types';
+import type { Goal, GoalStatus, HabitGoalLink, LocalDate } from './types';
 
 /** The goal types that ship in Phase 1; amount, streak and mixed arrive in M11. */
 export const GOAL_TYPES_P1 = ['total', 'consistency'] as const;

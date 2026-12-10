@@ -25,7 +25,7 @@ import {
   computeXp,
   levelAt,
   levelStart,
-  weekdayOf,
+  weekEnd,
   xpAtLevel,
   dayState,
   dayTotal,
@@ -51,7 +51,7 @@ import {
   type Project,
   type Task,
   type HabitSchedule,
-  type IsoWeekday,
+  type WeekRule,
   type LocalDate,
   type RecordContext,
   type TickDay,
@@ -214,7 +214,7 @@ export class HabitsStore {
   serverOffset = $state(0);
   /** When the server last saw each deleted habit's tombstone (`habit:<id>`): days left count from it. */
   deletedSeen = $state<Record<string, string>>({});
-  weekStart = $state<IsoWeekday>(1);
+  weekStart = $state<WeekRule>(1);
   today = $state<LocalDate>(dateNow());
   /** The day Today is showing: today, or a past day picked in the week strip. */
   selected = $state<LocalDate>(this.today);
@@ -740,7 +740,7 @@ export class HabitsStore {
 
   /** It's Sunday and the week ending today hasn't been reviewed (here or on another device). */
   reviewDue = $derived(
-    weekdayOf(this.today) === 7 &&
+    weekEnd(this.today, this.weekStart) === this.today &&
       this.resultsWeek !== null &&
       !this.xpData.reviews.includes(this.resultsWeek),
   );

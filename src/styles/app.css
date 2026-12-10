@@ -5673,3 +5673,25 @@ a.toast-undo {
     padding-bottom: 6px;
   }
 }
+
+.week-box {
+  border: 2px solid var(--gh-ink);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.week-box-title {
+  font-size: var(--gh-text-meta);
+  font-weight: 700;
+}
+.week-box-text {
+  font-size: var(--gh-text-meta);
+  line-height: 1.45;
+}
+.week-start-btn[aria-disabled='true'] {
+  background: transparent;
+  color: var(--gh-muted);
+  border: 2px solid var(--gh-rule);
+  cursor: default;
+}

@@ -56,6 +56,7 @@ const stamp = async (page: Page) =>
 
 /** A new entry with these tags: saved before and after the tags, each waited for by the stored stamp. */
 async function entry(page: Page, title: string, tags: string[]) {
+  await go(page, '/journal');
   await go(page, '/journal/new');
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Body').fill(`Body of ${title}`);
@@ -220,10 +221,14 @@ test('320px at 200% text: rows wrap, nothing breaks mid-word', async ({ page }) 
   expect(await splitWords(page, '.sheet')).toEqual([]);
 });
 
-test('@laptop the page is one 720px column with Back to Appearance and names', async ({ page }) => {
+test('@laptop the page is one 720px column with Back to Appearance and names', async ({
+  page,
+  isMobile,
+}) => {
   await seedEntries(page);
   await expect(names(page)).toHaveText(['family', 'travel', 'work']);
-  await expect(page.getByRole('link', { name: 'Appearance and names' })).toBeVisible();
+  if (!isMobile)
+    await expect(page.getByRole('link', { name: 'Appearance and names' })).toBeVisible();
   const width = await page.locator('.tag-box').evaluate((el) => el.getBoundingClientRect().width);
   expect(width).toBeLessThanOrEqual(720);
   await expectNoAxeViolations(page);

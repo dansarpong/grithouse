@@ -1431,6 +1431,10 @@ button.pill {
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
+}
+/* A flex item can't shrink below its longest word unless it says so: a word breaks only when wider than the column. */
+.habit-name-text {
+  min-width: 0;
   overflow-wrap: break-word;
 }
 .swatch {

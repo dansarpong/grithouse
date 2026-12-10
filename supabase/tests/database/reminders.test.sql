@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(27);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -103,6 +103,17 @@ select throws_ok(
   $$insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
     values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'https://push.example.test/eleven', 'k', 'a', 'UTC')$$,
   '23514', null, 'an eleventh live subscription is refused');
+
+-- A tombstoned row can't be restored past the limit either.
+insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone, deleted_at)
+values ('55555555-0000-4000-8000-000000000020', 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'https://push.example.test/dead', 'k', 'a', 'UTC', now());
+select throws_ok(
+  $$update public.push_subscription set deleted_at = null,
+      updated_hlc = lpad(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint + 5000), 12, '0') || '-ffff-zz',
+      field_hlc = jsonb_build_object('deleted_at', lpad(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint + 5000), 12, '0') || '-ffff-zz')
+    where id = '55555555-0000-4000-8000-000000000020'$$,
+  '23514', null, 'restoring a tombstoned row past ten live ones is refused');
+select isnt((select deleted_at from public.push_subscription where id = '55555555-0000-4000-8000-000000000020'), null, 'the refused restore leaves it deleted');
 
 -- The ledger forgets old days.
 update private.reminder_sent set sent_at = now() - interval '15 days' where local_date = '2026-12-09';

@@ -30,5 +30,6 @@ end;
 $$;
 grant execute on function private.cap_push_subscriptions() to authenticated, service_role;
 
-create trigger push_subscription_cap before insert on public.push_subscription
+-- Named to sort after push_subscription_merge, so a restore the merge rejects isn't counted.
+create trigger push_subscription_zcap before insert or update of deleted_at on public.push_subscription
   for each row execute function private.cap_push_subscriptions();

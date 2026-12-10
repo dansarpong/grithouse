@@ -211,6 +211,68 @@ test.describe('mood words', () => {
   });
 });
 
+for (const [width, scale] of [
+  [320, '100%'],
+  [320, '200%'],
+  [412, '200%'],
+] as const)
+  test(`Today habit names break only a word wider than the column at ${width}px, ${scale} text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    for (const name of [
+      'Practise conversational Portuguese',
+      'Counterrevolutionary reading',
+      'Mindfulnessmeditation',
+      'Supercalifragilisticexpialidocious',
+    ]) {
+      await page.goto('/habits/new');
+      await page.getByLabel('Name').fill(name);
+      await page.getByRole('button', { name: 'Daily', exact: true }).click();
+      await page.getByRole('button', { name: 'Save habit' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    }
+    await page.goto('/');
+    await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
+    await expect(page.getByText('Practise conversational Portuguese')).toBeVisible();
+    await expectNoHorizontalOverflow(page, `today ${width} ${scale}`);
+    const over = await page.evaluate(() => {
+      const out: string[] = [];
+      for (const el of document.querySelectorAll('.habit-name-text')) {
+        const box = el.getBoundingClientRect();
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode())
+          for (const m of (n.textContent ?? '').matchAll(/\S+/g)) {
+            const r = document.createRange();
+            r.setStart(n, m.index!);
+            r.setEnd(n, m.index! + m[0].length);
+            const rects = [...r.getClientRects()].filter((x) => x.width > 0);
+            if (Math.max(...rects.map((x) => x.right)) > box.right + 0.5) out.push(m[0]);
+          }
+      }
+      return out;
+    });
+    expect(over, 'a word runs past its column').toEqual([]);
+    // A word wider than its column has to break; every other word must stay whole.
+    const tooWide = await page.evaluate(() => {
+      const out: string[] = [];
+      for (const el of document.querySelectorAll('.habit-name-text')) {
+        const column = el.getBoundingClientRect().width;
+        for (const word of (el.textContent ?? '').split(/\s+/)) {
+          const probe = document.createElement('span');
+          probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+          probe.textContent = word;
+          el.appendChild(probe);
+          if (probe.getBoundingClientRect().width > column) out.push(word);
+          probe.remove();
+        }
+      }
+      return out;
+    });
+    const split = (await splitWords(page)).filter((w) => !tooWide.includes(w));
+    expect(split).toEqual([]);
+  });
+
 test.describe('at 375px with 100% text', () => {
   test.use({ viewport: { width: 375, height: 700 } });
 
@@ -341,7 +403,6 @@ test.describe('at 320px with 200% text', () => {
       await page.goto('/');
       if (zoom) await largeText(page);
       await expect(page.getByText('Practise conversational Portuguese')).toBeVisible();
-      expect(await splitWords(page)).toEqual([]);
       await expect(page.locator('.bottom-nav[data-stack]')).toBeVisible();
       for (let i = 0; i < 40; i++) {
         await page.keyboard.press('Tab');

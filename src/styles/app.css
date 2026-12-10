@@ -1788,6 +1788,18 @@ button.pill {
   align-self: flex-end;
   margin-left: auto;
 }
+/* Journal's list column (#243): the H1 and its three icon buttons share a line; at large text the buttons move together under the H1, left-aligned. */
+.title-row:has(.jhead-actions) {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+@container (width < 18.5em) {
+  .title-row .title-action:has(.jhead-actions) {
+    flex-basis: 100%;
+    margin-left: 0;
+    align-self: flex-start;
+  }
+}
 @media (max-width: 1023px) {
   .btn.laptop-only {
     display: none;

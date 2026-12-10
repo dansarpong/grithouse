@@ -363,3 +363,44 @@ test('@laptop New entry right after writing one opens a blank entry', async ({ p
   await expect(page.getByRole('link', { name: /Second/ })).toBeVisible();
   expect(await entries(page)).toHaveLength(2);
 });
+
+test('@laptop the list title row holds the H1, Lock, New entry and Capture on one line, and large text moves the three together under it (#243)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await turnOn(page);
+  await page.getByRole('link', { name: 'Write the first entry' }).click();
+  await write(page, 'First', 'One.');
+  const h1 = page.getByRole('heading', { level: 1, name: 'Journal' });
+  const lock = page.getByRole('button', { name: 'Lock journal' });
+  const pen = page.getByRole('link', { name: 'New entry' });
+  const plus = page.getByRole('button', { name: 'Capture to inbox' }).filter({ visible: true });
+  await expect(page.getByRole('button', { name: 'New entry' })).toHaveCount(0);
+  await expect(page.locator('.title-row .btn-primary')).toHaveCount(0);
+  const boxes = async () => ({
+    h1: (await h1.boundingBox())!,
+    lock: (await lock.boundingBox())!,
+    pen: (await pen.boundingBox())!,
+    plus: (await plus.boundingBox())!,
+  });
+  let b = await boxes();
+  for (const k of ['lock', 'pen', 'plus'] as const) {
+    expect(b[k].width).toBe(44);
+    expect(b[k].height).toBe(44);
+    expect(b[k].y + b[k].height / 2).toBeGreaterThan(b.h1.y);
+    expect(b[k].y + b[k].height / 2).toBeLessThan(b.h1.y + b.h1.height + 8);
+    expect(b[k].x).toBeGreaterThan(b.h1.x + b.h1.width - 1);
+  }
+  expect(b.lock.x).toBeLessThan(b.pen.x);
+  expect(b.pen.x).toBeLessThan(b.plus.x);
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  await expect(async () => {
+    b = await boxes();
+    expect(b.lock.y).toBeGreaterThanOrEqual(b.h1.y + b.h1.height - 1);
+    expect(Math.abs(b.lock.y - b.pen.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.lock.y - b.plus.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.lock.x - b.h1.x)).toBeLessThanOrEqual(2);
+    expect(b.lock.x).toBeLessThan(b.pen.x);
+    expect(b.pen.x).toBeLessThan(b.plus.x);
+  }).toPass();
+});

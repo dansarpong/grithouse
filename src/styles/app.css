@@ -114,7 +114,7 @@ b,
   border-bottom: var(--gh-rule-strong);
 }
 .topbar-right {
-  min-width: 0;
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--gh-s2);
@@ -421,6 +421,17 @@ b,
     border-top: var(--gh-rule-list);
   }
 }
+/* A label too wide for one row but not for two: the two-row layout at any width (#239). */
+.bottom-nav[data-two]:not([data-tabs='4'], [data-tabs='3']) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.bottom-nav[data-two]:not([data-tabs='4'], [data-tabs='3']) a {
+  grid-column: span 2;
+}
+.bottom-nav[data-two]:not([data-tabs='4'], [data-tabs='3']) a:nth-child(n + 4) {
+  grid-column: span 3;
+  border-top: var(--gh-rule-list);
+}
 /* A module that is off leaves its tab out (P2-ModulesM14): four share the width, and below 14em
    they are two rows of two; three stay on one row with their labels wrapping under the icons. */
 .bottom-nav[data-tabs='4'] {
@@ -432,6 +443,12 @@ b,
 .bottom-nav[data-tabs='3'] a {
   padding: 0 4px;
   overflow-wrap: break-word;
+}
+.bottom-nav[data-tabs='4'][data-two] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bottom-nav[data-tabs='4'][data-two] a:nth-child(n + 3) {
+  border-top: var(--gh-rule-list);
 }
 @container (width < 14em) {
   .bottom-nav[data-tabs='4'] {
@@ -1414,7 +1431,7 @@ button.pill {
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .swatch {
   width: 8px;
@@ -2414,8 +2431,14 @@ a.toast-undo {
   font-size: 0.75rem;
   color: var(--gh-muted);
 }
+.aside-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gh-s2);
+}
 .aside-help {
   display: flex;
+  gap: var(--gh-s2);
   justify-content: flex-end;
   align-items: flex-start;
 }
@@ -3623,6 +3646,11 @@ a.toast-undo {
   }
   .export-title {
     flex-grow: 1;
+  }
+  .export-row > .tip,
+  .export-row > .fail-banner {
+    order: 1;
+    flex-basis: 100%;
   }
   .export-btns {
     display: flex;
@@ -5528,8 +5556,7 @@ a.toast-undo {
 
 .topbar-left {
   min-width: 0;
-  max-width: 100%;
-  flex: 1 1 auto;
+  flex: 1 1 0;
 }
 /* Names wrap at a space and are never cut (#239); a word breaks only when wider than the screen. */
 .topbar-left .label {

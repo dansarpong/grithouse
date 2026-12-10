@@ -436,26 +436,17 @@
     return untrack(() => openAccount(id));
   });
 
-  // A sync file that fails to load is tried again under a fresh URL, then the page reloads once;
-  // never swallowed with the database errors, because nothing would ever sync.
+  // A sync file that fails to load is never swallowed with the database errors, because nothing
+  // would ever sync: Today says so and Try again loads it in place. Nothing reloads the page by
+  // itself (an editor may be open).
   let bootError: unknown = null;
-  async function loadBoot() {
+  async function loadBoot(again: boolean) {
     const load = () => import('./sync/boot');
-    try {
-      const m = await load();
-      chunkLoaded('sync-engine');
-      return m;
-    } catch (e) {
-      try {
-        const m = await importAgain(load, e);
-        chunkLoaded('sync-engine');
-        return m;
-      } catch (again) {
-        bootError = again;
-        reloadOnce('sync-engine');
-        throw again;
-      }
+    if (again) {
+      // The file that failed may be one the engine pulls in: fetch it afresh, then build from the real import.
+      await importAgain(load, bootError).catch(() => undefined);
     }
+    return load();
   }
 
   function openAccount(id: string): () => void {
@@ -465,43 +456,32 @@
     let engine: SyncEngine | null = null;
     let stopHabits = () => {};
     let closed = false;
-    async function begin(
-      boot: typeof import('./sync/boot'),
-      ctx: Awaited<ReturnType<typeof loadRecordContext>>,
-    ) {
-      const made = await boot.createEngine(db, ctx);
-      engine = made;
-      stopStatus();
-      stopStatus = status.start(db, engine);
-      status.engineFailed = false;
-      status.retryEngine = null;
-      engine.start();
+    type Ctx = Awaited<ReturnType<typeof loadRecordContext>>;
+    // Loads the engine's code, builds it and starts it. Any failure (the boot file, or the engine,
+    // remote and client files it pulls in) leaves the banner and a Try again that comes back here.
+    async function startEngine(ctx: Ctx, again: boolean): Promise<void> {
+      try {
+        const boot = await loadBoot(again);
+        if (closed) return;
+        const made = await boot.createEngine(db, ctx);
+        if (closed) return;
+        engine = made;
+        stopStatus();
+        stopStatus = status.start(db, engine);
+        status.engineFailed = false;
+        status.retryEngine = null;
+        engine.start();
+      } catch (e) {
+        if (closed) return;
+        bootError = e;
+        status.engineFailed = true;
+        status.retryEngine = () => startEngine(ctx, true);
+      }
     }
     // Sync starts as soon as the account's data is open, whether or not the network is up: it
     // waits for a connection by itself.
     void loadRecordContext(db, id)
-      .then(async (ctx) => {
-        if (closed) return;
-        let boot: typeof import('./sync/boot');
-        try {
-          boot = await loadBoot();
-        } catch {
-          if (closed) return;
-          status.engineFailed = true;
-          status.retryEngine = async () => {
-            try {
-              const m = await importAgain(() => import('./sync/boot'), bootError);
-              chunkLoaded('sync-engine');
-              if (!closed) await begin(m, ctx);
-            } catch (again) {
-              bootError = again;
-            }
-          };
-          return;
-        }
-        if (closed) return;
-        await begin(boot, ctx);
-      })
+      .then((ctx) => (closed ? undefined : startEngine(ctx, false)))
       .catch(() => {
         /* the local database can't open: the data error state covers it */
       });

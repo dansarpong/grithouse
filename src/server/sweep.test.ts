@@ -115,6 +115,31 @@ describe('sweep', () => {
     expect(out).toMatchObject({ sent: 1, dropped: 2 });
   });
 
+  it('drops at most 50 strays a sweep, after the sends, and a failing drop does not stop it', async () => {
+    const strays = Array.from({ length: 60 }, (_, i) =>
+      sub(`x${String(i).padStart(2, '0')}`, { endpoint: 'https://evil.test/x' }),
+    );
+    const m = memory({ subs: [...strays, sub('d1')], habits: [habit()] });
+    const order: string[] = [];
+    const store = {
+      ...m.store,
+      drop: async (id: string) => {
+        order.push(`drop ${id}`);
+        if (id === 'x00') throw new Error('23514');
+        await m.store.drop(id);
+      },
+    };
+    const out = await sweep(new Date('2026-12-09T18:00:00Z'), {
+      store,
+      notificationFor: text,
+      send: async () => (order.push('send'), { ok: true as const }),
+    });
+    expect(out.sent).toBe(1);
+    expect(out.dropped).toBe(49);
+    expect(order.filter((o) => o.startsWith('drop'))).toHaveLength(50);
+    expect(order[0]).toBe('send');
+  });
+
   it('serves at most 10 live subscriptions per user', async () => {
     const m = memory({
       subs: Array.from({ length: 12 }, (_, i) => sub(`d${String(i).padStart(2, '0')}`)),

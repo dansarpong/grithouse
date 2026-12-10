@@ -4,7 +4,7 @@
   import { tabOf } from '../lib/titles';
   import { habits } from '../lib/habits.svelte';
   import { router, type Route } from '../lib/router.svelte';
-  import { ui } from '../lib/ui.svelte';
+  import CaptureButton from './CaptureButton.svelte';
   import HelpButton from './HelpButton.svelte';
   import Icon from './Icon.svelte';
   import { navStack } from '../lib/nav-stack';
@@ -99,15 +99,7 @@
 </script>
 
 {#snippet captureButton()}
-  {#if habits.prefs.tasks}<button
-      type="button"
-      class="capture-btn"
-      aria-label="Capture to inbox"
-      aria-haspopup="dialog"
-      onclick={(e) => ui.openCapture(e.currentTarget)}
-    >
-      <Icon name="plus" size={22} stroke={2.5} />
-    </button>{/if}
+  <CaptureButton />
 {/snippet}
 
 {#snippet titleRow(outside = false)}
@@ -130,7 +122,7 @@
     {#if action}<div class="title-action">{@render action()}</div>{/if}
     <div class="head-right laptop-only">
       {#if status}<span class="status num">{status}</span>{/if}
-      {#if !editor && !nonav && !nocapture}{@render captureButton()}{/if}
+      {#if !editor && !nonav && !nocapture && !(split && aside)}{@render captureButton()}{/if}
       {#if !(split && aside)}<HelpButton />{/if}
     </div>
   </div>

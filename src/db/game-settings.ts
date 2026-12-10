@@ -12,6 +12,7 @@ import {
   type RecordContext,
   type UserSettings,
 } from '../core';
+import { PREF_KEYS } from '../core/prefs';
 import { createSettings } from '../core/settings';
 import { LEVEL_SEEN_KEY, latestMood, type DayMood } from './game';
 import type { GritDb } from './schema';
@@ -38,10 +39,10 @@ export async function updateSettings(
   db: GritDb,
   ctx: RecordContext,
   patch: SettingsPatch,
-): Promise<void> {
-  await db.transaction('rw', [db.user_settings, db.outbox, db.meta], async () => {
+): Promise<Record<string, unknown>> {
+  return db.transaction('rw', [db.user_settings, db.outbox, db.meta], async () => {
     const row = await db.user_settings.get(settingsId(ctx.userId));
-    await writeRecord(db, ctx, 'user_settings', () => {
+    const saved = await writeRecord(db, ctx, 'user_settings', () => {
       const base = row ?? createSettings(ctx.userId, ctx.deviceId);
       const { prefs, ...fields } = patch;
       const change = updateRecord(
@@ -50,10 +51,18 @@ export async function updateSettings(
         prefs ? { ...fields, prefs: { ...base.prefs, ...prefs } } : fields,
         { maps: MAP_FIELDS.user_settings },
       );
+      // A dropped week-start list is stamped with the moment it was dropped: the write's own stamp.
+      for (const [k, v] of Object.entries(change.record.prefs))
+        if (k.startsWith(PREF_KEYS.weekStartsDropped) && isUnstamped(v))
+          change.record.prefs[k] = { ...v, at: change.record.updated_hlc };
       return row ? change : { record: change.record, fields: Object.keys(change.record.field_hlc) };
     });
+    return saved.prefs;
   });
 }
+
+const isUnstamped = (v: unknown): v is { at: string; list: unknown } =>
+  typeof v === 'object' && v !== null && (v as { at?: unknown }).at === '';
 
 /** Set the game to Off, Subtle or Full, and record every change with its time. */
 export async function setGameIntensity(

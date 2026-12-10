@@ -261,6 +261,58 @@ test.describe('at 320px with 200% text', () => {
     }
   });
 
+  for (const zoom of [false, true]) {
+    test(`Tab on Today never lands behind the stacked nav and a habit name keeps its words${zoom ? ' at 200%' : ''}`, async ({
+      page,
+    }) => {
+      await page.goto('/appearance/tab-names');
+      for (const [row, name] of [
+        ['Today', 'Morningroutines!'],
+        ['Goals', 'Ambitionsmaster!'],
+        ['Tasks', 'Responsibilities'],
+        ['Journal', 'Introspectionss!'],
+        ['More', 'Everythingelse!!'],
+      ] as const)
+        await page.getByLabel(row, { exact: true }).fill(name);
+      await save(page).click();
+      await expect(toast(page)).toContainText('Names saved');
+      for (const habit of [
+        'Practise conversational Portuguese',
+        'Stretch',
+        'Read',
+        'Walk',
+        'Water',
+        'Write',
+        'Floss',
+      ]) {
+        await page.goto('/habits/new');
+        await page.getByLabel('Name').fill(habit);
+        await page.getByRole('button', { name: 'Daily', exact: true }).click();
+        await page.getByRole('button', { name: 'Save habit' }).click();
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Morningroutines!' }),
+        ).toBeVisible();
+      }
+      await page.goto('/');
+      if (zoom) await largeText(page);
+      await expect(page.getByText('Practise conversational Portuguese')).toBeVisible();
+      expect(await splitWords(page)).toEqual([]);
+      await expect(page.locator('.bottom-nav[data-stack]')).toBeVisible();
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press('Tab');
+        const hidden = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          const nav = document.querySelector('.bottom-nav');
+          if (!el || !nav || nav.contains(el) || el === document.body) return false;
+          const a = el.getBoundingClientRect();
+          const b = nav.getBoundingClientRect();
+          return a.bottom > b.top && a.top < b.bottom;
+        });
+        expect(hidden, `focus #${i} is behind the nav`).toBe(false);
+      }
+    });
+  }
+
   test('long names with no spaces stay inside the screen', async ({ page }) => {
     await page.goto('/appearance/hub-name');
     await page.getByLabel('Hub name', { exact: true }).fill('Supercalifragilisticexpiali');

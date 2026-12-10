@@ -1,4 +1,4 @@
-import { parsePrefs } from '../core/prefs';
+import { parsePrefs, PREF_KEYS } from '../core/prefs';
 import { updateSettings } from '../db/game-settings';
 import { writeCache } from './appearance';
 import { failureKind, habits } from './habits.svelte';
@@ -49,7 +49,14 @@ export async function savePrefs(
   await habits.enqueue(async (db, ctx) => {
     ran = true;
     try {
-      await updateSettings(db, ctx, { ...columns, prefs: patch });
+      const stored = await updateSettings(db, ctx, { ...columns, prefs: patch });
+      const stamped = Object.keys(patch).filter((k) => k.startsWith(PREF_KEYS.weekStartsDropped));
+      if (stamped.length > 0) {
+        const back = { ...habits.rawPrefs };
+        for (const k of stamped) if (k in stored) back[k] = stored[k];
+        habits.rawPrefs = back;
+        habits.prefs = parsePrefs(back);
+      }
     } catch (e) {
       failed = failureKind(e);
       revert();

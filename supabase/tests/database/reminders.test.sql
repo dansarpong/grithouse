@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(25);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -72,6 +72,37 @@ update public.push_subscription set deleted_at = null, label = 'late edit',
   field_hlc = '{"deleted_at":"018f00000001-0000-a","label":"018f00000001-0000-a"}'
 where id = '55555555-0000-4000-8000-000000000001';
 select isnt((select deleted_at from public.push_subscription), null, 'a restore stamped before the drop does not win');
+
+-- A legacy http row made before the https check is tombstoned by the migration's backfill, and the scheduler can still drop it.
+alter table public.push_subscription drop constraint push_subscription_endpoint_https;
+insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
+values ('55555555-0000-4000-8000-000000000010', 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'http://push.example.test/legacy', 'k', 'a', 'UTC');
+update public.push_subscription
+set deleted_at = now(),
+    updated_hlc = lpad(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint), 12, '0') || '-ffff-server',
+    device_id = '00000000-0000-0000-0000-000000000000',
+    field_hlc = field_hlc || jsonb_build_object('deleted_at', lpad(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint), 12, '0') || '-ffff-server')
+where deleted_at is null and endpoint !~ '^https://';
+alter table public.push_subscription
+  add constraint push_subscription_endpoint_https check (endpoint ~ '^https://' or deleted_at is not null);
+select isnt((select deleted_at from public.push_subscription where id = '55555555-0000-4000-8000-000000000010'), null, 'the backfill tombstones a legacy http row');
+select lives_ok($$select public.drop_subscription('55555555-0000-4000-8000-000000000010')$$, 'dropping a legacy http row does not raise');
+select throws_ok(
+  $$update public.push_subscription set deleted_at = null, endpoint = 'http://push.example.test/again',
+      updated_hlc = lpad(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint + 5000), 12, '0') || '-ffff-zz',
+      field_hlc = jsonb_build_object('deleted_at', lpad(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint + 5000), 12, '0') || '-ffff-zz', 'endpoint', lpad(to_hex((extract(epoch from clock_timestamp()) * 1000)::bigint + 5000), 12, '0') || '-ffff-zz')
+    where id = '55555555-0000-4000-8000-000000000010'$$,
+  '23514', null, 'a live row can not be made http');
+
+-- At most 10 live subscriptions a user.
+insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
+select gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'https://push.example.test/n' || n, 'k', 'a', 'UTC'
+from generate_series(1, 10) n;
+select is((select count(*) from public.push_subscription where deleted_at is null), 10::bigint, 'ten live subscriptions are accepted');
+select throws_ok(
+  $$insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
+    values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'https://push.example.test/eleven', 'k', 'a', 'UTC')$$,
+  '23514', null, 'an eleventh live subscription is refused');
 
 -- The ledger forgets old days.
 update private.reminder_sent set sent_at = now() - interval '15 days' where local_date = '2026-12-09';

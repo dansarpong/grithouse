@@ -19,6 +19,14 @@
     if (lists.settled && !show) onclose();
   });
 
+  $effect(() => {
+    if (!show || !item) return;
+    ui.nameOverride = item.title;
+    return () => {
+      ui.nameOverride = null;
+    };
+  });
+
   let dirty = $state(false);
   function request() {
     if (

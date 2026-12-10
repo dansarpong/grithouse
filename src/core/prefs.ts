@@ -21,7 +21,7 @@ export const PREF_KEYS = {
   levelNames: 'level_names',
   moodWords: 'mood_words',
   weekStarts: 'week_starts',
-  weekStartsDropped: 'week_starts_dropped',
+  weekStartsDropped: 'week_starts_dropped.',
 } as const;
 
 /** Today's sections that can be moved or hidden. Habits can move but never hide. */
@@ -109,7 +109,7 @@ export interface Prefs {
   moodWords: { mood: (string | null)[]; energy: (string | null)[] };
   weekStarts: WeekStarts;
   /** Lists that were saved and then cancelled or replaced before they began, newest last: the weeks they made still pay XP. */
-  weekStartsDropped: WeekStarts[];
+  weekStartsDropped: DroppedStarts[];
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -137,8 +137,22 @@ const names = (v: unknown, n: number, max: number): (string | null)[] =>
   Array.from({ length: n }, (_, i) => name(Array.isArray(v) ? v[i] : null, max));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** How many cancelled week-start lists are kept. */
-export const MAX_DROPPED_STARTS = 3;
+/** A cancelled or replaced pending list and the moment (an HLC stamp) it was dropped: only ticks made by then were judged under it. */
+export interface DroppedStarts {
+  list: WeekStarts;
+  at: string;
+}
+
+/** The value stored under a dropped list's key. */
+export function droppedValue(list: WeekStarts, at: string): { at: string; list: WeekStarts } {
+  return { at, list: list.map((e) => [...e]) as WeekStarts };
+}
+
+/** The key a cancelled or replaced pending week-start list is kept under: one key per list, so two devices' cancels merge as a union. Every list is kept; each is a few dozen bytes. */
+export function droppedKey(list: WeekStarts): string {
+  const [from, day] = list[list.length - 1] ?? ['', 0];
+  return `${PREF_KEYS.weekStartsDropped}${from}.${day}`;
+}
 
 function parseStarts(raw: unknown): WeekStarts {
   const starts: WeekStartEntry[] = [];
@@ -183,14 +197,16 @@ export function parsePrefs(raw: Record<string, unknown> | null | undefined): Pre
   }
   const mw = isObj(p[PREF_KEYS.moodWords]) ? p[PREF_KEYS.moodWords] : {};
   const starts = parseStarts(p[PREF_KEYS.weekStarts]);
-  const dropped = (
-    Array.isArray(p[PREF_KEYS.weekStartsDropped])
-      ? (p[PREF_KEYS.weekStartsDropped] as unknown[])
-      : []
-  )
-    .map(parseStarts)
-    .filter((l) => l.length > 0)
-    .slice(-MAX_DROPPED_STARTS);
+  const dropped: DroppedStarts[] = [];
+  for (const k of Object.keys(p)
+    .filter((k) => k.startsWith(PREF_KEYS.weekStartsDropped))
+    .sort()) {
+    const v = p[k];
+    const list = parseStarts(isObj(v) ? (v as Record<string, unknown>).list : v);
+    const at = isObj(v) ? (v as Record<string, unknown>).at : undefined;
+    if (list.length > 0)
+      dropped.push({ list, at: typeof at === 'string' && at !== '' ? at : '\uffff' });
+  }
   return {
     theme: oneOf(THEMES, p[PREF_KEYS.theme], 'match'),
     accent: oneOf(ACCENTS, p[PREF_KEYS.accent], 'red'),

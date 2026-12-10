@@ -1,4 +1,4 @@
-/** Sets data-stack on the bottom nav when a label's longest word can't fit its cell even in two rows (#239). */
+/** Bottom nav layout by the longest label word: one row if it fits, else two rows (data-two), else one tab per row (data-stack) (#239). */
 export function navStack(nav: HTMLElement) {
   let frame = 0;
   const canvas = document.createElement('canvas').getContext('2d');
@@ -7,8 +7,6 @@ export function navStack(nav: HTMLElement) {
     if (!canvas) return;
     const links = [...nav.querySelectorAll<HTMLElement>('a')];
     if (links.length === 0) return;
-    const columns = links.length >= 5 ? 3 : links.length === 4 ? 2 : links.length;
-    const cell = nav.clientWidth / columns - 16;
     let widest = 0;
     for (const a of links) {
       const style = getComputedStyle(a);
@@ -16,7 +14,14 @@ export function navStack(nav: HTMLElement) {
       for (const word of (a.textContent ?? '').split(/\s+/))
         widest = Math.max(widest, canvas.measureText(word).width);
     }
-    nav.toggleAttribute('data-stack', widest > cell);
+    const width = nav.clientWidth;
+    if (width === 0) return;
+    const one = width / links.length - 8;
+    const rows = links.length >= 5 ? 3 : links.length === 4 ? 2 : links.length;
+    const two = width / rows - 16;
+    const stack = widest > (links.length === 3 ? one : two);
+    nav.toggleAttribute('data-two', !stack && links.length > 3 && widest > one);
+    nav.toggleAttribute('data-stack', stack);
   }
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(measure);

@@ -16,6 +16,7 @@ import { isPushServiceUrl, type PushResult, type PushTarget } from '../core/webp
 
 /** Live subscriptions a user can have; the rest are ignored. */
 export const MAX_SUBSCRIPTIONS_PER_USER = 10;
+export const MAX_DROPS_PER_SWEEP = 50;
 
 export interface SubscriptionRow extends PushTarget {
   id: string;
@@ -96,12 +97,24 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
   const result: SweepResult = { due: 0, sent: 0, skipped: 0, dropped: 0, failed: 0 };
   const perUser = new Map<string, number>();
   const subs: SubscriptionRow[] = [];
+  const strays: string[] = [];
+  // A failed drop never stops the sweep; only a bounded number are made, after the sends.
+  const drop = async (id: string) => {
+    try {
+      await store.drop(id);
+      result.dropped += 1;
+    } catch (e) {
+      deps.log?.(`dropping ${id} failed: ${String(e)}`);
+    }
+  };
+  const dropStrays = async () => {
+    for (const id of strays.slice(0, MAX_DROPS_PER_SWEEP)) await drop(id);
+  };
   for (const s of await store.subscriptions()) {
     // Only a push service gets a signed token: any other URL is treated as gone.
     if (!isPushServiceUrl(s.endpoint)) {
       deps.log?.(`subscription ${s.id} is not on a push service`);
-      await store.drop(s.id);
-      result.dropped += 1;
+      strays.push(s.id);
       continue;
     }
     const n = perUser.get(s.user_id) ?? 0;
@@ -116,7 +129,10 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
     perUser.set(s.user_id, n + 1);
     subs.push(s);
   }
-  if (subs.length === 0) return result;
+  if (subs.length === 0) {
+    await dropStrays();
+    return result;
+  }
   const users = [...new Set(subs.map((s) => s.user_id))];
   const [habits, settings] = await Promise.all([store.habits(users), store.settings(users)]);
 
@@ -214,8 +230,7 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
       ).catch((): PushResult => ({ ok: false, gone: false, status: 0 }));
       if (out.ok) result.sent += 1;
       else if (out.gone) {
-        await store.drop(s.id);
-        result.dropped += 1;
+        await drop(s.id);
         break;
       } else {
         result.failed += 1;
@@ -223,5 +238,6 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
       }
     }
   }
+  await dropStrays();
   return result;
 }

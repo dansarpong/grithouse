@@ -73,15 +73,30 @@ export async function toastsSettled(page: Page) {
   );
 }
 
+/** Scans the toasts on screen once they have settled. */
+export async function expectToastAccessible(page: Page) {
+  await toastsSettled(page);
+  const results = await new AxeBuilder({ page })
+    .include('.toast')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+}
+
 export async function expectNoAxeViolations(page: Page) {
   // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
   // where its padding keeps the last row clear, as a person who scrolled down sees it.
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await toastsSettled(page);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  // A toast fades out on its own clock, and axe reads its colours mid-fade.
+  // A toast fading out on its own clock gives axe mid-fade colours: only one that is animating is left out.
+  await page.evaluate(() => {
+    for (const t of document.querySelectorAll('.toast'))
+      if (t.getAnimations().length > 0 || getComputedStyle(t).opacity !== '1')
+        t.setAttribute('data-axe-skip', '');
+  });
   const results = await new AxeBuilder({ page })
-    .exclude('.toast')
+    .exclude('[data-axe-skip]')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
@@ -131,6 +146,32 @@ export async function readTable<T = Record<string, unknown>>(
 
 /** Opens the app signed in, with the clock fixed at Sunday 6 December 2026, 10:00 in Accra (UTC). */
 export const FIXED_NOW = new Date('2026-12-06T10:00:00Z');
+
+/** Adds rows to a local table straight in IndexedDB (a store with an auto key, like quarantine, gets no id). */
+export async function addRows(
+  page: Page,
+  table: string,
+  rows: Record<string, unknown>[],
+): Promise<void> {
+  await page.evaluate(
+    ({ name, table, rows }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction(table, 'readwrite');
+          for (const r of rows) tx.objectStore(table).put(r);
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    { name: `grithouse-${USER.id}`, table, rows },
+  );
+}
 
 /** Merges `patch` into every row of a local table (optionally only rows whose fields equal `where`), straight in IndexedDB. */
 export async function patchRows(

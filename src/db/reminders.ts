@@ -27,6 +27,47 @@ export async function writeDeviceFlag(db: GritDb, flag: DeviceFlag): Promise<voi
   await db.meta.put({ key: DEVICE_KEY, value: flag });
 }
 
+/** The message of the database's 10-device limit, as the engine stored it when it set a subscription aside. */
+export const CAP_MESSAGE = 'too many push subscriptions';
+
+/** The subscription rows the server refused for the 10-device limit and the engine set aside. */
+export async function cappedSubscriptionIds(db: GritDb): Promise<Set<string>> {
+  const rows = await db.quarantine
+    .where('[table+record_id]')
+    .between(['push_subscription', ''], ['push_subscription', '\uffff'])
+    .toArray();
+  return new Set(rows.filter((q) => q.message.includes(CAP_MESSAGE)).map((q) => q.record_id));
+}
+
+/** Puts the set-aside subscription rows back in the outbox: a device was removed, so there may be room now. */
+export async function requeueCapped(db: GritDb): Promise<number> {
+  return db.transaction('rw', db.push_subscription, db.outbox, db.quarantine, async () => {
+    let queued = 0;
+    const ids = await cappedSubscriptionIds(db);
+    for (const q of await db.quarantine
+      .where('[table+record_id]')
+      .between(['push_subscription', ''], ['push_subscription', '\uffff'])
+      .toArray()) {
+      if (!ids.has(q.record_id)) continue;
+      await db.quarantine.delete(q.seq!);
+      const row = await db.push_subscription.get(q.record_id);
+      if (!row) continue;
+      await db.outbox.add({
+        table: 'push_subscription',
+        record_id: q.record_id,
+        op: 'put',
+        fields: ['*'],
+        hlc: row.updated_hlc,
+        created_at: new Date().toISOString(),
+        attempts: 0,
+        last_error: null,
+      });
+      queued++;
+    }
+    return queued;
+  });
+}
+
 /** The account's live push subscriptions, one per device that allowed notifications. */
 export async function liveSubscriptions(db: GritDb): Promise<PushSubscription[]> {
   return (await db.push_subscription.toArray()).filter((s) => !s.deleted_at);

@@ -583,15 +583,25 @@
   >
     {#if gettingHabits}
       <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
-        {#if status.engineFailed}{@render syncBanner()}{/if}
         <div class="empty">
           {#if status.online}
             <h2 class="title2">Getting your habits from your account…</h2>
             <p class="body">
-              {status.failure
-                ? 'Your account can’t be reached right now. GritHouse keeps trying.'
-                : 'This is the first sync on this device. It takes a moment.'}
+              {status.engineFailed
+                ? 'Syncing couldn’t start on this device.'
+                : status.failure
+                  ? 'Your account can’t be reached right now. GritHouse keeps trying.'
+                  : 'This is the first sync on this device. It takes a moment.'}
             </p>
+            {#if status.engineFailed}
+              <button
+                type="button"
+                class="btn btn-secondary btn-inline"
+                onclick={() => void status.retryEngine?.()}
+              >
+                Try again
+              </button>
+            {/if}
           {:else}
             <h2 class="title2">Your habits will appear when this device is online.</h2>
           {/if}

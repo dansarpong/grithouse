@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
+  addRows,
   FIXED_NOW,
   openLow,
   patchRows,
@@ -648,6 +649,86 @@ test.describe('devices that get reminders', () => {
       )
       .toBe(1);
     await expect(page.locator('.banner')).toHaveCount(0);
+  });
+});
+
+test.describe('ten devices already get reminders', () => {
+  const others = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `0190dddd-0000-7000-8000-00000000000${i}`,
+      user_id: '0190aaaa-0000-7000-8000-0000000000aa',
+      endpoint: `https://push.fake.test/other-${i}`,
+      p256dh: 'BFAKEKEY',
+      auth: 'FAKEAUTH',
+      label: `Device ${i}`,
+      timezone: 'UTC',
+      last_seen_on: '2026-12-05',
+      created_hlc: '018f00000000-0000-e2e',
+      updated_hlc: '018f00000000-0000-e2e',
+      field_hlc: {},
+      device_id: '0190bbbb-0000-7000-8000-0000000000cc',
+      deleted_at: null,
+    }));
+  const refuse = (page: Page) =>
+    page.evaluate(async () => {
+      const dbs = await indexedDB.databases();
+      const name = dbs.find((d) => d.name?.startsWith('grithouse-'))!.name!;
+      await new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction(['push_subscription', 'quarantine'], 'readonly');
+          const all = tx.objectStore('push_subscription').getAll();
+          tx.oncomplete = () => {
+            const mine = all.result.find((r: { endpoint: string }) =>
+              r.endpoint.endsWith('device-1'),
+            );
+            const w = db.transaction('quarantine', 'readwrite');
+            w.objectStore('quarantine').add({
+              table: 'push_subscription',
+              record_id: mine.id,
+              code: '23514',
+              message: 'too many push subscriptions',
+              at: new Date().toISOString(),
+            });
+            w.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+            w.onerror = () => reject(w.error);
+          };
+        };
+        open.onerror = () => reject(open.error);
+      });
+    });
+
+  test('a refused device says so, is not listed, and joins by itself once there is room', async ({
+    page,
+  }) => {
+    await fakePush(page, { answer: 'granted' });
+    await openReminders(page);
+    await deviceSwitch(page).click();
+    await expect.poll(async () => (await readTable(page, 'push_subscription')).length).toBe(1);
+    await expect.poll(async () => (await readTable(page, 'outbox')).length).toBe(0);
+    await addRows(page, 'push_subscription', others(10));
+    await refuse(page);
+    await page.reload();
+    const note = page.locator('.banner').filter({
+      hasText:
+        '10 devices already get reminders. Remove one under Devices that get reminders to add this one.',
+    });
+    await expect(note).toBeVisible();
+    await expect(deviceSwitch(page)).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText('Device 0')).toBeVisible();
+    await patchRows(
+      page,
+      'push_subscription',
+      { deleted_at: '2026-12-06T10:00:00.000Z' },
+      { id: others(1)[0]!.id },
+    );
+    await page.reload();
+    await expect(note).toHaveCount(0);
+    await expect.poll(async () => (await readTable(page, 'quarantine')).length).toBe(0);
   });
 });
 

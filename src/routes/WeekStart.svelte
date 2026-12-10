@@ -1,7 +1,7 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
   import { addDays } from '../core/habits';
-  import { MAX_DROPPED_STARTS } from '../core/prefs';
+  import { droppedKey, droppedValue } from '../core/prefs';
   import { changeWeekStart, currentStartDay } from '../core/week-change';
   import type { IsoWeekday } from '../core/types';
   import { fromLocalDate, weekdayName } from '../lib/dates';
@@ -53,12 +53,7 @@
     pending === null
       ? {}
       : {
-          week_starts_dropped: [...habits.prefs.weekStartsDropped, list]
-            .filter(
-              (l, i, all) => all.findIndex((o) => JSON.stringify(o) === JSON.stringify(l)) === i,
-            )
-            .slice(-MAX_DROPPED_STARTS)
-            .map((l) => l.map((e) => [...e])),
+          [droppedKey(list)]: droppedValue(list, ''),
         };
 
   let saving = false;

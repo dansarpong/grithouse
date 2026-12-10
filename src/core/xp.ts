@@ -67,7 +67,7 @@ export interface XpInput {
   questEvents?: readonly { ref_id: string; local_date: LocalDate }[];
   weekStart: WeekRule;
   /** Week-start lists saved and then cancelled or replaced before they began: their short weeks still pay. */
-  weekStartsDropped?: readonly WeekStarts[];
+  weekStartsDropped?: readonly { list: WeekStarts; at: string }[];
   today: LocalDate;
 }
 
@@ -164,9 +164,10 @@ export function computeXp(input: XpInput): XpTotals {
   // rules judge it: a week start that was saved and then cancelled or replaced before it began
   // (`weekStartsDropped`) still pays the short week it made, so cancelling never takes XP back.
   const hits = new Set<string>();
-  const judge = (rule: WeekRule, onlyBefore: LocalDate | null) => {
+  const judge = (rule: WeekRule, onlyBefore: LocalDate | null, upTo: string | null) => {
     const byWeek = new Map<string, { habit: string; week: LocalDate; ticks: TickStamp[] }>();
     for (const t of days.values()) {
+      if (upTo !== null && t.at > upTo) continue;
       const week = weekStartOf(t.date, rule);
       if (onlyBefore !== null && week >= onlyBefore) continue;
       const wk = `${t.habit}|${week}`;
@@ -213,10 +214,11 @@ export function computeXp(input: XpInput): XpTotals {
       }
     }
   };
-  judge(input.weekStart, null);
+  judge(input.weekStart, null, null);
   // Only the weeks before a dropped change's first day can differ from the rule in force.
-  for (const dropped of input.weekStartsDropped ?? [])
-    if (dropped.length) judge(dropped, dropped[dropped.length - 1]![0]);
+  // and only on ticks made by the moment it was dropped: a tick after the cancel was never judged under it.
+  for (const { list, at } of input.weekStartsDropped ?? [])
+    if (list.length) judge(list, list[list.length - 1]![0], at);
   const weeks = hits.size;
   const moodDays = new Set(input.moodDates);
   const reviewWeeks = new Set(input.reviews ?? []);

@@ -24,7 +24,7 @@
   const back =
     router.last === '/'
       ? { label: 'Today', to: '/' as const }
-      : router.last === '/settings'
+      : router.last === '/settings' || ui.laptop
         ? { label: 'Settings', to: '/settings' as const }
         : { label: 'More', to: '/more' as const };
 

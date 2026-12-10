@@ -2438,14 +2438,8 @@ a.toast-undo {
   font-size: 0.75rem;
   color: var(--gh-muted);
 }
-.aside-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gh-s2);
-}
 .aside-help {
   display: flex;
-  gap: var(--gh-s2);
   justify-content: flex-end;
   align-items: flex-start;
 }

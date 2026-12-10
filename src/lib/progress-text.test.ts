@@ -21,7 +21,10 @@ describe('dates', () => {
 
   it('writes a week without a number', () => {
     expect(questWeekLabel('2026-12-07')).toBe('7–13 Dec');
-    expect(questWeekLabel('2026-12-28')).toBe('28 Dec–3 Jan');
+    expect(questWeekLabel('2026-12-28')).toBe('28 Dec – 3 Jan');
+    expect(questWeekLabel('2026-11-30')).toBe('30 Nov – 6 Dec');
+    expect(questWeekLabel('2026-12-13', 1)).toBe('13 Dec');
+    expect(questKicker('2026-12-13', 1)).toBe('13 Dec · ends today');
     expect(questKicker('2026-12-07')).toBe('7–13 Dec · ends Sunday');
     expect(questKicker('2026-12-05', 7)).toBe('5–11 Dec · ends Friday');
     expect(questKicker('2026-12-07', 5)).toBe('7–11 Dec · ends Friday');

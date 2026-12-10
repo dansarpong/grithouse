@@ -31,18 +31,19 @@ export function earnedLong(date: LocalDate, today: LocalDate): string {
   );
 }
 
-/** "7–13 Dec", "28 Dec–3 Jan": a week of quests, never a week number. */
+/** "7–13 Dec", "30 Nov – 6 Dec", "13 Dec" for a one-day week: a week of quests, never a week number. */
 export function questWeekLabel(week: LocalDate, length = 7): string {
   const a = fromLocalDate(week);
   const b = fromLocalDate(addDays(week, length - 1));
+  if (length <= 1) return `${a.getDate()} ${month(a)}`;
   return a.getMonth() === b.getMonth()
     ? `${a.getDate()}–${b.getDate()} ${month(b)}`
-    : `${a.getDate()} ${month(a)}–${b.getDate()} ${month(b)}`;
+    : `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)}`;
 }
 
-/** "7–13 Dec · ends Sunday". */
+/** "7–13 Dec · ends Sunday"; a one-day week reads "13 Dec · ends today" (#242). */
 export function questKicker(week: LocalDate, length = 7): string {
-  return `${questWeekLabel(week, length)} · ends ${weekdayName(addDays(week, length - 1))}`;
+  return `${questWeekLabel(week, length)} · ends ${length <= 1 ? 'today' : weekdayName(addDays(week, length - 1))}`;
 }
 
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;

@@ -3,7 +3,6 @@
   import { MAX_ENTRY_CHARS, MAX_TAG_CHARS, MAX_TITLE, addTag } from '../core/journal';
   import { PURGE_AFTER_DAYS, daysLeft } from '../core';
   import { isErased } from '../db/journal';
-  import CaptureButton from './CaptureButton.svelte';
   import HelpButton from './HelpButton.svelte';
   import { habits } from '../lib/habits.svelte';
   import { failureOf, journal } from '../lib/journal.svelte';
@@ -369,7 +368,7 @@
               size={12}
             />Not saved. It tries again at your next pause.{/if}
         </span>
-        <span class="laptop-only aside-actions"><CaptureButton /><HelpButton /></span>
+        <span class="laptop-only"><HelpButton /></span>
       </span>
     </div>
     {#if dateOpen}

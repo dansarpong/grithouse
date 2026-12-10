@@ -255,7 +255,7 @@ test.describe('Weekly quests (M12)', () => {
     // A first-time look settles what the two ticks earn: nothing finishes yet.
     await page.goto('/quests');
     await expect(h1(page, 'This week’s quests')).toBeVisible();
-    await expect(page.getByText('30 Nov–6 Dec · ends Sunday')).toBeVisible();
+    await expect(page.getByText('30 Nov – 6 Dec · ends Sunday')).toBeVisible();
     await expect(
       page.getByText('Optional. Picked from your own habits at the start of each week.'),
     ).toBeVisible();

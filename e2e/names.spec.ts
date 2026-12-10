@@ -211,6 +211,51 @@ test.describe('mood words', () => {
   });
 });
 
+test.describe('at 375px with 100% text', () => {
+  test.use({ viewport: { width: 375, height: 700 } });
+
+  test('a long hub name and long tab names leave the pill and the + clear of each other', async ({
+    page,
+  }) => {
+    await page.goto('/appearance/hub-name');
+    await page.getByLabel('Hub name', { exact: true }).fill('Morning Routines Headquarters');
+    await save(page).click();
+    await page.goto('/appearance/tab-names');
+    for (const [row, name] of [
+      ['Today', 'Morningroutines!'],
+      ['Goals', 'Ambitionsmaster!'],
+      ['Tasks', 'Responsibilities'],
+      ['Journal', 'Introspectionss!'],
+      ['More', 'Everythingelse!!'],
+    ] as const)
+      await page.getByLabel(row, { exact: true }).fill(name);
+    await save(page).click();
+    await expect(toast(page)).toContainText('Names saved');
+    await page.goto('/');
+    await expect(page.locator('.topbar-left .label')).toHaveText('Morning Routines Headquarters');
+    const pill = page.getByTestId('sync-pill').filter({ visible: true });
+    const plus = page.locator('.capture-btn').filter({ visible: true });
+    await expect(pill).toBeVisible();
+    await expect(plus).toBeVisible();
+    const a = (await pill.boundingBox())!;
+    const b = (await plus.boundingBox())!;
+    const apart =
+      a.x + a.width <= b.x ||
+      b.x + b.width <= a.x ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y;
+    expect(apart, `pill ${JSON.stringify(a)} overlaps + ${JSON.stringify(b)}`).toBe(true);
+    expect(a.x).toBeGreaterThanOrEqual(0);
+    expect(a.x + a.width).toBeLessThanOrEqual(375);
+    const clipped = await pill.evaluate((el) =>
+      [el, ...el.querySelectorAll('*')].some((n) => n.scrollWidth > n.clientWidth + 1),
+    );
+    expect(clipped, 'the pill clips its content').toBe(false);
+    await expectNoHorizontalOverflow(page, 'today at 375px');
+    expect(await splitWords(page)).toEqual([]);
+  });
+});
+
 test.describe('at 320px with 200% text', () => {
   test.use({ viewport: { width: 320, height: 700 } });
   for (const path of [

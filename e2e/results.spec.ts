@@ -526,6 +526,7 @@ test.describe('Export', () => {
     await seedWeeks(page, SUNDAY);
     await page.goto('/settings');
     await expect(page.getByText('Export everything')).toBeVisible();
+    await page.evaluate(() => navigator.serviceWorker.ready);
     await context.setOffline(true);
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'JSON' }).click();

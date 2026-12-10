@@ -2082,6 +2082,13 @@ a.toast-undo {
   .topbar-right {
     display: contents;
   }
+  /* The name keeps its longest word whole; when that leaves no room beside + and Help they drop together to the next line, at the right. */
+  .topbar .topbar-left {
+    min-width: min(min-content, 100%);
+  }
+  .topbar-right .phone-only {
+    margin-left: auto;
+  }
   .topbar-right .pill {
     order: 2;
     flex-basis: 100%;

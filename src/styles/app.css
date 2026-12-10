@@ -2082,9 +2082,9 @@ a.toast-undo {
   .topbar-right {
     display: contents;
   }
-  /* The name keeps its longest word whole; when that leaves no room beside + and Help they drop together to the next line, at the right. */
+  /* The name takes its own width: when that leaves no room beside + and Help they drop together to the next line, at the right, rather than the name splitting a word. */
   .topbar .topbar-left {
-    min-width: min(min-content, 100%);
+    flex: 1 1 auto;
   }
   .topbar-right .phone-only {
     margin-left: auto;

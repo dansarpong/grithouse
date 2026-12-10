@@ -63,7 +63,9 @@ export async function toastsSettled(page: Page) {
         let seen = -1;
         const step = () => {
           const toasts = [...document.querySelectorAll('.toast')];
-          const busy = toasts.some((t) => t.getAnimations().length > 0);
+          const busy = toasts.some(
+            (t) => t.getAnimations().length > 0 || getComputedStyle(t).opacity !== '1',
+          );
           if (!busy && toasts.length === seen && performance.now() > 1500) quiet += 1;
           else quiet = 0;
           seen = toasts.length;
@@ -80,6 +82,7 @@ export async function expectNoAxeViolations(page: Page) {
   // where its padding keeps the last row clear, as a person who scrolled down sees it.
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await toastsSettled(page);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();

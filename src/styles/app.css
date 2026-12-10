@@ -186,8 +186,7 @@ b,
 }
 /* The date drops below the title when there is no room; the title breaks only a word too wide for the screen (a 16-character tab name at 200% text). */
 .title-row .display {
-  overflow-wrap: anywhere;
-  min-width: 0;
+  overflow-wrap: break-word;
 }
 .title-row .head-left {
   min-width: 0;
@@ -5529,7 +5528,7 @@ a.toast-undo {
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
-  overflow-wrap: break-word;
+  min-width: min-content;
 }
 .sidebar-brand {
   min-width: 0;

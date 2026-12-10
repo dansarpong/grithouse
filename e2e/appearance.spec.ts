@@ -108,6 +108,7 @@ test('the names rows open their pages and show their values', async ({ page }) =
   await expect(names).toContainText('Week starts on');
   await expect(names).toContainText('Monday');
   await expect(names).toContainText('Default');
+  await expect(names).not.toContainText('Custom');
   await expect(names).toContainText('Starter … Seasoned');
   await expect(names).toContainText('Rough … Great');
 });

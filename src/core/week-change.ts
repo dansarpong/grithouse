@@ -1,4 +1,4 @@
-import { addDays, weekdayOf, weekEnd, weekStartOf, type WeekRule } from './habits';
+import { addDays, daysBetween, weekdayOf, weekEnd, weekStartOf, type WeekRule } from './habits';
 import { WEEK_STARTS_EPOCH, type WeekStartEntry, type WeekStarts } from './prefs';
 import type { IsoWeekday, LocalDate } from './types';
 
@@ -11,6 +11,8 @@ export interface WeekChange {
   endsOn: LocalDate;
   /** The week in progress ends before it would have. */
   short: boolean;
+  /** Days between the end of the week in progress and `from`: they make one short week on their own. */
+  gap: number;
 }
 
 /** The week rule as of `today`: entries that begin later are pending and not part of it. */
@@ -52,5 +54,6 @@ export function changeWeekStart(
     list: next,
     endsOn: weekEnd(today, rule),
     short: weekEnd(today, rule) < weekEnd(today, base),
+    gap: daysBetween(weekEnd(today, rule), from) - 1,
   };
 }

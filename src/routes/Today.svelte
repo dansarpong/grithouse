@@ -4,7 +4,7 @@
   import Lazy from '../components/Lazy.svelte';
   import AreaRings from '../components/AreaRings.svelte';
   import FreezeSection from '../components/FreezeSection.svelte';
-  import { XP_WEEK_TARGET } from '../core/xp';
+  import { rowXpNote } from '../core/xp';
   import LevelCard from '../components/LevelCard.svelte';
   import LevelLine from '../components/LevelLine.svelte';
   import MoodScale from '../components/MoodScale.svelte';
@@ -111,6 +111,13 @@
   });
   const due = $derived(dueTasks(habits.tasks, habits.today));
   $effect(() => () => (ui.taskPanel = null));
+  // The row's XP note goes with a new day or a change of Game intensity.
+  $effect(() => {
+    void habits.today;
+    void habits.settings.game;
+    void habits.settings.full;
+    ui.rowXp = null;
+  });
   const order = $derived(shownIds(habits.prefs.sections, habits.prefs));
   const cols = $derived(columns(order));
   const showDue = $derived(
@@ -148,6 +155,7 @@
 
   // An amount habit (M11): the count changes at once; the toast and the rest follow from a file loaded after.
   function logTap(id: string, n = 1, action: 'add' | 'remove' = 'add') {
+    ui.rowXp = null;
     amountTap(id, day, n, action, (ids) => {
       clearTimeout(hitTimer);
       hotGoals = ids;
@@ -236,11 +244,8 @@
     // A quest this tick finished and an achievement it unlocked join the toast (M12).
     const more = await tapExtras();
     const gained = (habits.settings.game ? gain : 0) + more.xp;
-    if (habits.settings.game && habits.settings.full && gain > 0) {
-      const bonus = hit && gain > XP_WEEK_TARGET ? XP_WEEK_TARGET : 0;
-      const text = bonus ? `+${gain - bonus} XP · target hit +${bonus}` : `+${gain} XP`;
-      ui.rowXp = { id, date, text };
-    }
+    const note = habits.settings.game && habits.settings.full ? rowXpNote(gain) : null;
+    if (note) ui.rowXp = { id, date, text: note };
     const undo = () => {
       if (hitId === id) hitId = null;
       hotGoals = [];
@@ -314,7 +319,10 @@
       () => {},
     );
   });
-  onDestroy(() => (ui.welcome = false));
+  onDestroy(() => {
+    ui.welcome = false;
+    ui.rowXp = null;
+  });
   // A toast held for a Level-up appears once the screen is closed and Today is showing.
   $effect(() => {
     if (ui.heldToast && !ui.levelUp) ui.releaseToast();
@@ -491,7 +499,12 @@
         justHit={hitId === r.habit.id && r.done}
         goals={goalsOf(r.habit.id)}
         hotGoal={hotGoals}
-        xpNote={ui.rowXp?.id === r.habit.id && ui.rowXp.date === day ? ui.rowXp.text : undefined}
+        xpNote={ui.rowXp?.id === r.habit.id &&
+        ui.rowXp.date === day &&
+        habits.settings.game &&
+        habits.settings.full
+          ? ui.rowXp.text
+          : undefined}
         ontoggle={() => toggle(r.habit.id)}
         onlink={(opener) => {
           ui.linkHabit = r.habit.id;

@@ -107,7 +107,7 @@ const TODAY: HelpEntry[] = [
   },
   {
     q: 'What does “3 of 4 this week” mean?',
-    a: 'Ticks so far this week against the habit’s weekly target. Weeks run Monday to Sunday.',
+    a: 'Ticks so far this week against the habit’s weekly target. A week starts on the day set in Week starts on (Monday unless you change it).',
   },
 ];
 
@@ -222,7 +222,7 @@ const GOAL_EDITOR: HelpEntry[] = [
   },
   {
     q: 'What is a habit’s weekly target?',
-    a: 'It’s the How often you set on the habit: 4 times a week means 4 ticks between Monday and Sunday. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal.',
+    a: 'It’s the How often you set on the habit: 4 times a week means 4 ticks in one week. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal.',
   },
   ...AMOUNT_GOALS,
 ];
@@ -247,7 +247,10 @@ const RESULTS: HelpEntry[] = [
     q: 'What does “2 short” mean?',
     a: 'That habit was 2 check-ins under its weekly target. Missed days can still be logged if they’re in the last 7 days.',
   },
-  { q: 'When does a week end?', a: 'Sunday night. The review is ready on Sunday.' },
+  {
+    q: 'When does a week end?',
+    a: 'At midnight on its last day, the day before your week starts. The review is ready on that last day.',
+  },
 ];
 
 const TASKS: HelpEntry[] = [
@@ -347,7 +350,7 @@ const REMINDERS: HelpEntry[] = [
 const AREA_PAGE: HelpEntry[] = [
   {
     q: 'How is the score worked out?',
-    a: 'Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each Monday.',
+    a: 'Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each week.',
   },
   {
     q: 'Why does an area show “–”?',

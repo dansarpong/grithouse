@@ -36,14 +36,14 @@ test.describe('hub name', () => {
     await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('GritHouse');
     await page.getByLabel('Hub name', { exact: true }).fill('  Base camp  ');
     await save(page).click();
-    await expect(toast(page)).toContainText('Names saved');
+    await expect(toast(page)).toContainText('Hub name saved');
     await page.goto('/');
     await expect(page).toHaveTitle('Today · Base camp');
     await expect(brand(page)).toHaveText('Base camp');
     await page.goto('/appearance/hub-name');
     await page.getByLabel('Hub name', { exact: true }).fill('');
     await save(page).click();
-    await expect(toast(page)).toContainText('Names saved');
+    await expect(toast(page)).toContainText('Hub name saved');
     await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('GritHouse');
     await toast(page).getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('Base camp');
@@ -51,13 +51,11 @@ test.describe('hub name', () => {
     await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('Base camp');
   });
 
-  test('the limit is reported with its words and nothing is saved', async ({ page }) => {
+  test('typing stops at 30 characters and the counter shows 30 / 30', async ({ page }) => {
     await page.goto('/appearance/hub-name');
     await page.getByLabel('Hub name', { exact: true }).fill('a'.repeat(31));
-    await expect(page.getByText('Up to 30 characters.', { exact: true })).toBeVisible();
-    await save(page).click();
-    await expect(toast(page)).toHaveCount(0);
-    await expect(page.getByLabel('Hub name', { exact: true })).toBeFocused();
+    await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('a'.repeat(30));
+    await expect(page.getByText('30 / 30', { exact: true })).toBeVisible();
   });
 
   test('a long name stays on one line in the top bar', async ({ page }) => {
@@ -115,17 +113,38 @@ test.describe('tab names', () => {
     await expect(page.getByLabel('Goals', { exact: true })).toHaveValue('Goals');
     await save(page).click();
     await page.getByRole('button', { name: 'Reset all names' }).click();
+    await expect(toast(page)).toContainText('Names reset');
     await expect(page.getByLabel('Journal', { exact: true })).toHaveValue('Journal');
     await toast(page).getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByLabel('Journal', { exact: true })).toHaveValue('Diary');
   });
 
-  test('over 16 characters shows the error and blocks Save', async ({ page }) => {
+  test('Back with unsaved changes asks, and Leave goes back', async ({ page }) => {
+    await page.goto('/appearance/tab-names');
+    await page.getByLabel('Goals', { exact: true }).fill('Aims');
+    await page
+      .getByRole('link', { name: 'Appearance and names' })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await expect(page.getByText('Leave without saving?')).toBeVisible();
+    await expect(page.getByText('Your changes on this page will be lost.')).toBeVisible();
+    await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page.getByLabel('Goals', { exact: true })).toHaveValue('Aims');
+    await page
+      .getByRole('link', { name: 'Appearance and names' })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await page.getByRole('button', { name: 'Leave' }).click();
+    await expect(page).toHaveURL(/\/appearance$/);
+  });
+
+  test('typing stops at 16 characters', async ({ page }) => {
     await page.goto('/appearance/tab-names');
     await page.getByLabel('Tasks', { exact: true }).fill('x'.repeat(17));
-    await expect(page.getByText('Up to 16 characters.', { exact: true })).toBeVisible();
-    await save(page).click();
-    await expect(toast(page)).toHaveCount(0);
+    await expect(page.getByLabel('Tasks', { exact: true })).toHaveValue('x'.repeat(16));
+    await expect(page.getByText('16 / 16', { exact: true })).toBeVisible();
   });
 
   test('axe, and @laptop', async ({ page }) => {

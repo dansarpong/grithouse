@@ -12,7 +12,7 @@
     hint,
     error = '',
     reset = true,
-    stop = false,
+    stop = true,
     oninput,
   }: {
     id: string;

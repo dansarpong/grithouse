@@ -14,6 +14,8 @@
   } from '../core/prefs';
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
+  import { currentStartDay } from '../core/week-change';
+  import { fromLocalDate } from '../lib/dates';
   import { phoneNow, watchPhoneTheme } from '../lib/appearance';
   import { habits } from '../lib/habits.svelte';
   import { journal } from '../lib/journal.svelte';
@@ -44,8 +46,23 @@
     if (!r.ok) ui.showError('Couldn’t save', 'Try again.');
   }
 
-  const dayValue = $derived(DAYS[(p.weekStarts.at(-1)?.[1] ?? 1) - 1]!);
-  const tabsValue = $derived(Object.keys(p.tabNames).length === 0 ? 'Default' : '');
+  const dayValue = $derived.by(() => {
+    const list = p.weekStarts;
+    const pend = list.find(([from]) => from > habits.today);
+    const now = currentStartDay(
+      list,
+      typeof habits.weekStart === 'number' ? habits.weekStart : 1,
+      habits.today,
+    );
+    const name = DAYS[now - 1]!;
+    if (!pend) return name;
+    const d = fromLocalDate(pend[0]).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+    });
+    return `${name} · ${DAYS[pend[1] - 1]} from ${d}`;
+  });
+  const tabsValue = $derived(Object.keys(p.tabNames).length === 0 ? 'Default' : 'Custom');
   const levelValue = $derived(
     `${p.levelNames[0] ?? DEFAULT_LEVEL_NAMES[0]} … ${p.levelNames[4] ?? DEFAULT_LEVEL_NAMES[4]}`,
   );
@@ -54,7 +71,8 @@
     if (journal.phase === 'locked') return 'Locked';
     if (journal.phase !== 'unlocked') return '';
     const all = journal.entries.flatMap((r) => (r.text?.tags ?? []).map((t) => t.toLowerCase()));
-    return String(all.filter((t, i) => all.indexOf(t) === i).length);
+    const n = all.filter((t, i) => all.indexOf(t) === i).length;
+    return n === 0 ? 'None' : String(n);
   });
 
   const rows = $derived<{ name: string; to: string; value: string; show: boolean }[]>([
@@ -174,7 +192,7 @@
     </div>
     <div>
       <div class="section-head"><h2 class="label">Modules</h2></div>
-      {#each [{ id: 'tasks', title: 'Tasks and projects', desc: 'A Tasks tab, an Inbox and projects.', toast: 'Tasks', kept: 'Your tasks are kept.' }, { id: 'journal', title: 'Journal', desc: 'A private journal, encrypted on your device.', toast: 'Journal', kept: null }, { id: 'lists', title: 'Reading and Ideas', desc: 'Two simple lists in More: books to read and ideas to keep.', toast: 'Reading and Ideas', kept: 'Your lists are kept.' }] as const as m (m.id)}
+      {#each [{ id: 'tasks', title: 'Tasks and projects', desc: 'A Tasks tab, an Inbox and projects.', toast: 'Tasks', kept: 'Your tasks are kept.' }, { id: 'journal', title: 'Journal', desc: 'A private journal, encrypted on your device.', toast: 'Journal', kept: 'Your entries are kept, locked.' }, { id: 'lists', title: 'Reading and Ideas', desc: 'Two simple lists in More: books to read and ideas to keep.', toast: 'Reading and Ideas', kept: 'Your lists are kept.' }] as const as m (m.id)}
         <div class="switch-row">
           <div class="switch-text">
             <label for="sw-{m.id}" id="sw-{m.id}-l" class="row-title">{m.title}</label>

@@ -35,12 +35,18 @@
     if (ui.panel !== 'tag-rename') renaming = null;
   });
   const check = $derived(renaming ? checkRename(typed, renaming.tag) : null);
+  let asked = $state(false);
   const error = $derived(
-    check && !check.ok && check.reason === 'too-long' ? 'Tags are up to 30 characters.' : '',
+    check && !check.ok && check.reason === 'too-long'
+      ? 'Tags are up to 30 characters.'
+      : asked && check && !check.ok && check.reason === 'empty'
+        ? 'Type a new name.'
+        : '',
   );
 
   function openRename(tag: string, n: number, opener: HTMLElement) {
     typed = tag;
+    asked = false;
     renaming = { tag, n };
     ui.toggle('tag-rename', opener);
     void tick().then(() => input?.select());
@@ -48,7 +54,14 @@
 
   async function rename(e: SubmitEvent) {
     e.preventDefault();
-    if (!renaming || !check?.ok || progress) return;
+    if (!renaming || !check || progress) return;
+    if (!check.ok) {
+      if (check.reason === 'unchanged') {
+        ui.close();
+        settle();
+      } else asked = true;
+      return;
+    }
     const { tag } = renaming;
     try {
       await journal.renameTag(tag, check.tag);
@@ -74,7 +87,14 @@
             return;
           }
           ui.showToast(`Removed “${tag}” from ${entries(ids.length)}`, '', () => {
-            void journal.restoreTag(tag, ids).catch(() => {});
+            void journal
+              .restoreTag(tag, ids)
+              .catch(() =>
+                ui.showError(
+                  `Couldn’t put “${tag}” back`,
+                  'Finish it from the banner on this page.',
+                ),
+              );
           });
           settle();
         },
@@ -112,10 +132,13 @@
       <p class="body" style="margin: 0;">
         The tags your entries use, A to Z. Add a tag in an entry.
       </p>
+      {#if tags.length === 0 && !progress}
+        <p class="body" style="margin: 0;">No entry has a tag yet.</p>
+      {/if}
       {#if unfinished && !progress}
         <AlertBanner
           icon="key"
-          text={`Finishing your tag change: ${unfinished.done} of ${unfinished.total} done.`}
+          text={`Your tag change didn’t finish: ${unfinished.done} of ${unfinished.total} entries updated.`}
           action="Finish"
           onaction={() => void journal.finishTags().catch(() => {})}
         />
@@ -157,7 +180,7 @@
 {/if}
 
 {#if renaming && ui.panel === 'tag-rename'}
-  <Sheet title={`Rename “${renaming.tag}”`} modal>
+  <Sheet title="Rename tag" modal>
     <form class="jform" onsubmit={rename} novalidate>
       <div class="field">
         <label for="tag-rename">Rename “{renaming.tag}”</label>
@@ -165,6 +188,7 @@
           id="tag-rename"
           bind:this={input}
           bind:value={typed}
+          oninput={() => (asked = false)}
           autocomplete="off"
           readonly={!!progress}
           aria-invalid={error ? 'true' : undefined}
@@ -185,7 +209,7 @@
       <button
         class="btn btn-primary btn-center"
         type="submit"
-        aria-disabled={!check?.ok || !!progress}
+        aria-disabled={!!progress}
         aria-busy={!!progress}
       >
         <span>Rename</span>

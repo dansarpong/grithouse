@@ -492,7 +492,7 @@ class JournalStore {
     if (!db || !ring) return;
     const job = await readTagJob(db);
     if (!job || this.tagProgress) return;
-    const left = await countTagged(db, ring, editOf(job));
+    const left = await countTagged(db, ring, editOf(job), onlyOf(job));
     if (this.ring !== ring) return;
     if (left === 0) {
       await habits.enqueue((d) => saveTagJob(d, null));
@@ -509,7 +509,7 @@ class JournalStore {
     if (!db || !ring) throw new Error('The journal is locked');
     if (this.tagProgress) throw new Error('A tag change is already running');
     const edit = editOf(job);
-    const total = Math.max(job.total, await countTagged(db, ring, edit, only));
+    const total = Math.max(job.total, await countTagged(db, ring, edit, only ?? onlyOf(job)));
     this.tagProgress = { done: 0, total };
     const changed: string[] = [];
     try {
@@ -517,7 +517,7 @@ class JournalStore {
       await habits.enqueue((d) => saveTagJob(d, job), true);
       for (;;) {
         const r = await habits.enqueue(
-          (d, ctx) => retagEntries(d, ctx, ring, edit, 20, only),
+          (d, ctx) => retagEntries(d, ctx, ring, edit, 20, only ?? onlyOf(job)),
           true,
         );
         if (!r) throw new Error('store closed');
@@ -555,16 +555,7 @@ class JournalStore {
 
   /** Put a removed tag back on the entries it was taken from. */
   async restoreTag(tag: string, ids: string[]): Promise<void> {
-    const db = this.db;
-    const ring = this.ring;
-    if (!db || !ring) throw new Error('The journal is locked');
-    const only = new Set(ids);
-    const edit: TagEdit = (t) => restoreTag(t, tag);
-    for (;;) {
-      const r = await habits.enqueue((d, ctx) => retagEntries(d, ctx, ring, edit, 20, only), true);
-      if (!r) throw new Error('store closed');
-      if (r.left === 0 || r.changed.length === 0) break;
-    }
+    await this.runTags({ kind: 'restore', tag, ids, total: ids.length });
   }
 
   /** Carry on an interrupted tag change. */
@@ -676,7 +667,12 @@ class JournalStore {
 const editOf = (job: TagJob): TagEdit =>
   job.kind === 'rename'
     ? (tags) => renameTag(tags, job.from, job.to)
-    : (tags) => removeTag(tags, job.tag);
+    : job.kind === 'remove'
+      ? (tags) => removeTag(tags, job.tag)
+      : (tags) => restoreTag(tags, job.tag);
+
+const onlyOf = (job: TagJob): ReadonlySet<string> | undefined =>
+  job.kind === 'restore' ? new Set(job.ids) : undefined;
 
 async function readEarned(db: GritDb): Promise<{ id: string | null } | null> {
   const today = habits.today;

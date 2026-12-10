@@ -13,6 +13,8 @@
   } from '../core/prefs';
   import { habits } from '../lib/habits.svelte';
   import { savePrefs } from '../lib/prefs-write';
+  import { router } from '../lib/router.svelte';
+  import { askToLeave } from '../lib/task-nav';
   import { ui } from '../lib/ui.svelte';
 
   type Names = Partial<Record<TabId, string>>;
@@ -44,14 +46,14 @@
     [PREF_KEYS.tabNames]: Object.keys(names).length ? names : null,
   });
 
-  async function write(names: Names, undo: Names) {
+  async function write(names: Names, undo: Names, title = 'Names saved') {
     const r = await savePrefs(patch(names));
     if (!r.ok) {
       ui.showError('Couldn’t save', 'Try again.');
       return;
     }
     text = asText();
-    ui.showToast('Names saved', '', () => {
+    ui.showToast(title, '', () => {
       void savePrefs(patch(undo)).then((u) => {
         if (u.ok) text = asText();
         else ui.showError('Couldn’t save', 'Try again.');
@@ -69,9 +71,23 @@
     }
     await write(stored(text), { ...habits.prefs.tabNames });
   }
+
+  const guard = () =>
+    askToLeave(
+      dirty,
+      () => router.go('/appearance'),
+      null,
+      'Your changes on this page will be lost.',
+    );
 </script>
 
-<AppShell title="Tab names" back={{ label: 'Appearance and names', to: '/appearance' }} sub wide>
+<AppShell
+  title="Tab names"
+  back={{ label: 'Appearance and names', to: '/appearance' }}
+  sub
+  wide
+  {guard}
+>
   <form class="page-body name-page" novalidate onsubmit={save}>
     <p class="name-lead">
       Used for the tab, the screen’s title and the browser tab. Up to 16 characters each; empty
@@ -94,7 +110,7 @@
       type="button"
       class="btn-text"
       style="align-self: center;"
-      onclick={() => void write({}, { ...habits.prefs.tabNames })}
+      onclick={() => void write({}, { ...habits.prefs.tabNames }, 'Names reset')}
     >
       Reset all names
     </button>

@@ -48,7 +48,8 @@ test.describe('Game intensity', () => {
     await page.getByRole('button', { name: /^Stretch,/ }).click();
     await expect(page.getByText('+10 XP', { exact: true }).first()).toBeVisible();
     await expect(toast(page)).toContainText('Stretch done');
-
+    // The card counts XP dated today, and the row's note goes with the next visit.
+    await expect(card(page)).toContainText('+10 today');
     await page.goto('/settings');
     await setGame(page, 'Off');
     await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(2);
@@ -66,6 +67,14 @@ test.describe('Game intensity', () => {
     await page.goto('/');
     await expect(line(page)).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('Settings lists Journal after Areas and before Your data @laptop', async ({ page }) => {
+    await page.goto('/settings');
+    await expect(page.locator('.section-head .label', { hasText: /^Journal$/ })).toBeVisible();
+    const labels = await page.locator('.section-head .label').allTextContents();
+    expect(labels.indexOf('Journal')).toBe(labels.indexOf('Areas') + 1);
+    expect(labels.indexOf('Your data')).toBe(labels.indexOf('Journal') + 1);
   });
 
   test('the same level again writes nothing', async ({ page }) => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
+  import { addDays } from '../core/habits';
   import { changeWeekStart, currentStartDay } from '../core/week-change';
   import type { IsoWeekday } from '../core/types';
   import { fromLocalDate, weekdayName } from '../lib/dates';
@@ -19,16 +20,52 @@
   let picked = $state<IsoWeekday | null>(null);
   const chosen = $derived(picked ?? stored);
   const change = $derived(changeWeekStart(list, columnDay, habits.today, chosen));
-  const same = $derived(chosen === stored || change === null);
+  const pendingFrom = $derived(list.find(([from]) => from > habits.today)?.[0] ?? null);
+  const cancelling = $derived(pending !== null && chosen === inForce);
+  const showingPending = $derived(pending !== null && chosen === pending);
+  const same = $derived(!cancelling && (chosen === stored || change === null));
 
   const dayDate = (date: string) =>
     fromLocalDate(date)
       .toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
       .replace(',', '');
 
+  const dayMonth = (date: string) =>
+    fromLocalDate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+
+  /** The days between the end of this week and the first new week, as one short week on their own. */
+  function gapText(c: NonNullable<typeof change>): string {
+    const first = addDays(c.endsOn, 1);
+    const last = addDays(c.from, -1);
+    const lead = `This week ends as usual, on ${weekdayName(c.endsOn)}. `;
+    if (c.gap === 1)
+      return `${lead}${dayDate(first)} is a one-day week on its own. Past weeks don’t change.`;
+    const a = fromLocalDate(first);
+    const b = fromLocalDate(last);
+    const head =
+      a.getMonth() === b.getMonth() ? `${weekdayName(first)} ${a.getDate()}` : dayDate(first);
+    return `${lead}${head} to ${dayDate(last)} is a short week on its own. Past weeks don’t change.`;
+  }
+
   let saving = false;
   async function save() {
-    if (!change || same || saving) return;
+    if (saving) return;
+    if (cancelling) {
+      saving = true;
+      const kept = list.filter(([from]) => from <= habits.today);
+      const r = await savePrefs({ week_starts: kept.map((e) => [...e]) }, { week_start: inForce });
+      saving = false;
+      if (r.ok) ui.showToast(`Weeks still start on ${DAY_NAMES[inForce - 1]}`, '');
+      else
+        ui.showError(
+          'Couldn’t save.',
+          r.kind === 'full'
+            ? 'This device is out of storage. Free up some space, then try again.'
+            : 'Try again.',
+        );
+      return;
+    }
+    if (!change || same) return;
     saving = true;
     const day = chosen;
     const r = await savePrefs({ week_starts: change.list.map((e) => [...e]) }, { week_start: day });
@@ -69,7 +106,14 @@
         </label>
       {/each}
     </div>
-    {#if change && !same}
+    {#if cancelling && pending !== null && pendingFrom}
+      <div class="week-box">
+        <span class="week-box-title">Weeks keep starting on {DAY_NAMES[inForce - 1]}</span>
+        <span class="week-box-text">
+          The change to {DAY_NAMES[pending - 1]} from {dayMonth(pendingFrom)} is cancelled.
+        </span>
+      </div>
+    {:else if change && (!same || showingPending)}
       <div class="week-box">
         <span class="week-box-title">From {dayDate(change.from)}</span>
         {#if change.short}
@@ -77,17 +121,22 @@
             This week ends early, on {weekdayName(change.endsOn)}, and counts as a short week. Past
             weeks don’t change.
           </span>
+        {:else if change.gap > 0}
+          <span class="week-box-text">{gapText(change)}</span>
         {/if}
       </div>
     {/if}
-    <button
-      type="button"
-      class="btn btn-primary week-start-btn"
-      style="justify-content: center;"
-      aria-disabled={same}
-      onclick={save}
-    >
-      Start weeks on {DAY_NAMES[chosen - 1]}
-    </button>
+    {#if !showingPending}
+      <button
+        type="button"
+        class="btn btn-primary week-start-btn"
+        style="justify-content: center;"
+        aria-disabled={same}
+        onclick={save}
+      >
+        {cancelling ? 'Keep weeks starting on' : 'Start weeks on'}
+        {DAY_NAMES[chosen - 1]}
+      </button>
+    {/if}
   </div>
 </AppShell>

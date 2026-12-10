@@ -7,6 +7,8 @@ import {
   firstXpDay,
   levelAt,
   levelStart,
+  rowXpNote,
+  xpToday,
   xpAtLevel,
   xpSpanDays,
   type TickDay,
@@ -456,5 +458,29 @@ describe('xpAtLevel', () => {
     const r = xpAtLevel(input({ ticks: nine }), levelStart(2));
     expect(r.endDay).toBeNull();
     expect(r.totals.total).toBe(90);
+  });
+});
+
+describe('xpToday and rowXpNote', () => {
+  it('counts only XP dated today and leaves nothing negative', () => {
+    const base = {
+      ticks: [
+        { habit_id: 'h', local_date: '2026-12-09' },
+        { habit_id: 'h', local_date: '2026-12-10' },
+      ],
+      schedulesOf: () => [],
+      links: [],
+      moodDates: ['2026-12-10'],
+      weekStart: 1 as const,
+      today: '2026-12-10',
+    };
+    expect(xpToday(base)).toBe(15);
+    expect(xpToday({ ...base, ticks: [], moodDates: [] })).toBe(0);
+  });
+  it('words the row note', () => {
+    expect(rowXpNote(15)).toBe('+15 XP');
+    expect(rowXpNote(65)).toBe('+15 XP · target hit +50');
+    expect(rowXpNote(50)).toBe('Target hit +50');
+    expect(rowXpNote(0)).toBeNull();
   });
 });

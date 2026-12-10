@@ -109,8 +109,9 @@ test('Trends shows three charts with a table for the targets and an outlined cur
     ).toBeVisible();
 
   const toggle = page.getByRole('button', { name: 'Show as table' });
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await toggle.click();
+  await expect(toggle).toHaveCount(3);
+  await expect(toggle.first()).toHaveAttribute('aria-expanded', 'false');
+  await toggle.first().click();
   await expect(page.getByRole('button', { name: 'Hide table' })).toHaveAttribute(
     'aria-expanded',
     'true',
@@ -130,6 +131,8 @@ test('a tap on a bar shows its row above the chart', async ({ page }) => {
   await expect(page.locator('.tr-line').first()).toContainText('Week of');
   await bars.nth(5).click();
   await expect(page.locator('.tr-line')).toHaveCount(0);
+  await page.locator('.tr-chart').nth(1).locator('.tr-bars > *').nth(5).click();
+  await expect(page.locator('.tr-line').first()).toContainText(/Week of .+ · \d+ check-ins?$/);
 });
 
 test('the ranges change the bars: 26 weeks for 6 months, 12 months in Year', async ({ page }) => {
@@ -148,6 +151,13 @@ test('the ranges change the bars: 26 weeks for 6 months, 12 months in Year', asy
   await expect(page.getByText('Monthly targets hit', { exact: true })).toBeVisible();
   await expect(page.getByText('This month, so far').first()).toBeVisible();
   await expect(page.getByRole('img', { name: /last 12 months/ }).first()).toBeVisible();
+  await expect(page.getByText('% of targets due')).toBeVisible();
+  await expect(page.getByText('Check-ins per month', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Show as table' }).nth(1).click();
+  const months = page.getByRole('table');
+  await expect(months.getByRole('columnheader', { name: 'Month' })).toBeVisible();
+  await expect(months.getByRole('columnheader', { name: 'Check-ins' })).toBeVisible();
+  await expect(months.getByRole('row', { name: /This month, so far/ })).toBeVisible();
   await expectNoAxeViolations(page);
 });
 
@@ -178,7 +188,7 @@ test.describe('at 320px with 200% text', () => {
     await page.goto('/trends');
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     await expect(h1(page, 'Trends')).toBeVisible();
-    await page.getByRole('button', { name: 'Show as table' }).click();
+    await page.getByRole('button', { name: 'Show as table' }).first().click();
     await expectNoHorizontalOverflow(page, 'Trends at 200%');
     expect(await splitWords(page)).toEqual([]);
     await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'Year' }).click();

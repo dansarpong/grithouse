@@ -23,6 +23,7 @@ import { ui } from './ui.svelte';
 import {
   canLogOn,
   computeXp,
+  xpToday,
   levelAt,
   levelStart,
   weekEnd,
@@ -55,6 +56,7 @@ import {
   type LocalDate,
   type RecordContext,
   type TickDay,
+  type XpInput,
   type XpTotals,
 } from '../core';
 import {
@@ -661,8 +663,16 @@ export class HabitsStore {
     moodDates: LocalDate[] = [],
     only?: readonly TickDay[],
   ): XpTotals {
+    return computeXp(this.xpInput(ticks, moodDates, only));
+  }
+
+  private xpInput(
+    ticks: TickDay[] = [],
+    moodDates: LocalDate[] = [],
+    only?: readonly TickDay[],
+  ): XpInput {
     const d = this.xpData;
-    return computeXp({
+    return {
       ticks: only ?? [
         ...d.ticks,
         ...this.inflight.filter((c) => c.action === 'add' && !this.amountIds.includes(c.habit_id)),
@@ -677,7 +687,7 @@ export class HabitsStore {
       questEvents: d.questEvents,
       weekStart: this.weekStart,
       today: this.today,
-    });
+    };
   }
 
   /**
@@ -707,6 +717,9 @@ export class HabitsStore {
 
   /** XP so far, counted from everything ever logged plus ticks in flight (never shrinks). */
   xp = $derived.by((): XpTotals => this.xpOf());
+
+  /** XP dated today's local date (the Full level card's "+N today"), whatever day the strip shows. */
+  xpToday = $derived.by((): number => xpToday(this.xpInput()));
 
   /** What ticking this (habit, day) earns now: 0 when the day was counted already. */
   gainOf(tick: TickDay): number {

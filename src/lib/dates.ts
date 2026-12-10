@@ -69,8 +69,25 @@ export function fullDate(date: string): string {
 
 /** "12 Oct": a chart label. */
 export function dayMonth(date: string): string {
-  return fromLocalDate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const d = fromLocalDate(date);
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
+
+/** Three letters whatever the browser's locale data says ("Sept" in some). */
+export const MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 /**
  * "23 – 29 November" for a week inside one month, "30 November – 6 December" across two. A year is

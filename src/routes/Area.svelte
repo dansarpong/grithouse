@@ -43,7 +43,7 @@
 {:else if area}
   <AppShell
     title={area.name}
-    label={`This week · resets ${startName(habits.weekStart)}`}
+    label={`This week · resets every ${startName(habits.weekStart)}`}
     back={{ label: 'Today', to: '/' }}
     wide
   >

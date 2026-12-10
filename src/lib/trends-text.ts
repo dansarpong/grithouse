@@ -1,6 +1,13 @@
 import type { TrendBar, TrendRange } from '../core/trends';
 import { share } from '../core/trends';
-import { dayMonth } from './dates';
+import { dayMonth, fromLocalDate, MONTHS_SHORT } from './dates';
+
+const shortMonthYear = (date: string) => {
+  const d = fromLocalDate(date);
+  return `${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+};
+const monthYear = (date: string) =>
+  fromLocalDate(date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
 export type ChartKind = 'targets' | 'ticks' | 'mood';
 
@@ -34,23 +41,38 @@ export function valueOf(kind: ChartKind, b: TrendBar, unit: 'week' | 'month'): n
 
 export function valueText(kind: ChartKind, b: TrendBar, unit: 'week' | 'month'): string {
   const v = valueOf(kind, b, unit);
-  if (v === null) return kind === 'targets' ? 'Nothing due' : 'None';
+  if (v === null) return kind === 'targets' ? 'Nothing due' : 'No mood logged';
   if (kind === 'targets') return unit === 'week' ? `${b.hit} of ${b.due}` : `${v}%`;
   return kind === 'mood' ? oneDecimal(v) : String(v);
 }
 
 export function periodLabel(b: TrendBar, unit: 'week' | 'month'): string {
   if (b.current) return unit === 'week' ? 'This week, so far' : 'This month, so far';
-  return unit === 'week' ? `Week of ${dayMonth(b.first)}` : `Month of ${dayMonth(b.first)}`;
+  return unit === 'week' ? `Week of ${dayMonth(b.first)}` : monthYear(b.first);
 }
 
 /** The line above a chart for the bar that was tapped. */
-export const barLine = (kind: ChartKind, b: TrendBar, unit: 'week' | 'month'): string =>
-  `${periodLabel(b, unit)} · ${valueText(kind, b, unit)}`;
+export function barLine(kind: ChartKind, b: TrendBar, unit: 'week' | 'month'): string {
+  const v = valueText(kind, b, unit);
+  const text =
+    kind === 'ticks'
+      ? `${v} ${b.ticks === 1 ? 'check-in' : 'check-ins'}`
+      : kind === 'mood' && b.mood !== null
+        ? `mood ${v}`
+        : v;
+  return `${periodLabel(b, unit)} · ${text}`;
+}
 
-/** "21 Sep" and "This week, so far": the ends of the axis. */
+/** The value column's heading in a chart's table. */
+export const tableHead = (kind: ChartKind): string =>
+  kind === 'targets' ? 'Targets hit' : kind === 'ticks' ? 'Check-ins' : 'Average mood';
+
+/** "21 Sep" ("Jan 2026" in Year) and "This week, so far": the ends of the axis. */
 export function axisEnds(bars: readonly TrendBar[], unit: 'week' | 'month'): [string, string] {
-  return [dayMonth(bars[0]!.first), unit === 'week' ? 'This week, so far' : 'This month, so far'];
+  return [
+    unit === 'week' ? dayMonth(bars[0]!.first) : shortMonthYear(bars[0]!.first),
+    unit === 'week' ? 'This week, so far' : 'This month, so far',
+  ];
 }
 
 export function chartAlt(
@@ -81,5 +103,5 @@ export function unitLine(
 ): string {
   if (kind === 'ticks') return 'ticks';
   if (kind === 'mood') return `${words.first} 1 – ${words.last} 5`;
-  return unit === 'week' ? `of ${Math.max(...bars.map((b) => b.due))} habits` : '';
+  return unit === 'week' ? `of ${Math.max(...bars.map((b) => b.due))} habits` : '% of targets due';
 }

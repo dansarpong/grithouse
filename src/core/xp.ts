@@ -340,3 +340,35 @@ export function xpAtLevel(
   }
   return { totals: upTo(lo), endDay: events[lo - 1]?.day ?? null };
 }
+
+/**
+ * The XP dated today's local date: ticks, week bonuses (dated by the tick that met the target),
+ * mood, journal, tasks, quests and a review (dated its week's last day). The total less the total
+ * of everything dated before today, so it is never negative.
+ */
+export function xpToday(input: XpInput): number {
+  const before = (d: LocalDate) => d < input.today;
+  const earlier = computeXp({
+    ...input,
+    ticks: input.ticks.filter((t) => before(t.local_date)),
+    moodDates: input.moodDates.filter(before),
+    reviews: (input.reviews ?? []).filter((w) => before(weekEnd(w, input.weekStart))),
+    taskEvents: (input.taskEvents ?? []).filter((e) => before(e.local_date)),
+    journalEvents: (input.journalEvents ?? []).filter((e) => before(e.local_date)),
+    questEvents: (input.questEvents ?? []).filter((e) => before(e.local_date)),
+  });
+  return Math.max(0, computeXp(input).total - earlier.total);
+}
+
+/**
+ * The note under a row after a tick (Full): "+15 XP", "+15 XP · target hit +50", or just
+ * "Target hit +50" when the tick itself earned nothing. Null when the tap earned nothing.
+ * Ticks pay 10 or 15, so a gain of 50 or more carries the week's bonus.
+ */
+export function rowXpNote(gain: number): string | null {
+  if (gain <= 0) return null;
+  const bonus = gain >= XP_WEEK_TARGET ? XP_WEEK_TARGET : 0;
+  const tick = gain - bonus;
+  if (!tick) return `Target hit +${bonus}`;
+  return bonus ? `+${tick} XP · target hit +${bonus}` : `+${tick} XP`;
+}

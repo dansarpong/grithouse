@@ -6,6 +6,8 @@
   import { DEFAULT_LEVEL_NAMES, LEVEL_BAND_LABELS, LEVEL_NAME_MAX, PREF_KEYS } from '../core/prefs';
   import { habits } from '../lib/habits.svelte';
   import { savePrefs } from '../lib/prefs-write';
+  import { router } from '../lib/router.svelte';
+  import { askToLeave } from '../lib/task-nav';
   import { ui } from '../lib/ui.svelte';
 
   const asText = () => DEFAULT_LEVEL_NAMES.map((d, i) => habits.prefs.levelNames[i] ?? d);
@@ -44,9 +46,23 @@
       });
     });
   }
+
+  const guard = () =>
+    askToLeave(
+      dirty,
+      () => router.go('/appearance'),
+      null,
+      'Your changes on this page will be lost.',
+    );
 </script>
 
-<AppShell title="Level names" back={{ label: 'Appearance and names', to: '/appearance' }} sub wide>
+<AppShell
+  title="Level names"
+  back={{ label: 'Appearance and names', to: '/appearance' }}
+  sub
+  wide
+  {guard}
+>
   <form class="page-body name-page" novalidate onsubmit={save}>
     <p class="name-lead">One name for each band of levels. Up to 20 characters each.</p>
     {#each LEVEL_BAND_LABELS as label, i (label)}

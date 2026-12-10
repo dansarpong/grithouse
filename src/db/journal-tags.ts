@@ -9,7 +9,8 @@ export const TAG_JOB_KEY = 'journal_tag_job';
 
 export type TagJob =
   | { kind: 'rename'; from: string; to: string; total: number }
-  | { kind: 'remove'; tag: string; total: number };
+  | { kind: 'remove'; tag: string; total: number }
+  | { kind: 'restore'; tag: string; ids: string[]; total: number };
 
 /** The entries a tag change reaches: current versions that are live. Kept versions and deleted entries are left as they were. */
 const candidates = async (db: GritDb): Promise<JournalEntry[]> =>
@@ -108,5 +109,13 @@ export async function readTagJob(db: GritDb): Promise<TagJob | null> {
     return { kind: 'rename', from: v.from, to: v.to, total };
   if (v?.kind === 'remove' && typeof v.tag === 'string')
     return { kind: 'remove', tag: v.tag, total };
+  const ids = (v as { ids?: unknown } | undefined)?.ids;
+  if (v?.kind === 'restore' && typeof v.tag === 'string' && Array.isArray(ids))
+    return {
+      kind: 'restore',
+      tag: v.tag,
+      ids: ids.filter((i): i is string => typeof i === 'string'),
+      total,
+    };
   return null;
 }

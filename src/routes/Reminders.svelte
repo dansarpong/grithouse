@@ -3,7 +3,9 @@
   import Icon from '../components/Icon.svelte';
   import ReminderNotes from '../components/ReminderNotes.svelte';
   import ReminderRow from '../components/ReminderRow.svelte';
+  import { weekdayOf, weekStartOf } from '../core/habits';
   import { habits } from '../lib/habits.svelte';
+  import { DAY_NAMES } from '../lib/week-text';
   import { habitSub } from '../lib/habit-text';
   import { lastSeenText } from '../lib/reminder-text';
   import { reminders } from '../lib/reminders.svelte';
@@ -22,6 +24,10 @@
     ),
   );
   const deviceOn = $derived(reminders.flag === 'on');
+  /** The last day of the week as the start in force today sets it. */
+  const lastDay = $derived(
+    DAY_NAMES[(weekdayOf(weekStartOf(habits.today, habits.weekStart)) + 5) % 7]!,
+  );
 </script>
 
 <AppShell title="Reminders" back={{ label: 'More', to: '/more' }} phoneBack sub wide>
@@ -85,7 +91,7 @@
         <div class="section-head"><span class="label">Weekly</span></div>
         <ReminderRow
           name="Sunday review"
-          line="Sundays · “Your week is ready to review.”"
+          line={`${lastDay}s · “Your week is ready to review.”`}
           time={reminders.sunday.time}
           on={reminders.sunday.on}
           last

@@ -75,16 +75,15 @@
   );
   async function pick(key: GameIntensity) {
     if (key === level) return;
+    if (ui.toast?.error && ui.toast.key === 'switch') ui.dismissToast();
     const r = await setIntensity(key);
     if (r.ok) {
       if (ui.toast?.error && ui.toast.key === 'switch') ui.dismissToast();
       return;
     }
     ui.showError(
-      'Couldn’t save.',
-      r.kind === 'full'
-        ? 'This device is out of storage. Free up some space, then try again.'
-        : 'Try again.',
+      `Game is still ${LEVELS.find((l) => l.key === level)!.label}`,
+      'That change wasn’t saved on this device. Pick it again to try again.',
       undefined,
       'switch',
     );
@@ -180,6 +179,27 @@
         </a>
       </div>
     </div>
+    {#if journal.settled}
+      <div>
+        <div class="section-head"><span class="label">Journal</span></div>
+        <div class="row-box">
+          <a
+            class="list-row"
+            href={journalHref}
+            style="border-bottom: 0;"
+            onclick={(e) => router.click(e, journalHref)}
+          >
+            <Icon name="pen" size={20} />
+            <span class="row-main">
+              <span class="row-title">Journal</span>
+              <span class="row-sub"><span class="row-inline">{journalValue}</span></span>
+            </span>
+            <span class="row-right num">{journalValue}</span>
+            <Icon name="chevron-right" size={18} />
+          </a>
+        </div>
+      </div>
+    {/if}
     <div>
       <div class="section-head"><span class="label">Your data</span></div>
       <div class="row-box">
@@ -259,27 +279,6 @@
         </a>
       </div>
     </div>
-    {#if journal.settled}
-      <div>
-        <div class="section-head"><span class="label">Journal</span></div>
-        <div class="row-box">
-          <a
-            class="list-row"
-            href={journalHref}
-            style="border-bottom: 0;"
-            onclick={(e) => router.click(e, journalHref)}
-          >
-            <Icon name="pen" size={20} />
-            <span class="row-main">
-              <span class="row-title">Journal</span>
-              <span class="row-sub"><span class="row-inline">{journalValue}</span></span>
-            </span>
-            <span class="row-right num">{journalValue}</span>
-            <Icon name="chevron-right" size={18} />
-          </a>
-        </div>
-      </div>
-    {/if}
     <div>
       <div class="section-head"><span class="label">Account</span></div>
       <div class="list-row">

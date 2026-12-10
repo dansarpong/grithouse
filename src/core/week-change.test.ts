@@ -90,3 +90,17 @@ describe('prefs week starts', () => {
     expect(parsePrefs({ week_starts: 'no' }).weekStarts).toEqual([]);
   });
 });
+
+describe('a change that leaves a gap', () => {
+  it('counts the days between this week’s end and the first new week', () => {
+    const sundays: WeekStarts = [[WEEK_STARTS_EPOCH, 7]];
+    const c = changeWeekStart(sundays, 7, TODAY, 1)!;
+    expect(c.from).toBe('2026-12-14');
+    expect(c.endsOn).toBe('2026-12-12');
+    expect(c.short).toBe(false);
+    expect(c.gap).toBe(1);
+  });
+  it('has no gap when the new start follows this week at once', () => {
+    expect(changeWeekStart([], 1, TODAY, 7)!.gap).toBe(0);
+  });
+});

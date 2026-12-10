@@ -16,6 +16,7 @@
     chartTitle,
     periodLabel,
     RANGE_LABELS,
+    tableHead,
     unitLine,
     valueOf,
     valueText,
@@ -136,7 +137,6 @@
             {@const unit = result.unit}
             {@const ends = axisEnds(bars, unit)}
             {@const unitText = unitLine(kind, bars, unit, { first: words[0]!, last: words[4]! })}
-            {@const table = kind === 'targets' && unit === 'week'}
             <figure class="tr-chart">
               <div class="section-head tr-head">
                 <h2 class="label">{chartTitle(kind, unit)}</h2>
@@ -174,31 +174,32 @@
               <div class="tr-axis num" aria-hidden="true">
                 <span>{ends[0]}</span><span>{ends[1]}</span>
               </div>
-              {#if table}
-                <button
-                  type="button"
-                  class="tr-toggle"
-                  aria-expanded={!!tableOpen[kind]}
-                  aria-controls="tr-table-{kind}"
-                  onclick={() => (tableOpen = { ...tableOpen, [kind]: !tableOpen[kind] })}
-                >
-                  {tableOpen[kind] ? 'Hide table' : 'Show as table'}
-                </button>
-                {#if tableOpen[kind]}
-                  <table id="tr-table-{kind}" class="tr-table">
-                    <thead>
-                      <tr><th scope="col">Week</th><th scope="col">Targets hit</th></tr>
-                    </thead>
-                    <tbody>
-                      {#each [...bars].reverse() as b (b.first)}
-                        <tr>
-                          <th scope="row">{periodLabel(b, unit)}</th>
-                          <td class="num">{valueText(kind, b, unit)}</td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
-                {/if}
+              <button
+                type="button"
+                class="tr-toggle"
+                aria-expanded={!!tableOpen[kind]}
+                aria-controls="tr-table-{kind}"
+                onclick={() => (tableOpen = { ...tableOpen, [kind]: !tableOpen[kind] })}
+              >
+                {tableOpen[kind] ? 'Hide table' : 'Show as table'}
+              </button>
+              {#if tableOpen[kind]}
+                <table id="tr-table-{kind}" class="tr-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{unit === 'week' ? 'Week' : 'Month'}</th>
+                      <th scope="col">{tableHead(kind)}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each [...bars].reverse() as b (b.first)}
+                      <tr>
+                        <th scope="row">{periodLabel(b, unit)}</th>
+                        <td class="num">{valueText(kind, b, unit)}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
               {/if}
             </figure>
           {/each}

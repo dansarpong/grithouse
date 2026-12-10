@@ -6,6 +6,7 @@
 
   const total = $derived(habits.xp.total);
   const lv = $derived(levelAt(total));
+  const today = $derived(habits.xpToday);
   const name = $derived(levelNameOf(habits.prefs, lv.level));
 </script>
 
@@ -27,7 +28,9 @@
       <span class="bar h8 level-card-bar" aria-hidden="true">
         <i style:width="{(total / lv.next) * 100}%" style:background="var(--gh-signal)"></i>
       </span>
-      <span class="num level-card-xp">{fmt(total)} / {fmt(lv.next)} XP</span>
+      <span class="num level-card-xp">
+        {fmt(total)} / {fmt(lv.next)} XP{today > 0 ? ` · +${fmt(today)} today` : ''}
+      </span>
     </div>
   </div>
 </div>

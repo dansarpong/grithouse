@@ -68,10 +68,26 @@ test.describe('the picker', () => {
     ]);
     await page.reload();
     await expect(page.getByRole('radio', { name: 'Sunday' })).toBeChecked();
-    await expect(page.getByRole('button', { name: 'Start weeks on Sunday' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await expect(page.getByText('From Sunday 13 December')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Start weeks on/ })).toHaveCount(0);
+  });
+
+  test('choosing the current start cancels a pending change', async ({ page }) => {
+    await open(page);
+    await page.getByRole('radio', { name: 'Sunday' }).check();
+    await page.getByRole('button', { name: 'Start weeks on Sunday' }).click();
+    await expect.poll(async () => (await settings(page))?.week_start).toBe(7);
+    await page.getByRole('radio', { name: 'Monday' }).check();
+    await expect(page.getByText('Weeks keep starting on Monday')).toBeVisible();
+    await expect(
+      page.getByText('The change to Sunday from 13 December is cancelled.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Keep weeks starting on Monday' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Weeks still start on Monday' }),
+    ).toBeVisible();
+    await expect.poll(async () => (await settings(page))?.week_start).toBe(1);
+    expect((await settings(page))!.prefs.week_starts).toEqual([['2000-01-01', 1]]);
   });
 
   test('choosing again before it begins replaces the pending change', async ({ page }) => {

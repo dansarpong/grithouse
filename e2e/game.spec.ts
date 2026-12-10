@@ -912,8 +912,10 @@ test.describe('Settings › Game', () => {
     // It stays until the next tap, which fails another way and replaces it.
     await failWith(page, 'AbortError');
     await setGame(page, 'Off');
-    await expect(alert).toContainText('Couldn’t save.');
-    await expect(alert).toContainText('Try again.');
+    await expect(alert).toContainText('Game is still Subtle');
+    await expect(alert).toContainText(
+      'That change wasn’t saved on this device. Pick it again to try again.',
+    );
     await expectGame(page, 'Subtle');
     expect(await readTable(page, 'user_settings')).toHaveLength(0);
     // A save that works takes it away.

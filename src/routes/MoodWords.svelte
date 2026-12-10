@@ -13,6 +13,8 @@
   } from '../core/prefs';
   import { habits } from '../lib/habits.svelte';
   import { savePrefs } from '../lib/prefs-write';
+  import { router } from '../lib/router.svelte';
+  import { askToLeave } from '../lib/task-nav';
   import { ui } from '../lib/ui.svelte';
 
   type Words = { mood: (string | null)[]; energy: (string | null)[] };
@@ -75,9 +77,23 @@
       });
     });
   }
+
+  const guard = () =>
+    askToLeave(
+      dirty,
+      () => router.go('/appearance'),
+      null,
+      'Your changes on this page will be lost.',
+    );
 </script>
 
-<AppShell title="Mood words" back={{ label: 'Appearance and names', to: '/appearance' }} sub wide>
+<AppShell
+  title="Mood words"
+  back={{ label: 'Appearance and names', to: '/appearance' }}
+  sub
+  wide
+  {guard}
+>
   <form class="page-body name-page" novalidate onsubmit={save}>
     <p class="name-lead">
       The scale stays 1 to 5. Up to 10 characters each. Past days show the new words.
@@ -86,7 +102,7 @@
       <span class="label">Preview</span>
       <div class="mood-scale" role="group">
         {#each preview as word, i (i)}
-          <button type="button" tabindex="-1" aria-pressed={i === 3}>
+          <button type="button" tabindex="-1" aria-pressed="false">
             <span class="num mood-n">{i + 1}</span><span class="mood-w">{word}</span>
           </button>
         {/each}

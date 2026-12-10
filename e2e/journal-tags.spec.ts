@@ -118,23 +118,19 @@ test('the tags in use, A to Z with their counts; rename merges and updates the e
   await expect(filter.getByRole('button', { name: 'work' })).toHaveCount(0);
 });
 
-test('a new name is checked: 30 characters, and unchanged does nothing', async ({ page }) => {
+test('a new name is checked: 30 characters, empty asks, unchanged closes', async ({ page }) => {
   await seedEntries(page);
   await page.getByRole('button', { name: 'Rename travel' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Rename “travel”' });
+  const sheet = page.getByRole('dialog', { name: 'Rename tag' });
   const field = sheet.getByLabel('Rename “travel”');
+  await expect(sheet.getByText('Updates 1 entry.')).toBeVisible();
   await field.fill('x'.repeat(31));
   await expect(sheet.getByText('Tags are up to 30 characters.')).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Rename' })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  await field.fill('');
+  await sheet.getByRole('button', { name: 'Rename' }).click();
+  await expect(sheet.getByText('Type a new name.')).toBeVisible();
   await field.fill('travel');
-  await expect(sheet.getByRole('button', { name: 'Rename' })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
-  await page.keyboard.press('Escape');
+  await sheet.getByRole('button', { name: 'Rename' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(names(page)).toHaveText(['family', 'travel', 'work']);
 });
@@ -198,10 +194,12 @@ test('a locked journal asks for the passphrase first; an interrupted change is f
 
   await expect(page.getByRole('heading', { level: 1, name: 'Journal tags' })).toBeVisible();
   await expect(names(page)).toHaveText(['family', 'travel', 'work']);
-  await expect(page.getByText('Finishing your tag change: 0 of 2 done.')).toBeVisible();
+  await expect(
+    page.getByText('Your tag change didn’t finish: 0 of 2 entries updated.'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(names(page)).toHaveText(['family', 'job', 'travel']);
-  await expect(page.getByText(/Finishing your tag change/)).toHaveCount(0);
+  await expect(page.getByText(/Your tag change didn’t finish/)).toHaveCount(0);
 });
 
 test('320px at 200% text: rows wrap, nothing breaks mid-word', async ({ page }) => {

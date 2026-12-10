@@ -6,6 +6,8 @@
   import { DEFAULT_HUB_NAME, HUB_NAME_MAX } from '../core/prefs';
   import { habits } from '../lib/habits.svelte';
   import { savePrefs } from '../lib/prefs-write';
+  import { router } from '../lib/router.svelte';
+  import { askToLeave } from '../lib/task-nav';
   import { ui } from '../lib/ui.svelte';
 
   let text = $state(habits.hubName ?? DEFAULT_HUB_NAME);
@@ -30,16 +32,30 @@
       return;
     }
     text = next ?? DEFAULT_HUB_NAME;
-    ui.showToast('Names saved', '', () => {
+    ui.showToast('Hub name saved', '', () => {
       void savePrefs({}, { hub_name: before }).then((u) => {
         if (u.ok) text = before ?? DEFAULT_HUB_NAME;
         else ui.showError('Couldn’t save', 'Try again.');
       });
     });
   }
+
+  const guard = () =>
+    askToLeave(
+      dirty,
+      () => router.go('/appearance'),
+      null,
+      'Your changes on this page will be lost.',
+    );
 </script>
 
-<AppShell title="Hub name" back={{ label: 'Appearance and names', to: '/appearance' }} sub wide>
+<AppShell
+  title="Hub name"
+  back={{ label: 'Appearance and names', to: '/appearance' }}
+  sub
+  wide
+  {guard}
+>
   <form class="page-body name-page" novalidate onsubmit={save}>
     <NameField
       id="hn"

@@ -27,7 +27,8 @@ function appUrl(value) {
   if (typeof value !== 'string') return '/';
   try {
     const u = new URL(value, self.location.origin);
-    if (u.origin === self.location.origin) return u.pathname + u.search + u.hash;
+    if (u.origin === self.location.origin)
+      return (u.pathname + u.search + u.hash).replace(/^\/{2,}/, '/');
   } catch {
     // not a URL: the app's start page
   }

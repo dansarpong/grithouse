@@ -185,7 +185,7 @@ b,
   column-gap: 12px;
 }
 /* The date drops below the title when there is no room; the title breaks only a word too wide for the screen (a 16-character tab name at 200% text). */
-.title-row .display {
+.title-row .display.long-word {
   overflow-wrap: break-word;
 }
 .title-row .head-left {

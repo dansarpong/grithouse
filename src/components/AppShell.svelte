@@ -120,7 +120,16 @@
       {#if label}<span class="label muted">{label}</span>{/if}
       {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
       {#if lead}{@render lead()}{/if}
-      <h1 class="display" class:compact class:sub class:huge tabindex="-1">{shown}</h1>
+      <h1
+        class="display"
+        class:compact
+        class:sub
+        class:huge
+        class:long-word={/[^\s-]{12,}/.test(shown)}
+        tabindex="-1"
+      >
+        {shown}
+      </h1>
     </div>
     {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
     {#if status}<span class="status num phone-only">{status}</span>{/if}

@@ -169,6 +169,7 @@ test.describe('Achievements (M12)', () => {
     await page.goto('/settings');
     await setGame(page, 'Off');
     await expectGame(page, 'Off');
+    await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(1);
     await page.goto('/');
     await tick(page, 'Read').click();
     await expect.poll(() => events(page, 'achievement_unlocked')).toEqual(['first-tick']);
@@ -184,6 +185,7 @@ test.describe('Achievements (M12)', () => {
     await page.goto('/settings');
     await setGame(page, 'Subtle');
     await expectGame(page, 'Subtle');
+    await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(2);
     await page.goto('/achievements');
     await expect(page.getByRole('button', { name: 'First tick, earned 6 December' })).toBeVisible();
   });
@@ -326,6 +328,7 @@ test.describe('Weekly quests (M12)', () => {
     await page.goto('/settings');
     await setGame(page, 'Full');
     await expectGame(page, 'Full');
+    await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(1);
     await page.goto('/');
     const card = page.locator('.quest-card.mini').filter({ visible: true });
     await expect(card).toContainText('Quest');

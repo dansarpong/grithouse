@@ -282,6 +282,7 @@ test.describe('at 375px with 100% text', () => {
     await page.goto('/appearance/hub-name');
     await page.getByLabel('Hub name', { exact: true }).fill('Morning Routines Headquarters');
     await save(page).click();
+    await expect(toast(page)).toContainText('Hub name saved');
     await page.goto('/appearance/tab-names');
     for (const [row, name] of [
       ['Today', 'Morningroutines!'],

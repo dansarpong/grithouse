@@ -245,6 +245,11 @@ export async function splitWords(page: Page, root = 'body'): Promise<string[]> {
 export async function openLow(page: Page, name: 'Results' | 'Settings' | 'Reminders') {
   const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
   const direct = nav.getByRole('link', { name, exact: true });
+  // The sidebar may still be rendering: give a direct link a moment before falling back to More.
+  await direct
+    .first()
+    .waitFor({ timeout: 3000 })
+    .catch(() => undefined);
   if (await direct.count()) return direct.click();
   await nav.getByRole('link', { name: 'More' }).click();
   await page

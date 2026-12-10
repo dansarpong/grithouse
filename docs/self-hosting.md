@@ -45,7 +45,7 @@ node -e "(async()=>{const c=require('node:crypto').webcrypto;const p=await c.sub
 ## 3. Cloudflare
 
 1. Add your domain to Cloudflare (DNS must be on Cloudflare for a Worker custom domain).
-2. Create an API token and note your account ID. Don't use the account-wide "Edit Cloudflare Workers" template as it comes: scope the token to the one account and the one zone (your domain) it deploys to, with Workers Scripts edit on the account and Workers Routes edit on that zone.
+2. Create an API token and note your account ID. Start from the "Edit Cloudflare Workers" template and restrict it: set Account Resources to the one account and Zone Resources to the one zone (your domain), not All accounts or All zones. Check that a deploy with `--domain` works with it before you rely on it.
 3. Set the Worker's secrets once. The first deploy creates the Worker; if `wrangler secret put` complains it doesn't exist, run the deploy first and set them after:
 
    ```sh

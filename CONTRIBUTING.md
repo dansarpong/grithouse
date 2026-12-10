@@ -36,6 +36,8 @@ pnpm db:test            # pgTAP, needs `supabase start`
 pnpm test:e2e:auth      # Playwright + axe, needs `supabase start`
 ```
 
+A production `pnpm build` needs `VITE_SUPABASE_URL` (in `.env.local` or the shell; any https URL works for the gate) and should have `VITE_SUPABASE_ANON_KEY` and `VITE_VAPID_PUBLIC_KEY` set to values as long as the real ones. CI's `check` job in `.github/workflows/ci.yml` shows placeholders.
+
 The size budgets are enforced: Today's JavaScript must stay at or under 150 KB gzip and first load at or under 350 KB. Check `pnpm build && pnpm budget` after any change that touches Today, and never raise a limit.
 
 ## Pull requests

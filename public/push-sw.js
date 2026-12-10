@@ -18,13 +18,20 @@ async function showReminder(event) {
     tag: typeof note.tag === 'string' ? note.tag : undefined,
     icon: '/icon-192.png',
     badge: '/badge-96.png',
-    data: {
-      url:
-        typeof note.url === 'string' && note.url.startsWith('/') && !/^\/[/\\]/.test(note.url)
-          ? note.url
-          : '/',
-    },
+    data: { url: appUrl(note.url) },
   });
+}
+
+// Resolved against our own origin, so tabs, newlines and backslashes can't smuggle in another one.
+function appUrl(value) {
+  if (typeof value !== 'string') return '/';
+  try {
+    const u = new URL(value, self.location.origin);
+    if (u.origin === self.location.origin) return u.pathname + u.search + u.hash;
+  } catch {
+    // not a URL: the app's start page
+  }
+  return '/';
 }
 
 self.addEventListener('notificationclick', (event) => {

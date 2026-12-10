@@ -85,7 +85,13 @@ describe('push service worker', () => {
     expect(s.shown).toEqual([]);
     await s.push({ ...note, url: 'https://evil.test/' });
     expect(s.shown[0]!.options.data).toEqual({ url: '/' });
-    for (const url of ['//evil.test/', '/\\evil.test/']) {
+    for (const url of [
+      '//evil.test/',
+      '/\\evil.test/',
+      '/\t/evil.test/',
+      '/\n/evil.test/',
+      '/\r\\evil.test/',
+    ]) {
       const t = scope();
       await t.push({ ...note, url });
       expect(t.shown[0]!.options.data).toEqual({ url: '/' });

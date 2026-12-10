@@ -65,6 +65,8 @@ pnpm lhci            # Lighthouse CI on the built app, warm then cold first visi
 
 First time: `pnpm exec playwright install chromium`.
 
+A production `pnpm build` needs `VITE_SUPABASE_URL` set (in `.env.local` or the shell); it fails without it.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests (not for `.claude/`, `design/` or `docs/` changes): a `check` job (lint, typecheck, unit tests, build, budget), then an `integration` job against a local Supabase (installed and started in the background straight after checkout, waited for up to 3 minutes): pgTAP tests, e2e with axe (`pnpm test:e2e:auth`), then Lighthouse CI for a warm visit (2 runs) and a cold first visit (1 run, nothing has registered the service worker; pessimistic assertions): Performance 90+, Accessibility 100, Best Practices 95+. It uses the runner's Chrome. Playwright runs 2 workers in CI. Reports upload only on failure. Every action is pinned to a commit SHA.

@@ -1,5 +1,6 @@
 <script lang="ts">
   export type IconName =
+    | 'grip'
     | 'bell'
     | 'phone'
     | 'laptop'
@@ -118,6 +119,7 @@
     ],
     message: ['M4 5h16v11H9l-5 4z'],
     home: ['M4 11l8-7 8 7v9H4z'],
+    grip: ['M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01'],
     up: ['M12 19V5M6 11l6-6 6 6'],
     down: ['M12 5v14M6 13l6 6 6-6'],
     star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'],

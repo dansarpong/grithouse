@@ -8,12 +8,16 @@
   import type { GameIntensity } from '../core';
   import { habits } from '../lib/habits.svelte';
   import { journal } from '../lib/journal.svelte';
+  import { lists } from '../lib/lists.svelte';
   import { router } from '../lib/router.svelte';
   import { status } from '../lib/status.svelte';
   import { ui } from '../lib/ui.svelte';
 
   $effect(() => {
-    if (habits.ready) journal.use();
+    if (habits.ready) {
+      journal.use();
+      lists.use();
+    }
   });
   const journalValue = $derived(journal.settled ? (journal.on ? 'On' : 'Off') : '');
   const journalHref = $derived(journal.on ? '/settings/journal' : '/journal');
@@ -34,7 +38,8 @@
           habits.deleted.length +
             habits.deletedGoals.length +
             habits.deletedTasks.length +
-            habits.deletedProjects.length || 'None',
+            habits.deletedProjects.length +
+            lists.deleted.length || 'None',
         )
       : '',
   );

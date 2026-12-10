@@ -5,6 +5,8 @@ insert into auth.users (id, instance_id, aud, role, email)
 values
   ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test'),
   ('bbbbbbbb-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'b@example.test');
+-- Other accounts' rows (a dirty local database) would break the whole-table checks below; this is rolled back.
+delete from auth.users where id <> 'aaaaaaaa-0000-4000-8000-000000000001' and id <> 'bbbbbbbb-0000-4000-8000-000000000002';
 
 -- Four rows across three tables, two of them stamped in the same instant, one of user B.
 -- (server_updated_at is set by the trigger, so fix it afterwards.)

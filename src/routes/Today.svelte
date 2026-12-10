@@ -461,6 +461,8 @@
     {#if showDue}{@render tasksDue()}{/if}
   {:else if id === 'freezes'}
     {#if showFreeze}<FreezeSection />{/if}
+  {:else if id === 'reading'}
+    <Lazy load={() => import('../components/TodayReading.svelte')} />
   {:else if id === 'habits'}
     {@render habitsBlock()}
   {/if}

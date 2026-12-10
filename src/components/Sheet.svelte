@@ -8,6 +8,7 @@
     icon,
     closeLabel = 'Close',
     modal = false,
+    guard,
     children,
   }: {
     title: string;
@@ -15,10 +16,15 @@
     closeLabel?: string;
     /** On a laptop the panel is modal too: scrim and trapped focus (the link panel). */
     modal?: boolean;
+    /** Asked before a close the person asked for: true when it has taken over (an unsaved-input question). */
+    guard?: () => boolean;
     children?: Snippet;
   } = $props();
 
   let dialog: HTMLElement | undefined = $state();
+  const close = () => {
+    if (!guard?.()) ui.close();
+  };
 
   onMount(() => {
     dialog?.focus();
@@ -44,11 +50,11 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === 'Escape') ui.close();
+    if (e.key === 'Escape') close();
   }}
 />
 {#if !ui.laptop || modal}
-  <div class="scrim" class:modal role="presentation" onclick={() => ui.close()}></div>
+  <div class="scrim" class:modal role="presentation" onclick={close}></div>
 {/if}
 <div
   class="sheet"
@@ -65,7 +71,7 @@
       {#if icon}<Icon name={icon} size={22} />{/if}
       <h2 class="title2">{title}</h2>
     </div>
-    <button class="close" type="button" aria-label={closeLabel} onclick={() => ui.close()}>
+    <button class="close" type="button" aria-label={closeLabel} onclick={close}>
       <Icon name="close" size={22} />
     </button>
   </div>

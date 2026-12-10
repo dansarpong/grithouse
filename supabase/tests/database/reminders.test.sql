@@ -3,6 +3,8 @@ select plan(17);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
+-- Other accounts' rows (a dirty local database) would break the whole-table checks below; this is rolled back.
+delete from auth.users where id <> 'aaaaaaaa-0000-4000-8000-000000000001';
 
 insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
 values ('55555555-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001',

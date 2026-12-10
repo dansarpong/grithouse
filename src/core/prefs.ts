@@ -24,7 +24,7 @@ export const PREF_KEYS = {
 } as const;
 
 /** Today's sections that can be moved or hidden. Habits can move but never hide. */
-export const SECTION_IDS = ['areas', 'mood', 'habits', 'tasks', 'freezes'] as const;
+export const SECTION_IDS = ['areas', 'mood', 'habits', 'tasks', 'freezes', 'reading'] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 export interface SectionPref {
   id: SectionId;
@@ -32,7 +32,7 @@ export interface SectionPref {
 }
 export const DEFAULT_SECTIONS: readonly SectionPref[] = SECTION_IDS.map((id) => ({
   id,
-  shown: true,
+  shown: id !== 'reading',
 }));
 
 export const TAB_IDS = ['today', 'goals', 'tasks', 'journal', 'more'] as const;

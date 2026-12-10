@@ -9,12 +9,18 @@ export function closeTarget(): Route {
 }
 
 /** The unsaved-notes question (P2-TaskEditorStates 05). Returns true when it was asked. */
-export function askToLeave(dirty: boolean, leave: () => void, opener: HTMLElement | null): boolean {
+export function askToLeave(
+  dirty: boolean,
+  leave: () => void,
+  opener: HTMLElement | null,
+  text = 'Your changes to this task’s notes will be lost.',
+  keep: () => void = () => {},
+): boolean {
   if (!dirty) return false;
   ui.confirm = {
     title: 'Leave without saving?',
-    text: 'Your changes to this task’s notes will be lost.',
-    primary: { label: 'Keep editing', run: () => {} },
+    text,
+    primary: { label: 'Keep editing', run: keep },
     secondary: { label: 'Leave', run: leave },
   };
   ui.toggle('confirm', opener ?? (document.activeElement as HTMLElement));

@@ -6,20 +6,23 @@ export const SECTION_NAMES: Readonly<Record<SectionId, string>> = {
   habits: 'Habits',
   tasks: 'Tasks due',
   freezes: 'Freezes',
+  reading: 'Reading',
 };
 
 /** A section whose module is off isn't listed or shown; everything else is. */
 export function listed(
   sections: readonly SectionPref[],
-  modules: { tasks: boolean },
+  modules: { tasks: boolean; lists: boolean },
 ): SectionPref[] {
-  return sections.filter((s) => s.id !== 'tasks' || modules.tasks);
+  return sections.filter(
+    (s) => (s.id !== 'tasks' || modules.tasks) && (s.id !== 'reading' || modules.lists),
+  );
 }
 
 /** The ids Today shows, in order: listed and not hidden. Habits is always among them. */
 export function shownIds(
   sections: readonly SectionPref[],
-  modules: { tasks: boolean },
+  modules: { tasks: boolean; lists: boolean },
 ): SectionId[] {
   return listed(sections, modules)
     .filter((s) => s.shown || s.id === 'habits')

@@ -3,6 +3,8 @@ select plan(4);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
+-- Other accounts' rows (a dirty local database) would break the whole-table checks below; this is rolled back.
+delete from auth.users where id <> 'aaaaaaaa-0000-4000-8000-000000000001';
 
 -- Spent, earned and the Undo row all store; the day each covers is kept.
 insert into public.freeze_event (id, user_id, created_hlc, updated_hlc, device_id, kind, local_date, covers_date)

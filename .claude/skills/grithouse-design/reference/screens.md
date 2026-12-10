@@ -223,6 +223,10 @@ P2-AreaStates 09–10: restoring an area at 8 areas (not-saved toast) or onto a 
   - Section names: Reading now · Next · Finished, and Working on · Later · Done.
   - Rows show the title and the note's first line. Add is a sheet; edit is a page (a panel on laptop). Reorder mode.
   - The module switch, and the Today Reading section.
+- **P2-AppearanceM13 / P2-ListAnswers**:
+  - At M13, Appearance and names holds only Modules (the Reading and Ideas switch).
+  - Item addresses `/lists/<list>/<id>`; deleted item pages; Add as Finished shows the "Finished on" field.
+  - "Finished 2 Nov 2025" in another year. Rules for the offline first sync, reordering and toast lines.
 - **P2-M14Rules**: every preference is shared by the account and cached per device for first paint. Also modules, sections, nameable tabs, level bands and compact.
 - **P2-CustomizeM14 / P2-SectionsStates**: the sections list.
   - Default order: Area scores, Mood, Habits, Tasks due, Freezes, Reading (off).

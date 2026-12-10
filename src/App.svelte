@@ -172,6 +172,7 @@
     if (route === '/reminders') return { screen: 'reminders', title };
     if (route === '/areas') return { screen: 'areas', title };
     if (router.areaId && !router.areaEditing) return { screen: 'area', title };
+    if (route.startsWith('/lists/')) return { screen: 'lists', title };
     if (route === '/tasks') return { screen: 'tasks', title };
     if (router.taskId) return { screen: ui.laptop ? 'tasks' : 'task', title };
     if (route.startsWith('/projects/')) return { screen: 'project', title };
@@ -215,6 +216,8 @@
     | 'goals'
     | 'tasks'
     | 'task'
+    | 'lists'
+    | 'appearance'
     | 'project-editor'
     | 'project'
     | 'results'
@@ -223,7 +226,6 @@
     | 'settings'
     | 'trends'
     | 'sections'
-    | 'appearance'
     | 'hub-name'
     | 'tab-names'
     | 'level-names'
@@ -249,6 +251,7 @@
     if (route.startsWith('/goals')) return 'goals';
     if (route === '/tasks' || (ids.taskId && laptop)) return 'tasks';
     if (ids.taskId) return 'task';
+    if (route.startsWith('/lists/')) return 'lists';
     if (route === '/projects/new' || ids.projectEditing) return 'project-editor';
     if (ids.projectId) return 'project';
     if (route === '/results') return 'results';
@@ -284,6 +287,7 @@
     goals: () => import('./routes/Goals.svelte'),
     tasks: () => import('./routes/Tasks.svelte'),
     task: () => import('./routes/TaskScreen.svelte'),
+    lists: () => import('./routes/Lists.svelte'),
     'project-editor': () => import('./routes/ProjectEditor.svelte'),
     project: () => import('./routes/Project.svelte'),
     results: () => import('./routes/Results.svelte'),

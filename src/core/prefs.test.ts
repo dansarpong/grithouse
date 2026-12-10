@@ -42,7 +42,14 @@ describe('parsePrefs', () => {
         ['mood', true],
       ],
     });
-    expect(p.sections.map((s) => s.id)).toEqual(['freezes', 'habits', 'mood', 'areas', 'tasks']);
+    expect(p.sections.map((s) => s.id)).toEqual([
+      'freezes',
+      'habits',
+      'mood',
+      'areas',
+      'tasks',
+      'reading',
+    ]);
     expect(p.sections.find((s) => s.id === 'freezes')!.shown).toBe(false);
     expect(p.sections.find((s) => s.id === 'habits')!.shown).toBe(true);
     expect(p.sections.find((s) => s.id === 'areas')!.shown).toBe(true);

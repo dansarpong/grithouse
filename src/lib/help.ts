@@ -35,6 +35,7 @@ export type HelpScreen =
   | 'names'
   | 'mood-words'
   | 'journal-tags'
+  | 'lists'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -477,6 +478,17 @@ const WEEK_START: HelpEntry[] = [
   },
 ];
 
+const LISTS: HelpEntry[] = [
+  {
+    q: 'What are Reading and Ideas?',
+    a: 'Two simple lists: books to read and ideas to keep. Turn them on in Appearance and names › Modules; turning them off hides the lists and keeps them.',
+  },
+  {
+    q: 'Can I reorder?',
+    a: 'Yes, with Reorder in each section. Finished moves an item out of the way and keeps the date.',
+  },
+];
+
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
@@ -532,6 +544,8 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return APPEARANCE;
     case 'sections':
       return SECTIONS;
+    case 'lists':
+      return LISTS;
     case 'journal':
       return game ? [JOURNAL[0]!, JOURNAL[1]!, JOURNAL[2]!, JOURNAL_XP, JOURNAL[3]!] : JOURNAL;
     case 'names':

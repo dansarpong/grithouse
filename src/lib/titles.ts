@@ -44,6 +44,7 @@ export function routeName(route: Route): ScreenName {
   if (route.startsWith('/goals/') && route !== '/goals/new')
     return route.endsWith('/edit') ? 'Edit goal' : 'Goal';
   if (route.startsWith('/tasks/')) return 'Task';
+  if (route.startsWith('/lists/')) return route.startsWith('/lists/ideas') ? 'Ideas' : 'Reading';
   if (route.startsWith('/projects/') && route !== '/projects/new')
     return route.endsWith('/edit') ? 'Edit project' : 'Project';
   if (route.startsWith('/areas/') && route !== '/areas/new')

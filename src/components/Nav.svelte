@@ -73,6 +73,7 @@
                     router.route === '/trends' ||
                     router.route === '/today/sections' ||
                     router.route.startsWith('/appearance') ||
+                    /^\/lists/.test(router.route) ||
                     router.route.startsWith('/settings') ||
                     isAreaManage()
                   : router.route === path;

@@ -87,7 +87,7 @@
     buttons?.[next]?.focus();
   }
 
-  async function flip(key: 'tasks' | 'journal', title: string, kept: string | null) {
+  async function flip(key: 'tasks' | 'journal' | 'lists', title: string, kept: string | null) {
     const prefKey = PREF_KEYS[key];
     const on = !p[key];
     const r = await savePrefs({ [prefKey]: on });
@@ -174,7 +174,7 @@
     </div>
     <div>
       <div class="section-head"><h2 class="label">Modules</h2></div>
-      {#each [{ id: 'tasks', title: 'Tasks and projects', desc: 'A Tasks tab, an Inbox and projects.', toast: 'Tasks', kept: 'Your tasks are kept.' }, { id: 'journal', title: 'Journal', desc: 'A private journal, encrypted on your device.', toast: 'Journal', kept: null }] as const as m (m.id)}
+      {#each [{ id: 'tasks', title: 'Tasks and projects', desc: 'A Tasks tab, an Inbox and projects.', toast: 'Tasks', kept: 'Your tasks are kept.' }, { id: 'journal', title: 'Journal', desc: 'A private journal, encrypted on your device.', toast: 'Journal', kept: null }, { id: 'lists', title: 'Reading and Ideas', desc: 'Two simple lists in More: books to read and ideas to keep.', toast: 'Reading and Ideas', kept: 'Your lists are kept.' }] as const as m (m.id)}
         <div class="switch-row">
           <div class="switch-text">
             <label for="sw-{m.id}" id="sw-{m.id}-l" class="row-title">{m.title}</label>

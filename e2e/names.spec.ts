@@ -33,36 +33,36 @@ test.describe('hub name', () => {
     page,
   }) => {
     await page.goto('/appearance/hub-name');
-    await expect(page.getByLabel('Hub name')).toHaveValue('GritHouse');
-    await page.getByLabel('Hub name').fill('  Base camp  ');
+    await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('GritHouse');
+    await page.getByLabel('Hub name', { exact: true }).fill('  Base camp  ');
     await save(page).click();
     await expect(toast(page)).toContainText('Names saved');
     await page.goto('/');
     await expect(page).toHaveTitle('Today · Base camp');
     await expect(brand(page)).toHaveText('Base camp');
     await page.goto('/appearance/hub-name');
-    await page.getByLabel('Hub name').fill('');
+    await page.getByLabel('Hub name', { exact: true }).fill('');
     await save(page).click();
     await expect(toast(page)).toContainText('Names saved');
-    await expect(page.getByLabel('Hub name')).toHaveValue('GritHouse');
+    await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('GritHouse');
     await toast(page).getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByLabel('Hub name')).toHaveValue('Base camp');
+    await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('Base camp');
     await page.reload();
-    await expect(page.getByLabel('Hub name')).toHaveValue('Base camp');
+    await expect(page.getByLabel('Hub name', { exact: true })).toHaveValue('Base camp');
   });
 
   test('the limit is reported with its words and nothing is saved', async ({ page }) => {
     await page.goto('/appearance/hub-name');
-    await page.getByLabel('Hub name').fill('a'.repeat(31));
+    await page.getByLabel('Hub name', { exact: true }).fill('a'.repeat(31));
     await expect(page.getByText('Up to 30 characters.', { exact: true })).toBeVisible();
     await save(page).click();
     await expect(toast(page)).toHaveCount(0);
-    await expect(page.getByLabel('Hub name')).toBeFocused();
+    await expect(page.getByLabel('Hub name', { exact: true })).toBeFocused();
   });
 
   test('a long name stays on one line in the top bar', async ({ page }) => {
     await page.goto('/appearance/hub-name');
-    await page.getByLabel('Hub name').fill('Supercalifragilistic hub name');
+    await page.getByLabel('Hub name', { exact: true }).fill('Supercalifragilistic hub name');
     await save(page).click();
     await page.goto('/');
     const b = brand(page);
@@ -78,9 +78,10 @@ test.describe('hub name', () => {
 
   test('@laptop shows the name in the sidebar head', async ({ page }) => {
     await page.goto('/appearance/hub-name');
-    await page.getByLabel('Hub name').fill('Base camp');
+    await page.getByLabel('Hub name', { exact: true }).fill('Base camp');
     await save(page).click();
-    await expect(page.locator('.sidebar-brand').filter({ visible: true })).toHaveText('Base camp');
+    await page.goto('/');
+    await expect(brand(page)).toHaveText('Base camp');
     await expectNoAxeViolations(page);
   });
 });
@@ -90,8 +91,8 @@ test.describe('tab names', () => {
     page,
   }) => {
     await page.goto('/appearance/tab-names');
-    await expect(page.getByLabel('Today')).toHaveValue('Today');
-    await page.getByLabel('Today').fill('Base');
+    await expect(page.getByLabel('Today', { exact: true })).toHaveValue('Today');
+    await page.getByLabel('Today', { exact: true }).fill('Base');
     await save(page).click();
     await expect(toast(page)).toContainText('Names saved');
     await page.goto('/');
@@ -108,20 +109,20 @@ test.describe('tab names', () => {
 
   test('Reset clears one row, Reset all names saves at once with Undo', async ({ page }) => {
     await page.goto('/appearance/tab-names');
-    await page.getByLabel('Goals').fill('Aims');
-    await page.getByLabel('Journal').fill('Diary');
+    await page.getByLabel('Goals', { exact: true }).fill('Aims');
+    await page.getByLabel('Journal', { exact: true }).fill('Diary');
     await page.getByRole('button', { name: 'Reset Goals' }).click();
-    await expect(page.getByLabel('Goals')).toHaveValue('Goals');
+    await expect(page.getByLabel('Goals', { exact: true })).toHaveValue('Goals');
     await save(page).click();
     await page.getByRole('button', { name: 'Reset all names' }).click();
-    await expect(page.getByLabel('Journal')).toHaveValue('Journal');
+    await expect(page.getByLabel('Journal', { exact: true })).toHaveValue('Journal');
     await toast(page).getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByLabel('Journal')).toHaveValue('Diary');
+    await expect(page.getByLabel('Journal', { exact: true })).toHaveValue('Diary');
   });
 
   test('over 16 characters shows the error and blocks Save', async ({ page }) => {
     await page.goto('/appearance/tab-names');
-    await page.getByLabel('Tasks').fill('x'.repeat(17));
+    await page.getByLabel('Tasks', { exact: true }).fill('x'.repeat(17));
     await expect(page.getByText('Up to 16 characters.', { exact: true })).toBeVisible();
     await save(page).click();
     await expect(toast(page)).toHaveCount(0);
@@ -139,15 +140,15 @@ test.describe('level names', () => {
     page,
   }) => {
     await page.goto('/appearance/level-names');
-    await expect(page.getByLabel('Levels 5–6')).toHaveValue('Steady');
-    await page.getByLabel('Levels 5–6').fill('Finding my feet');
+    await expect(page.getByLabel('Levels 5–6', { exact: true })).toHaveValue('Steady');
+    await page.getByLabel('Levels 5–6', { exact: true }).fill('Finding my feet');
     await save(page).click();
     await expect(toast(page)).toContainText('Names saved');
     await page.reload();
-    await expect(page.getByLabel('Levels 5–6')).toHaveValue('Finding my feet');
-    await page.getByLabel('Levels 5–6').fill('');
+    await expect(page.getByLabel('Levels 5–6', { exact: true })).toHaveValue('Finding my feet');
+    await page.getByLabel('Levels 5–6', { exact: true }).fill('');
     await save(page).click();
-    await expect(page.getByLabel('Levels 5–6')).toHaveValue('Steady');
+    await expect(page.getByLabel('Levels 5–6', { exact: true })).toHaveValue('Steady');
   });
 
   test('axe', async ({ page }) => {
@@ -218,7 +219,7 @@ test.describe('at 320px with 200% text', () => {
 
   test('long names with no spaces stay inside the screen', async ({ page }) => {
     await page.goto('/appearance/hub-name');
-    await page.getByLabel('Hub name').fill('Supercalifragilisticexpiali');
+    await page.getByLabel('Hub name', { exact: true }).fill('Supercalifragilisticexpiali');
     await save(page).click();
     await page.goto('/');
     await largeText(page);

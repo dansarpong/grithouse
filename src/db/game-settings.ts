@@ -6,6 +6,7 @@ import {
   type MoodCheckin,
   settingsId,
   updateRecord,
+  type GameIntensity,
   type GameSwitchEvent,
   type LocalDate,
   type RecordContext,
@@ -54,15 +55,18 @@ export async function updateSettings(
   });
 }
 
-/** Switch the game on (Subtle) or off, and record the change with its time. */
-export async function setGameOn(db: GritDb, ctx: RecordContext, on: boolean): Promise<void> {
-  const intensity = on ? 'subtle' : 'off';
+/** Set the game to Off, Subtle or Full, and record every change with its time. */
+export async function setGameIntensity(
+  db: GritDb,
+  ctx: RecordContext,
+  intensity: GameIntensity,
+): Promise<void> {
   await db.transaction(
     'rw',
     [db.user_settings, db.game_switch_event, db.outbox, db.meta],
     async () => {
       const row = await db.user_settings.get(settingsId(ctx.userId));
-      if (row && !row.deleted_at && (row.game_intensity !== 'off') === on) return;
+      if (row && !row.deleted_at && row.game_intensity === intensity) return;
       await updateSettings(db, ctx, { game_intensity: intensity });
       await appendRecord(db, ctx, 'game_switch_event', () =>
         createAppendOnly<GameSwitchEvent>(ctx, {

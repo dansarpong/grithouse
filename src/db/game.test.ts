@@ -17,7 +17,7 @@ import {
   type HabitInput,
   type XpData,
 } from '.';
-import { setGameOn, setMood, updateSettings } from './game-settings';
+import { setGameIntensity, setMood, updateSettings } from './game-settings';
 
 const TODAY = '2026-12-06';
 const USER = '0190aaaa-0000-7000-8000-0000000000aa';
@@ -74,18 +74,19 @@ describe('game settings', () => {
     expect(queued.filter((o) => o.table === 'user_settings')).toHaveLength(1);
   });
 
-  it('record each game switch once, and a switch to the state it is in writes nothing', async () => {
+  it('record each game change once, and a change to the level it is at writes nothing', async () => {
     const { db, ctx } = await setup();
-    await setGameOn(db, ctx, false);
-    await setGameOn(db, ctx, false);
+    await setGameIntensity(db, ctx, 'off');
+    await setGameIntensity(db, ctx, 'off');
     expect((await db.game_switch_event.toArray()).map((e) => e.intensity)).toEqual(['off']);
     expect((await loadGame(db, USER, TODAY)).settings.game).toBe(false);
-    await setGameOn(db, ctx, true);
-    expect((await db.game_switch_event.toArray()).map((e) => e.intensity).sort()).toEqual([
-      'off',
-      'subtle',
-    ]);
-    expect((await loadGame(db, USER, TODAY)).settings.game).toBe(true);
+    await setGameIntensity(db, ctx, 'subtle');
+    await setGameIntensity(db, ctx, 'full');
+    const events = (await db.game_switch_event.toArray()).map((e) => e.intensity).sort();
+    expect(events).toEqual(['full', 'off', 'subtle']);
+    const s = (await loadGame(db, USER, TODAY)).settings;
+    expect(s.game).toBe(true);
+    expect(s.full).toBe(true);
   });
 });
 

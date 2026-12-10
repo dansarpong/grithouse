@@ -16,6 +16,15 @@ export type Route =
   | '/quests'
   | '/achievements'
   | '/reminders'
+  | '/trends'
+  | '/today/sections'
+  | '/appearance'
+  | '/appearance/hub-name'
+  | '/appearance/tab-names'
+  | '/appearance/level-names'
+  | '/appearance/week-start'
+  | '/appearance/mood-words'
+  | '/appearance/journal-tags'
   | '/areas'
   | '/areas/new'
   | `/areas/${string}`
@@ -43,6 +52,15 @@ const ROUTES: string[] = [
   '/quests',
   '/achievements',
   '/reminders',
+  '/trends',
+  '/today/sections',
+  '/appearance',
+  '/appearance/hub-name',
+  '/appearance/tab-names',
+  '/appearance/level-names',
+  '/appearance/week-start',
+  '/appearance/mood-words',
+  '/appearance/journal-tags',
   '/areas',
   '/areas/new',
   '/settings',

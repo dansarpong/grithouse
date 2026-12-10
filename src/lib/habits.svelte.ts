@@ -15,6 +15,8 @@ import {
 import { loadAreaData } from '../db/areas';
 import { loadFreezeDevice, loadFreezeEvents, type FreezeDevice } from '../db/freezes';
 import type { TypedFigure } from '../core/goal-types';
+import { parsePrefs, type Prefs } from '../core/prefs';
+import { readCache, writeCache } from './appearance';
 import { archivedOn } from './archived';
 import { routeOf } from './route';
 import { ui } from './ui.svelte';
@@ -168,6 +170,15 @@ export class HabitsStore {
   xpData = $state.raw<XpData>(EMPTY_XP);
   /** The game, celebrations and haptics switches. */
   settings = $state<GameSettings>(DEFAULT_GAME_SETTINGS);
+  /**
+   * The account's preferences (M14): theme, sections, names, modules, week starts. Starts as what
+   * this device last saw (`lib/appearance.ts`), so the first screen is already right.
+   */
+  private cached = readCache();
+  prefs = $state.raw<Prefs>(this.cached.prefs);
+  /** The stored `prefs` object a change is built on. */
+  rawPrefs = $state.raw<Record<string, unknown>>({});
+  hubName = $state<string | null>(this.cached.hub);
   /** A sync has gone all the way through on this device at some point (seeds the level mark). */
   synced = $state(false);
   /**
@@ -438,6 +449,13 @@ export class HabitsStore {
       // Never lowered: a read begun before the pull landed would otherwise undo what settled it.
       this.pulled = this.pulled || this.pulledSince(game.pulledToken);
       this.settings = game.settings;
+      // No settings row yet (a new device before its first pull): keep what this device last saw.
+      if (game.stored) {
+        this.rawPrefs = game.stored.prefs;
+        this.prefs = parsePrefs(game.stored.prefs);
+        this.hubName = game.stored.hubName;
+        writeCache(game.stored.prefs, game.stored.hubName);
+      }
       this.mood = game.mood;
       this.welcomeSeen = game.welcomeSeen;
       // A level this device's own tap crossed whose screen never showed (its file failed to load):

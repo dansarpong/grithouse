@@ -1,6 +1,7 @@
 <script lang="ts">
   import { settleLater } from './lib/progress-lazy';
   import { onMount, tick, untrack, type Component } from 'svelte';
+  import { applyAppearance, watchPhoneTheme } from './lib/appearance';
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
   import { preloadNow, preloadScreens } from './lib/preload';
@@ -188,6 +189,15 @@
     | 'quests'
     | 'achievements'
     | 'settings'
+    | 'trends'
+    | 'sections'
+    | 'appearance'
+    | 'hub-name'
+    | 'tab-names'
+    | 'level-names'
+    | 'week-start'
+    | 'mood-words'
+    | 'journal-tags'
     | 'reminders'
     | 'areas'
     | 'area-editor'
@@ -213,6 +223,15 @@
     if (route === '/quests') return 'quests';
     if (route === '/achievements') return 'achievements';
     if (route === '/more') return 'more';
+    if (route === '/trends') return 'trends';
+    if (route === '/today/sections') return 'sections';
+    if (route === '/appearance') return 'appearance';
+    if (route === '/appearance/hub-name') return 'hub-name';
+    if (route === '/appearance/tab-names') return 'tab-names';
+    if (route === '/appearance/level-names') return 'level-names';
+    if (route === '/appearance/week-start') return 'week-start';
+    if (route === '/appearance/mood-words') return 'mood-words';
+    if (route === '/appearance/journal-tags') return 'journal-tags';
     if (route.startsWith('/journal')) return 'journal';
     if (route.startsWith('/settings/journal')) return 'journal-settings';
     if (route === '/reminders') return 'reminders';
@@ -239,6 +258,15 @@
     quests: () => import('./routes/Quests.svelte'),
     achievements: () => import('./routes/Achievements.svelte'),
     settings: () => import('./routes/Settings.svelte'),
+    trends: () => import('./routes/Trends.svelte'),
+    sections: () => import('./routes/Sections.svelte'),
+    appearance: () => import('./routes/Appearance.svelte'),
+    'hub-name': () => import('./routes/HubName.svelte'),
+    'tab-names': () => import('./routes/TabNames.svelte'),
+    'level-names': () => import('./routes/LevelNames.svelte'),
+    'week-start': () => import('./routes/WeekStart.svelte'),
+    'mood-words': () => import('./routes/MoodWords.svelte'),
+    'journal-tags': () => import('./routes/JournalTags.svelte'),
     reminders: () => import('./routes/Reminders.svelte'),
     areas: () => import('./routes/Areas.svelte'),
     'area-editor': () => import('./routes/AreaEditor.svelte'),
@@ -306,6 +334,13 @@
       if (latchedFor !== null && latchedFor !== r) latchedFor = null;
     });
     if (r && stored(r)) untrack(() => (latchedFor = r));
+  });
+
+  // Theme, accent and spacing: the account's preferences (this device's last known ones until they load).
+  $effect(() => {
+    const p = habits.prefs;
+    applyAppearance(p);
+    if (p.theme === 'match') return watchPhoneTheme(() => applyAppearance(p));
   });
 
   // Celebrations off: the tick, the goal bar and the level-up fade run instantly.
@@ -421,7 +456,7 @@
         <Today />
       {:else if view === 'not-found'}
         <NotFound kind="page" />
-      {:else if view === 'goals' || view === 'results' || view === 'quests' || view === 'achievements' || view === 'settings' || view === 'reminders' || view === 'more' || view === 'areas'}
+      {:else if view === 'goals' || view === 'results' || view === 'quests' || view === 'achievements' || view === 'settings' || view === 'reminders' || view === 'more' || view === 'areas' || view === 'trends' || view === 'sections' || view === 'appearance' || view === 'hub-name' || view === 'tab-names' || view === 'level-names' || view === 'week-start' || view === 'mood-words' || view === 'journal-tags'}
         <Lazy load={CHUNKS[view]!} />
       {:else if habits.ready}
         {#if view === 'area' || (view === 'area-editor' && ids.areaEditing)}

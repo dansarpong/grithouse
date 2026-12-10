@@ -845,7 +845,6 @@ test.describe('Tick toast', () => {
       expect(vp.width - (box.x + box.width)).toBeCloseTo(12, 0);
       expect(nav.y - (box.y + box.height)).toBeCloseTo(16, 0);
     }
-    await expectNoAxeViolations(page);
 
     await t.getByRole('button', { name: 'Undo' }).click();
     await expect(t).toBeHidden();
@@ -855,6 +854,14 @@ test.describe('Tick toast', () => {
     await expect.poll(async () => (await readTable(page, 'checkin')).length).toBe(2);
     const events = await readTable<{ action: string }>(page, 'checkin');
     expect(events.map((e) => e.action).sort()).toEqual(['add', 'remove']);
+  });
+
+  test('a page with the tick toast on it has no axe violations @laptop', async ({ page }) => {
+    await page.goto('/');
+    await addHabit(page, { name: 'Stretch', often: 'Times a week' });
+    await row(page, 'Stretch').click();
+    await expect(toast(page)).toContainText('Stretch done');
+    await expectNoAxeViolations(page);
   });
 
   test('unticking shows no toast, and the toast goes after 4 s', async ({ page }) => {

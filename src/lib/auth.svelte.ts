@@ -1,5 +1,6 @@
 import type { AuthChangeEvent, Session } from '@supabase/auth-js';
 import { createDb, dbNameFor, pendingCount } from '../db';
+import { ui } from './ui.svelte';
 import { clearIdentity, readIdentity, writeIdentity, type Identity } from './identity';
 import { HINT_KEY } from './reminder-hint';
 import { authErrorCode, hasLinkCode, OTHER_BROWSER } from './magic-link';
@@ -51,17 +52,32 @@ function afterPaint(): Promise<void> {
   });
 }
 
-/** A session the auth client stored in this browser (its key: `sb-<project>-auth-token`). */
+/** The keys of a session the auth client stored in this browser (`sb-<project>-auth-token`). */
+function sessionKeys(): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith('sb-') && k.endsWith('-auth-token')) keys.push(k);
+  }
+  return keys;
+}
+
 function hasStoredSession(): boolean {
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k?.startsWith('sb-') && k.endsWith('-auth-token')) return true;
-    }
+    return sessionKeys().length > 0;
   } catch {
     return true;
   }
-  return false;
+}
+
+/** Removes the stored session without the auth client (its file may not load); true once none is left. */
+function removeStoredSession(): boolean {
+  try {
+    for (const k of sessionKeys()) localStorage.removeItem(k);
+    return sessionKeys().length === 0;
+  } catch {
+    return true;
+  }
 }
 
 type Status = 'loading' | 'signed-out' | 'signed-in';
@@ -133,7 +149,9 @@ class Auth {
     if (session) {
       this.setUser(session);
     } else if (event === 'SIGNED_OUT') {
-      if (this.identity && !this.signingOut) void this.noteSessionEnded(this.identity);
+      // Our own sign-out reports signed-out itself, once the stored session is really gone.
+      if (this.signingOut) return;
+      if (this.identity) void this.noteSessionEnded(this.identity);
       clearIdentity();
       this.identity = null;
       this.status = 'signed-out';
@@ -235,6 +253,7 @@ class Auth {
   }
 
   async signOut(): Promise<void> {
+    if (ui.toast?.key === 'sign-out') ui.dismissToast();
     this.signingOut = true;
     this.clearEnded();
     try {
@@ -255,6 +274,23 @@ class Auth {
     await loadClient()
       .then((supabase) => supabase.auth.signOut({ scope: 'local' }))
       .catch(() => undefined);
+    // The next load signs the user back in from a session left in storage, so it goes whatever the
+    // client did, and signed-out is only reported once it has.
+    if (!removeStoredSession()) {
+      this.signingOut = false;
+      try {
+        localStorage.removeItem(SIGN_OUT_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      ui.showError(
+        'Couldn’t sign you out',
+        'This browser kept your sign-in. Try Sign out again.',
+        undefined,
+        'sign-out',
+      );
+      return;
+    }
     this.signingOut = false;
     clearIdentity();
     this.identity = null;

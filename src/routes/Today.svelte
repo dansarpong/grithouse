@@ -40,7 +40,6 @@
   import { status } from '../lib/status.svelte';
   import { update } from '../lib/update.svelte';
   import { reversedText } from '../lib/freeze-text';
-  import { endDayOf } from '../lib/week-text';
   import { TOAST_HOLD_MS, ui } from '../lib/ui.svelte';
 
   const active = $derived(habits.habits.filter((h) => !h.archived));
@@ -396,7 +395,7 @@
   <div class="banner signal">
     <Icon name="results" size={18} />
     <span>
-      {endDayOf(habits.weekStart) === 7 ? 'It’s Sunday. ' : ''}Your week is ready to review.
+      {weekdayName(habits.today) === 'Sunday' ? 'It’s Sunday. ' : ''}Your week is ready to review.
     </span>
     <a class="banner-action" href="/results" onclick={(e) => router.click(e, '/results')}>
       Review
@@ -417,6 +416,14 @@
     <Icon name="sync" size={18} />
     <span>GritHouse has an update. It takes a second.</span>
     <button type="button" onclick={() => update.now()}>Update</button>
+  </div>
+{/snippet}
+
+{#snippet syncBanner()}
+  <div class="banner">
+    <Icon name="sync" size={18} />
+    <span>Changes aren’t syncing. They’re saved on this device.</span>
+    <button type="button" onclick={() => void status.retryEngine?.()}>Try again</button>
   </div>
 {/snippet}
 
@@ -460,9 +467,9 @@
   </div>
 {/snippet}
 
-{#snippet section(id: SectionId, aside: boolean)}
+{#snippet section(id: SectionId)}
   {#if id === 'areas'}
-    {#if showAreas}<AreaRings wide={aside} />{/if}
+    {#if showAreas}<AreaRings />{/if}
   {:else if id === 'mood'}
     {#if showMoodRow}<MoodScale />{/if}
   {:else if id === 'tasks'}
@@ -548,7 +555,7 @@
       {/if}
     {/if}
     {#if ui.laptop}
-      {#each cols.aside as id (id)}{@render section(id, true)}{/each}
+      {#each cols.aside as id (id)}{@render section(id)}{/each}
     {/if}
     {#if feeding.length}{@render goalsThisWeek()}{/if}
     {#if ui.laptop && habits.ready && !empty && !past}{@render editLink()}{/if}
@@ -580,10 +587,21 @@
           {#if status.online}
             <h2 class="title2">Getting your habits from your account…</h2>
             <p class="body">
-              {status.failure
-                ? 'Your account can’t be reached right now. GritHouse keeps trying.'
-                : 'This is the first sync on this device. It takes a moment.'}
+              {status.engineFailed
+                ? 'Syncing couldn’t start on this device.'
+                : status.failure
+                  ? 'Your account can’t be reached right now. GritHouse keeps trying.'
+                  : 'This is the first sync on this device. It takes a moment.'}
             </p>
+            {#if status.engineFailed}
+              <button
+                type="button"
+                class="btn btn-secondary btn-inline"
+                onclick={() => void status.retryEngine?.()}
+              >
+                Try again
+              </button>
+            {/if}
           {:else}
             <h2 class="title2">Your habits will appear when this device is online.</h2>
           {/if}
@@ -653,6 +671,7 @@
           <span>{weekdayName(day)} is covered by a freeze.</span>
         </div>
       {/if}
+      {#if status.engineFailed}{@render syncBanner()}{/if}
       {#if update.banner && ui.laptop}{@render updateBanner()}{/if}
       {#if showMood && !ui.laptop}
         {#if habits.settings.game}{#if habits.settings.full}<LevelCard />{:else}<LevelLine
@@ -668,7 +687,7 @@
       {#if ui.laptop}
         {@render habitsBlock()}
       {:else}
-        {#each order as id (id)}{@render section(id, false)}{/each}
+        {#each order as id (id)}{@render section(id)}{/each}
       {/if}
       <span class="tip foot">
         {#if past}

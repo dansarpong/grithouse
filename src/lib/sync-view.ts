@@ -12,6 +12,7 @@ export interface SyncInput {
   quarantined: number;
   failure: SyncSnapshot['failure'];
   retryAt: number | null;
+  engineFailed?: boolean;
   phone: boolean;
   email: string;
   now: number;
@@ -39,6 +40,7 @@ const plural = (n: number) => `${n} ${n === 1 ? 'change' : 'changes'}`;
  */
 export function syncState(i: SyncInput): SyncState {
   if (!i.online) return 'offline';
+  if (i.engineFailed) return 'saved-locally';
   if (i.running && (i.waiting > 0 || !i.lastSyncedAt)) return 'syncing';
   if (!i.lastSyncedAt && i.failure === null) return 'syncing';
   if (i.waiting === 0 && i.lastSyncedAt) return 'synced';

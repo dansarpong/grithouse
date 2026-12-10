@@ -1,4 +1,4 @@
-import { parsePrefs } from '../core/prefs';
+import { parsePrefs, PREF_KEYS } from '../core/prefs';
 import { updateSettings } from '../db/game-settings';
 import { writeCache } from './appearance';
 import { failureKind, habits } from './habits.svelte';
@@ -21,10 +21,12 @@ export async function savePrefs(
 ): Promise<SaveResult> {
   const before = habits.rawPrefs;
   const hubBefore = habits.hubName;
+  const weekBefore = habits.weekColumn;
   const next = { ...before, ...patch };
   habits.rawPrefs = next;
   habits.prefs = parsePrefs(next);
   if ('hub_name' in columns) habits.hubName = columns.hub_name ?? null;
+  if (columns.week_start) habits.weekColumn = columns.week_start;
   writeCache(next, habits.hubName);
   let failed: 'full' | 'other' | null = null;
   let ran = false;
@@ -40,12 +42,21 @@ export async function savePrefs(
     habits.prefs = parsePrefs(back);
     if ('hub_name' in columns && habits.hubName === (columns.hub_name ?? null))
       habits.hubName = hubBefore;
+    if (columns.week_start && habits.weekColumn === columns.week_start)
+      habits.weekColumn = weekBefore;
     writeCache(back, habits.hubName);
   };
   await habits.enqueue(async (db, ctx) => {
     ran = true;
     try {
-      await updateSettings(db, ctx, { ...columns, prefs: patch });
+      const stored = await updateSettings(db, ctx, { ...columns, prefs: patch });
+      const stamped = Object.keys(patch).filter((k) => k.startsWith(PREF_KEYS.weekStartsDropped));
+      if (stamped.length > 0) {
+        const back = { ...habits.rawPrefs };
+        for (const k of stamped) if (k in stored) back[k] = stored[k];
+        habits.rawPrefs = back;
+        habits.prefs = parsePrefs(back);
+      }
     } catch (e) {
       failed = failureKind(e);
       revert();

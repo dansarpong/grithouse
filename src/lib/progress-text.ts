@@ -31,19 +31,22 @@ export function earnedLong(date: LocalDate, today: LocalDate): string {
   );
 }
 
-/** "7–13 Dec", "28 Dec–3 Jan": a week of quests, never a week number. */
+/** "7–13 Dec", "30 Nov – 6 Dec", "13 Dec" for a one-day week: a week of quests, never a week number. */
 export function questWeekLabel(week: LocalDate, length = 7): string {
   const a = fromLocalDate(week);
   const b = fromLocalDate(addDays(week, length - 1));
+  if (length <= 1) return `${a.getDate()} ${month(a)}`;
   return a.getMonth() === b.getMonth()
     ? `${a.getDate()}–${b.getDate()} ${month(b)}`
-    : `${a.getDate()} ${month(a)}–${b.getDate()} ${month(b)}`;
+    : `${a.getDate()} ${month(a)} – ${b.getDate()} ${month(b)}`;
 }
 
-/** "7–13 Dec · ends Sunday". */
+/** "7–13 Dec · ends Sunday"; a one-day week reads "13 Dec · ends today" (#242). */
 export function questKicker(week: LocalDate, length = 7): string {
-  return `${questWeekLabel(week, length)} · ends ${weekdayName(addDays(week, length - 1))}`;
+  return `${questWeekLabel(week, length)} · ends ${length <= 1 ? 'today' : weekdayName(addDays(week, length - 1))}`;
 }
+
+const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 /** The quest's title: a plain sentence (never a multiplication sign or an arrow). */
 export function questTitle(
@@ -51,15 +54,15 @@ export function questTitle(
 ): string {
   switch (q.key) {
     case 'pair':
-      return `${q.habitName} ${q.habitDays} days and journal ${q.journalDays} days`;
+      return `${q.habitName} ${days(q.habitDays)} and journal ${days(q.journalDays)}`;
     case 'area':
       return `Hit every ${q.areaName} target`;
     case 'habit':
-      return `${q.habitName} on ${q.habitDays} days`;
+      return `${q.habitName} on ${days(q.habitDays)}`;
     case 'mood':
-      return `Log mood on ${q.parts[0]?.of ?? 7} days`;
+      return `Log mood on ${days(q.parts[0]?.of ?? 7)}`;
     case 'tasks':
-      return `Finish ${q.parts[0]?.of ?? 5} tasks`;
+      return `Finish ${q.parts[0]?.of ?? 5} ${q.parts[0]?.of === 1 ? 'task' : 'tasks'}`;
   }
 }
 
@@ -74,7 +77,7 @@ export function partText(p: QuestPart): { name: string; right: string } {
     case 'tasks':
       return { name: p.name, right: `${of} done` };
     default:
-      return { name: p.name, right: `${of} days` };
+      return { name: p.name, right: `${of} ${p.of === 1 ? 'day' : 'days'}` };
   }
 }
 

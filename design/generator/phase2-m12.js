@@ -52,7 +52,7 @@ const m12Rules = {
       slice('j', 'Finishing a quest', rules(['Done when every part is met inside the week (the user’s week start, #186). Ticks count as for goals (counted ticks; a covered day is not a done day, #173n). A late tick inside the 7-day window counts, even after the week ended, and pays its XP then.']), ''),
       slice('k', 'Quest XP', rules(['Fixed per template: +100, +75, +50. Paid once per quest per week as one `quest_completed` event (ref_id = week’s first date + “:” + template key). Undoing the tick that finished it keeps it.']), ''),
       slice('l', 'A habit changes mid-week', rules(['A part keeps the target it had at the week’s start. A habit archived or deleted mid-week drops its part; the quest is judged on the rest. A quest left with no part is removed from the page: “Ended: its habit was archived.” shows on its card until the week ends.']), ''),
-      slice('m', 'Game intensity', rules(['Off: the Quests and Achievements rows, pages and toasts are left out (events still recorded, nothing shown). Subtle: both pages in More, toasts. Full: also the quest card on Today.']), ''),
+      slice('m', 'Game intensity', rules(['Off: the Quests and Achievements rows, pages and toasts are left out. Quests are still picked and finished and achievements still unlock, as events; their XP counts in the total like every tick’s while Off (#206). Subtle: both pages in More, toasts. Full: also the quest card on Today.']), ''),
       slice('n', 'Freezes', rules(['A freeze never counts towards a quest. It covers the day for area scores and perfect weeks only.']), ''),
       slice('o', 'Last week', rules(['Under this week’s cards, a “Last week” block lists last week’s quests until its 7-day window closes (Done · +100 XP, or “2 of 3 parts”). No older history.']), ''),
       slice('p', 'A new account', rules(['Quests start in the first week that begins after the first habit was made: before that the page reads “Your first quests come on Monday.” (the week’s first day name).']), ''),
@@ -89,8 +89,7 @@ const achScreen = {
 };
 const lapAch = {
   file: 'L2-Achievements.dc.html', title: 'Achievements · laptop', w: 1280, h: 900, row: 18, expand: true,
-  body: lapPage('More', SIDE_P2, `
-    ${L.backLink('More', 'P2-MoreFinal.dc.html')}
+  body: lapPage('Achievements', SIDE_P2, `
     ${L.lapHead(label('5 of 18', `color: ${c('muted')};`), 'Achievements')}
     ${p('Milestones you’ve passed. They can’t be lost.', 'font-size: 15px;')}
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 12px;">${ACH_TILES.join('')}</div>
@@ -100,7 +99,7 @@ const sheetBody = (t, lines, link) => `<div style="display: flex; flex-direction
 const achStates = {
   file: 'P2-AchievementStates.dc.html', title: 'Achievements: every state', w: 1200, h: 1460, row: 18,
   body: board('Achievements', 'Request #174. Phone P2-AchievementsM12, laptop L2-Achievements. Tiles are buttons that open a detail sheet; dashed = not yet, 2px ink = earned. No signal colour on this page.', [
-    slice('a', 'Laptop', rules(['More is a sidebar item; Achievements is a page under it (Back “More”). The 720px column; tiles fill it at 11em minimum (4 across at 720px). Help at the title row’s right end.']), ''),
+    slice('a', 'Laptop', rules(['A sidebar item in the lower group (#207). The 720px column; tiles fill it at 11em minimum (4 across at 720px). Help at the title row’s right end.']), ''),
     slice('b', '320px and 200% text', `${frame(tile('A long achievement name that wraps', '61 of 100 · Workout', { prog: 61 }), 200)}`, 'Tiles are minmax(9.5em, 1fr): two across at 390px and 100%, one across at 320px at 200%. A one-column tile is the same tile, full width. Titles wrap (no ellipsis); the line under wraps.'),
     slice('c', 'Tile states', `${tile('First tick', 'Not yet', { prog: 0 })}${tile('First 7-day run', '', { got: true, date: '6 Dec', isNew: true, sub: 'Read 20 pages' })}`, 'Not started: “Not yet” and an empty bar. In progress: “61 of 100” (counts) or “2 of 4 weeks”, “4 of 7 · Read 20 pages”. Earned: the date, “6 Dec” (“6 Dec 2025” in an earlier year). “New” (2px ink label) shows until this device has shown the page once, then clears.'),
     slice('d', 'Detail sheet', `${sheetBody('First 7-day run', ['One habit done on 7 of its due days in a row.', 'Earned Sun 6 Dec by Read 20 pages.'], 'Open Read 20 pages')}${sheetBody('100 days of one habit', ['One habit done on 100 days, in total.', 'Workout is closest: 61 of 100 days.'], '')}`, 'Sheet title is the achievement; Close only. Accessible names: “First 7-day run, earned 6 December” / “100 days of one habit, not yet, 61 of 100”. Laptop: the same sheet as a 480px right panel.'),
@@ -115,7 +114,7 @@ const achStates = {
 };
 
 // ---------- #175 quests ----------
-const part = (n, a, b, unit, { done = false, inv = false, cant = false } = {}) => `<div style="display: flex; flex-direction: column; gap: 4px;"><div class="num" style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px;"><span style="font-weight: 600;">${n}</span><span>${cant ? 'Can’t be reached this week' : `${a} of ${b} ${unit}`}</span></div>${bar(Math.min(100, Math.round(a / b * 100)), { h: 3, color: inv ? c('inv') : c('ink'), track: inv ? c('muted') : c('track') })}</div>`;
+const part = (n, a, b, unit, { done = false, inv = false, cant = false } = {}) => `<div style="display: flex; flex-direction: column; gap: 4px;"><div class="num" style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px;"><span style="font-weight: 600;">${n}</span><span>${cant ? 'Can’t be reached this week' : (unit === 'this week' && a >= b ? 'Target hit' : `${a} of ${b} ${unit}`)}</span></div>${bar(Math.min(100, Math.round(a / b * 100)), { h: 3, color: inv ? c('inv') : c('ink'), track: inv ? c('muted') : c('track') })}</div>`;
 const qcard = (t, parts, xp, { done = false, note = '' } = {}) => `<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px solid ${c('ink')}; ${done ? `background: ${c('ink')}; color: ${c('inv')};` : ''}"><div style="display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap;"><span style="font-size: 16px; font-weight: 700; line-height: 1.25; flex: 1 1 12em;">${t}</span><span class="num" style="font-size: 13px; font-weight: 700; ${done ? '' : `color: ${c('signal')};`} flex-shrink: 0;">${done ? 'Done · ' : ''}${xp}</span></div>${parts.join('')}${note ? `<span style="font-size: 13px; line-height: 1.4; ${done ? '' : `color: ${c('muted')};`}">${note}</span>` : ''}</div>`;
 const Q1 = qcard('Workout 3 days and journal 5 days', [part('Workout', 2, 3, 'days'), part('Journal', 4, 5, 'days')], '+100 XP');
 const Q2 = qcard('Hit every Craft target', [part('Code for an hour', 3, 4, 'this week'), part('Write 300 words', 2, 2, 'this week')], '+75 XP');
@@ -135,8 +134,7 @@ const questsScreen = {
 };
 const lapQuests = {
   file: 'L2-Quests.dc.html', title: 'Quests · laptop, and Today Full', w: 1280, h: 980, row: 19, expand: true,
-  body: lapPage('More', SIDE_P2, `
-    ${L.backLink('More', 'P2-MoreFinal.dc.html')}
+  body: lapPage('Quests', SIDE_P2, `
     ${L.lapHead(label('7–13 Dec · ends Sunday', `color: ${c('muted')};`), 'This week’s quests')}
     ${p('Optional. Picked from your own habits at the start of each week. Skipping one costs nothing.', 'font-size: 15px;')}
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(18em, 1fr)); gap: 12px;">${Q1}${Q2}${Q3}</div>
@@ -147,7 +145,7 @@ const lapQuests = {
 const questStates = {
   file: 'P2-QuestStates.dc.html', title: 'Quests: every state', w: 1200, h: 1520, row: 19,
   body: board('Weekly quests', 'Request #175. Phone P2-QuestsM12, laptop L2-Quests. Optional and forgiving: no penalty words, no red. Signal only for the XP figure; a finished card is ink-filled.', [
-    slice('a', 'Laptop', rules(['A page under More (Back “More”), the 720px column, cards in a grid of 18em minimum (2 across). On Today (Full) the card sits at the top of the aside under the level card.']), ''),
+    slice('a', 'Laptop', rules(['A sidebar item in the lower group (#207), the 720px column, cards in a grid of 18em minimum (2 across). On Today (Full) the card sits at the top of the aside under the level card.']), ''),
     slice('b', '320px at 200%', `${frame(qcard('Hit every target for Learning a new language', [part('Practise Portuguese vocabulary', 1, 4, 'this week')], '+75 XP'), 240)}`, 'The XP drops under the title (flex-wrap) and the part row’s count under its name. Long titles and habit names wrap; no ellipsis.'),
     slice('c', 'Card states', `${qcard('Read 20 pages on 5 days', [part('Read 20 pages', 0, 5, 'days')], '+50 XP')}${qcard('Workout 3 days and journal 5 days', [part('Workout', 3, 3, 'days'), part('Journal', 1, 5, 'days', { cant: true })], '+100 XP', { note: 'Can’t be finished this week. It costs nothing.' })}`, 'Not started: 0 of N. Partly: as drawn. A part that can’t be reached (fewer days left than needed): “Can’t be reached this week”, and the card’s note. Finished (also late): ink fill, “Done · +100 XP”. Week over, unfinished: only in Last week, “2 of 3 parts”.'),
     slice('d', 'Part rows', rules(['Habit days: “Workout · 2 of 3 days”. Target hit: “Code for an hour · 3 of 4 this week”, then “Target hit”. Journal: “Journal · 4 of 5 days”. Mood: “Mood · 6 of 7 days”. Amount habit: “Drink water · 3 of 5 days” (days that reached its target). Tasks: “Tasks · 2 of 5 done”.', '“1 of 3 days” (the unit stays plural after “of”); a count never passes its target: “3 of 3”.']), ''),
@@ -156,7 +154,7 @@ const questStates = {
     slice('g', 'Swap, skip, hide', rules(['None. Ignoring a quest is skipping it; nothing to tap. (“Skipping one costs nothing.” says so.)']), ''),
     slice('h', 'Today card (Full only)', rules(['The unfinished quest closest to done (highest share; ties by page order). Kicker “Quest”, the XP, title, one 3px bar of all parts, and “5 of 6 · 1 of 3 quests done”. Links to Quests. All done, or none: no card.', 'A tick that finishes one: the tick toast gets a line (P2-M12Moments). The card then shows the next quest.']), ''),
     slice('i', 'Words', rules(['Titles are plain sentences: “Workout 3 days and journal 5 days”, never “×” or “→”. Template words in P2-M12Rules (i).']), ''),
-    slice('j', 'Game Off', rules(['As Achievements: no More row; a deep link reads “Quests show when the game is on.” with “Game settings”. Nothing is paid while Off.']), ''),
+    slice('j', 'Game Off', rules(['As Achievements: no More row; a deep link reads “Quests show when the game is on.” with “Game settings”. Quests finish and their XP accrues while Off, as ticks’ does; nothing shows (#206).']), ''),
     slice('k', 'Week label', rules(['“7–13 Dec · ends Sunday” (no week numbers). With another week start: “5–11 Dec · ends Friday”. Across months: “28 Dec–3 Jan”.']), ''),
     slice('l', 'More row', rules(['Right text: “1 of 3” (done of this week’s). None this week: no right text.']), ''),
     slice('m', 'Help', rules(['<b>What is a quest?</b> A small goal for this week, picked from your own habits, with bonus XP.', '<b>Do I have to do them?</b> No. Skipping one costs nothing.', '<b>What if I don’t finish?</b> Nothing happens. A late tick, up to 6 days back, still counts.', '<b>When do new ones come?</b> At the start of each week.']), ''),
@@ -165,14 +163,14 @@ const questStates = {
 
 // ---------- #176 moments ----------
 const moments = {
-  file: 'P2-M12Moments.dc.html', title: 'M12 moments: unlocks and finished quests', w: 1200, h: 920, row: 19,
+  file: 'P2-M12Moments.dc.html', title: 'M12 moments: unlocks and finished quests', w: 1200, h: 960, row: 19,
   body: board('Moments', 'Request #176. One toast per tap, a line per thing it caused; nothing new is a badge; nothing sends a push.', [
     slice('a', 'A tick that finishes a quest', `${toast2('+1 → Get fit by March · 19/48', 'Quest done · Workout 3 days and journal 5 days', { xp: '+115 XP' })}`, 'The tick’s toast gains a second line; the XP chip adds the quest’s XP. Undo takes back the tick only: the quest stays done and its XP stays (it’s never lost). A merged run of taps (#166e) adds the line once.'),
-    slice('a', 'A tick that unlocks one', `${toast2('+1 → Read 12 books in 2027 · 9/12', 'Achievement · First 7-day run', { xp: '+15 XP' })}`, 'Same toast, a line “Achievement · &lt;title&gt;”. Both at once: two lines, quest first. Journal, mood and Results moments use the same line in their own toast (or a toast of their own if they have none: “Quest done · Log mood on 7 days”, chip “+50 XP”, no Undo).'),
-    slice('b', 'Several at once', `${toast2('3 achievements earned', '', { undo: false })}`, 'From history (first load, fresh device) or a tap that earns 2+: one line, “3 achievements earned”, with a “See” action to Achievements in place of Undo (a tap’s toast keeps Undo and reads “· 2 achievements” on its second line).'),
+    slice('a', 'A tick that unlocks one', `${toast2('+1 → Read 12 books in 2027 · 9/12', 'Achievement · First 7-day run', { xp: '+15 XP' })}`, 'Same toast, a line “Achievement · &lt;title&gt;”; two or more in one tap: “2 achievements earned”, Undo kept, no See (#204). Both at once: two lines, quest first. Journal, mood and Results moments use the same line in their own toast (or a toast of their own if they have none: “Quest done · Log mood on 7 days”, chip “+50 XP”, no Undo).'),
+    slice('b', 'Several at once', `${toast2('3 achievements earned', '', { undo: false })}`, 'From history (first load, fresh device) or a tap that earns 2+: one line, “3 achievements earned”, with a “See” action to Achievements in place of Undo (a tap’s toast keeps Undo and reads “2 achievements earned” on its line).'),
     slice('c', 'Animation and buzz', rules(['No bigger moment than the toast: the trophy is the toast’s only addition. Celebrations on: the same slide-up as every toast. Haptics on: a second 10 ms buzz 80 ms after the tick’s. Reduced motion: the toast appears without sliding; the buzz follows Haptics only.']), ''),
-    slice('d', 'Crossing a level', rules(['Quest XP can cross a level: the Level-up screen’s source line reads “A quest finished: Workout 3 days and journal 5 days.” The tick toast is held as for any level-up. Achievements give no XP, so never.']), ''),
-    slice('e', 'Results', rules(['A block “Quests and achievements” after the goal shifts: “Quests: 2 of 3 done · +175 XP” and one line per achievement earned that week (“First 7-day run”). Not shown with Game Off. The XP footer includes quest XP.']), ''),
+    slice('d', 'Crossing a level', rules(['Quest XP can cross a level: the Level-up sentence lists quests with the other sources, “It came from 12 ticks, 1 weekly target and 1 quest over 6 days.” (#202). The tick toast is held as for any level-up. Achievements give no XP, so never.']), ''),
+    slice('e', 'Results', rules(['Two blocks after the goal shifts: Quests and Achievements (P2-M12Answers #203).']), ''),
     slice('f', 'Welcome back', rules(['No mention.']), ''),
     slice('g', 'Game Off and Subtle', rules(['Subtle: the toast lines as drawn. Off: no quest or achievement line, toast or Results block; events are still recorded.']), ''),
     slice('h', 'No badges', rules(['Nothing marks the More row or nav. The only “New” is on the tile itself.']), ''),
@@ -182,4 +180,22 @@ const moments = {
   ]),
 };
 
-module.exports = [m12Rules, achScreen, lapAch, achStates, questsScreen, lapQuests, questStates, moments];
+const m12Answers = {
+  file: 'P2-M12Answers.dc.html', title: 'M12: gaps met building', w: 1200, h: 2000, row: 19,
+  body: board('M12 answers', 'Requests #202–#211. Where it says “as built”, what was built stands.', [
+    slice('202', 'Level-up sentence', rules(['Quests join the list of sources in the existing sentence: “1,500 XP. It came from 61 ticks, 4 weekly targets, 9 mood check-ins and 2 quests over 23 days. XP never goes down.” Singular “1 quest”. A quest and a tick that cross together are simply both in the list. The held toast as built.']), ''),
+    slice('203', 'Results blocks', `${L.sectionHead('Quests', '2 of 3 done')}${L.listRow('Workout 3 days and journal 5 days', { right: 'Done · +100 XP', chevron: false })}${L.listRow('Hit every Craft target', { right: '2 of 3 parts', chevron: false, last: true })}${L.sectionHead('Achievements', '1')}${L.listRow('First 7-day run', { right: 'Sun 6 Dec', chevron: false, last: true })}`, 'For the week shown. After the goal shifts, before mood. Quests: one row per quest that week, “Done · +N XP” or “N of M parts”; a week with no quests leaves the block out. Achievements: those earned that week, with the day; none leaves it out. Laptop: the same blocks in the main column. The footer stays “Reviewed on Sunday · +25 XP”: there is no weekly total, and quest XP shows only on its rows (#211). Game Off: both left out.'),
+    slice('204', 'Two or more in one tap', `${toast2('+1 → Read 12 books in 2027 · 9/12', '2 achievements earned', { xp: '+15 XP' })}`, 'The tick’s toast keeps Undo; its line reads “2 achievements earned”. No See (one action per toast); they show “New” on the page.'),
+    slice('205', 'Picks and ties', rules(['Accepted: a stable 32-bit hash of the week’s first date and the id orders candidates, so devices agree. Rules first, hash for ties: <b>habit</b> takes the lowest share of due days done over the last 4 weeks (P2-M12Rules i); <b>pair</b> the habit with the most due days this week; <b>area</b> the area with the most live habits. The hash breaks ties and orders the templates.']), ''),
+    slice('206', 'Game Off', rules(['As built: quests finish and achievements unlock as events while Off, and quest XP counts in the total like every tick’s (Off hides XP; it never stops it). Nothing is shown. Turning the game back on shows no toast or level-up for them (the level mark moves, #183f).']), ''),
+    slice('207', 'Laptop entry', `<div style="width: 240px;">${L.sidebar('Quests', SIDE_P2)}</div>`, 'The sidebar’s lower group gains items as they ship, like Results and Reminders: Results, Quests, Achievements (Game Subtle or Full), Reading and Ideas (module on; M13), Reminders, Settings; Trends joins at M14. No More item on laptop.'),
+    slice('210', 'Ended lines', rules(['A quest whose only habit went away: “Ended: its habit was archived.” / “Ended: its habit was deleted.” An area quest whose habits all went away: “Ended: its habits were archived.” / “…were deleted.” / mixed “Ended: its habits were archived or deleted.” A pair quest that keeps its journal part isn’t ended; only the habit’s part drops. Restoring a deleted habit in the same week brings its part back and removes the line.']), ''),
+    slice('211', 'Results footer', rules(['No change: the footer keeps “Reviewed on Sunday · +25 XP” and shows no weekly total. Quest XP appears only on the Quests block’s rows (“Done · +100 XP”). This corrects #203’s “footer total” line.']), ''),
+    slice('208a', 'Not-yet sheet, no source', rules(['The description, then “9 of 12 so far.” (counts) and no link: “12 weekly reviews”, “50 tasks done”, “30 journal days”.']), ''),
+    slice('208b', 'New on a fresh device', rules(['Only achievements earned in the last 7 days are New; older ones from history aren’t.']), ''),
+    slice('208c', 'Source purged', rules(['As built: “Earned Sun 6 Dec by a habit since deleted.” (“by a goal since deleted.”), deleted or purged alike.']), ''),
+    slice('208d', 'Target hit', rules(['Yes: a target part, once met, reads “Target hit” in place of “3 of 4 this week”, its bar full.']), ''),
+  ]),
+};
+
+module.exports = [m12Rules, achScreen, lapAch, achStates, questsScreen, lapQuests, questStates, moments, m12Answers];

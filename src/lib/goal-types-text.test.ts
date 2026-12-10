@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { amountWeeks, reachedText, ruleText, runCells, runLabel, typedFacts } from './goal-detail';
+import {
+  amountWeeks,
+  reachedText,
+  ruleText,
+  runCells,
+  runLabel,
+  shortWeeks,
+  typedFacts,
+} from './goal-detail';
 import { countOf, figureOf, listCount, typeName, typedShift } from './goal-figure';
 import { readBackTyped, type TypedGuide } from './goal-guide-text';
 
@@ -50,11 +58,11 @@ describe('typed goal text', () => {
 
   it('reads back an Amount goal with its pace, or without an end date', () => {
     const [line] = readBackTyped(base, [{ name: 'Meditate', kind: 'habit' }]).lines;
-    expect(line).toMatch(/^Every min logged by Meditate counts, from today to 31 December 2027\./);
+    expect(line).toMatch(/^Adds up the min logged by Meditate, from today to 31 December 2027\./);
     expect(line).toMatch(/Aim: 1,000 min, about \d+(\.\d)? min a week\.$/);
     const open = readBackTyped({ ...base, ends: null }, [{ name: 'Meditate', kind: 'habit' }]);
     expect(open.lines[0]).toBe(
-      'Every min logged by Meditate counts, from today, with no end date. Aim: 1,000 min.',
+      'Adds up the min logged by Meditate, from today, with no end date. Aim: 1,000 min.',
     );
     expect(readBackTyped(base, []).lines[0]).toMatch(/^Nothing feeds this goal yet/);
   });
@@ -139,6 +147,17 @@ describe('typed goal text', () => {
     expect(cells.at(-1)).toBe('today');
     expect(cells[0]).toBe('blank');
     expect(runLabel(cells)).toContain('1 kept the run');
+  });
+
+  it('says a short week in the Run grid label (#223)', () => {
+    const rule = [
+      ['2000-01-01', 1],
+      ['2026-12-13', 7],
+    ] as const;
+    const short = shortWeeks('2026-12-20', rule);
+    expect(short).toEqual([{ week: '2026-12-07', days: 6 }]);
+    expect(runLabel([], short)).toContain('The week of 7 Dec has 6 days: the week start changed.');
+    expect(shortWeeks('2026-12-10', 1)).toEqual([]);
   });
 
   it('reads the open Mixed cases (#172): no end date, nothing chosen', () => {

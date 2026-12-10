@@ -182,7 +182,7 @@
         <span class="hint" id="la-finished-hint">Today or an earlier day.</span>
       </div>
     {/if}
-    <span class="hint">Enter in Title adds it and keeps this open for the next one.</span>
+    <span class="hint tip">Enter in Title adds it and keeps this open for the next one.</span>
     <div role="status" class="hint">{added}</div>
     <button class="btn btn-primary btn-center" type="submit">
       <span>Add {thing}</span>

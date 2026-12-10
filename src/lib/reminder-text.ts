@@ -1,5 +1,5 @@
 /** The one note at the top of Reminders, in the fixed order of P2-ReminderPermission 09. */
-export type DeviceNote = 'unsupported' | 'blocked' | 'default' | 'failed' | 'offline';
+export type DeviceNote = 'unsupported' | 'blocked' | 'default' | 'failed' | 'offline' | 'capped';
 /** The iPhone and iPad banner (P2-ReminderIPhone): outside the Home Screen app, or iOS too old. */
 export type IphoneNote = 'home' | 'old';
 

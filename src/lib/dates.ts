@@ -126,3 +126,10 @@ export function weekdayDayMonth(date: string): string {
     .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
     .replace(',', '');
 }
+
+/** Milliseconds from `now` to the next local midnight (50 ms past it so the clock has turned; at least one second, so a timer re-armed at the boundary can't spin). */
+export function msUntilMidnight(nowMs: number): number {
+  const now = new Date(nowMs);
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return Math.max(1000, next.getTime() - now.getTime() + 50);
+}

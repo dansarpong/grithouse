@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
+  openLow,
   readTable,
   seedSession,
   splitWords,
@@ -30,16 +31,17 @@ async function open(page: Page) {
 }
 
 test.describe('the picker', () => {
-  test('lists seven days, Monday chosen, and the button is off until another is chosen @laptop', async ({
+  test('lists seven days, Monday chosen, and there is no button until another is chosen @laptop', async ({
     page,
   }) => {
     await open(page);
     await expect(page.getByRole('radio')).toHaveCount(7);
     await expect(page.getByRole('radio', { name: 'Monday' })).toBeChecked();
-    await expect(page.getByRole('button', { name: 'Start weeks on Monday' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await expect(page.getByRole('button', { name: /^Start weeks on/ })).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Sunday' }).check();
+    await expect(page.getByRole('button', { name: 'Start weeks on Sunday' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Monday' }).check();
+    await expect(page.getByRole('button', { name: /^Start weeks on/ })).toHaveCount(0);
     await expect(page.getByText(/^From /)).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
@@ -125,7 +127,8 @@ test.describe('strings follow the start', () => {
     await page.getByRole('radio', { name: 'Saturday' }).check();
     await page.getByRole('button', { name: 'Start weeks on Saturday' }).click();
     await expect.poll(async () => (await settings(page))?.week_start).toBe(6);
-    await page.goto('/results');
-    await expect(page.getByText('weekly target, Saturday to Friday.')).toBeVisible();
+    // Without a reload: the change is pending until the day it begins, so the words stay.
+    await openLow(page, 'Results');
+    await expect(page.getByText('weekly target, Monday to Sunday.')).toBeVisible();
   });
 });

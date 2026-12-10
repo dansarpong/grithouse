@@ -165,7 +165,7 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - Level names (default, editable in M14): Starter (1–2), Regular (3–4), Steady (5–6), Consistent (7–9), Seasoned (10+).
 - Reminder notification (M9): title the habit's name, body its cue with a full stop ("After work, 6 pm."), no cue "Due today." · Sunday: title "Your week is ready to review." / body "See how each habit did this week." No action buttons.
 - Reminders screen (M9): "Reminders on this device" / "Reminders for every switch below come here too." (off: "Your switches still work on your other devices.") · section "Habits" ("on their due days") · row subline "<schedule> · <cue>" · "Set time" · Weekly "Sunday review" / "Sundays · “Your week is ready to review.”" · footer "Reminders never say you missed something. Each habit gets one a day, only when it’s due and not yet done." · More row "Reminders" with "N on" / "Off" · empty "No habits yet. Each habit you add can remind you on its due days." → "+ Add a habit" · toast "<Habit>’s reminder wasn’t saved" / "This device is out of storage. Free up some space, then try again." (other: "That change wasn’t saved on this device. Try again.")
-- Reminder device notes: "This device can’t show reminders until you allow notifications." → "Allow" · "Notifications are blocked for GritHouse in this browser." → "How" (sheet "Allow notifications": Chrome/Edge "Tap the icon left of the address, then Permissions or Site settings › Notifications › Allow." · Firefox "Tap the icon left of the address, then clear the block next to Notifications." · Safari Mac "Safari › Settings › Websites › Notifications, then set GritHouse to Allow." · iPhone/iPad "Open Settings › Notifications › GritHouse and turn on Allow Notifications." · Chrome-based browsers (Brave, Opera) use the Chrome line · any other browser "Open this site’s settings in your browser, often from the icon left of the address, and allow notifications." · then "Come back here: reminders start by themselves.") · "Reminders couldn’t be set up on this device." → "Try again" · "Reminders start on this device once it’s online." · "This browser can’t show reminders. Your switches still work on your other devices." · iPhone "On iPhone, reminders only work after you add GritHouse to your Home Screen." → "How" (sheet "Add GritHouse to your Home Screen": "Tap Share in Safari’s toolbar (the square with an arrow)." / "Scroll and tap Add to Home Screen, then Add." / "Open GritHouse from its new icon, and turn on a reminder there." / "You stay signed in. Everything you’ve logged is there.") · "This iPhone needs iOS 16.4 or later for reminders."
+- Reminder device notes: "This device can’t show reminders until you allow notifications." → "Allow" · "Notifications are blocked for GritHouse in this browser." → "How" (sheet "Allow notifications": Chrome/Edge "Tap the icon left of the address, then Permissions or Site settings › Notifications › Allow." · Firefox "Tap the icon left of the address, then clear the block next to Notifications." · Safari Mac "Safari › Settings › Websites › Notifications, then set GritHouse to Allow." · iPhone/iPad "Open Settings › Notifications › GritHouse and turn on Allow Notifications." · Chrome-based browsers (Brave, Opera) use the Chrome line · any other browser "Open this site’s settings in your browser, often from the icon left of the address, and allow notifications." · then "Come back here: reminders start by themselves.") · "Reminders couldn’t be set up on this device." → "Try again" · "Reminders start on this device once it’s online." · "10 devices already get reminders. Remove one under Devices that get reminders to add this one." (no action) · "This browser can’t show reminders. Your switches still work on your other devices." · iPhone "On iPhone, reminders only work after you add GritHouse to your Home Screen." → "How" (sheet "Add GritHouse to your Home Screen": "Tap Share in Safari’s toolbar (the square with an arrow)." / "Scroll and tap Add to Home Screen, then Add." / "Open GritHouse from its new icon, and turn on a reminder there." / "You stay signed in. Everything you’ve logged is there.") · "This iPhone needs iOS 16.4 or later for reminders."
 - Habit editor reminder: "Remind me" / "On its due days, at a time you pick." · "Time" · "This device can’t show reminders. Fix it in Reminders."
 - Devices: "Devices that get reminders" · "This device" / "Last seen today" / "Last seen yesterday" / "Last seen N days ago" · no label "A device" · "Remove" · toast "<Device> won’t get reminders" + Undo.
 
@@ -246,13 +246,14 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Titles "Workout 3 days and journal 5 days" · "Hit every Craft target" · "Read 20 pages on 5 days" · "Log mood on 7 days" · "Finish 5 tasks". Never "×" or "→".
   - Parts "2 of 3 days" · "3 of 4 this week" · "Tasks · 2 of 5 done" · "Can’t be reached this week". Card note "Can’t be finished this week. It costs nothing." Done "Done · +100 XP".
   - "Last week", "2 of 3 parts".
-  - Empty: "No quests this week. They’re picked from your habits: add a habit and they’ll come next week." · "Your first quests come on Monday." · "Ended: its habit was archived."
+  - Empty: "No quests this week. They’re picked from your habits: add a habit and they’ll come next week." · "Your first quests come on Monday." · "Ended: its habit was archived." / "Ended: its habit was deleted." · area quest "Ended: its habits were archived." / "…were deleted." / "Ended: its habits were archived or deleted."
   - Game Off: "Quests show when the game is on."
   - Today card: "Quest", "5 of 6 · 1 of 3 quests done".
 - **Moments:**
-  - Toast lines "Quest done · <title>" · "Achievement · <title>" · "3 achievements earned" (action "See") · "· 2 achievements".
-  - Level-up source "A quest finished: <title>."
-  - Results "Quests and achievements", "Quests: 2 of 3 done · +175 XP".
+  - Toast lines "Quest done · <title>" · "Achievement · <title>" · "3 achievements earned" (action "See", when no tap made it) · a tap that earns 2+: "2 achievements earned" (Undo kept, no See).
+  - Level-up sentence lists quests with the other sources: "…, 9 mood check-ins and 2 quests over 23 days." (singular "1 quest").
+  - Results blocks "Quests" ("2 of 3 done"; rows "Done · +100 XP" / "2 of 3 parts") and "Achievements" (rows with the day, "Sun 6 Dec"); each left out when empty. The footer stays "Reviewed on Sunday · +25 XP" (no weekly total).
+  - Quest part met: "Target hit". Not-yet sheet without a source: "9 of 12 so far." Purged source: "by a goal since deleted."
 
 ## Reading and Ideas (M13)
 
@@ -269,8 +270,10 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 - **Module:**
   - Switch "Reading and Ideas" / "Two simple lists in More: books to read and ideas to keep."
   - "Reading and Ideas turned off" / "Your lists are kept." · "Reading and Ideas is off." → "Turn it on in Appearance and names".
-  - Recently deleted "<title> · Reading · 29 days left", restored "Restored to Reading. Reading and Ideas is off."
+  - Recently deleted "<title> · Reading · 29 days left", restored "<Title> restored" / "Back in Reading" ("Back in Ideas"; module off: "Reading and Ideas is off.")
   - Today "All reading".
+  - Leaving with typed text: "Leave without saving?" · "This book won’t be added." / "This idea won’t be added." / "Your changes to this book will be lost." / "Your changes to this idea will be lost." → "Keep editing" / "Leave".
+  - Finished on errors: "Give the day it was finished." · "It can’t be later than today." · "Use a full date, like 2 Nov 2026." Ideas with only Done: "Nothing being worked on now."
   - Deleted item page: "This book was deleted." / "This idea was deleted." · "“<Title>” is in Recently deleted for N more days. Restore it to bring it back." → "Open Recently deleted".
   - Offline first sync: "Your lists will appear when this device is online." Delete toast second line "Find it in Recently deleted". Another year: "Finished 2 Nov 2025".
 
@@ -283,16 +286,25 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Module lines "A Tasks tab, an Inbox and projects." / "A private journal, encrypted on your device."
 - **Game:**
   - Off "No XP or levels. Ticks, goals and results stay." · Subtle "A level line on Today and XP in the toast." · Full "Adds the level card, the week’s quest on Today and XP on each row."
-- **Modules:** "Tasks turned off" / "Your tasks are kept." · "Tasks are off." / "Journal is off." → "Turn it on in Appearance and names" · "Project · Tasks are off · still counts" · Journal settings "Erase journal" / "Erase your journal".
+  - Not saved: "Game is still <Off|Subtle|Full>" / "That change wasn’t saved on this device. Pick it again to try again." (error toast, stays until closed).
+  - Full: level card "1,240 / 1,500 XP · +45 today" (all XP dated today; the part is left out at 0). Row note "+15 XP" · "+15 XP · target hit +50" · "Target hit +50".
+  - Settings "Journal" row: "On" / "Off"; Back "Settings".
+  - Level line "Level 6 · Steady" · "1,240 / 1,500 XP"; accessible name "Level 6 · Steady, 1,240 of 1,500 XP".
+- **Modules:** "Tasks turned off" / "Your tasks are kept." · "Journal turned off" / "Your entries are kept, locked." (Undo) · "Tasks are off." / "Journal is off." → "Turn it on in Appearance and names" · "Project · Tasks are off · still counts" · Journal settings "Erase journal" / "Erase your journal".
 - **Names:**
   - Hub name hint "Shown at the top of every screen. Up to 30 characters." and "Empty brings back “GritHouse”."
   - Tabs "Used for the tab, the screen’s title and the browser tab. Up to 16 characters each; empty brings back the default." Levels "One name for each band of levels. Up to 20 characters each."
-  - Row parts "Default: <name>" · "Reset" · "Reset all names". Error "Up to 16 characters." Toast "Names saved".
+  - Row parts "Default: <name>" · "Reset" · "Reset all names". Error "Up to 16 characters." Counter "14 / 16" from 85%. Toasts "Hub name saved" · "Names saved" · "Names reset" (Undo).
+  - Leaving with changes: "Leave without saving?" / "Your changes on this page will be lost." → "Keep editing" / "Leave". Tab names row value "Default" / "Custom".
 - **Week start:**
   - "Weeks, weekly targets, area scores and quests start on this day."
   - Box "From Sunday 13 December" / "This week ends early, on Saturday, and counts as a short week. Past weeks don’t change."
   - Button "Start weeks on Sunday", toast "Weeks now start on Sunday".
   - "resets every <day>". Week labels "7–13 Dec": never "Week 49".
+  - No short week inside the current one: "This week ends as usual, on Saturday. Sunday 13 December is a one-day week on its own. Past weeks don’t change." (two days or more: "Sunday 13 to Monday 14 December is a short week on its own.")
+  - Cancelling a pending change: box "Weeks keep starting on Monday" / "The change to Sunday from 13 December is cancelled." → "Keep weeks starting on Monday"; toast "Weeks still start on Monday". Row value "Monday · Sunday from 13 Dec".
+  - Reminders Weekly row "<Last day>s · “Your week is ready to review.”"
+  - Run grid label, added while a short week is shown: "The week of 7 Dec has 6 days: the week start changed."
 - **Mood words:**
   - "The scale stays 1 to 5. Up to 10 characters each. Past days show the new words."
   - Error "Each word needs to be different." Toast "Mood words saved".
@@ -304,6 +316,8 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Empty "Trends start after your first full week." Mood unit "Rough 1 – Great 5".
   - The insight line is dropped.
 - **More:** section "Help and feedback" with "Send feedback", "About and support". Right text "Last week" / "This week".
+- **Journal tags (#220):** empty "No entry has a tag yet." (Appearance row value "None") · banner "Your tag change didn’t finish: 14 of 22 entries updated." → "Finish" · running "Updating 22 entries…" · sheet title "Rename tag", hint "Updates 1 entry." / "Updates 22 entries.", error "Type a new name." · Undo failed "Couldn’t put “travel” back" / "Finish it from the banner on this page."
+- **Trends (#219):** Year titles "Monthly targets hit" ("% of targets due"), "Check-ins per month", "Mood, monthly average" · axis start "15 Jun" / "Jan 2026" · table columns Week|Month with "Targets hit", "Check-ins", "Average mood"; rows "Week of 21 Sep", "September 2026", "This week, so far"; "Nothing due", "No mood logged" · tapped bar "Week of 21 Sep · 18 check-ins", "· mood 3.5", "September 2026 · 70%" · range control name "Range".
 
 ## Phase 3 (#191–#198)
 
@@ -335,7 +349,18 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Email subject "Your GritHouse account will be deleted on 3 March 2027" (the 7-day email: "…in 7 days"). Body "It hasn’t been used for nearly two years. To keep it, sign in once before then. To keep a copy of your data, sign in and use Settings › Export." → "Keep my account" · "If you do nothing, everything is deleted on 3 March 2027."
   - Landing page "Your account stays." Banner "Your account was due to be deleted on 3 March. It stays now."
 - **Feedback:**
-  - Errors and limits: "Write a message first." · "1,740 of 2,000" · "You’re offline. Your message is kept here; send it when you’re back." · "Couldn’t send. Try again." · "That’s a few in a row. Try again in an hour."
+  - Errors and limits: "Write a message first." · "1,740 / 2,000" · "You’re offline. Your message is kept here; send it when you’re back." · "Couldn’t send. Try again." · "That’s a few in a row. Try again in an hour."
   - Sent: "Thanks. We read every message." → "Back to More".
   - Support: "Opens Buy Me a Coffee in a new tab." · "You’re offline: it opens when you’re back online." · "Copy" → "Copied".
 
+## Gaps met building (#225–#239)
+
+- Quests kicker for a one-day week: "13 Dec · ends today".
+- Quests: counts are singular at 1 ("Log mood on 1 day", "Finish 1 task", "1 of 1 day"). Earlier open weeks: heads "Last week", then "23–29 Nov".
+- Sync engine not loaded: banner "Changes aren’t syncing. They’re saved on this device." → "Try again"; pill "Saved on this phone" / "Saved on this device".
+- Sync engine not loaded on a new device (nothing stored): the first-sync H2 stays, line "Syncing couldn’t start on this device." → "Try again" (Secondary, in the block; no banner).
+- Sign out refused: "Couldn’t sign you out" / "This browser kept your sign-in. Try Sign out again."
+- Achievements heading counts shown tiles: "5 of 14".
+- Run goal with no day over yet: "Each day shows here once it’s over. A day counts when every linked habit due that day is done."
+- Amount read-back: "Adds up the <unit> logged by <habits>, from today to 31 December 2027." (unit as typed).
+- Mixed not started: "Not started", "0%", item lines "0 of 8 tasks", "no due day yet", "no tasks yet".

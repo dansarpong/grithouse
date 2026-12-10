@@ -630,6 +630,7 @@
       <button
         type="button"
         class="btn-text"
+        style="align-self: flex-start;"
         bind:this={addButton}
         onclick={(e) => openProjects(e.currentTarget)}
       >

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  expectFootClearOfNav,
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
   FIXED_NOW,
@@ -211,6 +212,98 @@ test.describe('mood words', () => {
   });
 });
 
+for (const [width, scale] of [
+  [320, '100%'],
+  [320, '200%'],
+  [412, '200%'],
+] as const)
+  test(`Today habit names break only a word wider than the column at ${width}px, ${scale} text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    for (const name of [
+      'Practise conversational Portuguese',
+      'Counterrevolutionary reading',
+      'Mindfulnessmeditation',
+      'Supercalifragilisticexpialidocious',
+    ]) {
+      await page.goto('/habits/new');
+      await page.getByLabel('Name').fill(name);
+      await page.getByRole('button', { name: 'Daily', exact: true }).click();
+      await page.getByRole('button', { name: 'Save habit' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    }
+    await page.goto('/');
+    await page.addStyleTag({ content: `html { font-size: ${scale}; }` });
+    await expect(page.getByText('Practise conversational Portuguese')).toBeVisible();
+    await expectNoHorizontalOverflow(page, `today ${width} ${scale}`);
+    const over = await page.evaluate(() => {
+      const out: string[] = [];
+      for (const el of document.querySelectorAll('.habit-name-text')) {
+        const box = el.getBoundingClientRect();
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode())
+          for (const m of (n.textContent ?? '').matchAll(/\S+/g)) {
+            const r = document.createRange();
+            r.setStart(n, m.index!);
+            r.setEnd(n, m.index! + m[0].length);
+            const rects = [...r.getClientRects()].filter((x) => x.width > 0);
+            if (Math.max(...rects.map((x) => x.right)) > box.right + 0.5) out.push(m[0]);
+          }
+      }
+      return out;
+    });
+    expect(over, 'a word runs past its column').toEqual([]);
+    const split = await splitWords(page);
+    expect(split).toEqual([]);
+  });
+
+test.describe('at 375px with 100% text', () => {
+  test.use({ viewport: { width: 375, height: 700 } });
+
+  test('a long hub name and long tab names leave the pill and the + clear of each other', async ({
+    page,
+  }) => {
+    await page.goto('/appearance/hub-name');
+    await page.getByLabel('Hub name', { exact: true }).fill('Morning Routines Headquarters');
+    await save(page).click();
+    await expect(toast(page)).toContainText('Hub name saved');
+    await page.goto('/appearance/tab-names');
+    for (const [row, name] of [
+      ['Today', 'Morningroutines!'],
+      ['Goals', 'Ambitionsmaster!'],
+      ['Tasks', 'Responsibilities'],
+      ['Journal', 'Introspectionss!'],
+      ['More', 'Everythingelse!!'],
+    ] as const)
+      await page.getByLabel(row, { exact: true }).fill(name);
+    await save(page).click();
+    await expect(toast(page)).toContainText('Names saved');
+    await page.goto('/');
+    await expect(page.locator('.topbar-left .label')).toHaveText('Morning Routines Headquarters');
+    const pill = page.getByTestId('sync-pill').filter({ visible: true });
+    const plus = page.locator('.capture-btn').filter({ visible: true });
+    await expect(pill).toBeVisible();
+    await expect(plus).toBeVisible();
+    const a = (await pill.boundingBox())!;
+    const b = (await plus.boundingBox())!;
+    const apart =
+      a.x + a.width <= b.x ||
+      b.x + b.width <= a.x ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y;
+    expect(apart, `pill ${JSON.stringify(a)} overlaps + ${JSON.stringify(b)}`).toBe(true);
+    expect(a.x).toBeGreaterThanOrEqual(0);
+    expect(a.x + a.width).toBeLessThanOrEqual(375);
+    const clipped = await pill.evaluate((el) =>
+      [el, ...el.querySelectorAll('*')].some((n) => n.scrollWidth > n.clientWidth + 1),
+    );
+    expect(clipped, 'the pill clips its content').toBe(false);
+    await expectNoHorizontalOverflow(page, 'today at 375px');
+    expect(await splitWords(page)).toEqual([]);
+  });
+});
+
 test.describe('at 320px with 200% text', () => {
   test.use({ viewport: { width: 320, height: 700 } });
   for (const path of [
@@ -225,6 +318,116 @@ test.describe('at 320px with 200% text', () => {
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
       await expectNoHorizontalOverflow(page, path);
       expect(await splitWords(page)).toEqual([]);
+    });
+  }
+
+  test('sixteen-character tab names stay inside the screen in the title and the nav', async ({
+    page,
+  }) => {
+    await page.goto('/appearance/tab-names');
+    for (const [row, name] of [
+      ['Today', 'Morningroutines!'],
+      ['Goals', 'Ambitionsmaster!'],
+      ['Tasks', 'Responsibilities'],
+      ['Journal', 'Introspectionss!'],
+      ['More', 'Everythingelse!!'],
+    ] as const)
+      await page.getByLabel(row, { exact: true }).fill(name);
+    await save(page).click();
+    await expect(toast(page)).toContainText('Names saved');
+    await page.goto('/');
+    await largeText(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Morningroutines!' })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'today with sixteen-character tab names');
+    await page.goto('/goals');
+    await expect(page.getByRole('heading', { level: 1, name: 'Ambitionsmaster!' })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'goals with sixteen-character tab names');
+    await expect(page.locator('.bottom-nav[data-stack]')).toBeVisible();
+    for (const link of await page
+      .getByRole('navigation', { name: 'Main' })
+      .filter({ visible: true })
+      .getByRole('link')
+      .all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  });
+
+  for (const long of [false, true]) {
+    test(`the foot of Settings clears the nav at the end of the page${long ? ' with sixteen-character tab names' : ''}`, async ({
+      page,
+    }) => {
+      if (long) {
+        await page.goto('/appearance/tab-names');
+        for (const [row, name] of [
+          ['Today', 'Morningroutines!'],
+          ['Goals', 'Ambitionsmaster!'],
+          ['Tasks', 'Responsibilities'],
+          ['Journal', 'Introspectionss!'],
+          ['More', 'Everythingelse!!'],
+        ] as const)
+          await page.getByLabel(row, { exact: true }).fill(name);
+        await save(page).click();
+        await expect(toast(page)).toContainText('Names saved');
+      }
+      await page.goto('/settings');
+      await largeText(page);
+      await expect(page.getByText('Export everything')).toBeVisible();
+      await expect(page.locator('.section-head .label', { hasText: 'Journal' })).toBeVisible();
+      if (long) await expect(page.locator('.bottom-nav[data-stack]')).toBeVisible();
+      await expectFootClearOfNav(page, long ? 'long tab names' : 'default tab names');
+    });
+  }
+
+  for (const zoom of [false, true]) {
+    test(`Tab on Today never lands behind the stacked nav and a habit name keeps its words${zoom ? ' at 200%' : ''}`, async ({
+      page,
+    }) => {
+      await page.goto('/appearance/tab-names');
+      for (const [row, name] of [
+        ['Today', 'Morningroutines!'],
+        ['Goals', 'Ambitionsmaster!'],
+        ['Tasks', 'Responsibilities'],
+        ['Journal', 'Introspectionss!'],
+        ['More', 'Everythingelse!!'],
+      ] as const)
+        await page.getByLabel(row, { exact: true }).fill(name);
+      await save(page).click();
+      await expect(toast(page)).toContainText('Names saved');
+      for (const habit of [
+        'Practise conversational Portuguese',
+        'Stretch',
+        'Read',
+        'Walk',
+        'Water',
+        'Write',
+        'Floss',
+      ]) {
+        await page.goto('/habits/new');
+        await page.getByLabel('Name').fill(habit);
+        await page.getByRole('button', { name: 'Daily', exact: true }).click();
+        await page.getByRole('button', { name: 'Save habit' }).click();
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Morningroutines!' }),
+        ).toBeVisible();
+      }
+      await page.goto('/');
+      if (zoom) await largeText(page);
+      await expect(page.getByText('Practise conversational Portuguese')).toBeVisible();
+      await expect(page.locator('.bottom-nav[data-stack]')).toBeVisible();
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press('Tab');
+        const hidden = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          const nav = document.querySelector('.bottom-nav');
+          if (!el || !nav || nav.contains(el) || el === document.body) return false;
+          const a = el.getBoundingClientRect();
+          const b = nav.getBoundingClientRect();
+          return a.bottom > b.top && a.top < b.bottom;
+        });
+        expect(hidden, `focus #${i} is behind the nav`).toBe(false);
+      }
     });
   }
 

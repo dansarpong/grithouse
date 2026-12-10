@@ -47,7 +47,6 @@ const ideas = {
       ${item('Walk to work on Fridays', { ic: 'bulb' })}
       ${item('Ask Ama about the reading group', { ic: 'bulb', sub: 'After the holidays' })}
       ${item('Learn to make jollof properly', { ic: 'bulb', last: true })}
-      ${small('7 more below.')}
     </section>
     <section style="display: flex; flex-direction: column;">${sectionHead('Done', '3')}${finishedRow(3)}</section>
     ${L.btnSecondary('Add idea', { ic: 'plus' })}
@@ -79,8 +78,7 @@ const itemPage = {
 };
 const lapLists = {
   file: 'L2-Lists.dc.html', title: 'Reading · laptop, editing a book', w: 1280, h: 900, row: 20, expand: true,
-  body: lapPage('More', SIDE_P2, `
-    ${L.backLink('More', 'P2-MoreFinal.dc.html')}
+  body: lapPage('Reading and Ideas', SIDE_P2, `
     ${L.lapHead('', 'Reading')}
     <div style="max-width: 360px;">${tabs(0)}</div>
     <section style="display: flex; flex-direction: column;">${secHead('Reading now', 2)}
@@ -100,7 +98,7 @@ const listStates = {
     slice('c', 'Empty, finished only, long', rules(['Empty: “No books yet.” and the Secondary “Add book” (Ideas: “No ideas yet.”, “Add idea”).', 'Only finished: “Nothing being read now.” under the tabs, then “Show finished · 4”.', '200% at 320px: rows wrap; the tabs keep two columns and their text wraps.']), ''),
     slice('d', 'Show finished', rules(['Expands in place to every finished item, most recently finished first (“Hide finished”). Reading now and Next keep the user’s own order (`sort_order`).']), ''),
     slice('f', 'Title block', rules(['Two routes, /lists/reading and /lists/ideas; the tabs are links (`aria-current`), so H1, document title (“Reading · GritHouse”) and focus (the H1) change. Back “More”. The counts are live items not finished.']), ''),
-    slice('g', 'Laptop', rules(['Lists is a page under More. Rows in the 720px column; a row opens the item in the right panel (L2-Lists: the selected row outlined, as L2-Journal), Save and Delete there; “Add book” opens the same panel empty.']), ''),
+    slice('g', 'Laptop', rules(['A sidebar item, “Reading and Ideas”, in the lower group (P2-M12Answers 207). Rows in the 720px column; a row opens the item in the right panel (L2-Lists: the selected row outlined, as L2-Journal), Save and Delete there; “Add book” opens the same panel empty.']), ''),
     slice('h', 'Loading, error, offline', rules(['Loading: title row only; a fresh device before its first pull: “Getting your lists…” (the First sync wording). Error: DataError. Works offline like everything else.']), ''),
     slice('i', 'Screen readers', rules(['`main` › H1 › a `section` per status with its H2. Row name “Atomic Habits, reading now”.']), ''),
     slice('add', 'Add', rules(['A sheet (as Capture): Title (required, 300 max: counter from 255, “Up to 300 characters.” past it), Note (5,000 max, counter from 4,250), Where (segmented, Next chosen; stacks at large text). Primary “Add book” / “Add idea” adds and closes; Enter in Title adds, clears the fields and stays open with a status line “Added Four Thousand Weeks.”', 'Empty title: “Give it a title.” Closing with text typed: the unsaved-input warning of P1-Capture.']), ''),
@@ -124,7 +122,7 @@ const listModule = {
     slice('c', 'Turning it on and off', `${toast2('Reading and Ideas turned off', 'Your lists are kept.', { undo: true })}`, 'No confirmation. On for the first time: the lists are empty (“No books yet.”). Off: the toast with Undo; nothing is deleted.'),
     slice('d', 'A link while off', rules(['/lists/* shows the page title and “Reading and Ideas is off.” with a text link “Turn it on in Appearance and names”. Never Not found.']), ''),
     slice('e', 'Today’s Reading section', `${sectionHead('Reading', '<a href="#" style="color: inherit;">All reading</a>')}${item('Atomic Habits', { last: true })}`, 'Hidden by default; turned on in Today’s sections. Shows up to 3 items in Reading now; empty: “Nothing being read now.” On laptop it stacks in the aside like any section. Ideas has no Today section.'),
-    slice('f', 'Recently deleted', rules(['Row: “Atomic Habits · Reading · 29 days left”, Restore. Restoring while the module is off works; the toast reads “Restored to Reading. Reading and Ideas is off.”']), ''),
+    slice('f', 'Recently deleted', rules(['Row: “Atomic Habits · Reading · 29 days left”, Restore. Restoring while the module is off works; the toast reads “Atomic Habits restored” / “Reading and Ideas is off.” (P2-ListAnswers2 f).']), ''),
     slice('g', 'Export', rules(['No change: list items are already in JSON and CSV, deleted ones included.']), ''),
     slice('h', 'Another device', rules(['The switch syncs. A device that pulls “off” while a list page is open keeps it until the user leaves it; then the rows go.']), ''),
     slice('i', 'Help', rules(['<b>How do I turn on Reading and Ideas?</b> Appearance and names › Modules. Turning it off hides the lists and keeps them.']), ''),
@@ -156,4 +154,18 @@ const listAnswers = {
   ]),
 };
 
-module.exports = [appearanceM13, listAnswers, reading, ideas, addSheet, itemPage, lapLists, listStates, listModule];
+const listAnswers2 = {
+  file: 'P2-ListAnswers2.dc.html', title: 'Reading and Ideas: gaps after #200', w: 1200, h: 1100, row: 20,
+  body: board('Lists: more answers', 'Request #201. What was built stands where this board says “as built”.', [
+    slice('a', 'Leaving with typed text', `${h2('Leave without saving?')}${p('This book won’t be added.', 'font-size: 14px;')}${L.btnPrimary('Keep editing', { ic: null })}${L.btnSecondary('Leave')}`, 'The task editor’s guard (P2-TaskEditorStates 05), reused. Asked when Title or Note differs from what the form opened with (spaces at the ends ignored); Where or Finished on alone never asks. Add sheet: “This book won’t be added.” / “This idea won’t be added.”; edit form: “Your changes to this book will be lost.” (idea). Close, Back, Escape and a scrim tap all ask.'),
+    slice('b', 'Out of storage', rules(['As built: the error toast with “This device is out of storage. Free up some space, then try again.” The form keeps its text.']), ''),
+    slice('c', 'Ideas with only Done', rules(['“Nothing being worked on now.” (Reading: “Nothing being read now.”)']), ''),
+    slice('d', '“7 more below.”', rules(['A shortened picture, not a rule: every row shows. Remove the line.']), ''),
+    slice('e', 'Finished on errors', `${textField('Finished on', '', { id: 'fe1', err: 'Give the day it was finished.' })}`, 'Empty: “Give the day it was finished.” Later than today: “It can’t be later than today.” A half-typed date: “Use a full date, like 2 Nov 2026.” Save is refused, focus goes to the field (as the goal editor’s dates).'),
+    slice('f', 'Restored', `${toast2('Atomic Habits restored', 'Back in Reading', { undo: false })}`, 'The areas pattern: “&lt;Title&gt; restored” / “Back in Reading” (“Back in Ideas”). With the module off the second line is “Reading and Ideas is off.” (this replaces P2-ListsModule f’s single line).'),
+    slice('g', 'Laptop, turning on', rules(['Laptop has no More (P2-M12Answers 207): Appearance and names is a row at the top of the laptop Settings page under “Customize”, opening a page in the 720px column, Back “Settings”, Help at the title row’s end. Phone: as built, under More. Turning on shows no toast: the Lists rows appearing in More is the feedback.']), ''),
+    slice('h', '320px at 200%', rules(['Confirmed as built: tabs keep two columns and wrap; rows wrap; reorder rows wrap as P2-SectionsStates (i).']), ''),
+  ]),
+};
+
+module.exports = [appearanceM13, listAnswers, listAnswers2, reading, ideas, addSheet, itemPage, lapLists, listStates, listModule];

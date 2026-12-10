@@ -4,9 +4,10 @@
   import { tabOf } from '../lib/titles';
   import { habits } from '../lib/habits.svelte';
   import { router, type Route } from '../lib/router.svelte';
-  import { ui } from '../lib/ui.svelte';
+  import CaptureButton from './CaptureButton.svelte';
   import HelpButton from './HelpButton.svelte';
   import Icon from './Icon.svelte';
+  import { navStack } from '../lib/nav-stack';
   import Nav from './Nav.svelte';
   import SyncPill from './SyncPill.svelte';
   import Toast from './Toast.svelte';
@@ -98,15 +99,7 @@
 </script>
 
 {#snippet captureButton()}
-  {#if habits.prefs.tasks}<button
-      type="button"
-      class="capture-btn"
-      aria-label="Capture to inbox"
-      aria-haspopup="dialog"
-      onclick={(e) => ui.openCapture(e.currentTarget)}
-    >
-      <Icon name="plus" size={22} stroke={2.5} />
-    </button>{/if}
+  <CaptureButton />
 {/snippet}
 
 {#snippet titleRow(outside = false)}
@@ -120,14 +113,16 @@
       {#if label}<span class="label muted">{label}</span>{/if}
       {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
       {#if lead}{@render lead()}{/if}
-      <h1 class="display" class:compact class:sub class:huge tabindex="-1">{shown}</h1>
+      <h1 class="display" class:compact class:sub class:huge tabindex="-1">
+        {shown}
+      </h1>
     </div>
     {#if dateRight}<span class="date-small phone-only">{dateRight}</span>{/if}
     {#if status}<span class="status num phone-only">{status}</span>{/if}
     {#if action}<div class="title-action">{@render action()}</div>{/if}
     <div class="head-right laptop-only">
       {#if status}<span class="status num">{status}</span>{/if}
-      {#if !editor && !nonav && !nocapture}{@render captureButton()}{/if}
+      {#if !editor && !nonav && !nocapture && !(split && aside)}{@render captureButton()}{/if}
       {#if !(split && aside)}<HelpButton />{/if}
     </div>
   </div>
@@ -160,7 +155,7 @@
             {#if editor}
               <h1 class="label" tabindex="-1">{shown}</h1>
             {:else}
-              <span class="label" dir={back ? undefined : 'auto'}>
+              <span class="label" class:back-label={!!back} dir={back ? undefined : 'auto'}>
                 {back ? back.label : (habits.hubName ?? DEFAULT_HUB_NAME)}
               </span>
             {/if}
@@ -195,7 +190,7 @@
       <Toast />
       {#if !editor && !nonav}
         <div class="nav-box">
-          <nav class="bottom-nav" data-tabs={tabCount} aria-label="Main">
+          <nav class="bottom-nav" data-tabs={tabCount} aria-label="Main" use:navStack>
             <Nav variant="bottom" />
           </nav>
         </div>

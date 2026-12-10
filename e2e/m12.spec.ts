@@ -255,7 +255,7 @@ test.describe('Weekly quests (M12)', () => {
     // A first-time look settles what the two ticks earn: nothing finishes yet.
     await page.goto('/quests');
     await expect(h1(page, 'This week’s quests')).toBeVisible();
-    await expect(page.getByText('30 Nov–6 Dec · ends Sunday')).toBeVisible();
+    await expect(page.getByText('30 Nov – 6 Dec · ends Sunday')).toBeVisible();
     await expect(
       page.getByText('Optional. Picked from your own habits at the start of each week.'),
     ).toBeVisible();
@@ -330,17 +330,21 @@ test.describe('Weekly quests (M12)', () => {
     await expectGame(page, 'Full');
     await expect.poll(async () => (await readTable(page, 'game_switch_event')).length).toBe(1);
     await page.goto('/');
-    const card = page.locator('.quest-card.mini').filter({ visible: true });
+    const card = page.locator('.quest-card.on-today').filter({ visible: true });
     await expect(card).toContainText('Quest');
     await expect(card).toContainText('+50 XP');
     await expect(card).toContainText(/\d of \d · 0 of 2 quests done/);
+    // The card must not take the Today strip's 22 x 3 px progress mark (a shared class name once did).
+    const box = (await card.boundingBox())!;
+    expect(box.width).toBeGreaterThan(200);
+    expect(box.height).toBeGreaterThan(70);
     await expectNoAxeViolations(page);
     await card.click();
     await expect(h1(page, 'This week’s quests')).toBeVisible();
     // Subtle: no card.
     await patchRows(page, 'user_settings', { game_intensity: 'subtle' });
     await page.goto('/');
-    await expect(page.locator('.quest-card.mini')).toHaveCount(0);
+    await expect(page.locator('.quest-card.on-today')).toHaveCount(0);
   });
 
   test('the cards reflow at 320px with 200% text, long names wrap', async ({ page }) => {

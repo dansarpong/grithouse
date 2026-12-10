@@ -301,7 +301,7 @@ const more = {
       ${sectionHead('Settings')}
       ${L.listRow('Reminders', { ic: 'bell', href: 'P2-Reminders.dc.html' })}
       ${L.listRow('Today’s sections', { ic: 'list', href: 'P2-Customize.dc.html' })}
-      ${L.listRow('Appearance and names', { ic: 'sun', href: 'P2-Appearance.dc.html' })}
+      ${L.listRow('Appearance and names', { ic: 'palette', href: 'P2-Appearance.dc.html' })}
       ${L.listRow('Game, data and account', { ic: 'gear', href: 'P1-Settings.dc.html', last: true })}
     </div>
   `, { nav: 'More', navItems: NAV }),

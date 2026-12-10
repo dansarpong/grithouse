@@ -6,7 +6,7 @@ All drawn at real size on the **Components** board (`#artboard-Components`). Tok
 One rule for every line that pairs text with a trailing control: the top bar, toasts, banners with an action, rows with a button. **When the line's content box gets too narrow, the control moves under the text: the top bar below 18em, toasts, banners, rows with a button and list rows with a trailing value below 15.5em** (`P1-ReflowStates`). Use an em-based container query on the line itself, like the day toggles (21em), so it follows text size, not screen width. At 100% text on a 390px phone, and on every laptop, everything stays on one line; at 320px with 100% text only the top bar takes two (a banner's content there is 16em, a row's 17.5em).
 - Goal screens (`P1-GoalReflow`): a Goals list card's status tag moves under the name; editor pairs (Target + Unit, Starts + Ends) stack once a column would be under 7em; a Fed by figure moves under the habit below 17em (20em for "Not counting", "Counts from next week", "No due day before it ends"); per-week chart labels drop the one before "This" under 19em (labels stay 8px or more apart; raise it if the test fails) and keep only the first and "This" under 12em, and a label too wide for its bar's column wraps at its space at every size. The first label aligns to the chart's left edge and "This" to its right edge (a single word wider than its column spills inward over the empty column beside it); middle labels stay centred. No label crosses the chart's edge. The thresholds follow the chart's own width, on the laptop pane too. The e2e no-split test (320 · 200%, 360 · 150%, 412 · 100%, Linux fonts too) is the check.
 - Only text grows. Icons, borders and 44px targets keep their px size.
-- Never clip, truncate, abbreviate or ellipsise, and never break inside a word (no `word-break`, no hyphenation). "Undo" stays "Undo".
+- Never clip, truncate, abbreviate or ellipsise, and never break inside a word (no hyphenation), except a single word wider than the space its text has (a habit name column, a title at screen width), which breaks at that edge (#244). "Undo" stays "Undo".
 - Each component below says where its control goes.
 
 ## Top bar
@@ -64,7 +64,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 - + adds one unit; long-press + opens a number field. Removing is − (or Undo on the toast).
 
 ## Goal line
-- A link to the goal: arrow-right 12px + goal name (12, ink2, truncates) + count right-aligned (12/600 ink, "19/48", "5/12 wks").
+- A link to the goal: arrow-right 12px + goal name (12, ink2, wraps at a space; the count sits right on the first line from 17em, under the name below it) + count right-aligned (12/600 ink, "19/48", "5/12 wks").
 - A habit row shows one goal line: the active goal it was linked to first. Its other goals are on the habit's editor and each goal's page. Achieved, dropped and deleted goals never show; with no active goal left the row shows the unlinked chip.
 - 3px bar under it: track + fill. Fill is ink, or **signal on the row that was just ticked** until the toast closes.
 

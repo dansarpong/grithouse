@@ -97,6 +97,7 @@
     <span class="label muted list-head-right">
       <span class="num">{count}</span>
       {#if canReorder && count > 1}
+        <span aria-hidden="true">·</span>
         {#if reordering === status}
           <button type="button" class="btn-text" onclick={() => stopReorder(status)}>Done</button>
         {:else}
@@ -136,7 +137,7 @@
 {:else if !shown && lists.settled}
   <ListsOff {kind} />
 {:else}
-  <AppShell title={listName(kind)} back={{ label: 'More', to: '/more' }} wide>
+  <AppShell title={listName(kind)} back={{ label: 'More', to: '/more' }} phoneBack wide>
     <div class="page-body lists-page" style="display: flex; flex-direction: column; gap: 16px;">
       {#if !lists.settled}
         <!-- Loading: the title row only. -->

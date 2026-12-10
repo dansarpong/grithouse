@@ -86,7 +86,12 @@
     { name: 'Tab names', to: '/appearance/tab-names', value: tabsValue, show: true },
     { name: 'Level names', to: '/appearance/level-names', value: levelValue, show: true },
     { name: 'Mood words', to: '/appearance/mood-words', value: moodValue, show: true },
-    { name: 'Journal tags', to: '/appearance/journal-tags', value: tagsValue, show: p.journal },
+    {
+      name: 'Journal tags',
+      to: '/appearance/journal-tags',
+      value: tagsValue,
+      show: p.journal && (journal.phase === 'locked' || journal.phase === 'unlocked'),
+    },
   ]);
   const shown = $derived(rows.filter((r) => r.show));
 
@@ -110,17 +115,24 @@
     const on = !p[key];
     const r = await savePrefs({ [prefKey]: on });
     if (!r.ok) return ui.showError('Couldn’t save', 'Try again.');
+    // The toast says the entries are kept locked: the key goes with the switch.
+    if (!on && key === 'journal') await journal.lock();
     if (!on && kept)
       ui.showToast(`${title} turned off`, kept, () => void save({ [prefKey]: true }));
   }
 </script>
 
-<AppShell title="Appearance and names" back={{ label: 'More', to: '/more' }} sub wide>
+<AppShell
+  title="Appearance and names"
+  back={ui.laptop ? { label: 'Settings', to: '/settings' } : { label: 'More', to: '/more' }}
+  sub
+  wide
+>
   <div class="page-body list-column" style="display: flex; flex-direction: column; gap: 16px;">
     <div style="display: flex; flex-direction: column; gap: 16px;">
       <div style="display: flex; flex-direction: column; gap: 6px;">
         <span class="field-label" id="ap-theme-l">Theme</span>
-        <div role="group" aria-labelledby="ap-theme-l" class="segmented stack-wide">
+        <div role="group" aria-labelledby="ap-theme-l" class="segmented stack-theme">
           {#each THEMES as t (t)}
             <button
               type="button"
@@ -157,7 +169,7 @@
       </div>
       <div style="display: flex; flex-direction: column; gap: 6px;">
         <span class="field-label" id="ap-spacing-l">Spacing</span>
-        <div role="group" aria-labelledby="ap-spacing-l" class="segmented stack-wide">
+        <div role="group" aria-labelledby="ap-spacing-l" class="segmented stack-spacing">
           {#each SPACINGS as s (s)}
             <button
               type="button"

@@ -31,6 +31,8 @@
     void habits.xpData;
     void habits.checkins;
     void habits.today;
+    void habits.prefs.tasks;
+    void habits.prefs.journal;
     if (!habits.ready || !habits.settings.game) return;
     let live = true;
     void habits
@@ -52,8 +54,8 @@
           unlocked: data.unlocked,
           habits: data.habits,
           goalName: () => null,
-          tasksOn: true,
-          journalOn: data.journalOn,
+          tasksOn: habits.prefs.tasks,
+          journalOn: data.journalOn && habits.prefs.journal,
           today,
           fresh: new Set(),
         });
@@ -169,7 +171,7 @@
           <Icon name="chevron-right" size={18} />
         </a>
         <a class="list-row" href="/appearance" onclick={(e) => router.click(e, '/appearance')}>
-          <Icon name="sun" size={20} />
+          <Icon name="palette" size={20} />
           <span class="row-main"><span class="row-title">Appearance and names</span></span>
           <Icon name="chevron-right" size={18} />
         </a>

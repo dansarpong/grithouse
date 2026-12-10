@@ -6,6 +6,7 @@ const habit = (over: Partial<HabitRow> = {}): HabitRow => ({
   id: 'h1',
   user_id: 'u1',
   name: 'Workout',
+  kind: 'yes_no',
   when_cue: 'After work, 6 pm',
   reminder_time: '18:00',
   reminder_enabled: true,

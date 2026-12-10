@@ -5,7 +5,8 @@
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
   import { preloadNow, preloadScreens } from './lib/preload';
-  import { chunkLoaded, reloadOnce } from './lib/reload';
+  import { chunkLoaded, importAgain, reloadOnce } from './lib/reload';
+  import { whileIdle } from './lib/once';
   import CaptureSheet from './components/CaptureSheet.svelte';
   import Lazy from './components/Lazy.svelte';
   import { router } from './lib/router.svelte';
@@ -110,7 +111,11 @@
       if (ui.nameOverride) return ui.nameOverride;
       const goal = router.goalId && !router.goalEditing ? habits.goal(router.goalId) : undefined;
       const area = router.areaId && !router.areaEditing ? habits.area(router.areaId) : undefined;
-      return goal ? goal.name : area ? area.name : routeName(router.route);
+      const project =
+        router.projectId && !router.route.endsWith('/edit')
+          ? habits.project(router.projectId)
+          : undefined;
+      return goal ? goal.name : area ? area.name : project ? project.name : routeName(router.route);
     }
     return checkEmailFor
       ? 'Check your email'
@@ -432,6 +437,15 @@
     return untrack(() => openAccount(id));
   });
 
+  // A sync file that fails to load is never swallowed with the database errors, because nothing
+  // would ever sync: Today says so and Try again loads it in place. Nothing reloads the page by
+  // itself (an editor may be open).
+  // A browser can remember a failed import, so a failure is imported again under a fresh URL and that module is used.
+  const loadBoot = () => {
+    const load = () => import('./sync/boot');
+    return load().catch((e) => importAgain(load, e));
+  };
+
   function openAccount(id: string): () => void {
     dataError = false;
     const db: GritDb = createDb(dbNameFor(id));
@@ -439,18 +453,31 @@
     let engine: SyncEngine | null = null;
     let stopHabits = () => {};
     let closed = false;
-    // Sync starts as soon as the account's data is open, whether or not the network is up: it
-    // waits for a connection by itself.
-    void loadRecordContext(db, id)
-      .then(async (ctx) => {
+    type Ctx = Awaited<ReturnType<typeof loadRecordContext>>;
+    // Loads the engine's code, builds it and starts it. Any failure (the boot file, or the engine,
+    // remote and client files it pulls in) leaves the banner and a Try again that comes back here.
+    async function startEngine(ctx: Ctx): Promise<void> {
+      try {
+        const boot = await loadBoot();
         if (closed) return;
-        const made = await import('./sync/boot').then((m) => m.createEngine(db, ctx));
+        const made = await boot.createEngine(db, ctx);
         if (closed) return;
         engine = made;
         stopStatus();
         stopStatus = status.start(db, engine);
+        status.engineFailed = false;
+        status.retryEngine = null;
         engine.start();
-      })
+      } catch {
+        if (closed) return;
+        status.engineFailed = true;
+        status.retryEngine = whileIdle(() => startEngine(ctx));
+      }
+    }
+    // Sync starts as soon as the account's data is open, whether or not the network is up: it
+    // waits for a connection by itself.
+    void loadRecordContext(db, id)
+      .then((ctx) => (closed ? undefined : startEngine(ctx)))
       .catch(() => {
         /* the local database can't open: the data error state covers it */
       });
@@ -471,6 +498,8 @@
       // state of this account is dropped.
       void engine?.stop();
       stopStatus();
+      status.engineFailed = false;
+      status.retryEngine = null;
       db.close();
     };
   }

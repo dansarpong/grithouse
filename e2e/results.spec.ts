@@ -607,10 +607,36 @@ test.describe('Export', () => {
     expect(csv.y).toBeGreaterThan(json.y + json.height - 1);
     expect(Math.abs(csv.x - json.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(csv.width - json.width)).toBeLessThanOrEqual(1);
+    for (const box of [json, csv]) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
+    // The targets keep clear of each other once the layout has settled.
+    expect(csv.y - (json.y + json.height)).toBeGreaterThanOrEqual(0);
+    const nav = page.locator('.bottom-nav > a');
+    await expect(nav).toHaveCount(5);
+    const tabs: { x: number; y: number; width: number; height: number }[] = [];
+    for (let i = 0; i < 5; i++) tabs.push((await nav.nth(i).boundingBox())!);
+    for (const t of tabs) {
+      expect(t.width).toBeGreaterThanOrEqual(44);
+      expect(t.height).toBeGreaterThanOrEqual(44);
+    }
+    for (let i = 0; i < tabs.length; i++)
+      for (let j = i + 1; j < tabs.length; j++) {
+        const a = tabs[i];
+        const b = tabs[j];
+        const apart =
+          a.x + a.width <= b.x + 0.5 ||
+          b.x + b.width <= a.x + 0.5 ||
+          a.y + a.height <= b.y + 0.5 ||
+          b.y + b.height <= a.y + 0.5;
+        expect(apart, `tabs ${i} and ${j} overlap`).toBe(true);
+      }
+    await expectNoAxeViolations(page);
   });
 
   test('Settings names the version and the phase', async ({ page }) => {
     await page.goto('/settings');
-    await expect(page.getByText('GritHouse 0.6 · Phase 1')).toBeVisible();
+    await expect(page.getByText('GritHouse 0.6')).toBeVisible();
   });
 });

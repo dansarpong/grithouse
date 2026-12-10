@@ -50,18 +50,139 @@ export async function seedSession(page: Page, { withSession = true } = {}) {
   );
 }
 
-export async function expectNoAxeViolations(page: Page) {
-  // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
-  // where its padding keeps the last row clear, as a person who scrolled down sees it.
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  // A toast mid-fade reads as low contrast: wait for its entry animation to end, so it is scanned at its resting state.
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll('.toast')].every((t) => t.getAnimations().length === 0),
+/** Waits until no toast is animating and none has come or gone for 5 frames, so a fading one doesn't hide the nav from axe. */
+export async function toastsSettled(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let quiet = 0;
+        let seen = -1;
+        const step = () => {
+          const toasts = [...document.querySelectorAll('.toast')];
+          const busy = toasts.some(
+            (t) => t.getAnimations().length > 0 || getComputedStyle(t).opacity !== '1',
+          );
+          if (!busy && toasts.length === seen) quiet += 1;
+          else quiet = 0;
+          seen = toasts.length;
+          if (quiet >= (toasts.length ? 5 : 2)) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
   );
+}
+
+/** Scrolls to the foot of the page and waits until the page stops growing (late rows, notes), so the nav never covers the last row. */
+export async function scrollToEnd(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let stable = 0;
+        let height = -1;
+        let tries = 0;
+        const step = () => {
+          const el = document.documentElement;
+          scrollTo(0, el.scrollHeight);
+          const atEnd = scrollY + innerHeight >= el.scrollHeight - 1;
+          if (atEnd && el.scrollHeight === height) stable += 1;
+          else stable = 0;
+          height = el.scrollHeight;
+          tries += 1;
+          if (stable >= 3 || tries > 300) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+}
+
+/** Scans the toasts on screen once they have settled. */
+export async function expectToastAccessible(page: Page) {
+  await toastsSettled(page);
   const results = await new AxeBuilder({ page })
+    .include('.toast')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+}
+
+/** The page's height once it has been scrolled to the end, and whether it was still there when asked again. */
+const footState = (page: Page) =>
+  page.evaluate(() => ({
+    height: document.documentElement.scrollHeight,
+    atEnd: scrollY + innerHeight >= document.documentElement.scrollHeight - 1,
+  }));
+
+export async function expectNoAxeViolations(page: Page) {
+  // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
+  // where its padding keeps the last row clear, as a person who scrolled down sees it.
+  // A section that appears above while the scan runs (Settings' Journal row) pushes the foot under
+  // the nav, so a scan counts only if the page was still at its end, at the same height, when it finished.
+  let violations: unknown[] = [];
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await scrollToEnd(page);
+    if (await page.locator('.toast').count()) {
+      await toastsSettled(page);
+      await scrollToEnd(page);
+    }
+    const before = await footState(page);
+    // A toast fading out on its own clock gives axe mid-fade colours: only one that is animating is left out.
+    await page.evaluate(() => {
+      for (const t of document.querySelectorAll('.toast'))
+        if (t.getAnimations().length > 0 || getComputedStyle(t).opacity !== '1')
+          t.setAttribute('data-axe-skip', '');
+    });
+    // A toast that arrives after the check above would be scanned mid-slide: with its animation off it is in its final colours at once.
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.id = 'axe-still';
+      style.textContent =
+        '.toast { animation: none !important; transition: none !important; opacity: 1 !important; }';
+      document.head.append(style);
+    });
+    const results = await new AxeBuilder({ page })
+      .exclude('[data-axe-skip]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    await page.evaluate(() => document.getElementById('axe-still')?.remove());
+    violations = results.violations;
+    const after = await footState(page);
+    if (after.atEnd && after.height === before.height) break;
+  }
+  expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+}
+
+/** At the end of the page the last thing a person can tab to sits above the bottom nav, never under it. */
+export async function expectFootClearOfNav(page: Page, label = '') {
+  let last = { height: -1, atEnd: false };
+  for (let i = 0; i < 20; i++) {
+    await scrollToEnd(page);
+    await page.waitForTimeout(150);
+    const now = await footState(page);
+    if (now.atEnd && now.height === last.height) break;
+    last = now;
+  }
+  const foot = await page.evaluate(() => {
+    const nav = document.querySelector('.bottom-nav');
+    if (!nav) return null;
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    };
+    const focusable = [
+      ...document.querySelectorAll(
+        'main a[href], main button:not([disabled]), main input:not([disabled]), main select, main textarea, main [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((el) => !nav.contains(el) && visible(el));
+    const bottoms = focusable.map((el) => el.getBoundingClientRect().bottom);
+    return { lowest: Math.max(...bottoms), navTop: nav.getBoundingClientRect().top };
+  });
+  expect(foot, `${label}: no bottom nav or focusable element`).not.toBeNull();
+  expect(
+    foot!.lowest,
+    `${label}: the last focusable element ends at ${foot!.lowest}, the nav starts at ${foot!.navTop}`,
+  ).toBeLessThanOrEqual(foot!.navTop + 0.5);
 }
 
 export async function expectNoHorizontalOverflow(page: Page, label = '') {
@@ -109,6 +230,32 @@ export async function readTable<T = Record<string, unknown>>(
 /** Opens the app signed in, with the clock fixed at Sunday 6 December 2026, 10:00 in Accra (UTC). */
 export const FIXED_NOW = new Date('2026-12-06T10:00:00Z');
 
+/** Adds rows to a local table straight in IndexedDB (a store with an auto key, like quarantine, gets no id). */
+export async function addRows(
+  page: Page,
+  table: string,
+  rows: Record<string, unknown>[],
+): Promise<void> {
+  await page.evaluate(
+    ({ name, table, rows }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction(table, 'readwrite');
+          for (const r of rows) tx.objectStore(table).put(r);
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    { name: `grithouse-${USER.id}`, table, rows },
+  );
+}
+
 /** Merges `patch` into every row of a local table (optionally only rows whose fields equal `where`), straight in IndexedDB. */
 export async function patchRows(
   page: Page,
@@ -144,7 +291,8 @@ export async function patchRows(
 
 /**
  * Words the browser broke across two lines. A break at a hyphen is ordinary, and a single token
- * wider than the screen may break (nothing else could be done with it), so neither counts.
+ * wider than the space its text has (its own box: a habit name's column, a title's width) may break
+ * (#244; nothing else could be done with it), so neither counts.
  */
 export async function splitWords(page: Page, root = 'body'): Promise<string[]> {
   return page.evaluate((sel) => {
@@ -157,7 +305,13 @@ export async function splitWords(page: Page, root = 'body'): Promise<string[]> {
       if (!parent || parent.closest('script, style, [hidden]')) continue;
       const style = getComputedStyle(parent);
       if (style.visibility === 'hidden' || style.display === 'none') continue;
-      const column = document.documentElement.clientWidth - 32;
+      let block: Element = parent;
+      while (block.parentElement && /^(inline|contents)/.test(getComputedStyle(block).display))
+        block = block.parentElement;
+      const bs = getComputedStyle(block);
+      const box = block.getBoundingClientRect();
+      const pad = parseFloat(bs.paddingLeft) + parseFloat(bs.paddingRight);
+      const column = Math.min(box.width - pad, document.documentElement.clientWidth);
       for (const m of (n.textContent ?? '').matchAll(/[^\s\-\u2010-\u2014]+/g)) {
         const r = document.createRange();
         r.setStart(n, m.index!);
@@ -181,6 +335,12 @@ export async function splitWords(page: Page, root = 'body'): Promise<string[]> {
 export async function openLow(page: Page, name: 'Results' | 'Settings' | 'Reminders') {
   const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
   const direct = nav.getByRole('link', { name, exact: true });
+  // The sidebar may still be rendering: give a direct link a moment before falling back to More.
+  if ((page.viewportSize()?.width ?? 0) >= 1024)
+    await direct
+      .first()
+      .waitFor({ timeout: 3000 })
+      .catch(() => undefined);
   if (await direct.count()) return direct.click();
   await nav.getByRole('link', { name: 'More' }).click();
   await page

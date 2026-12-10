@@ -8,14 +8,16 @@ import {
   coverableDays,
   freezeState,
   isPerfectWeek,
-  weekToJudge,
+  weeksToJudge,
   type DayHabit,
   type FreezeRow,
 } from '../core/freezes';
 import { loadAreaData } from '../db/areas';
 import { loadFreezeDevice, loadFreezeEvents, type FreezeDevice } from '../db/freezes';
 import type { TypedFigure } from '../core/goal-types';
-import { parsePrefs, type Prefs } from '../core/prefs';
+import { parsePrefs, weekRuleOf, type Prefs } from '../core/prefs';
+import { msUntilMidnight } from './dates';
+import type { IsoWeekday } from '../core/types';
 import { readCache, writeCache } from './appearance';
 import { archivedOn } from './archived';
 import { routeOf } from './route';
@@ -216,7 +218,10 @@ export class HabitsStore {
   serverOffset = $state(0);
   /** When the server last saw each deleted habit's tombstone (`habit:<id>`): days left count from it. */
   deletedSeen = $state<Record<string, string>>({});
-  weekStart = $state<WeekRule>(1);
+  /** The settings row's week-start day, which the dated list in the preferences overrides. */
+  weekColumn = $state<IsoWeekday>(1);
+  /** Follows the preferences, so a saved change shows at once (the settings row is read once per load). */
+  weekStart = $derived<WeekRule>(weekRuleOf(this.weekColumn, this.rawPrefs));
   today = $state<LocalDate>(dateNow());
   /** The day Today is showing: today, or a past day picked in the week strip. */
   selected = $state<LocalDate>(this.today);
@@ -284,6 +289,15 @@ export class HabitsStore {
     };
     document.addEventListener('visibilitychange', refresh);
     const timer = setInterval(() => this.rollOver(), 30_000);
+    // Also exactly at midnight, so a tap just after it never lands on yesterday.
+    let midnight: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      midnight = setTimeout(() => {
+        this.rollOver();
+        arm();
+      }, msUntilMidnight(Date.now()));
+    };
+    arm();
     // Sync stores rows pulled from other devices, in this tab or another: show them.
     let first = true;
     // Every pull measures the server's clock again, rows or not.
@@ -327,6 +341,7 @@ export class HabitsStore {
     return () => {
       document.removeEventListener('visibilitychange', refresh);
       clearInterval(timer);
+      clearTimeout(midnight);
       pulled.unsubscribe();
       syncedWatch.unsubscribe();
       welcomeWatch.unsubscribe();
@@ -444,7 +459,7 @@ export class HabitsStore {
       this.freezeDevice = freezeDevice;
       this.serverOffset = offset ?? 0;
       this.deletedSeen = seen;
-      this.weekStart = data.weekStart;
+      this.weekColumn = data.weekColumn;
       const firstSync = this.ready && !this.synced && game.synced;
       this.xpData = game.xp;
       this.synced = game.synced;
@@ -686,6 +701,7 @@ export class HabitsStore {
       journalEvents: d.journalEvents,
       questEvents: d.questEvents,
       weekStart: this.weekStart,
+      weekStartsDropped: this.prefs.weekStartsDropped,
       today: this.today,
     };
   }
@@ -708,6 +724,7 @@ export class HabitsStore {
         journalEvents: d.journalEvents,
         questEvents: d.questEvents,
         weekStart: this.weekStart,
+        weekStartsDropped: this.prefs.weekStartsDropped,
         today: this.today,
       },
       levelStart(level),
@@ -824,28 +841,31 @@ export class HabitsStore {
    */
   async judgeFreeze(): Promise<void> {
     if (!this.ready) return;
-    const week = weekToJudge(this.today, this.weekStart);
-    if (this.freezeDevice.judged === week) return;
     const covered = this.freeze.covered;
-    const figures = this.habits
-      .filter((h) => {
-        const on = archivedOn(h);
-        return !(h.archived && on !== null && week > on);
-      })
-      .map((h) =>
-        habitWeekFigure(
-          this.schedulesOf(h.id),
-          this.ticks,
-          h.id,
-          week,
-          covered,
-          this.weekStart,
-          this.today,
-        ),
-      );
-    if (!isPerfectWeek(figures)) return;
-    const m = await import('./area-write');
-    await m.earnFreeze(week);
+    // Each week that closed in the last 7 days, oldest first: a one-day week after a change of week
+    // start closes the day after the one before it, which would never be judged on its own day.
+    for (const week of weeksToJudge(this.today, this.weekStart)) {
+      if (this.freezeDevice.judged !== null && week <= this.freezeDevice.judged) continue;
+      const figures = this.habits
+        .filter((h) => {
+          const on = archivedOn(h);
+          return !(h.archived && on !== null && week > on);
+        })
+        .map((h) =>
+          habitWeekFigure(
+            this.schedulesOf(h.id),
+            this.ticks,
+            h.id,
+            week,
+            covered,
+            this.weekStart,
+            this.today,
+          ),
+        );
+      if (!isPerfectWeek(figures)) continue;
+      const m = await import('./area-write');
+      await m.earnFreeze(week);
+    }
   }
 
   task(id: string): Task | undefined {

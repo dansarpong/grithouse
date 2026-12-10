@@ -1,5 +1,5 @@
 begin;
-select plan(7);
+select plan(9);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -54,6 +54,25 @@ select throws_ok(
      values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a',
        gen_random_uuid(), '2026-12-06', 'c', array(select 't' || i from generate_series(1, 51) i)) $$,
   '23514', null, 'more than 50 tags is refused');
+
+-- Erase and edit race: body, enc and tags are one group, so the newer stamp takes all three.
+insert into public.journal_entry (id, user_id, created_hlc, updated_hlc, device_id, local_date, body, enc, tags, field_hlc)
+values ('44444444-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001',
+  pg_temp.h(1, 'a'), pg_temp.h(1, 'a'), 'cccccccc-0000-4000-8000-00000000000a', '2026-12-06',
+  'cipher-old', '{"iv":"i"}', '{}', jsonb_build_object('body', pg_temp.h(1, 'a'), 'enc', pg_temp.h(1, 'a'), 'tags', pg_temp.h(1, 'a')));
+update public.journal_entry set body = '', enc = '{}', tags = array['erased'], updated_hlc = pg_temp.h(3, 'a'),
+  field_hlc = jsonb_build_object('body', pg_temp.h(3, 'a'), 'enc', pg_temp.h(3, 'a'), 'tags', pg_temp.h(3, 'a'))
+where id = '44444444-0000-4000-8000-000000000002';
+update public.journal_entry set body = 'cipher-edit', enc = '{"iv":"j"}', tags = '{}', updated_hlc = pg_temp.h(2, 'b'),
+  field_hlc = jsonb_build_object('body', pg_temp.h(2, 'b'), 'enc', pg_temp.h(2, 'b'))
+where id = '44444444-0000-4000-8000-000000000002';
+select is((select body || array_to_string(tags, ',') from public.journal_entry where id = '44444444-0000-4000-8000-000000000002'), 'erased',
+  'an edit stamped before the erase leaves it whole');
+update public.journal_entry set body = 'cipher-new', enc = '{"iv":"k"}', tags = '{}', updated_hlc = pg_temp.h(4, 'b'),
+  field_hlc = jsonb_build_object('body', pg_temp.h(4, 'b'), 'enc', pg_temp.h(4, 'b'))
+where id = '44444444-0000-4000-8000-000000000002';
+select is((select body || cardinality(tags)::text from public.journal_entry where id = '44444444-0000-4000-8000-000000000002'), 'cipher-new0',
+  'an edit stamped after the erase takes its ciphertext and the empty tags together');
 
 select * from finish();
 rollback;

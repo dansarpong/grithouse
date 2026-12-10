@@ -21,7 +21,10 @@ describe('dates', () => {
 
   it('writes a week without a number', () => {
     expect(questWeekLabel('2026-12-07')).toBe('7–13 Dec');
-    expect(questWeekLabel('2026-12-28')).toBe('28 Dec–3 Jan');
+    expect(questWeekLabel('2026-12-28')).toBe('28 Dec – 3 Jan');
+    expect(questWeekLabel('2026-11-30')).toBe('30 Nov – 6 Dec');
+    expect(questWeekLabel('2026-12-13', 1)).toBe('13 Dec');
+    expect(questKicker('2026-12-13', 1)).toBe('13 Dec · ends today');
     expect(questKicker('2026-12-07')).toBe('7–13 Dec · ends Sunday');
     expect(questKicker('2026-12-05', 7)).toBe('5–11 Dec · ends Friday');
     expect(questKicker('2026-12-07', 5)).toBe('7–11 Dec · ends Friday');
@@ -38,6 +41,16 @@ describe('quest words', () => {
     );
     expect(questTitle({ ...q, key: 'mood' })).toBe('Log mood on 7 days');
     expect(questTitle({ ...q, key: 'tasks' })).toBe('Finish 5 tasks');
+  });
+
+  it('counts are singular at 1 (#225)', () => {
+    const one = { ...q, habitDays: 1, journalDays: 1, parts: [{ of: 1 } as never] };
+    expect(questTitle({ ...one, key: 'pair' })).toBe('Workout 1 day and journal 1 day');
+    expect(questTitle({ ...one, key: 'habit' })).toBe('Workout on 1 day');
+    expect(questTitle({ ...one, key: 'mood' })).toBe('Log mood on 1 day');
+    expect(questTitle({ ...one, key: 'tasks' })).toBe('Finish 1 task');
+    const p = { name: 'Workout', habitId: 'h', done: 1, of: 1, cant: false };
+    expect(partText({ ...p, kind: 'days' }).right).toBe('1 of 1 day');
   });
 
   it('part rows keep the unit plural and say what cannot be reached', () => {

@@ -41,6 +41,12 @@
     action="Allow"
     onaction={() => void reminders.retry()}
   />
+{:else if reminders.note === 'capped'}
+  <AlertBanner
+    icon="bell"
+    role="status"
+    text="10 devices already get reminders. Remove one under Devices that get reminders to add this one."
+  />
 {:else if reminders.note === 'failed'}
   <AlertBanner
     icon="alert"

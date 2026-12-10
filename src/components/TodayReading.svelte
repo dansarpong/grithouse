@@ -15,7 +15,11 @@
   <div>
     <div class="section-head">
       <span class="label">Reading</span>
-      <a class="label" href="/lists/reading" onclick={(e) => router.click(e, '/lists/reading')}>
+      <a
+        class="label muted"
+        href="/lists/reading"
+        onclick={(e) => router.click(e, '/lists/reading')}
+      >
         All reading
       </a>
     </div>

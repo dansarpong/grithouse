@@ -27,6 +27,7 @@
     | 'pen'
     | 'target'
     | 'sun'
+    | 'palette'
     | 'moon'
     | 'repeat'
     | 'star'
@@ -86,6 +87,9 @@
     pen: ['M4 20l4-1 11-11-3-3L5 16z', 'M14 6l3 3'],
     target: ['M12 12h.01'],
     sun: ['M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5'],
+    palette: [
+      'M12 3a9 9 0 0 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z',
+    ],
     moon: ['M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'],
     repeat: [
       'M17 2l3 3-3 3',
@@ -131,6 +135,14 @@
     sun: [4],
   };
 
+  const DOTS: Partial<Record<IconName, [number, number, number][]>> = {
+    palette: [
+      [7.5, 11, 1.2],
+      [10, 7.2, 1.2],
+      [14.5, 7.2, 1.2],
+    ],
+  };
+
   let {
     name,
     size = 18,
@@ -153,6 +165,7 @@
   class={className}
 >
   {#each CIRCLES[name] ?? [] as r (r)}<circle cx="12" cy="12" {r}></circle>{/each}
+  {#each DOTS[name] ?? [] as [cx, cy, r] (cx)}<circle {cx} {cy} {r}></circle>{/each}
   {#each PATHS[name] as d (d)}
     <path {d}></path>
   {/each}

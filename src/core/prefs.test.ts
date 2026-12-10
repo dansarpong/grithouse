@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PREFS,
+  droppedKey,
   energyWordsOf,
   levelNameOf,
   moodWordsOf,
@@ -103,5 +104,28 @@ describe('parsePrefs', () => {
       week_starts: {},
     });
     expect(p).toEqual(DEFAULT_PREFS);
+  });
+});
+
+describe('cancelled week starts', () => {
+  it('100 kept lists, each with a history of three starts, stay under the 16 KB prefs cap and the 32 KB stamp cap', () => {
+    const raw: Record<string, unknown> = {};
+    const stamps: Record<string, string> = {};
+    for (let i = 0; i < 100; i++) {
+      const month = String((i % 12) + 1).padStart(2, '0');
+      const day = String((i % 27) + 1).padStart(2, '0');
+      const list = [
+        ['2000-01-01', 1],
+        ['2026-01-05', 3],
+        [`2027-${month}-${day}`, (i % 7) + 1],
+      ] as const;
+      const key = droppedKey(list as never);
+      raw[key] = { at: '000000000001-0000-x', list };
+      stamps[key] = '018f00000000-0000-0123456789ab';
+    }
+    expect(Object.keys(raw).length).toBeGreaterThan(80);
+    expect(new TextEncoder().encode(JSON.stringify(raw)).length).toBeLessThan(16384);
+    expect(new TextEncoder().encode(JSON.stringify(stamps)).length).toBeLessThan(32768);
+    expect(parsePrefs(raw).weekStartsDropped.length).toBe(Object.keys(raw).length);
   });
 });

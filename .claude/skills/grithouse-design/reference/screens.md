@@ -218,6 +218,12 @@ P2-AreaStates 09–10: restoring an area at 8 areas (not-saved toast) or onto a 
 - **P2-M12Rules**: the 18-achievement catalogue (keys, titles, thresholds), quest templates and XP, and every M12 rule. Achievements give no XP; quests and picks are derived in code, with no table.
 - **P2-AchievementsM12 / L2-Achievements / P2-AchievementStates**: tile grid (minmax 9.5em; 11em on laptop) and tile states including "New". Also the detail sheet, order, empty/loading/error, Game Off and Help.
 - **P2-QuestsM12 / L2-Quests / P2-QuestStates**: cards with part rows, the "Last week" block and the Today card (Full only). Also the "Can't be reached this week" case, empty states, and the week label "7–13 Dec · ends Sunday".
+- **P2-M12Answers**:
+  - Quests are listed in the level-up sentence. Results gets Quests and Achievements blocks.
+  - A tap that earns 2+ achievements says "2 achievements earned".
+  - Pick rules with a hash for ties. Game Off still accrues quest XP.
+  - The laptop sidebar's lower group grows instead of having a More item.
+  - Only achievements from the last 7 days are New on a fresh device; "Target hit".
 - **P2-M12Moments**: toast lines for a quest done and an achievement earned, the "3 achievements earned" summary, the level-up source line, the Results block, and no push.
 - **P2-ListsM13 / P2-IdeasM13 / P2-ListAdd / P2-ListItem / L2-Lists / P2-ListStates / P2-ListsModule**: Reading and Ideas.
   - Section names: Reading now · Next · Finished, and Working on · Later · Done.
@@ -227,6 +233,10 @@ P2-AreaStates 09–10: restoring an area at 8 areas (not-saved toast) or onto a 
   - At M13, Appearance and names holds only Modules (the Reading and Ideas switch).
   - Item addresses `/lists/<list>/<id>`; deleted item pages; Add as Finished shows the "Finished on" field.
   - "Finished 2 Nov 2025" in another year. Rules for the offline first sync, reordering and toast lines.
+- **P2-ListAnswers2**:
+  - The leave-without-saving guard is reused from the task editor.
+  - "Finished on" errors; the restored toast; "Nothing being worked on now."
+  - Every row shows (no "N more below"). Turning the module on shows no toast.
 - **P2-M14Rules**: every preference is shared by the account and cached per device for first paint. Also modules, sections, nameable tabs, level bands and compact.
 - **P2-CustomizeM14 / P2-SectionsStates**: the sections list.
   - Default order: Area scores, Mood, Habits, Tasks due, Freezes, Reading (off).
@@ -239,17 +249,29 @@ P2-AreaStates 09–10: restoring an area at 8 areas (not-saved toast) or onto a 
   - Theme colour per theme. Game is no longer on this page.
 - **P2-SettingsGame / P2-GameIntensity**: Off / Subtle / Full in Settings › Game, and a surface-by-surface table.
 - **P2-ModulesM14**: five, four or three tabs. Off pages show "Tasks are off." and similar. The journal's destructive action becomes "Erase journal".
+- **P2-GapsM14** (#225–#244; #240: a new device whose sync engine won't load; #241: the 10-device reminder limit; #242: a one-day week's Quests kicker; #243: laptop Journal title row keeps icon buttons, lock, New entry, capture +; #244: a word wider than its column breaks at that edge): singular quest counts; every open earlier week on Quests; the sync engine's failed-load banner; sign-out refused; one add per laptop screen; Achievements count with modules off; an empty Run goal; the goal line wraps; the Amount read-back; Mixed not started; Appearance's palette icon; reminders once per device a day; long names wrap, never cut.
+- **P2-M14Answers**:
+  - The leave guard on the names pages; counter "N / max"; the page stays after Save.
+  - Tab names "Custom"; the Journal-off toast.
+  - While Tasks or Journal is off: the Mixed editor and quests leave those parts out.
+  - Settings keeps a "Journal" section (On/Off; stays while the module is hidden).
+  - Full's "+N today" and the row XP note; the Game not-saved toast.
+  - #224: Today's level line "Level 6 · Steady" (the name wraps at a space, XP stays right; under the name below 15.5em).
 - **P2-NamesHub / P2-NamesTabs / P2-NamesLevels / P2-NamesStates**:
   - Limits: hub 30, tabs 16, levels 20.
   - Where each name shows.
 - **P2-WeekStart / P2-WeekStartStates**: seven radios. A change applies from the next chosen day, and the week in progress ends short. Also every string that follows the week start.
+  - #221: a one-day week when the new day falls after this week; cancelling a pending change. #222: day-free Help and the Reminders row.
+  - #223: a short week in the Run grid keeps 7 columns, blank squares at the end; the grid label names it.
 - **P2-MoodWords / P2-MoodWordsStates**: mood and energy words, 10 characters each, values 1–5.
 - **P2-TagsM14 / P2-JournalTagsStates**: the tags in use, read after unlock. Rename and remove re-encrypt the entries; no tag list is stored in the clear.
+  - #220: empty list, unfinished-change banner, Rename sheet, failed Undo.
 - **P2-TrendsM14 / L2-Trends / P2-TrendsStates**:
   - Three charts and their ranges.
   - "Show as table"; the current period is outlined in signal.
   - Empty and gap rules. No insight line.
-- **P2-MoreFinal / P2-MoreStates**: the final More and Settings table (rows, routes, right text, when shown), the laptop sidebar, and Back labels.
+  - #219: Year titles, axis starts, a table for every chart, tapped-bar line, "Range".
+- **P2-MoreFinal / P2-MoreStates**: the final More and Settings table (rows, routes, right text, when shown), the laptop sidebar (lower group, no More item; Today’s sections and Appearance at the top of the laptop Settings page), and Back labels.
 
 ---
 

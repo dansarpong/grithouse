@@ -42,7 +42,7 @@
 
 {#if card}
   <a
-    class="quest-card mini"
+    class="quest-card on-today"
     href="/quests"
     aria-label="Quest, {card.view.title}, {card.done} of {card.of}"
     onclick={(e) => router.click(e, '/quests')}

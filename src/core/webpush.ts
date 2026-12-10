@@ -160,6 +160,26 @@ export async function vapidHeader(keys: VapidKeys, endpoint: string, now: Date):
   return `vapid t=${unsigned}.${toB64Url(sig)}, k=${keys.publicKey}`;
 }
 
+const PUSH_HOSTS = [
+  'fcm.googleapis.com',
+  'updates.push.services.mozilla.com',
+  '.push.apple.com',
+  '.notify.windows.com',
+];
+
+/** True for an https URL on a browser vendor's push service: the only places a signed token may be sent. */
+export function isPushServiceUrl(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.some((h) => (h.startsWith('.') ? host.endsWith(h) : host === h));
+}
+
 export type PushResult =
   | { ok: true }
   /** The subscription is gone (404 or 410): remove it. */

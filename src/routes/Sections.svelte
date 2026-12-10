@@ -20,8 +20,13 @@
 
   const all = $derived(habits.prefs.sections);
   const rows = $derived(listed(all, habits.prefs));
-  const from = router.last === '/' ? 'Today' : 'More';
-  const back = { label: from, to: from === 'Today' ? ('/' as const) : ('/more' as const) };
+  // Back goes to the page it came from: Today, Settings (the laptop's Customize rows) or More.
+  const back =
+    router.last === '/'
+      ? { label: 'Today', to: '/' as const }
+      : router.last === '/settings' || ui.laptop
+        ? { label: 'Settings', to: '/settings' as const }
+        : { label: 'More', to: '/more' as const };
 
   let announcement = $state('');
   let drag = $state<{ id: SectionId; from: number; to: number; dy: number } | null>(null);

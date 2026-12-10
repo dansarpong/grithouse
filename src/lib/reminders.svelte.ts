@@ -5,6 +5,8 @@ import { updateSettings } from '../db/game-settings';
 import {
   DEFAULT_SUNDAY_TIME,
   SERVER_DEVICE,
+  cappedSubscriptionIds,
+  requeueCapped,
   liveSubscriptions,
   readDeviceFlag,
   readSunday,
@@ -60,6 +62,9 @@ function workerReady(): Promise<ServiceWorkerRegistration> {
   ]);
 }
 
+/** The database's limit of live reminder devices per account. */
+const MAX_DEVICES = 10;
+
 class Reminders {
   env = $state<Env>(detectEnv());
   loaded = $state(false);
@@ -68,6 +73,8 @@ class Reminders {
     'Notification' in globalThis ? Notification.permission : 'default',
   );
   subs = $state<SubscriptionRow[]>([]);
+  /** The account already has 10 devices: this one's row is set aside until one is removed. */
+  capped = $state(false);
   /** This browser's push endpoint, when it has a subscription. */
   endpoint = $state<string | null>(null);
   failed = $state(false);
@@ -95,6 +102,7 @@ class Reminders {
     const wants = this.flag === 'on' || this.onCount > 0;
     if (wants && this.permission === 'denied') return 'blocked';
     if (wants && this.permission === 'default') return 'default';
+    if (this.capped && wants) return 'capped';
     if (this.failed) return 'failed';
     if (wants && this.flag === 'on' && !this.online && !this.registered) return 'offline';
     return null;
@@ -112,12 +120,18 @@ class Reminders {
       this.watch = liveQuery(async () => ({
         flag: await readDeviceFlag(db),
         subs: await liveSubscriptions(db),
+        capped: await cappedSubscriptionIds(db),
         sunday: await readSunday(db, userId!),
       })).subscribe({
         next: (v) => {
           if (this.db !== db) return;
           this.flag = v.flag;
-          this.subs = v.subs;
+          const mine = v.subs.filter((s) => v.capped.has(s.id));
+          const had = this.subs.length;
+          this.subs = v.subs.filter((s) => !v.capped.has(s.id));
+          this.capped = mine.length > 0;
+          if (this.capped && this.subs.length < MAX_DEVICES && this.subs.length !== had)
+            void habits.enqueue((d) => requeueCapped(d), true);
           this.sunday = v.sunday;
           this.loaded = true;
         },
@@ -138,6 +152,8 @@ class Reminders {
     this.flag = flag ?? null;
     const sub = await this.browserSubscription();
     this.endpoint = sub?.endpoint ?? null;
+    if (this.capped && this.subs.length < MAX_DEVICES)
+      await habits.enqueue((d) => requeueCapped(d), true);
     if (flag !== 'on' || !this.canHere || this.permission !== 'granted' || !navigator.onLine)
       return;
     if (sub) {

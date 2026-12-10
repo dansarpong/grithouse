@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from './habits';
 import type { ScheduleVersion } from './habits';
 import { levelName } from './level-names';
+import { droppedKey, parsePrefs } from './prefs';
 import {
   computeXp,
   firstXpDay,
@@ -304,6 +305,106 @@ describe('computeXp', () => {
       expect(t).toBeGreaterThanOrEqual(last);
       last = t;
     }
+  });
+});
+
+describe('a cancelled week start', () => {
+  // Wednesday 9 December: Sunday chosen, so the Monday week ends Saturday 12 December (6 days).
+  const pending: [string, 1 | 2 | 3 | 4 | 5 | 6 | 7][] = [
+    ['2000-01-01', 1],
+    ['2026-12-13', 7],
+  ];
+  const hlc = (n: number) => `${n.toString(16).padStart(12, '0')}-0000-x`;
+  const made = (n: number, stamp: number): TickDay => ({
+    ...tick('h', n),
+    created_hlc: hlc(stamp),
+  });
+  const sixDays = [0, 1, 2, 3, 4, 5].map((n) => made(n, 100 + n));
+  const droppedAt = (list: typeof pending, at = 1000) => ({ list, at: hlc(at) });
+  const base = (over: Partial<XpInput>) =>
+    input({
+      ticks: sixDays,
+      schedulesOf: () => [sched('daily')],
+      today: day(5),
+      ...over,
+    });
+
+  it('pays the short week while the change is pending', () => {
+    expect(computeXp(base({ weekStart: pending })).weeks).toBe(1);
+  });
+
+  it('keeps that week paid after the change is cancelled, once, and without a second bonus', () => {
+    const before = computeXp(base({ weekStart: pending }));
+    const after = computeXp(
+      base({ weekStart: [['2000-01-01', 1]], weekStartsDropped: [droppedAt(pending)] }),
+    );
+    expect(after.weeks).toBe(1);
+    expect(after.total).toBe(before.total);
+    // With the full week later hit too, the Monday week is still one bonus.
+    const full = computeXp(
+      base({
+        ticks: [...sixDays, made(6, 107)],
+        weekStart: [['2000-01-01', 1]],
+        weekStartsDropped: [droppedAt(pending)],
+        today: day(6),
+      }),
+    );
+    expect(full.weeks).toBe(1);
+  });
+
+  it('keeps every cancelled list: after four cancels the XP has not dropped', () => {
+    const before = computeXp(base({ weekStart: pending })).total;
+    const lists = [3, 4, 5, 6].map((d) => [
+      ['2000-01-01', 1],
+      [`2026-12-${20 + d}`, 7],
+    ]);
+    const raw: Record<string, unknown> = {};
+    for (const l of [pending, ...lists]) raw[droppedKey(l as never)] = { at: hlc(1000), list: l };
+    const dropped = parsePrefs(raw).weekStartsDropped;
+    expect(dropped).toHaveLength(5);
+    const after = computeXp(base({ weekStart: [['2000-01-01', 1]], weekStartsDropped: dropped }));
+    expect(after.total).toBeGreaterThanOrEqual(before);
+  });
+
+  it('does not pay ticks made after the cancel: cancel first, then tick', () => {
+    // Cancelled at once (stamp 50); the six ticks come later and were never judged under the pending rule.
+    const out = computeXp(
+      base({
+        weekStart: [['2000-01-01', 1]],
+        weekStartsDropped: [droppedAt(pending, 50)],
+      }),
+    );
+    expect(out.weeks).toBe(0);
+    expect(out.total).toBe(computeXp(base({ weekStart: [['2000-01-01', 1]] })).total);
+  });
+
+  it('pays ticks made before the cancel, and the one tick after it only as an ordinary tick', () => {
+    const out = computeXp(
+      base({
+        ticks: [...sixDays, made(6, 2000)],
+        weekStart: [['2000-01-01', 1]],
+        weekStartsDropped: [droppedAt(pending)],
+        today: day(6),
+      }),
+    );
+    expect(out.weeks).toBe(1);
+  });
+
+  it('lowers it without the record of the cancelled change', () => {
+    expect(computeXp(base({ weekStart: [['2000-01-01', 1]] })).weeks).toBe(0);
+  });
+
+  it('only changes weeks that start before the dropped change', () => {
+    const next = [0, 1, 2, 3, 4, 5, 6].map((n) => made(n + 7, 200 + n));
+    const out = computeXp(
+      base({
+        ticks: next,
+        weekStart: [['2000-01-01', 1]],
+        weekStartsDropped: [droppedAt(pending)],
+        today: day(13),
+      }),
+    );
+    expect(out.weeks).toBe(1);
   });
 });
 

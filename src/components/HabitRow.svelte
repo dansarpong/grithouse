@@ -139,7 +139,7 @@
     <div class="habit-line">
       <span class="habit-name">
         <span class="swatch" aria-hidden="true" style:background={markColour(habit.color)}
-        ></span>{habit.name}
+        ></span><span class="habit-name-text">{habit.name}</span>
       </span>
       <span class="habit-meta">
         {#if done}<span class="done-word">Done</span>{/if}

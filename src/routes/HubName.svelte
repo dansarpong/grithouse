@@ -66,7 +66,7 @@
       reset={false}
       {error}
     />
-    <p class="hint">Empty brings back “{DEFAULT_HUB_NAME}”.</p>
+    <p class="hint tip">Empty brings back “{DEFAULT_HUB_NAME}”.</p>
     <button class="btn btn-primary" type="submit" style="justify-content: center;">
       <span>Save</span>
     </button>

@@ -114,7 +114,7 @@ b,
   border-bottom: var(--gh-rule-strong);
 }
 .topbar-right {
-  min-width: 0;
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--gh-s2);
@@ -184,9 +184,11 @@ b,
   flex-wrap: wrap;
   column-gap: 12px;
 }
-/* The date drops below the title when there is no room; the title never breaks inside a word. */
+/* The date drops below the title when there is no room; a title wraps at a space and breaks a word only when it is wider than the screen (#239). */
 .title-row .display {
-  overflow-wrap: normal;
+  align-self: flex-start;
+  max-width: calc(100vw - 32px);
+  overflow-wrap: break-word;
 }
 .display {
   font-size: min(var(--gh-text-display), 17vw);
@@ -397,6 +399,9 @@ b,
   font-weight: 500;
   text-decoration: none;
   color: var(--gh-muted);
+  min-width: 0;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
 }
 .bottom-nav a[aria-current='page'] {
   font-weight: 700;
@@ -416,6 +421,17 @@ b,
     border-top: var(--gh-rule-list);
   }
 }
+/* A label too wide for one row but not for two: the two-row layout at any width (#239). */
+.bottom-nav[data-two]:not([data-tabs='4'], [data-tabs='3']) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.bottom-nav[data-two]:not([data-tabs='4'], [data-tabs='3']) a {
+  grid-column: span 2;
+}
+.bottom-nav[data-two]:not([data-tabs='4'], [data-tabs='3']) a:nth-child(n + 4) {
+  grid-column: span 3;
+  border-top: var(--gh-rule-list);
+}
 /* A module that is off leaves its tab out (P2-ModulesM14): four share the width, and below 14em
    they are two rows of two; three stay on one row with their labels wrapping under the icons. */
 .bottom-nav[data-tabs='4'] {
@@ -428,6 +444,12 @@ b,
   padding: 0 4px;
   overflow-wrap: break-word;
 }
+.bottom-nav[data-tabs='4'][data-two] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bottom-nav[data-tabs='4'][data-two] a:nth-child(n + 3) {
+  border-top: var(--gh-rule-list);
+}
 @container (width < 14em) {
   .bottom-nav[data-tabs='4'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -435,6 +457,22 @@ b,
   .bottom-nav[data-tabs='4'] a:nth-child(n + 3) {
     border-top: var(--gh-rule-list);
   }
+}
+
+/* A label whose longest word can't fit its cell even in two rows: one tab per row (#239). */
+.bottom-nav[data-stack] {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.bottom-nav[data-stack] a {
+  grid-column: auto !important;
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 0 16px;
+  gap: 12px;
+  text-align: left;
+}
+.bottom-nav[data-stack] a:nth-child(n + 2) {
+  border-top: var(--gh-rule-list);
 }
 
 /* Sidebar */
@@ -540,6 +578,8 @@ b,
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
   border-bottom: var(--gh-rule-strong);
   padding: 4px 0 6px;
 }
@@ -1391,7 +1431,11 @@ button.pill {
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
-  overflow-wrap: anywhere;
+}
+/* A flex item can't shrink below its longest word unless it says so: a word breaks only when wider than the column. */
+.habit-name-text {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .swatch {
   width: 8px;
@@ -1559,6 +1603,39 @@ button.pill {
     margin-top: -2px;
   }
 }
+@container (width < 18.75em) {
+  .segmented.stack-theme button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-theme button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
+@container (width < 10em) {
+  .segmented.stack-spacing button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-spacing button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
+@container (width < 12.25em) {
+  .segmented.stack-game button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-game button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
 .segmented button[aria-pressed='true'],
 .day-toggles button[aria-pressed='true'] {
   background: var(--gh-ink);
@@ -1695,9 +1772,38 @@ button.pill {
   align-items: center;
   gap: 8px;
 }
+/* The Journal header's icon buttons are outlined 44px squares (P2-Journal, L2-Journal). */
+.jicon-btn {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  border: 2px solid var(--gh-ink);
+  background: transparent;
+  color: var(--gh-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
 .title-action {
   align-self: flex-end;
   margin-left: auto;
+}
+/* Journal's list column (#243): the H1 and its three icon buttons share a line; at large text the buttons move together under the H1, left-aligned. */
+.title-row:has(.jhead-actions) {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+@media (min-width: 1024px) {
+  body:has(.cols.split .jlist) .title-row:has(.jhead-actions) .display {
+    font-size: var(--gh-text-title1);
+  }
+}
+@container (width < 18.5em) {
+  .title-row .title-action:has(.jhead-actions) {
+    flex-basis: 100%;
+    margin-left: 0;
+    align-self: flex-start;
+  }
 }
 @media (max-width: 1023px) {
   .btn.laptop-only {
@@ -1705,6 +1811,7 @@ button.pill {
   }
 }
 @media (min-width: 1024px) {
+  .jicon-btn.phone-only,
   .add-btn.phone-only {
     display: none;
   }
@@ -1956,7 +2063,9 @@ a.toast-undo {
   }
   /* Single-list pages (All habits, Settings, Recently deleted): the title rule spans the main
      area and the list sits in one 720px column, so Help is in the same place on all three. */
-  .page-body.list-column {
+  .page-body.list-column,
+  .page-body.sec-column,
+  .page-body.tasks-page {
     max-width: 720px;
   }
   .habits-body {
@@ -1993,6 +2102,13 @@ a.toast-undo {
   }
   .topbar-right {
     display: contents;
+  }
+  /* The name takes its own width: when that leaves no room beside + and Help they drop together to the next line, at the right, rather than the name splitting a word. */
+  .topbar .topbar-left {
+    flex: 1 1 auto;
+  }
+  .topbar-right .phone-only {
+    margin-left: auto;
   }
   .topbar-right .pill {
     order: 2;
@@ -2105,6 +2221,21 @@ a.toast-undo {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  container-type: inline-size;
+}
+/* The figure drops under the name below 17em of line width, as a Fed by figure does (components.md, Reflow). */
+@container (width < 17em) {
+  .goal-link {
+    flex-wrap: wrap;
+  }
+  .gl-name {
+    flex-basis: calc(100% - 18px);
+  }
+  .gl-count {
+    flex-basis: 100%;
+    padding-left: 18px;
+    box-sizing: border-box;
+  }
 }
 .goal-link {
   display: flex;
@@ -2121,7 +2252,7 @@ a.toast-undo {
 .gl-name {
   flex-grow: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .gl-count {
   font-weight: 600;
@@ -3010,9 +3141,25 @@ a.toast-undo {
 }
 .level-name {
   font-weight: 600;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .level-xp {
   color: var(--gh-muted);
+  white-space: nowrap;
+}
+.level-line {
+  container-type: inline-size;
+}
+@container (width < 15.5em) {
+  .level-top {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .level-xp {
+    white-space: normal;
+  }
 }
 .level-bar i {
   background: var(--gh-signal);
@@ -3521,6 +3668,11 @@ a.toast-undo {
   }
   .export-title {
     flex-grow: 1;
+  }
+  .export-row > .tip,
+  .export-row > .fail-banner {
+    order: 1;
+    flex-basis: 100%;
   }
   .export-btns {
     display: flex;
@@ -4425,6 +4577,11 @@ a.toast-undo {
   align-items: center;
   gap: 8px;
 }
+.jmeta-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
 .jdate {
   display: inline-flex;
   align-items: center;
@@ -4517,8 +4674,11 @@ a.toast-undo {
   flex-shrink: 0;
 }
 .jchip.jadd {
-  padding: 0 12px;
-  min-height: var(--gh-target);
+  padding: 0 10px;
+  min-height: 32px;
+  border: 1px dashed var(--gh-muted);
+  font-size: var(--gh-text-meta);
+  font-weight: 400;
 }
 .jsuggest {
   border: 1px solid var(--gh-ink);
@@ -4542,6 +4702,12 @@ a.toast-undo {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  border-top: var(--gh-rule-list);
+  padding-top: 10px;
+}
+.jactions .hint {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
 }
 .jreview {
   display: flex;
@@ -4602,6 +4768,9 @@ a.toast-undo {
   .cols.split .col-aside:has(.jform) {
     flex: 1 1 420px;
     max-width: 680px;
+  }
+  .jtitle {
+    font-size: 2.25rem;
   }
   .jreview {
     max-width: 680px;
@@ -4666,7 +4835,8 @@ a.toast-undo {
 .rem-time,
 .rem-set {
   min-height: var(--gh-target);
-  width: 104px;
+  /* In em: the time grows with the text size, so "19:00" is never clipped at 200%. */
+  width: 7em;
   box-sizing: border-box;
   padding: 0 8px;
   border: 2px solid var(--gh-ink);
@@ -4680,6 +4850,9 @@ a.toast-undo {
 .rem-set {
   border-style: dashed;
   font-size: 0.875rem;
+  width: auto;
+  min-width: 7.5em;
+  white-space: nowrap;
 }
 /* Below 15.5em the time and switch drop under the text, both keeping 44px. */
 @container (width < 15.5em) {
@@ -4766,12 +4939,8 @@ a.toast-undo {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px 8px;
 }
-.rings.wide {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-}
 @container (width < 20em) {
-  .rings,
-  .rings.wide {
+  .rings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -5303,11 +5472,11 @@ a.toast-undo {
 .quest-card.done .quest-note {
   color: inherit;
 }
-.quest-card.mini {
+.quest-card.on-today {
   gap: 8px;
   padding: 12px 14px;
 }
-.quest-card.mini .quest-title {
+.quest-card.on-today .quest-title {
   font-size: 0.9375rem;
   flex-basis: auto;
 }
@@ -5347,7 +5516,8 @@ a.toast-undo {
 /* Appearance and names (P2-AppearanceM14). The swatches show all four accents at once, so these repeat the tokens.css values. */
 .accent-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5em, 1fr));
+  /* 4.5em, but never wider than half the row: at 320px and 200% text they go two by two. */
+  grid-template-columns: repeat(auto-fit, minmax(min(4.5em, calc(50% - 4px)), 1fr));
   gap: 8px;
 }
 .accent-grid button {
@@ -5408,21 +5578,21 @@ a.toast-undo {
 
 .topbar-left {
   min-width: 0;
+  flex: 1 1 0;
 }
+/* Names wrap at a space and are never cut (#239); a word breaks only when wider than the screen. */
 .topbar-left .label {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .sidebar-brand {
   min-width: 0;
 }
 .brand-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .lu-name {
   overflow-wrap: break-word;
@@ -5504,9 +5674,7 @@ a.toast-undo {
   font-size: 0.9375rem;
   font-weight: 700;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .level-card-next,
 .level-card-xp {
@@ -5695,12 +5863,6 @@ a.toast-undo {
   font-size: var(--gh-text-meta);
   line-height: 1.45;
 }
-.week-start-btn[aria-disabled='true'] {
-  background: transparent;
-  color: var(--gh-muted);
-  border: 2px solid var(--gh-rule);
-  cursor: default;
-}
 
 /* Reading and Ideas (P2-ListsM13, P2-IdeasM13, P2-ListAdd, P2-ListItem, L2-Lists) */
 .list-tabs {
@@ -5796,13 +5958,17 @@ a.toast-undo {
 .list-head-right {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
+/* "2 · Reorder": the action reads as part of the muted head (P2-ListsM13). */
 .list-head-right .btn-text {
   min-height: var(--gh-target);
   padding: 0 4px;
-  font-size: var(--gh-text-meta);
+  font: inherit;
   font-weight: 600;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 .list-finished-toggle {
   display: flex;

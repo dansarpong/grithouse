@@ -28,12 +28,13 @@ const area = (lbl, value, { id, hint = '', rows = 4 } = {}) => `<div style="disp
   ${hint ? `<span style="font-size: 12px; color: ${c('muted')}; line-height: 1.35;">${hint}</span>` : ''}
 </div>`;
 const lapPage = (active, items, inner, { aside = '' } = {}) => `<div style="display: flex; flex-wrap: wrap; flex-grow: 1; align-items: stretch;">
-  ${L.sidebar(active, items)}
+  ${lapSide(active)}
   <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; display: flex; flex-wrap: wrap; gap: 40px; align-content: flex-start;">
     <div style="flex: 3 1 480px; max-width: 720px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">${inner}</div>
     ${aside ? `<aside style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">${aside}</aside>` : ''}
   </main>
 </div>`;
-const SIDE_P2 = [['Today', 'home', 'L2-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Tasks', 'list', 'P2-Tasks.dc.html'], ['Journal', 'pen', 'P2-Journal.dc.html'], ['Results', 'chart', 'P1-Results.dc.html'], ['More', 'more', 'P2-More.dc.html']];
+const SIDE_P2 = [['Today', 'home', 'L2-Today.dc.html'], ['Goals', 'flag', 'L1-Goals.dc.html'], ['Tasks', 'list', 'L2-Tasks.dc.html'], ['Journal', 'pen', 'L2-Journal.dc.html'], ['Results', 'chart', 'L1-Results.dc.html'], ['Trends', 'chart', 'L2-Trends.dc.html'], ['Quests', 'target', 'L2-Quests.dc.html'], ['Achievements', 'trophy', 'L2-Achievements.dc.html'], ['Reading and Ideas', 'book', 'L2-Lists.dc.html'], ['Reminders', 'bell', 'L2-Reminders.dc.html'], ['Settings', 'gear', 'L1-Settings.dc.html']];
+const lapSide = (active) => L.sidebar(active, SIDE_P2).replace('<a href="L1-Results.dc.html"', `<span aria-hidden="true" style="height: 1px; background: ${c('rule')}; margin: 8px 12px;"></span><a href="L1-Results.dc.html"`);
 
 module.exports = { wideHead, slice, grid, rules, board, boardRows, toast2, errLine, frame, table, textField, area, lapPage, SIDE_P2 };

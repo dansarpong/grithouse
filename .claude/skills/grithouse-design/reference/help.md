@@ -26,7 +26,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 - **How do I mark a habit done?** Tap its box. A tick and the word “Done” appear. Tap again to undo. _Needs: check-ins_
 - **I missed a day.** Nothing resets. Tap the day in the week strip at the top to log it: any of the last 7 days. _Needs: past-day logging_
 - **What's the line under a habit?** The goal it counts towards and how far along that goal is. Each tick moves it. _Needs: goal links_
-- **What does “3 of 4 this week” mean?** Ticks so far this week against the habit's weekly target. Weeks run Monday to Sunday. _Needs: check-ins_
+- **What does “3 of 4 this week” mean?** Ticks so far this week against the habit's weekly target. A week starts on the day set in Week starts on (Monday unless you change it). _Needs: check-ins_
 - **How do I change or archive a habit?** Open All habits at the end of the list and pick the habit. _Needs: habit editor_
 
 ## Past day · P1-PastDay
@@ -53,7 +53,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 - **Total or Consistency?** Same answer as on Goals. _Needs: goals_
 - **Can I change it later?** Yes. Use “Edit goal” on the goal's page. _Needs: goals_
-- **What is a habit's weekly target?** It's the How often you set on the habit: 4 times a week means 4 ticks between Monday and Sunday. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal. _Needs: goals_
+- **What is a habit's weekly target?** It's the How often you set on the habit: 4 times a week means 4 ticks in one week. A Consistency goal counts a week when any one linked habit reaches it. Change it in the habit, not the goal. _Needs: goals_
 
 ## Habit editor · P1-HabitEditor
 
@@ -70,7 +70,7 @@ Once the email carries a 6-digit code (`P1-CodeStates`), the first two answers b
 
 - **What's a goal-consistent week?** It counts how many of your goal-linked habits hit their weekly target that week. _Needs: results_
 - **What does “2 short” mean?** That habit was 2 check-ins under its weekly target. [Missed days can still be logged if they're in the last 7 days. _(Needs: past-day logging)_] _Needs: results_
-- **When does a week end?** Sunday night. The review is ready on Sunday. _Needs: results_
+- **When does a week end?** At midnight on its last day, the day before your week starts. The review is ready on that last day. _Needs: results_
 
 ## Settings · P1-Settings
 
@@ -99,7 +99,7 @@ Capture has no Help button: it is a two-tap dialog, and Tasks' Help covers it.
 
 ## Area page · P2-Area, L2-Area (M10)
 
-- **How is the score worked out?** Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each Monday. _Needs: areas_
+- **How is the score worked out?** Each habit in the area against its weekly target, averaged. 100 means every target in the area was hit this week. It starts again each week. _Needs: areas_
 - **Why does an area show "–"?** None of its habits is due this week, so there is nothing to score. _Needs: areas_
 - **How do I put a habit in an area?** Pick the area in the habit's editor. Areas themselves are in Settings › Areas. _Needs: areas_
 

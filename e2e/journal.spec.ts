@@ -163,6 +163,19 @@ test('tags, the date, the XP line, delete and undo', async ({ page }) => {
   await expect(page.locator('.jrow-sub')).toHaveText('people');
 });
 
+test('turning the module off drops the key, so turning it on asks for the passphrase', async ({
+  page,
+}) => {
+  await turnOn(page);
+  await go(page, '/appearance');
+  await page.getByRole('switch', { name: 'Journal', exact: true }).click();
+  await expect(toast(page)).toContainText('Journal turned off');
+  await page.getByRole('switch', { name: 'Journal', exact: true }).click();
+  await go(page, '/journal');
+  await expect(page.getByLabel('Passphrase', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unlock' })).toBeVisible();
+});
+
 test('Lock journal drops the key; Recently deleted lists a deleted entry', async ({ page }) => {
   await turnOn(page);
   await page.getByRole('link', { name: 'Write the first entry' }).click();

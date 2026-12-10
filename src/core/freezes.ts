@@ -4,6 +4,7 @@ import {
   dayState,
   isDue,
   prevWeek,
+  weekEnd,
   type CheckinEvent,
   type ScheduleVersion,
   type WeekRule,
@@ -127,6 +128,23 @@ export function coverableDays(
 /** The week to judge for a freeze at `today`: the one that just closed. */
 export function weekToJudge(today: LocalDate, weekStart: WeekRule = 1): LocalDate {
   return prevWeek(today, weekStart);
+}
+
+/**
+ * Every week that closed in the last 7 days (the last one is always there, whatever its length),
+ * oldest first. A one-day week made by a change of week
+ * start closes the day after the one before it, so judging only the latest would skip that one.
+ */
+export function weeksToJudge(today: LocalDate, weekStart: WeekRule = 1): LocalDate[] {
+  const out: LocalDate[] = [];
+  const earliest = addDays(today, -(MAX_BACKFILL_DAYS + 1));
+  for (
+    let w = prevWeek(today, weekStart);
+    weekEnd(w, weekStart) >= earliest;
+    w = prevWeek(w, weekStart)
+  )
+    out.unshift(w);
+  return out;
 }
 
 export interface WeekFigure {

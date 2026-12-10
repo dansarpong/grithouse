@@ -561,6 +561,7 @@ test.describe('laptop', () => {
     await expect(panel).toBeVisible();
     await expect(panel.getByLabel('Title')).toHaveValue('Atomic Habits');
     await expect(row(page, 'Atomic Habits')).toHaveAttribute('aria-current', 'true');
+    await expect(page).toHaveTitle('Atomic Habits · GritHouse');
     await expectNoAxeViolations(page);
     await panel.getByLabel('Title').fill('Atomic Habits 2');
     await panel.getByRole('button', { name: 'Save', exact: true }).click();

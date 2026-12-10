@@ -21,6 +21,7 @@ export const PREF_KEYS = {
   levelNames: 'level_names',
   moodWords: 'mood_words',
   weekStarts: 'week_starts',
+  weekStartsDropped: 'week_starts_dropped.',
 } as const;
 
 /** Today's sections that can be moved or hidden. Habits can move but never hide. */
@@ -107,6 +108,8 @@ export interface Prefs {
   levelNames: (string | null)[];
   moodWords: { mood: (string | null)[]; energy: (string | null)[] };
   weekStarts: WeekStarts;
+  /** Lists that were saved and then cancelled or replaced before they began, newest last: the weeks they made still pay XP. */
+  weekStartsDropped: DroppedStarts[];
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -121,6 +124,7 @@ export const DEFAULT_PREFS: Prefs = {
   levelNames: Array.from({ length: LEVEL_BANDS }, () => null),
   moodWords: { mood: [null, null, null, null, null], energy: [null, null, null, null, null] },
   weekStarts: [],
+  weekStartsDropped: [],
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -132,6 +136,40 @@ const name = (v: unknown, max: number): string | null =>
 const names = (v: unknown, n: number, max: number): (string | null)[] =>
   Array.from({ length: n }, (_, i) => name(Array.isArray(v) ? v[i] : null, max));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A cancelled or replaced pending list and the moment (an HLC stamp) it was dropped: only ticks made by then were judged under it. */
+export interface DroppedStarts {
+  list: WeekStarts;
+  at: string;
+}
+
+/** The value stored under a dropped list's key. */
+export function droppedValue(list: WeekStarts, at: string): { at: string; list: WeekStarts } {
+  return { at, list: list.map((e) => [...e]) as WeekStarts };
+}
+
+/** The key a cancelled or replaced pending week-start list is kept under: one key per list, so two devices' cancels merge as a union. Every list is kept; each is a few dozen bytes. */
+export function droppedKey(list: WeekStarts): string {
+  const [from, day] = list[list.length - 1] ?? ['', 0];
+  return `${PREF_KEYS.weekStartsDropped}${from}.${day}`;
+}
+
+function parseStarts(raw: unknown): WeekStarts {
+  const starts: WeekStartEntry[] = [];
+  if (!Array.isArray(raw)) return starts;
+  for (const e of raw as unknown[]) {
+    const [from, day] = Array.isArray(e) ? e : [];
+    if (
+      typeof from === 'string' &&
+      DATE.test(from) &&
+      Number.isInteger(day) &&
+      (day as number) >= 1 &&
+      (day as number) <= 7
+    )
+      starts.push([from, day as IsoWeekday]);
+  }
+  return starts.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
 
 /**
  * Preferences as stored in `user_settings.prefs`, which any device may have written: every value
@@ -158,20 +196,16 @@ export function parsePrefs(raw: Record<string, unknown> | null | undefined): Pre
     if (n) tabNames[id] = n;
   }
   const mw = isObj(p[PREF_KEYS.moodWords]) ? p[PREF_KEYS.moodWords] : {};
-  const starts: WeekStartEntry[] = [];
-  if (Array.isArray(p[PREF_KEYS.weekStarts])) {
-    for (const e of p[PREF_KEYS.weekStarts] as unknown[]) {
-      const [from, day] = Array.isArray(e) ? e : [];
-      if (
-        typeof from === 'string' &&
-        DATE.test(from) &&
-        Number.isInteger(day) &&
-        (day as number) >= 1 &&
-        (day as number) <= 7
-      )
-        starts.push([from, day as IsoWeekday]);
-    }
-    starts.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const starts = parseStarts(p[PREF_KEYS.weekStarts]);
+  const dropped: DroppedStarts[] = [];
+  for (const k of Object.keys(p)
+    .filter((k) => k.startsWith(PREF_KEYS.weekStartsDropped))
+    .sort()) {
+    const v = p[k];
+    const list = parseStarts(isObj(v) ? (v as Record<string, unknown>).list : v);
+    const at = isObj(v) ? (v as Record<string, unknown>).at : undefined;
+    if (list.length > 0)
+      dropped.push({ list, at: typeof at === 'string' && at !== '' ? at : '\uffff' });
   }
   return {
     theme: oneOf(THEMES, p[PREF_KEYS.theme], 'match'),
@@ -188,6 +222,7 @@ export function parsePrefs(raw: Record<string, unknown> | null | undefined): Pre
       energy: names((mw as Record<string, unknown>).energy, 5, MOOD_WORD_MAX),
     },
     weekStarts: starts,
+    weekStartsDropped: dropped,
   };
 }
 

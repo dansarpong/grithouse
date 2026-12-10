@@ -185,7 +185,7 @@ const inactive = {
 const feedbackStates = {
   file: 'P3-FeedbackStates.dc.html', title: 'Feedback and support: every state', w: 1200, h: 940, row: 4,
   body: board('Feedback and support', 'Request #198. P3-Feedback and P3-Support. Stored: the message, the app version and the optional reply email. No account id (the plan’s list).', [
-    slice('a', 'Empty and limit', `${errLine('Write a message first.')}${small('2,000 characters; the counter shows from 1,700: “1,740 of 2,000”.')}`, 'On Send with nothing typed: the error under the field, focus to it.'),
+    slice('a', 'Empty and limit', `${errLine('Write a message first.')}${small('2,000 characters; the counter shows from 1,700: “1,740 / 2,000”.')}`, 'On Send with nothing typed: the error under the field, focus to it.'),
     slice('a', 'Sending and sent', `${h2('Thanks. We read every message.')}${L.btnPrimary('Back to More', { ic: null })}`, 'Sending: “Sending…”. Sent: the form is replaced by this, the draft cleared.'),
     slice('a', 'Failed, offline, limit', rules(['Offline: “You’re offline. Your message is kept here; send it when you’re back.” (the draft stays in this browser). Server failed: “Couldn’t send. Try again.” Rate limit (5 an hour): “That’s a few in a row. Try again in an hour.”', 'Reply email invalid: the Sign in wording. Leaving with text typed: the unsaved-input warning; the draft is also kept for next time.']), ''),
     slice('b', 'Signed out', rules(['Works signed out: Sign in’s footer has “Send feedback”. Same form.']), ''),

@@ -23,6 +23,7 @@
     ruleText,
     runCells,
     runLabel,
+    shortWeeks,
     typedFacts,
     weekCells,
     weeksLabel,
@@ -99,6 +100,7 @@
   const cellsRun = $derived(
     goal.type === 'streak' ? runCells(fig?.run?.days ?? [], today, habits.weekStart) : [],
   );
+  const runStarted = $derived(cellsRun.some((c) => c !== 'blank' && c !== 'today'));
   const amountMoves = $derived([...(fig?.amount ?? [])].reverse());
   const runMoves = $derived([...(fig?.run?.moves ?? [])].reverse());
   const mixedMoveRows = $derived([...(fig?.mixedMoves ?? [])].reverse());
@@ -121,9 +123,13 @@
     habits.deletedProjects.find((p) => p.id === i.id)?.name ??
     '';
   const itemLine = (i: (typeof mixedItems)[number]) =>
-    i.kind === 'project'
-      ? `${i.done} of ${i.total} ${i.total === 1 ? 'task' : 'tasks'}`
-      : `${i.done} of ${i.total} due ${i.total === 1 ? 'day' : 'days'}`;
+    i.total === 0
+      ? i.kind === 'project'
+        ? 'no tasks yet'
+        : 'no due day yet'
+      : i.kind === 'project'
+        ? `${i.done} of ${i.total} ${i.total === 1 ? 'task' : 'tasks'}`
+        : `${i.done} of ${i.total} due ${i.total === 1 ? 'day' : 'days'}`;
   const itemNote = (i: (typeof mixedItems)[number]) =>
     i.state === 'deleted'
       ? 'Deleted · not counting'
@@ -587,19 +593,30 @@
           <span class="label">Last 8 weeks</span>
           <span class="label muted">a square a day</span>
         </div>
-        <div class="run-grid" role="img" aria-label={runLabel(cellsRun)}>
-          {#each cellsRun as c, i (i)}
-            <span class={c}>
-              {#if c === 'covered'}<Icon name="snow" size={12} stroke={2} />{/if}
-            </span>
-          {/each}
-        </div>
-        <div class="num week-legend" aria-hidden="true">
-          <span><i class="run-kept"></i>kept the run</span>
-          <span><i class="run-missed"></i>due, not done</span>
-          <span><i class="run-none"></i>nothing due</span>
-          <span><i class="run-covered"></i>covered</span>
-        </div>
+        {#if runStarted}
+          <div
+            class="run-grid"
+            role="img"
+            aria-label={runLabel(cellsRun, shortWeeks(today, habits.weekStart))}
+          >
+            {#each cellsRun as c, i (i)}
+              <span class={c}>
+                {#if c === 'covered'}<Icon name="snow" size={12} stroke={2} />{/if}
+              </span>
+            {/each}
+          </div>
+          <div class="num week-legend" aria-hidden="true">
+            <span><i class="run-kept"></i>kept the run</span>
+            <span><i class="run-missed"></i>due, not done</span>
+            <span><i class="run-none"></i>nothing due</span>
+            <span><i class="run-covered"><Icon name="snow" size={10} stroke={2} /></i>covered</span>
+          </div>
+        {:else}
+          <p class="body">
+            Each day shows here once it’s over. A day counts when every linked habit due that day is
+            done.
+          </p>
+        {/if}
       </div>
     {:else if goal.type === 'consistency' && !startAhead}
       <div class="gd-block">

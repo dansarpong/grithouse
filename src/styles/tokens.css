@@ -106,6 +106,12 @@ html {
   /* WCAG 2.4.11: neither the nav (two rows at large text, 2 x 60px + its rules) nor a showing toast hides focus */
   scroll-padding-bottom: calc(2 * var(--gh-nav-h) + 20px + var(--gh-toast-h, 0px));
 }
+/* A stacked nav (data-stack, #239) is one row per tab: up to five. */
+@media (max-width: 1023px) {
+  html:has(.bottom-nav[data-stack]) {
+    scroll-padding-bottom: calc(5 * var(--gh-nav-h) + 20px + var(--gh-toast-h, 0px));
+  }
+}
 @media (min-width: 1024px) {
   html {
     scroll-padding-bottom: calc(var(--gh-nav-h) + 16px + var(--gh-toast-h, 0px));

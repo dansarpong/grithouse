@@ -249,7 +249,7 @@ P2-AreaStates 09–10: restoring an area at 8 areas (not-saved toast) or onto a 
   - Theme colour per theme. Game is no longer on this page.
 - **P2-SettingsGame / P2-GameIntensity**: Off / Subtle / Full in Settings › Game, and a surface-by-surface table.
 - **P2-ModulesM14**: five, four or three tabs. Off pages show "Tasks are off." and similar. The journal's destructive action becomes "Erase journal".
-- **P2-GapsM14** (#225–#239): singular quest counts; every open earlier week on Quests; the sync engine's failed-load banner; sign-out refused; one add per laptop screen; Achievements count with modules off; an empty Run goal; the goal line wraps; the Amount read-back; Mixed not started; Appearance's palette icon; reminders once per device a day; long names wrap, never cut.
+- **P2-GapsM14** (#225–#244; #240: a new device whose sync engine won't load; #241: the 10-device reminder limit; #242: a one-day week's Quests kicker; #243: laptop Journal title row keeps icon buttons, lock, New entry, capture +; #244: a word wider than its column breaks at that edge): singular quest counts; every open earlier week on Quests; the sync engine's failed-load banner; sign-out refused; one add per laptop screen; Achievements count with modules off; an empty Run goal; the goal line wraps; the Amount read-back; Mixed not started; Appearance's palette icon; reminders once per device a day; long names wrap, never cut.
 - **P2-M14Answers**:
   - The leave guard on the names pages; counter "N / max"; the page stays after Save.
   - Tab names "Custom"; the Journal-off toast.

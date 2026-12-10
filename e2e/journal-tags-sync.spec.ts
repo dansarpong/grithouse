@@ -54,7 +54,7 @@ test('a rename made on one device shows on the other after it unlocks', async ({
   await go(a, '/appearance/journal-tags');
   await expect(a.locator('.tag-name')).toHaveText(['work']);
   await a.getByRole('button', { name: 'Rename work' }).click();
-  const sheet = a.getByRole('dialog', { name: 'Rename “work”' });
+  const sheet = a.getByRole('dialog', { name: 'Rename tag' });
   await sheet.getByLabel('Rename “work”').fill('job');
   await sheet.getByRole('button', { name: 'Rename' }).click();
   await expect(a.locator('.tag-name')).toHaveText(['job']);

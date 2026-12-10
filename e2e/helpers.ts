@@ -54,8 +54,10 @@ export async function expectNoAxeViolations(page: Page) {
   // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
   // where its padding keeps the last row clear, as a person who scrolled down sees it.
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  // A toast mid-fade reads as low contrast: wait for the ones that leave by themselves (an error toast stays until closed and is scanned as it is).
-  await expect(page.locator('.toast:not(.error)')).toHaveCount(0, { timeout: 10_000 });
+  // A toast mid-fade reads as low contrast: wait for its entry animation to end, so it is scanned at its resting state.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.toast')].every((t) => t.getAnimations().length === 0),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();

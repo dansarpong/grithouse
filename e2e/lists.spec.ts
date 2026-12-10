@@ -423,6 +423,12 @@ test.describe('Appearance and names', () => {
       'aria-checked',
       'false',
     );
+    await expect
+      .poll(
+        async () =>
+          (await readTable<{ prefs: Record<string, unknown> }>(page, 'user_settings'))[0]?.prefs,
+      )
+      .toEqual({ module_lists: false });
     await page.goto('/lists/reading');
     await expect(page.getByText('Reading and Ideas is off.')).toBeVisible();
     await page.getByRole('link', { name: 'Turn it on in Appearance and names' }).click();
@@ -432,6 +438,12 @@ test.describe('Appearance and names', () => {
       'aria-checked',
       'true',
     );
+    await expect
+      .poll(
+        async () =>
+          (await readTable<{ prefs: Record<string, unknown> }>(page, 'user_settings'))[0]?.prefs,
+      )
+      .toEqual({ module_lists: true });
     await page.goto('/lists/reading');
     await expect(row(page, 'Atomic Habits')).toBeVisible();
     expect((await items(page)).filter((i) => !i.deleted_at)).toHaveLength(1);

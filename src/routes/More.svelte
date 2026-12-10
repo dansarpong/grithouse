@@ -159,13 +159,6 @@
           <span class="row-right num">{remindersValue}</span>
           <Icon name="chevron-right" size={18} />
         </a>
-        <a class="list-row" href="/appearance" onclick={(e) => router.click(e, '/appearance')}>
-          <Icon name="sun" size={20} />
-          <span class="row-main">
-            <span class="row-title">Appearance and names</span>
-          </span>
-          <Icon name="chevron-right" size={18} />
-        </a>
         <a
           class="list-row"
           href="/today/sections"

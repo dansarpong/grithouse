@@ -122,20 +122,12 @@ test.describe('tab names', () => {
   test('Back with unsaved changes asks, and Leave goes back', async ({ page }) => {
     await page.goto('/appearance/tab-names');
     await page.getByLabel('Goals', { exact: true }).fill('Aims');
-    await page
-      .getByRole('link', { name: 'Appearance and names' })
-      .filter({ visible: true })
-      .first()
-      .click();
+    await page.getByRole('link', { name: 'Back' }).click();
     await expect(page.getByText('Leave without saving?')).toBeVisible();
     await expect(page.getByText('Your changes on this page will be lost.')).toBeVisible();
     await page.getByRole('button', { name: 'Keep editing' }).click();
     await expect(page.getByLabel('Goals', { exact: true })).toHaveValue('Aims');
-    await page
-      .getByRole('link', { name: 'Appearance and names' })
-      .filter({ visible: true })
-      .first()
-      .click();
+    await page.getByRole('link', { name: 'Back' }).click();
     await page.getByRole('button', { name: 'Leave' }).click();
     await expect(page).toHaveURL(/\/appearance$/);
   });

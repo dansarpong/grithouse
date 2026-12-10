@@ -94,7 +94,7 @@ test('the tags in use, A to Z with their counts; rename merges and updates the e
   await expectNoAxeViolations(page);
 
   await page.getByRole('button', { name: 'Rename work' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Rename “work”' });
+  const sheet = page.getByRole('dialog', { name: 'Rename tag' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText('Updates 2 entries.')).toBeVisible();
   await expectNoAxeViolations(page);
@@ -214,7 +214,7 @@ test('320px at 200% text: rows wrap, nothing breaks mid-word', async ({ page }) 
   await expectNoAxeViolations(page);
 
   await page.getByRole('button', { name: 'Rename work' }).click();
-  await expect(page.getByRole('dialog', { name: 'Rename “work”' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Rename tag' })).toBeVisible();
   await expectNoHorizontalOverflow(page, 'rename sheet');
   expect(await splitWords(page, '.sheet')).toEqual([]);
 });
@@ -231,6 +231,6 @@ test('@laptop the page is one 720px column with Back to Appearance and names', a
   expect(width).toBeLessThanOrEqual(720);
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'Rename travel' }).click();
-  await expect(page.getByRole('dialog', { name: 'Rename “travel”' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Rename tag' })).toBeVisible();
   await expectNoAxeViolations(page);
 });

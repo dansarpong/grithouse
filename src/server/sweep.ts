@@ -1,4 +1,4 @@
-import { addDays, type CheckinEvent, type ScheduleVersion } from '../core/habits';
+import { type CheckinEvent, type ScheduleVersion } from '../core/habits';
 import {
   SUNDAY_NUDGE_TIME,
   dueReminders,

@@ -39,6 +39,7 @@
           quests: (w) => questsFor(data, w, today),
           finished: data.finished,
           firstHabitDay: habits.firstHabitDay,
+          weekStart: habits.weekStart,
         });
         questValue = page.total ? `${page.doneCount} of ${page.total}` : '';
         const tiles = achievementTiles({

@@ -4,6 +4,8 @@
   import Lazy from '../components/Lazy.svelte';
   import AreaRings from '../components/AreaRings.svelte';
   import FreezeSection from '../components/FreezeSection.svelte';
+  import { XP_WEEK_TARGET } from '../core/xp';
+  import LevelCard from '../components/LevelCard.svelte';
   import LevelLine from '../components/LevelLine.svelte';
   import MoodScale from '../components/MoodScale.svelte';
   import { buzz, TICK_BUZZ } from '../lib/game';
@@ -38,6 +40,7 @@
   import { status } from '../lib/status.svelte';
   import { update } from '../lib/update.svelte';
   import { reversedText } from '../lib/freeze-text';
+  import { endDayOf } from '../lib/week-text';
   import { TOAST_HOLD_MS, ui } from '../lib/ui.svelte';
 
   const active = $derived(habits.habits.filter((h) => !h.archived));
@@ -192,6 +195,7 @@
     };
     // Tapping the same box again is the retry: its failure toast is done with.
     if (ui.toast?.error && ui.toast.key === `${id}|${date}`) ui.dismissToast();
+    ui.rowXp = null;
     const xpBefore = habits.xp.total;
     const gain = wasDone ? 0 : habits.gainOf({ habit_id: id, local_date: date });
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -232,6 +236,11 @@
     // A quest this tick finished and an achievement it unlocked join the toast (M12).
     const more = await tapExtras();
     const gained = (habits.settings.game ? gain : 0) + more.xp;
+    if (habits.settings.game && habits.settings.full && gain > 0) {
+      const bonus = hit && gain > XP_WEEK_TARGET ? XP_WEEK_TARGET : 0;
+      const text = bonus ? `+${gain - bonus} XP · target hit +${bonus}` : `+${gain} XP`;
+      ui.rowXp = { id, date, text };
+    }
     const undo = () => {
       if (hitId === id) hitId = null;
       hotGoals = [];
@@ -378,7 +387,9 @@
 {#snippet sundayBanner()}
   <div class="banner signal">
     <Icon name="results" size={18} />
-    <span>It’s Sunday. Your week is ready to review.</span>
+    <span>
+      {endDayOf(habits.weekStart) === 7 ? 'It’s Sunday. ' : ''}Your week is ready to review.
+    </span>
     <a class="banner-action" href="/results" onclick={(e) => router.click(e, '/results')}>
       Review
     </a>
@@ -478,6 +489,7 @@
         justHit={hitId === r.habit.id && r.done}
         goals={goalsOf(r.habit.id)}
         hotGoal={hotGoals}
+        xpNote={ui.rowXp?.id === r.habit.id && ui.rowXp.date === day ? ui.rowXp.text : undefined}
         ontoggle={() => toggle(r.habit.id)}
         onlink={(opener) => {
           ui.linkHabit = r.habit.id;
@@ -514,7 +526,8 @@
   <div class="aside-stack">
     {#if showMood && ui.laptop}
       {#if sunday}{@render sundayBanner()}{/if}
-      {#if habits.settings.game}<LevelLine />{/if}
+      {#if habits.settings.game}{#if habits.settings.full}<LevelCard />{:else}<LevelLine
+          />{/if}{/if}
       {#if habits.settings.game && habits.settings.full}
         <Lazy load={() => import('../components/TodayQuest.svelte')} />
       {/if}
@@ -627,7 +640,8 @@
       {/if}
       {#if update.banner && ui.laptop}{@render updateBanner()}{/if}
       {#if showMood && !ui.laptop}
-        {#if habits.settings.game}<LevelLine />{/if}
+        {#if habits.settings.game}{#if habits.settings.full}<LevelCard />{:else}<LevelLine
+            />{/if}{/if}
         {#if habits.settings.game && habits.settings.full}
           <Lazy load={() => import('../components/TodayQuest.svelte')} />
         {/if}

@@ -188,7 +188,7 @@ export async function openLow(page: Page, name: 'Results' | 'Settings' | 'Remind
     .click();
 }
 
-/** The main navigation's labels: five on a phone (Journal, More), six in the laptop sidebar. */
+/** The main navigation's labels: five on a phone (Journal, More), ten in the laptop sidebar. */
 export const navLabels = (isMobile: boolean) =>
   isMobile
     ? ['Today', 'Goals', 'Tasks', 'Journal', 'More']
@@ -198,6 +198,7 @@ export const navLabels = (isMobile: boolean) =>
         'Tasks',
         'Journal',
         'Results',
+        'Trends',
         'Quests',
         'Achievements',
         'Reminders',

@@ -15,6 +15,7 @@
     justHit,
     goals = [],
     hotGoal = [],
+    xpNote,
     amount,
     ontoggle,
     onplus,
@@ -35,6 +36,8 @@
     goals?: { id: string; name: string; text: string; pct: number }[];
     /** The goals whose bars the tick just moved: signal until the toast closes. */
     hotGoal?: string[];
+    /** Game › Full: what the tick just earned, until the next tap. */
+    xpNote?: string;
     /** An amount habit (M11): the day's total against its target, in its unit, and the days that reached it this week. */
     amount?: {
       total: number;
@@ -161,5 +164,6 @@
         </button>
       </span>
     {/each}
+    {#if xpNote}<span class="num row-xp">{xpNote}</span>{/if}
   </div>
 </div>

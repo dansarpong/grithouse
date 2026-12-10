@@ -50,7 +50,9 @@
         })
       : null,
   );
-  const kicker = $derived(habits.ready ? questKicker(week, weekLength(week, habits.weekStart)) : '');
+  const kicker = $derived(
+    habits.ready ? questKicker(week, weekLength(week, habits.weekStart)) : '',
+  );
 </script>
 
 {#if failed}

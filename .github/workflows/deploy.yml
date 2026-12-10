@@ -78,6 +78,7 @@ jobs:
 
   database:
     name: Push database migrations
+    environment: production
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -115,6 +116,7 @@ jobs:
 
   deploy:
     name: Deploy to Cloudflare
+    environment: production
     needs: database
     runs-on: ubuntu-latest
     timeout-minutes: 15

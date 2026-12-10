@@ -184,3 +184,9 @@ So nobody has to work it out: in M1 (sign-in, empty screens, no habits or goals 
 | Sign in, Check your email | Its four answers |
 | Today, Goals, Results | Any other screen: “Is my data safe offline?” and “Does missing a day reset anything? No. Nothing resets.” |
 | Settings | “What do you store about me?”, then the two Any other screen answers |
+
+## Open source
+
+Only on Settings' and Sign in's Help, last; it doesn't count toward the two-answer rule (#247).
+
+- **Is GritHouse open source?** Yes, under the AGPL-3.0 license. The code is on GitHub: github.com/dansarpong/grithouse.

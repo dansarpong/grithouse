@@ -355,6 +355,8 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
 
 ## Gaps met building (#225–#239)
 
+- Settings and Sign in foot (#247): the shield line drops "GritHouse 0.6" ("No ads, no trackers, data never sold."); the version line and source link follow 12px below on the shield text's indent.
+- Source code (#246): Settings foot "Version 0.6 · AGPL-3.0" then link "Source code on GitHub" (new tab; accessible name adds "(opens in a new tab)"); the same link at the foot of Sign in (from P3: "Privacy notice · Source code on GitHub").
 - Quests kicker for a one-day week: "13 Dec · ends today".
 - Quests: counts are singular at 1 ("Log mood on 1 day", "Finish 1 task", "1 of 1 day"). Earlier open weeks: heads "Last week", then "23–29 Nov".
 - Sync engine not loaded: banner "Changes aren’t syncing. They’re saved on this device." → "Try again"; pill "Saved on this phone" / "Saved on this device".

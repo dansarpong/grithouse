@@ -94,7 +94,6 @@ test('the page has no axe violations', async ({ page }) => {
   await toSections(page);
   await expectNoAxeViolations(page);
 });
-});
 
 test.describe('at 320px with 200% text', () => {
   test.use({ viewport: { width: 320, height: 700 } });

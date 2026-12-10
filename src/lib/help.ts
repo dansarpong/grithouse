@@ -27,6 +27,12 @@ export type HelpScreen =
   | 'areas'
   | 'achievements'
   | 'quests'
+  | 'trends'
+  | 'appearance'
+  | 'more'
+  | 'sections'
+  | 'names'
+  | 'mood-words'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -302,8 +308,8 @@ const JOURNAL_XP: HelpEntry = {
 };
 
 const GAME_HELP: HelpEntry = {
-  q: 'What does Game change?',
-  a: 'Off hides the level line and XP. On shows a thin level line on Today and XP in the tick message. Finishing a quest adds its XP. Achievements give no XP: they’re a record. Undoing a tick never takes either back.',
+  q: 'What do Off, Subtle and Full do?',
+  a: 'Off: no XP or levels. Subtle: a level line and XP in the toast. Full: also a level card, the week’s quest and XP on each row. Your goals and results are the same in all three.',
 };
 
 const EXPORT_HELP: HelpEntry = {
@@ -361,6 +367,13 @@ const AREAS: HelpEntry[] = [
   },
 ];
 
+const MORE: HelpEntry[] = [
+  {
+    q: 'What’s in More?',
+    a: 'Your progress pages, lists, and settings. Pages for parts you’ve turned off aren’t listed.',
+  },
+];
+
 const ACHIEVEMENTS: HelpEntry[] = [
   {
     q: 'What are achievements?',
@@ -374,6 +387,15 @@ const ACHIEVEMENTS: HelpEntry[] = [
     q: 'Why does 100 days show 61?',
     a: 'It counts the days your closest habit was done, in total.',
   },
+];
+
+const SECTIONS: HelpEntry[] = [
+  {
+    q: 'How do I reorder Today?',
+    a: 'Edit Today’s sections, at the end of Today: drag a handle, or use the arrows.',
+  },
+  { q: 'Why can’t I hide Habits?', a: 'It’s what Today is for.' },
+  { q: 'Does hiding delete anything?', a: 'No.' },
 ];
 
 const QUESTS: HelpEntry[] = [
@@ -392,6 +414,50 @@ const QUESTS: HelpEntry[] = [
   {
     q: 'When do new ones come?',
     a: 'At the start of each week.',
+  },
+];
+
+const APPEARANCE: HelpEntry[] = [
+  {
+    q: 'Can I change the colours?',
+    a: 'Pick a theme and one of four accents in Appearance and names. Your other devices follow.',
+  },
+  {
+    q: 'What does Compact do?',
+    a: 'Tightens the spacing; buttons keep their size.',
+  },
+  {
+    q: 'What does turning a module off do?',
+    a: 'Hides it everywhere. Nothing is deleted, and turning it back on brings everything back.',
+  },
+];
+
+const NAMES: HelpEntry[] = [
+  {
+    q: 'Can I rename Today?',
+    a: 'Yes, in Appearance and names › Tab names. Help keeps the usual names.',
+  },
+  {
+    q: 'What if I clear a name?',
+    a: 'The default comes back.',
+  },
+];
+
+const MOOD_WORDS_HELP: HelpEntry[] = [
+  {
+    q: 'Can I change the mood words?',
+    a: 'Yes, in Appearance and names › Mood words. The scale stays 1 to 5.',
+  },
+];
+
+const TRENDS: HelpEntry[] = [
+  {
+    q: 'What do the bars mean?',
+    a: 'Each bar is a week (a month in Year): how many weekly targets you hit, how many ticks, your average mood.',
+  },
+  {
+    q: 'Why is this week’s bar outlined?',
+    a: 'The week isn’t over yet.',
   },
 ];
 
@@ -434,12 +500,24 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return AREA_PAGE;
     case 'areas':
       return AREAS;
+    case 'more':
+      return MORE;
     case 'achievements':
       return ACHIEVEMENTS;
     case 'quests':
       return QUESTS;
+    case 'trends':
+      return TRENDS;
+    case 'appearance':
+      return APPEARANCE;
+    case 'sections':
+      return SECTIONS;
     case 'journal':
       return game ? [JOURNAL[0]!, JOURNAL[1]!, JOURNAL[2]!, JOURNAL_XP, JOURNAL[3]!] : JOURNAL;
+    case 'names':
+      return NAMES;
+    case 'mood-words':
+      return [...MOOD_WORDS_HELP, ...OTHER];
     default:
       return OTHER;
   }

@@ -10,7 +10,9 @@
   import Lazy from './components/Lazy.svelte';
   import { router } from './lib/router.svelte';
   import { idsOf, type Route } from './lib/route';
+  import ModuleOff from './components/ModuleOff.svelte';
   import NotFound from './components/NotFound.svelte';
+  import { moduleOf, offModuleOf, type ModuleId } from './lib/modules';
   import TitleOnly from './components/TitleOnly.svelte';
   import { status } from './lib/status.svelte';
   import { createDb, dbNameFor, loadRecordContext, type GritDb } from './db';
@@ -26,7 +28,8 @@
   import type { HelpScreen } from './lib/help';
   import { OTHER_BROWSER } from './lib/magic-link';
   import { isPendingFresh, readPendingSentAt } from './lib/pending-email';
-  import { pageTitle, routeName, type ScreenName } from './lib/titles';
+  import { pageTitle, routeName, tabOf, type ScreenName } from './lib/titles';
+  import { tabName } from './core/prefs';
   import Today from './routes/Today.svelte';
 
   let sentTo = $state<string | null>(null);
@@ -59,6 +62,14 @@
       isPendingFresh(readPendingSentAt())
     )
       sentTo = auth.pendingEmail;
+  });
+
+  // A module switched off elsewhere leaves an open screen of it alone: the switch is read when a
+  // route is entered, never reactively.
+  let offModule = $state<ModuleId | null>(null);
+  $effect(() => {
+    const r = router.route;
+    offModule = untrack(() => offModuleOf(r, habits.prefs));
   });
 
   // The screen on show: the route once its file has arrived (below).
@@ -107,9 +118,17 @@
         ? 'Not found'
         : 'Sign in';
   });
+  // A renamed tab names its main screen in the title; Help keeps the default words.
+  const titleName = $derived.by(() => {
+    const tab = auth.status === 'signed-in' ? tabOf(router.route) : null;
+    return tab && name === routeName(router.route) ? tabName(habits.prefs, tab) : name;
+  });
   $effect(() => {
     if (auth.status !== 'loading')
-      document.title = pageTitle(ui.loadFailed ? 'Couldn’t load' : name);
+      document.title = pageTitle(
+        ui.loadFailed ? 'Couldn’t load' : titleName,
+        auth.status === 'signed-in' ? habits.hubName : null,
+      );
   });
 
   const linkTitle = $derived.by(() => {
@@ -131,11 +150,22 @@
     const route = router.route;
     if (ui.noTab) return { screen: 'today', title };
     if (route === '/settings') return { screen: 'settings', title };
+    if (
+      route === '/appearance/hub-name' ||
+      route === '/appearance/tab-names' ||
+      route === '/appearance/level-names'
+    )
+      return { screen: 'names', title };
+    if (route === '/appearance/mood-words') return { screen: 'mood-words', title };
     if (route.startsWith('/journal') || route.startsWith('/settings/journal'))
       return { screen: 'journal', title };
     if (route === '/habits') return { screen: 'habits', title };
     if (route === '/results') return { screen: 'results', title };
     if (route === '/quests') return { screen: 'quests', title };
+    if (route === '/trends') return { screen: 'trends', title };
+    if (route === '/appearance') return { screen: 'appearance', title };
+    if (route === '/more') return { screen: 'more', title };
+    if (route === '/today/sections') return { screen: 'sections', title };
     if (route === '/achievements') return { screen: 'achievements', title };
     if (route === '/reminders') return { screen: 'reminders', title };
     if (route === '/areas') return { screen: 'areas', title };
@@ -452,7 +482,9 @@
       {@const route = shownRoute}
       {@const ids = idsOf(route)}
       {@const view = viewOf(route, ui.laptop)}
-      {#if view === 'today'}
+      {#if offModule && moduleOf(route) === offModule}
+        <ModuleOff module={offModule} title={routeName(route)} />
+      {:else if view === 'today'}
         <Today />
       {:else if view === 'not-found'}
         <NotFound kind="page" />

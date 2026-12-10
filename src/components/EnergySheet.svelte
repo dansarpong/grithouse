@@ -2,7 +2,7 @@
   import { habits } from '../lib/habits.svelte';
   import { energyFailure, saveMood } from '../lib/game-write';
   import { dayWithMonth } from '../lib/dates';
-  import { ENERGY_WORDS, moodWord } from '../lib/mood';
+  import { energyWordsOf, moodWordsOf } from '../core/prefs';
   import { ui } from '../lib/ui.svelte';
   import AlertBanner from './AlertBanner.svelte';
   import Icon from './Icon.svelte';
@@ -30,7 +30,7 @@
     <div class="mood-saved">
       <span class="num mood-value">{mood}</span>
       <div class="mood-saved-text">
-        <span class="mood-saved-word">{moodWord(mood)}</span>
+        <span class="mood-saved-word">{moodWordsOf(habits.prefs)[mood - 1]}</span>
         <span class="tip" style="margin: 0;">{dayWithMonth(habits.today)}</span>
       </div>
     </div>
@@ -38,7 +38,7 @@
     <div class="field">
       <span class="field-label" id="energy-label">Energy (optional)</span>
       <div class="segmented stack-energy five" role="group" aria-labelledby="energy-label">
-        {#each ENERGY_WORDS as word, i (word)}
+        {#each energyWordsOf(habits.prefs) as word, i (i)}
           <button
             type="button"
             aria-pressed={energy === i + 1}

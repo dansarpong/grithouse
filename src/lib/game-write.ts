@@ -1,12 +1,13 @@
-import { levelAt, type MoodCheckin } from '../core';
-import { setLevelPending } from '../db/game';
-import { readLevelSeen, setGameOn, setMood, updateSettings } from '../db/game-settings';
+import { levelAt, type GameIntensity, type MoodCheckin } from '../core';
+import { markLevelSeen, setLevelPending } from '../db/game';
+import { readLevelSeen, setGameIntensity, setMood, updateSettings } from '../db/game-settings';
 import type { GameSettings } from '../db/game';
 import { failureKind, habits, type SetDoneResult } from './habits.svelte';
+import { moodWordsOf } from '../core/prefs';
 import { moodWord } from './mood';
 import { ui } from './ui.svelte';
 
-type SwitchKey = Exclude<keyof GameSettings, 'full'>;
+type SwitchKey = 'celebrations' | 'haptics';
 
 const same = (a: typeof habits.mood, b: typeof habits.mood) =>
   a?.mood === b?.mood && a?.energy === b?.energy;
@@ -67,7 +68,11 @@ export async function pickMood(
   await levelUpFor(before, gain, opener, sheet);
   // A mood on a new day can finish a quest: its own toast.
   if (prior === null) void import('./progress').then((m) => m.settle(opener));
-  return sheet ? '' : prior !== null ? `Mood changed to ${moodWord(value)}` : 'Mood saved';
+  return sheet
+    ? ''
+    : prior !== null
+      ? `Mood changed to ${moodWord(value, moodWordsOf(habits.prefs))}`
+      : 'Mood saved';
 }
 
 /**
@@ -116,8 +121,7 @@ export async function setSwitch(
   await habits.enqueue(async (db, ctx) => {
     ran = true;
     try {
-      if (key === 'game') await setGameOn(db, ctx, on);
-      else await updateSettings(db, ctx, { [key]: on });
+      await updateSettings(db, ctx, { [key]: on });
     } catch (e) {
       failed = failureKind(e);
       // Only this switch goes back: another one may have been tapped since.
@@ -132,6 +136,39 @@ export async function setSwitch(
 }
 
 const SWITCH_KEY = 'switch';
+
+const settingsOf = (level: GameIntensity): Pick<GameSettings, 'game' | 'full'> => ({
+  game: level !== 'off',
+  full: level === 'full',
+});
+
+/**
+ * Set Off, Subtle or Full: the screen shows it at once and goes back when it didn't save. Turning
+ * the game up from Off moves this device's level mark to the level it is at, so no Level-up shows
+ * for XP earned while it was off.
+ */
+export async function setIntensity(level: GameIntensity): Promise<SaveOutcome> {
+  const was = { game: habits.settings.game, full: habits.settings.full };
+  const next = settingsOf(level);
+  habits.settings = { ...habits.settings, ...next };
+  let failed: 'full' | 'other' | null = null;
+  let ran = false;
+  await habits.enqueue(async (db, ctx) => {
+    ran = true;
+    try {
+      await setGameIntensity(db, ctx, level);
+      if (!was.game && next.game) await markLevelSeen(db, levelAt(habits.xp.total).level);
+    } catch (e) {
+      failed = failureKind(e);
+    }
+  });
+  if (!ran) failed = 'other';
+  if (failed && habits.settings.game === next.game && habits.settings.full === next.full)
+    habits.settings = { ...habits.settings, ...was };
+  return failed ? { ok: false, kind: failed } : { ok: true };
+}
+
+type SaveOutcome = { ok: true } | { ok: false; kind: 'full' | 'other' };
 
 /**
  * A Settings switch tapped (P1-GameOffStates): a failure goes back with the not-saved toast, which
@@ -162,7 +199,9 @@ export function moodFailure(
 ): { title: string; line: string } {
   return {
     title:
-      clearing === null ? 'Your mood wasn’t saved' : `Your mood is still ${moodWord(clearing)}`,
+      clearing === null
+        ? 'Your mood wasn’t saved'
+        : `Your mood is still ${moodWord(clearing, moodWordsOf(habits.prefs))}`,
     line:
       kind === 'full'
         ? 'This device is out of storage. Free up some space, then tap it again.'

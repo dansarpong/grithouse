@@ -107,34 +107,82 @@ export async function expectToastAccessible(page: Page) {
   expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
 }
 
+/** The page's height once it has been scrolled to the end, and whether it was still there when asked again. */
+const footState = (page: Page) =>
+  page.evaluate(() => ({
+    height: document.documentElement.scrollHeight,
+    atEnd: scrollY + innerHeight >= document.documentElement.scrollHeight - 1,
+  }));
+
 export async function expectNoAxeViolations(page: Page) {
   // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
   // where its padding keeps the last row clear, as a person who scrolled down sees it.
-  await scrollToEnd(page);
-  if (await page.locator('.toast').count()) {
-    await toastsSettled(page);
+  // A section that appears above while the scan runs (Settings' Journal row) pushes the foot under
+  // the nav, so a scan counts only if the page was still at its end, at the same height, when it finished.
+  let violations: unknown[] = [];
+  for (let attempt = 0; attempt < 4; attempt++) {
     await scrollToEnd(page);
+    if (await page.locator('.toast').count()) {
+      await toastsSettled(page);
+      await scrollToEnd(page);
+    }
+    const before = await footState(page);
+    // A toast fading out on its own clock gives axe mid-fade colours: only one that is animating is left out.
+    await page.evaluate(() => {
+      for (const t of document.querySelectorAll('.toast'))
+        if (t.getAnimations().length > 0 || getComputedStyle(t).opacity !== '1')
+          t.setAttribute('data-axe-skip', '');
+    });
+    // A toast that arrives after the check above would be scanned mid-slide: with its animation off it is in its final colours at once.
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.id = 'axe-still';
+      style.textContent =
+        '.toast { animation: none !important; transition: none !important; opacity: 1 !important; }';
+      document.head.append(style);
+    });
+    const results = await new AxeBuilder({ page })
+      .exclude('[data-axe-skip]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    await page.evaluate(() => document.getElementById('axe-still')?.remove());
+    violations = results.violations;
+    const after = await footState(page);
+    if (after.atEnd && after.height === before.height) break;
   }
-  // A toast fading out on its own clock gives axe mid-fade colours: only one that is animating is left out.
-  await page.evaluate(() => {
-    for (const t of document.querySelectorAll('.toast'))
-      if (t.getAnimations().length > 0 || getComputedStyle(t).opacity !== '1')
-        t.setAttribute('data-axe-skip', '');
+  expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+}
+
+/** At the end of the page the last thing a person can tab to sits above the bottom nav, never under it. */
+export async function expectFootClearOfNav(page: Page, label = '') {
+  let last = { height: -1, atEnd: false };
+  for (let i = 0; i < 20; i++) {
+    await scrollToEnd(page);
+    await page.waitForTimeout(150);
+    const now = await footState(page);
+    if (now.atEnd && now.height === last.height) break;
+    last = now;
+  }
+  const foot = await page.evaluate(() => {
+    const nav = document.querySelector('.bottom-nav');
+    if (!nav) return null;
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    };
+    const focusable = [
+      ...document.querySelectorAll(
+        'main a[href], main button:not([disabled]), main input:not([disabled]), main select, main textarea, main [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((el) => !nav.contains(el) && visible(el));
+    const bottoms = focusable.map((el) => el.getBoundingClientRect().bottom);
+    return { lowest: Math.max(...bottoms), navTop: nav.getBoundingClientRect().top };
   });
-  // A toast that arrives after the check above would be scanned mid-slide: with its animation off it is in its final colours at once.
-  await page.evaluate(() => {
-    const style = document.createElement('style');
-    style.id = 'axe-still';
-    style.textContent =
-      '.toast { animation: none !important; transition: none !important; opacity: 1 !important; }';
-    document.head.append(style);
-  });
-  const results = await new AxeBuilder({ page })
-    .exclude('[data-axe-skip]')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  await page.evaluate(() => document.getElementById('axe-still')?.remove());
-  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  expect(foot, `${label}: no bottom nav or focusable element`).not.toBeNull();
+  expect(
+    foot!.lowest,
+    `${label}: the last focusable element ends at ${foot!.lowest}, the nav starts at ${foot!.navTop}`,
+  ).toBeLessThanOrEqual(foot!.navTop + 0.5);
 }
 
 export async function expectNoHorizontalOverflow(page: Page, label = '') {

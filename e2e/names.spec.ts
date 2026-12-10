@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  expectFootClearOfNav,
   expectNoAxeViolations,
   expectNoHorizontalOverflow,
   FIXED_NOW,
@@ -352,6 +353,32 @@ test.describe('at 320px with 200% text', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(320);
     }
   });
+
+  for (const long of [false, true]) {
+    test(`the foot of Settings clears the nav at the end of the page${long ? ' with sixteen-character tab names' : ''}`, async ({
+      page,
+    }) => {
+      if (long) {
+        await page.goto('/appearance/tab-names');
+        for (const [row, name] of [
+          ['Today', 'Morningroutines!'],
+          ['Goals', 'Ambitionsmaster!'],
+          ['Tasks', 'Responsibilities'],
+          ['Journal', 'Introspectionss!'],
+          ['More', 'Everythingelse!!'],
+        ] as const)
+          await page.getByLabel(row, { exact: true }).fill(name);
+        await save(page).click();
+        await expect(toast(page)).toContainText('Names saved');
+      }
+      await page.goto('/settings');
+      await largeText(page);
+      await expect(page.getByText('Export everything')).toBeVisible();
+      await expect(page.locator('.section-head .label', { hasText: 'Journal' })).toBeVisible();
+      if (long) await expect(page.locator('.bottom-nav[data-stack]')).toBeVisible();
+      await expectFootClearOfNav(page, long ? 'long tab names' : 'default tab names');
+    });
+  }
 
   for (const zoom of [false, true]) {
     test(`Tab on Today never lands behind the stacked nav and a habit name keeps its words${zoom ? ' at 200%' : ''}`, async ({

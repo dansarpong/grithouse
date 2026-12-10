@@ -189,7 +189,6 @@ b,
   overflow-wrap: break-word;
 }
 .title-row .head-left {
-  min-width: 0;
   max-width: 100%;
 }
 .display {

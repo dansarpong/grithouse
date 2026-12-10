@@ -14,6 +14,7 @@ export type Panel =
   | 'log'
   | 'projects'
   | 'achievement'
+  | 'tag-rename'
   | null;
 
 /** A choice sheet: a radio list, with None first when the caller adds it. */
@@ -242,7 +243,11 @@ class Ui {
   }
 
   /** Everything of the game that is on screen or waiting, for sign-out. */
+  /** Game › Full: the XP a row's tick just earned, shown under it until the next tap. */
+  rowXp = $state<{ id: string; date: string; text: string } | null>(null);
+
   resetGame(): void {
+    this.rowXp = null;
     this.heldToast = null;
     this.welcome = false;
     this.leaveScreen();

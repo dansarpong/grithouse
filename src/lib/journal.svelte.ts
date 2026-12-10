@@ -11,6 +11,14 @@ import {
   type Key,
   type Keyring,
 } from '../core/journal-crypto';
+import {
+  removeTag,
+  renameTag,
+  restoreTag,
+  tagsInUse,
+  type TagEdit,
+  type TagUse,
+} from '../core/journal-tags';
 import { setLevelPending } from '../db/game';
 import { readLevelSeen } from '../db/game-settings';
 import {
@@ -38,6 +46,7 @@ import {
   undoUseOther,
   useOther,
 } from '../db/journal-review';
+import { countTagged, readTagJob, retagEntries, saveTagJob, type TagJob } from '../db/journal-tags';
 import type { GritDb } from '../db/schema';
 import { auth } from './auth.svelte';
 import { habits } from './habits.svelte';
@@ -102,6 +111,12 @@ class JournalStore {
   /** An interrupted passphrase change that Finish can carry on. */
   unfinished = $state<{ done: number; total: number } | null>(null);
 
+  /** A tag rename or removal that is running: how many entries are done. */
+  tagProgress = $state<{ done: number; total: number } | null>(null);
+  /** An interrupted tag change that Finish can carry on. */
+  tagUnfinished = $state<{ done: number; total: number } | null>(null);
+  private tagJob: TagJob | null = null;
+
   private db: GritDb | null = null;
   private userId = '';
   private ring: Keyring | null = null;
@@ -124,6 +139,13 @@ class JournalStore {
     if (state !== 'ok') return state;
     return this.unlocked ? 'unlocked' : 'locked';
   });
+
+  /** The tags the entries use, A to Z, with their entry counts; null while the journal is locked. */
+  get tagCounts(): TagUse[] | null {
+    return this.phase === 'unlocked'
+      ? tagsInUse(this.entries.filter((r) => r.text).map((r) => r.text!.tags))
+      : null;
+  }
 
   /** Entries to list: the current versions, newest day first. */
   get entries(): Row[] {
@@ -243,6 +265,9 @@ class JournalStore {
     this.changedElsewhere = false;
     this.progress = null;
     this.unfinished = null;
+    this.tagProgress = null;
+    this.tagUnfinished = null;
+    this.tagJob = null;
   }
 
   private drop(): void {
@@ -383,6 +408,7 @@ class JournalStore {
           void this.runChange(ring, true);
       }
       this.stale = null;
+      void this.loadTagJob();
     } finally {
       this.unlocking = false;
     }
@@ -458,6 +484,94 @@ class JournalStore {
     };
     this.runningChange = run();
     return this.runningChange;
+  }
+
+  private async loadTagJob(): Promise<void> {
+    const db = this.db;
+    const ring = this.ring;
+    if (!db || !ring) return;
+    const job = await readTagJob(db);
+    if (!job || this.tagProgress) return;
+    const left = await countTagged(db, ring, editOf(job));
+    if (this.ring !== ring) return;
+    if (left === 0) {
+      await habits.enqueue((d) => saveTagJob(d, null));
+      return;
+    }
+    this.tagJob = job;
+    this.tagUnfinished = { done: Math.max(0, job.total - left), total: Math.max(job.total, left) };
+  }
+
+  /** Run a tag change in batches. A failure keeps it as unfinished for Finish and throws. Returns the entries it changed. */
+  private async runTags(job: TagJob, only?: ReadonlySet<string>): Promise<string[]> {
+    const db = this.db;
+    const ring = this.ring;
+    if (!db || !ring) throw new Error('The journal is locked');
+    if (this.tagProgress) throw new Error('A tag change is already running');
+    const edit = editOf(job);
+    const total = Math.max(job.total, await countTagged(db, ring, edit, only));
+    this.tagProgress = { done: 0, total };
+    const changed: string[] = [];
+    try {
+      this.tagJob = job;
+      await habits.enqueue((d) => saveTagJob(d, job), true);
+      for (;;) {
+        const r = await habits.enqueue(
+          (d, ctx) => retagEntries(d, ctx, ring, edit, 20, only),
+          true,
+        );
+        if (!r) throw new Error('store closed');
+        changed.push(...r.changed);
+        this.tagProgress = { done: total - r.left, total };
+        if (r.left === 0) break;
+        if (r.changed.length === 0) throw new Error('A tag change stopped');
+      }
+      await habits.enqueue((d) => saveTagJob(d, null), true);
+      this.tagJob = null;
+      this.tagUnfinished = null;
+      return changed;
+    } catch (e) {
+      const left = this.tagProgress ? total - this.tagProgress.done : total;
+      this.tagUnfinished = { done: total - left, total };
+      throw e;
+    } finally {
+      this.tagProgress = null;
+    }
+  }
+
+  /** How many entries carry the tag. */
+  tagEntryCount(tag: string): number {
+    return this.tagCounts?.find((t) => t.tag.toLowerCase() === tag.toLowerCase())?.n ?? 0;
+  }
+
+  async renameTag(from: string, to: string): Promise<void> {
+    await this.runTags({ kind: 'rename', from, to, total: this.tagEntryCount(from) });
+  }
+
+  /** Take a tag off every entry: the entries it changed, for Undo. */
+  async removeTag(tag: string): Promise<string[]> {
+    return this.runTags({ kind: 'remove', tag, total: this.tagEntryCount(tag) });
+  }
+
+  /** Put a removed tag back on the entries it was taken from. */
+  async restoreTag(tag: string, ids: string[]): Promise<void> {
+    const db = this.db;
+    const ring = this.ring;
+    if (!db || !ring) throw new Error('The journal is locked');
+    const only = new Set(ids);
+    const edit: TagEdit = (t) => restoreTag(t, tag);
+    for (;;) {
+      const r = await habits.enqueue((d, ctx) => retagEntries(d, ctx, ring, edit, 20, only), true);
+      if (!r) throw new Error('store closed');
+      if (r.left === 0 || r.changed.length === 0) break;
+    }
+  }
+
+  /** Carry on an interrupted tag change. */
+  async finishTags(): Promise<void> {
+    const job = this.tagJob;
+    if (!job) return;
+    await this.runTags(job);
   }
 
   /** Start again and Turn off: every entry's text goes for good and the key check with it. */
@@ -558,6 +672,11 @@ class JournalStore {
     return habits.today;
   }
 }
+
+const editOf = (job: TagJob): TagEdit =>
+  job.kind === 'rename'
+    ? (tags) => renameTag(tags, job.from, job.to)
+    : (tags) => removeTag(tags, job.tag);
 
 async function readEarned(db: GritDb): Promise<{ id: string | null } | null> {
   const today = habits.today;

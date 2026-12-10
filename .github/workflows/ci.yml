@@ -26,7 +26,8 @@ jobs:
     env:
       # As long as production's, so the budget measures what deploy builds (the values are inlined).
       VITE_SUPABASE_URL: https://abcdefghijklmnopqrst.supabase.co
-      VITE_SUPABASE_ANON_KEY: eyJIk2zwEQHfwcepYyNGfB51YbmwxAscRuzOl8G5UBBBpiA84YrNbuBhOwc8fjOWOrOwd8S7Ba16j7pGLou3SHvV5utg79bg16qMTSl4f28gZl2CePvzZaqLXj4sxrvXFcqgGxKh1ZXfuBeCTt2nllZpKKgOAxMi63jOZgW82kWd6Rqjm9uAYy20948vgzIhxjNb8De3XkjM8gaf0WaWAiinynVd
+      VITE_SUPABASE_ANON_KEY: eyJIk2zwEQHfwcepYyNGfB51YbmwxAscRuzOl8G5UBBBpiA84YrNbuBhOwc8fjOWOrOwd8S7Ba16j7pGLou3SHvV5utg79bg16qMTSl4f28gZl2CePvzZaqLXj4sxrvXFcqgGxKh1ZXfuBeCTt2nllZpKKgOAxMi63jOZgW82kWd6Rqjm9uAYy20948vgzIhxjNb8De3XkjM8gaf0WaWAiinynVd # gitleaks:allow
+      VITE_VAPID_PUBLIC_KEY: BCZpXu_h5TjvwpheWQG1MQy6fxeUF4WNMG_TVxp7oFA-1YBloghvwXzfNHaUEUPMb5FNFTrW2HJeMssYmyDhDiI # gitleaks:allow
     steps:
       - name: Checkout
         env:

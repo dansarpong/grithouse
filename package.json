@@ -2,6 +2,16 @@
   "name": "grithouse",
   "private": true,
   "version": "0.6.0",
+  "description": "Mobile-first, local-first habit and goal tracker.",
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dansarpong/grithouse.git"
+  },
+  "homepage": "https://grithouse.dansarpong.com",
+  "bugs": {
+    "url": "https://github.com/dansarpong/grithouse/issues"
+  },
   "packageManager": "pnpm@12.26.0",
   "type": "module",
   "engines": {

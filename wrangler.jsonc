@@ -10,10 +10,6 @@
     "not_found_handling": "single-page-application",
   },
   "triggers": { "crons": ["* * * * *"] },
-  "vars": {
-    "SUPABASE_URL": "https://izzddsfkwdqyapqlmvgl.supabase.co",
-    "VAPID_PUBLIC_KEY": "BO5gpmAnh5RwuXOWe2yB4-whimigakm2xbNohXyORatnF6BOUPEaVJezJykMNOakxvv7WBtFWTyHrVybCbpeZUo",
-    "VAPID_SUBJECT": "https://grithouse.dansarpong.com",
-  },
-  "routes": [{ "pattern": "grithouse.dansarpong.com", "custom_domain": true }],
+  // Instance values are not kept here: deploy.yml passes `--var` (the Worker's SUPABASE_URL, public push key
+  // and subject) and `--domain` from repository variables. See docs/self-hosting.md.
 }

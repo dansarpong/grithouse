@@ -93,11 +93,7 @@ test('the page has no axe violations', async ({ page }) => {
   await addHabit(page, 'Read');
   await toSections(page);
   await expectNoAxeViolations(page);
-  await page
-    .getByRole('button', { name: 'Open Help' })
-    .first()
-    .click()
-    .catch(() => {});
+});
 });
 
 test.describe('at 320px with 200% text', () => {

@@ -126,9 +126,9 @@ test('a tap on a bar shows its row above the chart', async ({ page }) => {
   await seedHistory(page);
   await page.goto('/trends');
   const bars = page.locator('.tr-chart').first().locator('.tr-bars > *');
-  await bars.nth(10).click();
+  await bars.nth(5).click();
   await expect(page.locator('.tr-line').first()).toContainText('Week of');
-  await bars.nth(10).click();
+  await bars.nth(5).click();
   await expect(page.locator('.tr-line')).toHaveCount(0);
 });
 

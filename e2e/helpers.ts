@@ -65,7 +65,7 @@ export async function toastsSettled(page: Page) {
           if (!busy && toasts.length === seen) quiet += 1;
           else quiet = 0;
           seen = toasts.length;
-          if (quiet >= 5) resolve();
+          if (quiet >= (toasts.length ? 5 : 2)) resolve();
           else requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -89,7 +89,7 @@ export async function scrollToEnd(page: Page) {
           else stable = 0;
           height = el.scrollHeight;
           tries += 1;
-          if (stable >= 8 || tries > 300) resolve();
+          if (stable >= 3 || tries > 300) resolve();
           else requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -111,8 +111,10 @@ export async function expectNoAxeViolations(page: Page) {
   // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
   // where its padding keeps the last row clear, as a person who scrolled down sees it.
   await scrollToEnd(page);
-  await toastsSettled(page);
-  await scrollToEnd(page);
+  if (await page.locator('.toast').count()) {
+    await toastsSettled(page);
+    await scrollToEnd(page);
+  }
   // A toast fading out on its own clock gives axe mid-fade colours: only one that is animating is left out.
   await page.evaluate(() => {
     for (const t of document.querySelectorAll('.toast'))
@@ -286,10 +288,11 @@ export async function openLow(page: Page, name: 'Results' | 'Settings' | 'Remind
   const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
   const direct = nav.getByRole('link', { name, exact: true });
   // The sidebar may still be rendering: give a direct link a moment before falling back to More.
-  await direct
-    .first()
-    .waitFor({ timeout: 3000 })
-    .catch(() => undefined);
+  if ((page.viewportSize()?.width ?? 0) >= 1024)
+    await direct
+      .first()
+      .waitFor({ timeout: 3000 })
+      .catch(() => undefined);
   if (await direct.count()) return direct.click();
   await nav.getByRole('link', { name: 'More' }).click();
   await page

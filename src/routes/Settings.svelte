@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import AppShell from '../components/AppShell.svelte';
   import Icon from '../components/Icon.svelte';
+  import SourceBlock from '../components/SourceBlock.svelte';
   import { auth } from '../lib/auth.svelte';
   import { isPhone } from '../lib/device-label';
   import { flipSwitch, setIntensity } from '../lib/game-write';
@@ -21,8 +22,6 @@
   });
   const journalValue = $derived(journal.settled ? (journal.on ? 'On' : 'Off') : '');
   const journalHref = $derived(journal.on ? '/settings/journal' : '/journal');
-
-  const version = __APP_VERSION__.replace(/\.0$/, '');
 
   // "2 min ago" moves on while the screen is open.
   let now = $state(Date.now());
@@ -300,9 +299,10 @@
     </div>
     <div style="display: flex; gap: 10px; align-items: flex-start;">
       <Icon name="shield" size={16} class="shield" />
-      <span class="tip" style="margin: 0;">
-        No ads, no trackers, data never sold. GritHouse {version}
-      </span>
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <span class="tip" style="margin: 0;">No ads, no trackers, data never sold.</span>
+        <SourceBlock />
+      </div>
     </div>
   </div>
 </AppShell>

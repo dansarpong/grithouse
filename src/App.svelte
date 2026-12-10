@@ -151,7 +151,8 @@
 
   const help = $derived.by((): { screen: HelpScreen; title: string } => {
     const title = name;
-    if (auth.status !== 'signed-in') return { screen: 'signin', title };
+    if (auth.status !== 'signed-in')
+      return { screen: checkEmailFor ? 'check-email' : 'signin', title };
     const route = router.route;
     if (ui.noTab) return { screen: 'today', title };
     if (route === '/settings') return { screen: 'settings', title };

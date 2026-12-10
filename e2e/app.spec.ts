@@ -515,8 +515,11 @@ test.describe('signed out', () => {
       'I opened the link on another device.',
       'The email hasn’t arrived.',
       'What do you store about me?',
+      'Is GritHouse open source?',
     ]);
-    await expect(dialog.getByText(/code/i)).toHaveCount(0);
+    await expect(
+      dialog.getByText(/code/i).filter({ hasNotText: 'github.com/dansarpong/grithouse' }),
+    ).toHaveCount(0);
     await expect(
       dialog.getByText('Works offline. The text changes with the screen you opened it from.'),
     ).toBeVisible();
@@ -591,6 +594,7 @@ test.describe('signed in', () => {
       'What does Export give me?',
       'Is my data safe offline?',
       'Does missing a day reset anything?',
+      'Is GritHouse open source?',
     ]);
     await expectNoAxeViolations(page);
   });

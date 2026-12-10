@@ -7,6 +7,7 @@ export interface HelpEntry {
 
 export type HelpScreen =
   | 'signin'
+  | 'check-email'
   | 'settings'
   | 'today'
   | 'today-empty'
@@ -77,6 +78,11 @@ const SIGN_IN_CODE: HelpEntry[] = [
 ];
 
 const SIGN_IN = EMAIL_CODE ? SIGN_IN_CODE : SIGN_IN_LINK;
+
+const OPEN_SOURCE: HelpEntry = {
+  q: 'Is GritHouse open source?',
+  a: 'Yes, under the AGPL-3.0 license. The code is on GitHub: github.com/dansarpong/grithouse.',
+};
 
 // Each answer is shown only once its feature has shipped (reference/help.md): habits, check-ins,
 // past-day logging and the editor ship in M2, goals and goal links in M4, the game in M5, results
@@ -497,9 +503,11 @@ export const HELP_NOTE = 'Works offline. The text changes with the screen you op
 export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
   switch (screen) {
     case 'signin':
+      return [...SIGN_IN, OPEN_SOURCE];
+    case 'check-email':
       return SIGN_IN;
     case 'settings':
-      return [STORED, GAME_HELP, DELETED_HELP, EXPORT_HELP, ...OTHER];
+      return [STORED, GAME_HELP, DELETED_HELP, EXPORT_HELP, ...OTHER, OPEN_SOURCE];
     case 'today':
       return [...TODAY, CHANGE_HABIT];
     case 'today-empty':

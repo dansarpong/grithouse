@@ -15,3 +15,6 @@ supabase/.temp/
 dev-dist/
 .lighthouseci-cold/
 dist-code/
+.dev.vars*
+!.dev.vars.example
+supabase/signing_keys.json

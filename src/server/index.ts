@@ -3,7 +3,7 @@ import { notificationFor } from './notification';
 import { postgrestStore } from './store';
 import { sweep } from './sweep';
 
-/** The Worker's bindings: secrets are set with `wrangler secret put`, the rest are `vars` in wrangler.jsonc. */
+/** The Worker's bindings: secrets are set with `wrangler secret put`, the rest are `--var`s that deploy.yml passes (see docs/self-hosting.md). */
 interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -34,7 +34,9 @@ export default {
       privateKey: need(env, 'VAPID_PRIVATE_KEY'),
       subject: need(env, 'VAPID_SUBJECT'),
     };
-    const store = postgrestStore(need(env, 'SUPABASE_URL'), need(env, 'SUPABASE_SERVICE_ROLE_KEY'));
+    const url = need(env, 'SUPABASE_URL');
+    if (!url.startsWith('https://')) throw new Error('SUPABASE_URL must be an https URL');
+    const store = postgrestStore(url, need(env, 'SUPABASE_SERVICE_ROLE_KEY'));
     const now = new Date(event.scheduledTime);
     const result = await sweep(now, {
       store,

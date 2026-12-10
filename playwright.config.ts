@@ -7,6 +7,9 @@ const codePort = port + 1;
 const env = {
   VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321',
   VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY ?? 'e2e-placeholder-key',
+  VITE_VAPID_PUBLIC_KEY:
+    process.env.VITE_VAPID_PUBLIC_KEY ??
+    'BCZpXu_h5TjvwpheWQG1MQy6fxeUF4WNMG_TVxp7oFA-1YBloghvwXzfNHaUEUPMb5FNFTrW2HJeMssYmyDhDiI',
 };
 
 export default defineConfig({

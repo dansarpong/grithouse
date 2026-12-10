@@ -253,23 +253,7 @@ for (const [width, scale] of [
       return out;
     });
     expect(over, 'a word runs past its column').toEqual([]);
-    // A word wider than its column has to break; every other word must stay whole.
-    const tooWide = await page.evaluate(() => {
-      const out: string[] = [];
-      for (const el of document.querySelectorAll('.habit-name-text')) {
-        const column = el.getBoundingClientRect().width;
-        for (const word of (el.textContent ?? '').split(/\s+/)) {
-          const probe = document.createElement('span');
-          probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
-          probe.textContent = word;
-          el.appendChild(probe);
-          if (probe.getBoundingClientRect().width > column) out.push(word);
-          probe.remove();
-        }
-      }
-      return out;
-    });
-    const split = (await splitWords(page)).filter((w) => !tooWide.includes(w));
+    const split = await splitWords(page);
     expect(split).toEqual([]);
   });
 

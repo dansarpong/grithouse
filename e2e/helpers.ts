@@ -232,7 +232,8 @@ export async function patchRows(
 
 /**
  * Words the browser broke across two lines. A break at a hyphen is ordinary, and a single token
- * wider than the screen may break (nothing else could be done with it), so neither counts.
+ * wider than the space its text has (its own box: a habit name's column, a title's width) may break
+ * (#244; nothing else could be done with it), so neither counts.
  */
 export async function splitWords(page: Page, root = 'body'): Promise<string[]> {
   return page.evaluate((sel) => {
@@ -245,7 +246,13 @@ export async function splitWords(page: Page, root = 'body'): Promise<string[]> {
       if (!parent || parent.closest('script, style, [hidden]')) continue;
       const style = getComputedStyle(parent);
       if (style.visibility === 'hidden' || style.display === 'none') continue;
-      const column = document.documentElement.clientWidth - 32;
+      let block: Element = parent;
+      while (block.parentElement && /^(inline|contents)/.test(getComputedStyle(block).display))
+        block = block.parentElement;
+      const bs = getComputedStyle(block);
+      const box = block.getBoundingClientRect();
+      const pad = parseFloat(bs.paddingLeft) + parseFloat(bs.paddingRight);
+      const column = Math.min(box.width - pad, document.documentElement.clientWidth);
       for (const m of (n.textContent ?? '').matchAll(/[^\s\-\u2010-\u2014]+/g)) {
         const r = document.createRange();
         r.setStart(n, m.index!);

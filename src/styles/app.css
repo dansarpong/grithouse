@@ -1793,6 +1793,11 @@ button.pill {
   container-type: inline-size;
   flex-wrap: wrap;
 }
+@media (min-width: 1024px) {
+  body:has(.cols.split .jlist) .title-row:has(.jhead-actions) .display {
+    font-size: var(--gh-text-title1);
+  }
+}
 @container (width < 18.5em) {
   .title-row .title-action:has(.jhead-actions) {
     flex-basis: 100%;

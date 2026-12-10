@@ -383,6 +383,7 @@ test('@laptop the list title row holds the H1, Lock, New entry and Capture on on
     pen: (await pen.boundingBox())!,
     plus: (await plus.boundingBox())!,
   });
+  expect(await h1.evaluate((e) => getComputedStyle(e).fontSize)).toBe('40px');
   let b = await boxes();
   for (const k of ['lock', 'pen', 'plus'] as const) {
     expect(b[k].width).toBe(44);

@@ -1,4 +1,6 @@
-import { type CheckinEvent, type ScheduleVersion } from '../core/habits';
+import { type CheckinEvent } from '../core/habits';
+import { targetOn, tickEvents, type AmountEvent, type AmountVersion } from '../core/amount';
+import type { HabitKind } from '../core/types';
 import {
   SUNDAY_NUDGE_TIME,
   dueReminders,
@@ -10,7 +12,10 @@ import {
   type ReminderHabit,
 } from '../core/reminders';
 import { weekStartOf, type WeekRule } from '../core/habits';
-import type { PushResult, PushTarget } from '../core/webpush';
+import { isPushServiceUrl, type PushResult, type PushTarget } from '../core/webpush';
+
+/** Live subscriptions a user can have; the rest are ignored. */
+export const MAX_SUBSCRIPTIONS_PER_USER = 10;
 
 export interface SubscriptionRow extends PushTarget {
   id: string;
@@ -21,6 +26,7 @@ export interface SubscriptionRow extends PushTarget {
 export interface HabitRow extends Omit<ReminderHabit, 'schedules'> {
   user_id: string;
   name: string;
+  kind: HabitKind;
   when_cue: string | null;
 }
 
@@ -46,9 +52,9 @@ export interface SweepStore {
   >;
   /** The `ref_id`s (a week's first day) of the weeks each user already reviewed in Results. */
   reviewed(userIds: string[], weeks: string[]): Promise<{ user_id: string; ref_id: string }[]>;
-  schedules(habitIds: string[]): Promise<(ScheduleVersion & { habit_id: string })[]>;
+  schedules(habitIds: string[]): Promise<(AmountVersion & { habit_id: string })[]>;
   /** Check-ins of these habits on or between two dates. */
-  events(habitIds: string[], from: string, to: string): Promise<CheckinEvent[]>;
+  events(habitIds: string[], from: string, to: string): Promise<AmountEvent[]>;
   /** Records the reminder as sent; false when it already was (another sweep, or an earlier one). */
   claim(row: ClaimRow): Promise<boolean>;
   /** Removes a subscription the push service reported gone. */
@@ -88,11 +94,28 @@ export interface SweepResult {
 export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
   const { store, send, notificationFor } = deps;
   const result: SweepResult = { due: 0, sent: 0, skipped: 0, dropped: 0, failed: 0 };
-  const subs = (await store.subscriptions()).filter((s) => {
-    const ok = isTimeZone(s.timezone);
-    if (!ok) deps.log?.(`subscription ${s.id} has an unknown time zone`);
-    return ok;
-  });
+  const perUser = new Map<string, number>();
+  const subs: SubscriptionRow[] = [];
+  for (const s of await store.subscriptions()) {
+    // Only a push service gets a signed token: any other URL is treated as gone.
+    if (!isPushServiceUrl(s.endpoint)) {
+      deps.log?.(`subscription ${s.id} is not on a push service`);
+      await store.drop(s.id);
+      result.dropped += 1;
+      continue;
+    }
+    const n = perUser.get(s.user_id) ?? 0;
+    if (n >= MAX_SUBSCRIPTIONS_PER_USER) {
+      deps.log?.(`subscription ${s.id} is over the limit of ${MAX_SUBSCRIPTIONS_PER_USER}`);
+      continue;
+    }
+    if (!isTimeZone(s.timezone)) {
+      deps.log?.(`subscription ${s.id} has an unknown time zone`);
+      continue;
+    }
+    perUser.set(s.user_id, n + 1);
+    subs.push(s);
+  }
   if (subs.length === 0) return result;
   const users = [...new Set(subs.map((s) => s.user_id))];
   const [habits, settings] = await Promise.all([store.habits(users), store.settings(users)]);
@@ -114,9 +137,20 @@ export async function sweep(now: Date, deps: SweepDeps): Promise<SweepResult> {
         open.add(h.id);
   }
   const ids = [...open];
-  const [schedules, events] = ids.length
+  const [schedules, rawEvents] = ids.length
     ? await Promise.all([store.schedules(ids), store.events(ids, from, to)])
     : [[], []];
+  // An amount habit's day is done at its target, not at its first log: read it as ticks.
+  const amountIds = new Set(habits.filter((h) => h.kind === 'quantity').map((h) => h.id));
+  const events: CheckinEvent[] = tickEvents(
+    (id) => amountIds.has(id),
+    (id, date) =>
+      targetOn(
+        schedules.filter((v) => v.habit_id === id),
+        date,
+      ),
+    rawEvents,
+  );
 
   // The weeks whose Sunday nudge could go out now, to skip the ones already reviewed.
   const nudgeWeeks = new Map<string, string[]>();

@@ -45,7 +45,7 @@ export function postgrestStore(
       gather(
         userIds,
         (ids) =>
-          `habit?user_id=${ids}&reminder_enabled=is.true&archived=is.false&deleted_at=is.null&reminder_time=not.is.null&select=id,user_id,name,when_cue,reminder_time,reminder_enabled,archived,deleted_at&order=id`,
+          `habit?user_id=${ids}&reminder_enabled=is.true&archived=is.false&deleted_at=is.null&reminder_time=not.is.null&select=id,user_id,name,kind,when_cue,reminder_time,reminder_enabled,archived,deleted_at&order=id`,
       ),
     settings: async (userIds) =>
       new Map(
@@ -80,13 +80,13 @@ export function postgrestStore(
       gather(
         habitIds,
         (ids) =>
-          `habit_schedule?habit_id=${ids}&deleted_at=is.null&select=id,habit_id,created_hlc,effective_from,rule,times_per_week,days,deleted_at&order=id`,
+          `habit_schedule?habit_id=${ids}&deleted_at=is.null&select=id,habit_id,created_hlc,effective_from,rule,times_per_week,days,quantity_target,deleted_at&order=id`,
       ),
     events: (habitIds, from, to) =>
       gather(
         habitIds,
         (ids) =>
-          `checkin?habit_id=${ids}&local_date=gte.${from}&local_date=lte.${to}&deleted_at=is.null&select=id,habit_id,local_date,action,created_hlc,deleted_at&order=id`,
+          `checkin?habit_id=${ids}&local_date=gte.${from}&local_date=lte.${to}&deleted_at=is.null&select=id,habit_id,local_date,action,value,created_hlc,deleted_at&order=id`,
       ),
     claim: (row) =>
       call<boolean>('rpc/claim_reminder', {

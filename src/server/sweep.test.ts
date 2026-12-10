@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CheckinEvent } from '../core/habits';
+import type { AmountEvent } from '../core/amount';
 import {
   sweep,
   type ClaimRow,
@@ -12,7 +12,7 @@ import {
 const sub = (id: string, over: Partial<SubscriptionRow> = {}): SubscriptionRow => ({
   id,
   user_id: 'u1',
-  endpoint: `https://push.example.test/${id}`,
+  endpoint: `https://fcm.googleapis.com/fcm/send/${id}`,
   p256dh: 'p',
   auth: 'a',
   timezone: 'Africa/Accra',
@@ -22,6 +22,7 @@ const habit = (over: Partial<HabitRow> = {}): HabitRow => ({
   id: 'h1',
   user_id: 'u1',
   name: 'Workout',
+  kind: 'yes_no',
   when_cue: 'after work',
   reminder_time: '18:00',
   reminder_enabled: true,
@@ -36,7 +37,12 @@ function memory(init: {
   nudge?: string[];
   nudgeTime?: string;
   reviewed?: string[];
-  events?: CheckinEvent[];
+  events?: AmountEvent[];
+  schedule?: {
+    rule: 'daily' | 'times_per_week';
+    times_per_week: number | null;
+    quantity_target: number | null;
+  };
 }) {
   const claimed = new Set<string>();
   const dropped: string[] = [];
@@ -63,8 +69,10 @@ function memory(init: {
         id: 's',
         created_hlc: '000000000001-0000-a',
         effective_from: '2026-01-01',
-        rule: 'daily' as const,
-        times_per_week: null,
+        rule: 'daily' as 'daily' | 'times_per_week',
+        times_per_week: null as number | null,
+        quantity_target: null as number | null,
+        ...init.schedule,
         days: null,
         deleted_at: null,
       }));
@@ -87,6 +95,39 @@ const text: NotificationFor = (r) => ({ payload: { kind: r.kind }, ttl: 600 });
 const ok = async () => ({ ok: true as const });
 
 describe('sweep', () => {
+  it('drops a subscription whose endpoint is not a push service and sends it nothing', async () => {
+    const m = memory({
+      subs: [
+        sub('d1', { endpoint: 'https://169.254.169.254/latest' }),
+        sub('d2', { endpoint: 'https://fcm.googleapis.com.evil.test/x' }),
+        sub('d3'),
+      ],
+      habits: [habit()],
+    });
+    const urls: string[] = [];
+    const out = await sweep(new Date('2026-12-09T18:00:00Z'), {
+      store: m.store,
+      notificationFor: text,
+      send: async (t) => (urls.push(t.endpoint), { ok: true as const }),
+    });
+    expect(urls).toEqual(['https://fcm.googleapis.com/fcm/send/d3']);
+    expect(m.dropped.sort()).toEqual(['d1', 'd2']);
+    expect(out).toMatchObject({ sent: 1, dropped: 2 });
+  });
+
+  it('serves at most 10 live subscriptions per user', async () => {
+    const m = memory({
+      subs: Array.from({ length: 12 }, (_, i) => sub(`d${String(i).padStart(2, '0')}`)),
+      habits: [habit()],
+    });
+    const out = await sweep(new Date('2026-12-09T18:00:00Z'), {
+      store: m.store,
+      notificationFor: text,
+      send: ok,
+    });
+    expect(out.sent).toBe(10);
+  });
+
   it('sends a due reminder once, and a second sweep in the window sends nothing', async () => {
     const m = memory({ subs: [sub('d1')], habits: [habit()] });
     let n = 0;
@@ -125,11 +166,12 @@ describe('sweep', () => {
   });
 
   it('skips a habit already done that day', async () => {
-    const done: CheckinEvent = {
+    const done: AmountEvent = {
       id: 'c',
       habit_id: 'h1',
       local_date: '2026-12-09',
       action: 'add',
+      value: 1,
       created_hlc: '000000000002-0000-a',
       deleted_at: null,
     };
@@ -141,6 +183,61 @@ describe('sweep', () => {
         send: ok,
       }),
     ).toMatchObject({ due: 0, sent: 0 });
+  });
+
+  describe('amount habits', () => {
+    const entry = (id: string, value: number, date = '2026-12-09'): AmountEvent => ({
+      id,
+      habit_id: 'h1',
+      local_date: date,
+      action: 'add',
+      value,
+      created_hlc: `00000000000${id}-0000-a`,
+      deleted_at: null,
+    });
+    const run = (m: ReturnType<typeof memory>) =>
+      sweep(new Date('2026-12-09T18:00:00Z'), {
+        store: m.store,
+        notificationFor: text,
+        send: ok,
+      });
+
+    it('still reminds when only part of the amount is logged', async () => {
+      const m = memory({
+        subs: [sub('d1')],
+        habits: [habit({ kind: 'quantity' })],
+        schedule: { rule: 'daily', times_per_week: null, quantity_target: 8 },
+        events: [entry('1', 3)],
+      });
+      expect(await run(m)).toMatchObject({ due: 1, sent: 1 });
+    });
+
+    it('stops reminding once the amount reaches the target', async () => {
+      const m = memory({
+        subs: [sub('d1')],
+        habits: [habit({ kind: 'quantity' })],
+        schedule: { rule: 'daily', times_per_week: null, quantity_target: 8 },
+        events: [entry('1', 3), entry('2', 5)],
+      });
+      expect(await run(m)).toMatchObject({ due: 0, sent: 0 });
+    });
+
+    it('counts a week of a times-a-week amount habit by days that reached the target', async () => {
+      const part = memory({
+        subs: [sub('d1')],
+        habits: [habit({ kind: 'quantity' })],
+        schedule: { rule: 'times_per_week', times_per_week: 2, quantity_target: 8 },
+        events: [entry('1', 1, '2026-12-07'), entry('2', 1, '2026-12-08')],
+      });
+      expect(await run(part)).toMatchObject({ due: 1 });
+      const met = memory({
+        subs: [sub('d1')],
+        habits: [habit({ kind: 'quantity' })],
+        schedule: { rule: 'times_per_week', times_per_week: 2, quantity_target: 8 },
+        events: [entry('1', 8, '2026-12-07'), entry('2', 8, '2026-12-08')],
+      });
+      expect(await run(met)).toMatchObject({ due: 0 });
+    });
   });
 
   it('sends the Sunday nudge to a user who has it on, in their zone', async () => {

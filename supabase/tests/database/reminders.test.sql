@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -16,6 +16,16 @@ select throws_ok(
   $$insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
     values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'https://push.example.test/2', 'k', 'a', '')$$,
   '23514', null, 'an empty time zone is refused');
+
+-- Only https endpoints are stored: the scheduler sends to the URL with a signed token.
+select throws_ok(
+  $$insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
+    values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'http://push.example.test/3', 'k', 'a', 'UTC')$$,
+  '23514', null, 'a plain http endpoint is refused');
+select throws_ok(
+  $$insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
+    values (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001', '018f00000000-0000-a', '018f00000000-0000-a', gen_random_uuid(), 'file:///etc/passwd', 'k', 'a', 'UTC')$$,
+  '23514', null, 'a non-web endpoint is refused');
 
 -- The Sunday review time defaults to 19:00 and only takes a real time of day; a subscription starts with no last-seen day.
 insert into public.user_settings (id, user_id, created_hlc, updated_hlc, device_id)

@@ -7,7 +7,7 @@
   import FieldError from './FieldError.svelte';
   import Icon from './Icon.svelte';
 
-  /** Start again (Forgot your passphrase?) and Turn off journal: both delete every entry (P2-JournalUnlockStates 09 and 10, P2-JournalSettingsStates 05). */
+  /** Start again (Forgot your passphrase?) and Erase journal: both delete every entry (P2-JournalUnlockStates 09 and 10, P2-JournalSettingsStates 05). */
   let { mode, onset }: { mode: 'again' | 'off'; onset?: () => void } = $props();
 
   let typed = $state('');
@@ -21,7 +21,7 @@
   const none = $derived(mode === 'off' && n === 0);
   /** Start again with no entries: nothing to delete, so no confirmation field (#130). */
   const empty = $derived(mode === 'again' && n === 0);
-  const action = $derived(none ? 'Turn off journal' : `Delete ${entriesWord(n)}`);
+  const action = $derived(none ? 'Erase journal' : `Delete ${entriesWord(n)}`);
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -51,7 +51,7 @@
 <form class="jform" onsubmit={submit} novalidate>
   <div class="jlead">
     <h2 class="title2">
-      {mode === 'again' ? 'Start the journal again?' : 'Turn off the journal?'}
+      {mode === 'again' ? 'Start the journal again?' : 'Erase your journal'}
     </h2>
     {#if empty}
       <p class="body">

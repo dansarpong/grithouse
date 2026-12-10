@@ -188,7 +188,7 @@ test('Lock journal drops the key; Recently deleted lists a deleted entry', async
   await expect(page.getByText('Journal entry · Sun 6 Dec')).toHaveCount(0);
 });
 
-test('Settings has a Journal row; change passphrase and turn off', async ({ page }) => {
+test('Settings has a Journal row; change passphrase and erase', async ({ page }) => {
   await turnOn(page);
   await go(page, '/settings');
   await expect(page.locator('a.list-row', { hasText: 'Journal' })).toContainText('On');
@@ -211,12 +211,12 @@ test('Settings has a Journal row; change passphrase and turn off', async ({ page
   await page.getByRole('button', { name: 'Change passphrase' }).click();
   await expect(toast(page)).toContainText('Passphrase changed');
 
-  await page.getByRole('link', { name: 'Turn off journal' }).click();
-  await expect(page.getByText('Turn off the journal?')).toBeVisible();
-  await page.getByRole('button', { name: 'Turn off journal' }).click();
+  await page.getByRole('link', { name: 'Erase journal' }).click();
+  await expect(page.getByText('Erase your journal')).toBeVisible();
+  await page.getByRole('button', { name: 'Erase journal' }).click();
   await expect(page.getByText('Type delete to confirm.')).toBeVisible();
   await page.getByLabel('Type “delete” to confirm').fill('delete');
-  await page.getByRole('button', { name: 'Turn off journal' }).click();
+  await page.getByRole('button', { name: 'Erase journal' }).click();
   await expect(toast(page)).toContainText('Journal is off');
   await expect(page.getByLabel('Passphrase', { exact: true })).toBeVisible();
 });

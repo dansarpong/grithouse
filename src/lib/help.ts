@@ -33,6 +33,7 @@ export type HelpScreen =
   | 'sections'
   | 'names'
   | 'mood-words'
+  | 'journal-tags'
   | 'other';
 
 const STORED: HelpEntry = {
@@ -461,6 +462,13 @@ const TRENDS: HelpEntry[] = [
   },
 ];
 
+const JOURNAL_TAGS: HelpEntry[] = [
+  {
+    q: 'How do I rename a tag?',
+    a: 'Appearance and names › Journal tags. Every entry with it is updated on this device and synced, still encrypted.',
+  },
+];
+
 export const HELP_NOTE = 'Works offline. The text changes with the screen you opened it from.';
 
 export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
@@ -506,6 +514,8 @@ export function helpEntries(screen: HelpScreen, game = true): HelpEntry[] {
       return ACHIEVEMENTS;
     case 'quests':
       return QUESTS;
+    case 'journal-tags':
+      return [...JOURNAL_TAGS, ...OTHER];
     case 'trends':
       return TRENDS;
     case 'appearance':

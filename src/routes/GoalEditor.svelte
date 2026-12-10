@@ -626,14 +626,16 @@
         {/if}
       </div>
     {/if}
-    <button
-      type="button"
-      class="btn-text"
-      bind:this={addButton}
-      onclick={(e) => openProjects(e.currentTarget)}
-    >
-      + Add a project
-    </button>
+    {#if habits.prefs.tasks}
+      <button
+        type="button"
+        class="btn-text"
+        bind:this={addButton}
+        onclick={(e) => openProjects(e.currentTarget)}
+      >
+        + Add a project
+      </button>
+    {/if}
   </div>
 {/snippet}
 

@@ -5626,3 +5626,50 @@ a.toast-undo {
 .tr-range {
   max-width: 320px;
 }
+
+/* Journal tags (P2-TagsM14) */
+.tag-box {
+  container-type: inline-size;
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 52px;
+  border-bottom: var(--gh-rule-list);
+}
+.tag-name {
+  flex: 1 1 6em;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.tag-count {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
+}
+.tag-trash {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--gh-ink);
+}
+.tag-work {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@container (width < 15.5em) {
+  .tag-count {
+    order: 1;
+    flex-basis: 100%;
+    margin-top: -8px;
+    padding-bottom: 6px;
+  }
+}

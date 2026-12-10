@@ -234,8 +234,8 @@ test.describe('XP and the level line', () => {
     await page.goto('/');
     await addHabit(page, 'Stretch');
     await expect(level(page)).toHaveCount(1);
-    await expect(level(page)).toHaveAccessibleName('Level 1, 0 of 100 XP');
-    await expect(level(page).locator('.level-name')).toHaveText('Level 1');
+    await expect(level(page)).toHaveAccessibleName('Level 1 · Starter, 0 of 100 XP');
+    await expect(level(page).locator('.level-name')).toHaveText('Level 1 · Starter');
     await expect(level(page).locator('.level-xp')).toHaveText('0 / 100 XP');
     await expect(level(page)).toHaveAttribute('href', '/settings');
     await expect(mood(page).getByRole('button')).toHaveCount(5);
@@ -380,7 +380,7 @@ test.describe('XP and the level line', () => {
         new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10),
       );
     await injectTicks(page, id, days(10));
-    await expect(level(page).locator('.level-name')).toHaveText('Level 2');
+    await expect(level(page).locator('.level-name')).toHaveText('Level 2 · Starter');
     await expect(level(page).locator('.level-xp')).toHaveText('100 / 260 XP');
     // The bar draws the label's own ratio: total over the next threshold.
     const fill = async () =>
@@ -392,7 +392,7 @@ test.describe('XP and the level line', () => {
         );
     expect(await fill()).toBeCloseTo(100 / 260, 2);
     await injectTicks(page, id, days(26));
-    await expect(level(page).locator('.level-name')).toHaveText('Level 3');
+    await expect(level(page).locator('.level-name')).toHaveText('Level 3 · Regular');
     await expect(level(page).locator('.level-xp')).toHaveText('260 / 480 XP');
   });
 });
@@ -483,7 +483,7 @@ test.describe('Level up', () => {
     await page.getByRole('button', { name: 'Back to today' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row(page, 'Stretch')).toBeFocused();
-    await expect(level(page).locator('.level-name')).toHaveText('Level 2');
+    await expect(level(page).locator('.level-name')).toHaveText('Level 2 · Starter');
     // The level is reached once: another tick or an undo doesn't open it again.
     // The held toast shows now, with its XP and Undo.
     await expect(toast(page).locator('.toast-xp')).toHaveText('+10 XP');

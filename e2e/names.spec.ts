@@ -228,6 +228,38 @@ test.describe('at 320px with 200% text', () => {
     });
   }
 
+  test('sixteen-character tab names stay inside the screen in the title and the nav', async ({
+    page,
+  }) => {
+    await page.goto('/appearance/tab-names');
+    for (const [row, name] of [
+      ['Today', 'Morningroutines!'],
+      ['Goals', 'Ambitionsmaster!'],
+      ['Tasks', 'Responsibilities'],
+      ['Journal', 'Introspectionss!'],
+      ['More', 'Everythingelse!!'],
+    ] as const)
+      await page.getByLabel(row, { exact: true }).fill(name);
+    await save(page).click();
+    await expect(toast(page)).toContainText('Names saved');
+    await page.goto('/');
+    await largeText(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Morningroutines!' })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'today with sixteen-character tab names');
+    await page.goto('/goals');
+    await expect(page.getByRole('heading', { level: 1, name: 'Ambitionsmaster!' })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'goals with sixteen-character tab names');
+    for (const link of await page
+      .getByRole('navigation', { name: 'Main' })
+      .filter({ visible: true })
+      .getByRole('link')
+      .all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+  });
+
   test('long names with no spaces stay inside the screen', async ({ page }) => {
     await page.goto('/appearance/hub-name');
     await page.getByLabel('Hub name', { exact: true }).fill('Supercalifragilisticexpiali');

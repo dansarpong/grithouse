@@ -140,7 +140,7 @@
     <div>
       <div class="section-head"><span class="label">Game</span></div>
       <div class="field" style="gap: 8px;">
-        <div class="segmented stack-wide" role="group" aria-label="Game">
+        <div class="segmented stack-game" role="group" aria-label="Game">
           {#each LEVELS as l (l.key)}
             <button type="button" aria-pressed={level === l.key} onclick={() => pick(l.key)}>
               {l.label}
@@ -301,7 +301,7 @@
     <div style="display: flex; gap: 10px; align-items: flex-start;">
       <Icon name="shield" size={16} class="shield" />
       <span class="tip" style="margin: 0;">
-        No ads, no trackers, data never sold. GritHouse {version} · Phase 1
+        No ads, no trackers, data never sold. GritHouse {version}
       </span>
     </div>
   </div>

@@ -9,7 +9,7 @@ import {
   type LocalDate,
   type WeekRule,
 } from '../core';
-import { fullDate, fromLocalDate, shortDate } from './dates';
+import { dayMonth, fullDate, fromLocalDate, shortDate } from './dates';
 import type { RunState } from '../core/goal-types';
 import { unitText, weeksText } from './goal-text';
 
@@ -270,7 +270,28 @@ export function runCells(
   return out;
 }
 
-export function runLabel(cells: readonly RunCell[]): string {
+export function runLabel(
+  cells: readonly RunCell[],
+  short: readonly { week: LocalDate; days: number }[] = [],
+): string {
   const n = (k: RunCell) => cells.filter((c) => c === k).length;
-  return `Last 8 weeks, a square a day: ${n('kept')} kept the run, ${n('missed')} due and not done, ${n('none')} with nothing due, ${n('covered')} covered by a freeze.`;
+  const notes = short.map(
+    (w) => ` The week of ${dayMonth(w.week)} has ${w.days} days: the week start changed.`,
+  );
+  return `Last 8 weeks, a square a day: ${n('kept')} kept the run, ${n('missed')} due and not done, ${n('none')} with nothing due, ${n('covered')} covered by a freeze.${notes.join('')}`;
+}
+
+/** The weeks among the last 8 with fewer than 7 days (a week-start change). */
+export function shortWeeks(
+  today: LocalDate,
+  weekStart: WeekRule,
+  weeks = 8,
+): { week: LocalDate; days: number }[] {
+  const out: { week: LocalDate; days: number }[] = [];
+  for (let i = 0; i < weeks; i++) {
+    const week = weeksFrom(today, i - (weeks - 1), weekStart);
+    const days = weekDates(week, weekStart).length;
+    if (days < 7) out.push({ week, days });
+  }
+  return out;
 }

@@ -30,6 +30,9 @@
     { path: '/results', label: 'Results', icon: 'results' },
     { path: '/trends', label: 'Trends', icon: 'results' },
     ...(habits.settings.game ? GAME : []),
+    ...(habits.prefs.lists
+      ? [{ path: '/lists/reading', label: 'Reading and Ideas', icon: 'book' } as Item]
+      : []),
     { path: '/reminders', label: 'Reminders', icon: 'bell' },
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ]);
@@ -53,30 +56,32 @@
           (router.route.startsWith('/areas/') &&
             router.route !== '/areas/new' &&
             !router.areaEditing)
-        : path === '/goals'
-          ? router.route.startsWith('/goals')
-          : path === '/tasks'
-            ? router.route.startsWith('/tasks') || router.route.startsWith('/projects')
-            : path === '/journal'
-              ? router.route.startsWith('/journal')
-              : path === '/settings'
-                ? router.route.startsWith('/settings') ||
-                  router.route.startsWith('/appearance') ||
-                  router.route === '/today/sections' ||
-                  isAreaManage()
-                : path === '/more'
-                  ? router.route === '/more' ||
-                    router.route === '/results' ||
-                    router.route === '/quests' ||
-                    router.route === '/achievements' ||
-                    router.route === '/reminders' ||
-                    router.route === '/trends' ||
-                    router.route === '/today/sections' ||
+        : path === '/lists/reading'
+          ? router.route.startsWith('/lists')
+          : path === '/goals'
+            ? router.route.startsWith('/goals')
+            : path === '/tasks'
+              ? router.route.startsWith('/tasks') || router.route.startsWith('/projects')
+              : path === '/journal'
+                ? router.route.startsWith('/journal')
+                : path === '/settings'
+                  ? router.route.startsWith('/settings') ||
                     router.route.startsWith('/appearance') ||
-                    /^\/lists/.test(router.route) ||
-                    router.route.startsWith('/settings') ||
+                    router.route === '/today/sections' ||
                     isAreaManage()
-                  : router.route === path;
+                  : path === '/more'
+                    ? router.route === '/more' ||
+                      router.route === '/results' ||
+                      router.route === '/quests' ||
+                      router.route === '/achievements' ||
+                      router.route === '/reminders' ||
+                      router.route === '/trends' ||
+                      router.route === '/today/sections' ||
+                      router.route.startsWith('/appearance') ||
+                      /^\/lists/.test(router.route) ||
+                      router.route.startsWith('/settings') ||
+                      isAreaManage()
+                    : router.route === path;
 
   function go(e: MouseEvent, path: Route) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

@@ -184,9 +184,14 @@ b,
   flex-wrap: wrap;
   column-gap: 12px;
 }
-/* The date drops below the title when there is no room; the title never breaks inside a word. */
+/* The date drops below the title when there is no room; the title breaks only a word too wide for the screen (a 16-character tab name at 200% text). */
 .title-row .display {
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.title-row .head-left {
+  min-width: 0;
+  max-width: 100%;
 }
 .display {
   font-size: min(var(--gh-text-display), 17vw);
@@ -397,6 +402,9 @@ b,
   font-weight: 500;
   text-decoration: none;
   color: var(--gh-muted);
+  min-width: 0;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
 }
 .bottom-nav a[aria-current='page'] {
   font-weight: 700;
@@ -540,6 +548,8 @@ b,
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
   border-bottom: var(--gh-rule-strong);
   padding: 4px 0 6px;
 }
@@ -1559,6 +1569,39 @@ button.pill {
     margin-top: -2px;
   }
 }
+@container (width < 18.75em) {
+  .segmented.stack-theme button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-theme button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
+@container (width < 10em) {
+  .segmented.stack-spacing button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-spacing button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
+@container (width < 12.25em) {
+  .segmented.stack-game button {
+    flex-basis: 100%;
+    text-align: left;
+    padding: 6px 16px;
+  }
+  .segmented.stack-game button + button {
+    margin-left: 0;
+    margin-top: -2px;
+  }
+}
 .segmented button[aria-pressed='true'],
 .day-toggles button[aria-pressed='true'] {
   background: var(--gh-ink);
@@ -1694,6 +1737,18 @@ button.pill {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* The Journal header's icon buttons are outlined 44px squares (P2-Journal, L2-Journal). */
+.jicon-btn {
+  width: var(--gh-target);
+  height: var(--gh-target);
+  border: 2px solid var(--gh-ink);
+  background: transparent;
+  color: var(--gh-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 .title-action {
   align-self: flex-end;
@@ -1956,7 +2011,9 @@ a.toast-undo {
   }
   /* Single-list pages (All habits, Settings, Recently deleted): the title rule spans the main
      area and the list sits in one 720px column, so Help is in the same place on all three. */
-  .page-body.list-column {
+  .page-body.list-column,
+  .page-body.sec-column,
+  .page-body.tasks-page {
     max-width: 720px;
   }
   .habits-body {
@@ -2105,6 +2162,21 @@ a.toast-undo {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  container-type: inline-size;
+}
+/* The figure drops under the name below 17em of line width, as a Fed by figure does (components.md, Reflow). */
+@container (width < 17em) {
+  .goal-link {
+    flex-wrap: wrap;
+  }
+  .gl-name {
+    flex-basis: calc(100% - 18px);
+  }
+  .gl-count {
+    flex-basis: 100%;
+    padding-left: 18px;
+    box-sizing: border-box;
+  }
 }
 .goal-link {
   display: flex;
@@ -2121,7 +2193,7 @@ a.toast-undo {
 .gl-name {
   flex-grow: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .gl-count {
   font-weight: 600;
@@ -3010,9 +3082,27 @@ a.toast-undo {
 }
 .level-name {
   font-weight: 600;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .level-xp {
   color: var(--gh-muted);
+  white-space: nowrap;
+}
+.level-line {
+  container-type: inline-size;
+}
+@container (width < 15.5em) {
+  .level-top {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .level-xp {
+    white-space: normal;
+  }
 }
 .level-bar i {
   background: var(--gh-signal);
@@ -4425,6 +4515,11 @@ a.toast-undo {
   align-items: center;
   gap: 8px;
 }
+.jmeta-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
 .jdate {
   display: inline-flex;
   align-items: center;
@@ -4517,8 +4612,11 @@ a.toast-undo {
   flex-shrink: 0;
 }
 .jchip.jadd {
-  padding: 0 12px;
-  min-height: var(--gh-target);
+  padding: 0 10px;
+  min-height: 32px;
+  border: 1px dashed var(--gh-muted);
+  font-size: var(--gh-text-meta);
+  font-weight: 400;
 }
 .jsuggest {
   border: 1px solid var(--gh-ink);
@@ -4542,6 +4640,12 @@ a.toast-undo {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  border-top: var(--gh-rule-list);
+  padding-top: 10px;
+}
+.jactions .hint {
+  font-size: var(--gh-text-meta);
+  color: var(--gh-muted);
 }
 .jreview {
   display: flex;
@@ -4602,6 +4706,9 @@ a.toast-undo {
   .cols.split .col-aside:has(.jform) {
     flex: 1 1 420px;
     max-width: 680px;
+  }
+  .jtitle {
+    font-size: 2.25rem;
   }
   .jreview {
     max-width: 680px;
@@ -4666,7 +4773,8 @@ a.toast-undo {
 .rem-time,
 .rem-set {
   min-height: var(--gh-target);
-  width: 104px;
+  /* In em: the time grows with the text size, so "19:00" is never clipped at 200%. */
+  width: 7em;
   box-sizing: border-box;
   padding: 0 8px;
   border: 2px solid var(--gh-ink);
@@ -4680,6 +4788,9 @@ a.toast-undo {
 .rem-set {
   border-style: dashed;
   font-size: 0.875rem;
+  width: auto;
+  min-width: 7.5em;
+  white-space: nowrap;
 }
 /* Below 15.5em the time and switch drop under the text, both keeping 44px. */
 @container (width < 15.5em) {
@@ -4766,12 +4877,8 @@ a.toast-undo {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px 8px;
 }
-.rings.wide {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-}
 @container (width < 20em) {
-  .rings,
-  .rings.wide {
+  .rings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -5303,11 +5410,11 @@ a.toast-undo {
 .quest-card.done .quest-note {
   color: inherit;
 }
-.quest-card.mini {
+.quest-card.on-today {
   gap: 8px;
   padding: 12px 14px;
 }
-.quest-card.mini .quest-title {
+.quest-card.on-today .quest-title {
   font-size: 0.9375rem;
   flex-basis: auto;
 }
@@ -5347,7 +5454,8 @@ a.toast-undo {
 /* Appearance and names (P2-AppearanceM14). The swatches show all four accents at once, so these repeat the tokens.css values. */
 .accent-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5em, 1fr));
+  /* 4.5em, but never wider than half the row: at 320px and 200% text they go two by two. */
+  grid-template-columns: repeat(auto-fit, minmax(min(4.5em, calc(50% - 4px)), 1fr));
   gap: 8px;
 }
 .accent-grid button {
@@ -5408,12 +5516,20 @@ a.toast-undo {
 
 .topbar-left {
   min-width: 0;
+  flex: 1 1 0;
 }
 .topbar-left .label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A back label wraps at its spaces and never ends in an ellipsis (components.md, Reflow). */
+.topbar-left .label.back-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .sidebar-brand {
   min-width: 0;
@@ -5695,12 +5811,6 @@ a.toast-undo {
   font-size: var(--gh-text-meta);
   line-height: 1.45;
 }
-.week-start-btn[aria-disabled='true'] {
-  background: transparent;
-  color: var(--gh-muted);
-  border: 2px solid var(--gh-rule);
-  cursor: default;
-}
 
 /* Reading and Ideas (P2-ListsM13, P2-IdeasM13, P2-ListAdd, P2-ListItem, L2-Lists) */
 .list-tabs {
@@ -5796,13 +5906,17 @@ a.toast-undo {
 .list-head-right {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
+/* "2 · Reorder": the action reads as part of the muted head (P2-ListsM13). */
 .list-head-right .btn-text {
   min-height: var(--gh-target);
   padding: 0 4px;
-  font-size: var(--gh-text-meta);
+  font: inherit;
   font-weight: 600;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 .list-finished-toggle {
   display: flex;

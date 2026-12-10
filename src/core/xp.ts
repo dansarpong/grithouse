@@ -1,3 +1,4 @@
+import type { WeekStarts } from './prefs';
 import type { LinkLike } from './goals';
 import {
   daysBetween,
@@ -65,6 +66,8 @@ export interface XpInput {
   /** Every `quest_completed` event (`ref_id` is `<week's first day>:<template>`): paid once, never taken back. */
   questEvents?: readonly { ref_id: string; local_date: LocalDate }[];
   weekStart: WeekRule;
+  /** Week-start lists saved and then cancelled or replaced before they began: their short weeks still pay. */
+  weekStartsDropped?: readonly WeekStarts[];
   today: LocalDate;
 }
 
@@ -107,7 +110,8 @@ export interface XpTotals {
  * raise or unlink from the other device, pulled after this one's tick) re-judge a week or a link
  * and can lower the total. That is accepted, not stored away.
  * Weeks are bucketed by the week rule in force on each tick's day, so a change of start never
- * re-buckets weeks already paid.
+ * re-buckets weeks already paid; a week judged hit under a pending change that was then cancelled
+ * stays paid (`weekStartsDropped`).
  */
 export function computeXp(input: XpInput): XpTotals {
   // One entry per (habit, day), stamped with its earliest add.
@@ -119,7 +123,6 @@ export function computeXp(input: XpInput): XpTotals {
     if (!prior) days.set(key, { habit: t.habit_id, date: t.local_date, at });
     else if (at < prior.at) prior.at = at;
   }
-  const byWeek = new Map<string, { habit: string; week: LocalDate; ticks: TickStamp[] }>();
   let linked = 0;
   for (const t of days.values()) {
     // The closing day of a link still counts: unlinking today must not take today's 5 back.
@@ -133,13 +136,7 @@ export function computeXp(input: XpInput): XpTotals {
       )
     )
       linked += 1;
-    const week = weekStartOf(t.date, input.weekStart);
-    const wk = `${t.habit}|${week}`;
-    const entry = byWeek.get(wk);
-    if (entry) entry.ticks.push(t);
-    else byWeek.set(wk, { habit: t.habit, week, ticks: [t] });
   }
-  let weeks = 0;
   // Per habit, newest rule first: what is in force on a day is the first one that began by then
   // (a later stamp breaking a tie), so a week needs only the rules that began in it and the first
   // earlier one that was known at the moment judged.
@@ -163,45 +160,64 @@ export function computeXp(input: XpInput): XpTotals {
     }
     return list;
   };
-  for (const { habit, week, ticks } of byWeek.values()) {
-    const last = weekEnd(week, input.weekStart);
-    const rules = rulesOf(habit);
-    // A rule that takes effect after the week ends can't change its answer.
-    const from = rules.findIndex((v) => v.effective_from <= last);
-    const upto = from < 0 ? rules.length : from;
-    const rel = rules.slice(upto);
-    const inWeek = rel.filter((v) => v.effective_from >= week);
-    const before = rel.slice(inWeek.length);
-    ticks.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
-    const firstTick = ticks[0]!.at;
-    // A week counts if it hit at any moment: judged by the rules and the ticks logged up to that
-    // moment (their stamps order them), so raising the target or adding a set day afterwards
-    // never un-hits it. Only a tick or a new rule can change the answer, so those are the moments,
-    // and none before the week's first tick can.
-    const moments = new Set<string>(ticks.map((t) => t.at));
-    for (const v of rel) if (v.created_hlc >= firstTick) moments.add(v.created_hlc);
-    let hit = false;
-    for (const at of [...moments].sort()) {
-      const events: CheckinEvent[] = ticks
-        .filter((t) => t.at <= at)
-        .map((t) => ({
-          id: t.date,
-          habit_id: habit,
-          local_date: t.date,
-          action: 'add',
-          created_hlc: '',
-          deleted_at: null,
-        }));
-      const known = inWeek.filter((v) => v.created_hlc <= at);
-      const earlier = before.find((v) => v.created_hlc <= at);
-      const versions = earlier ? [...known, earlier] : known;
-      if (weeklyProgress(versions, events, habit, week, input.weekStart, input.today).hit) {
-        hit = true;
-        break;
+  // The (habit, week) pairs that hit, judged under `rule`. A week is counted once however many
+  // rules judge it: a week start that was saved and then cancelled or replaced before it began
+  // (`weekStartsDropped`) still pays the short week it made, so cancelling never takes XP back.
+  const hits = new Set<string>();
+  const judge = (rule: WeekRule, onlyBefore: LocalDate | null) => {
+    const byWeek = new Map<string, { habit: string; week: LocalDate; ticks: TickStamp[] }>();
+    for (const t of days.values()) {
+      const week = weekStartOf(t.date, rule);
+      if (onlyBefore !== null && week >= onlyBefore) continue;
+      const wk = `${t.habit}|${week}`;
+      const entry = byWeek.get(wk);
+      if (entry) entry.ticks.push(t);
+      else byWeek.set(wk, { habit: t.habit, week, ticks: [t] });
+    }
+    for (const { habit, week, ticks } of byWeek.values()) {
+      if (hits.has(`${habit}|${week}`)) continue;
+      const last = weekEnd(week, rule);
+      const rules = rulesOf(habit);
+      // A rule that takes effect after the week ends can't change its answer.
+      const from = rules.findIndex((v) => v.effective_from <= last);
+      const upto = from < 0 ? rules.length : from;
+      const rel = rules.slice(upto);
+      const inWeek = rel.filter((v) => v.effective_from >= week);
+      const before = rel.slice(inWeek.length);
+      ticks.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+      const firstTick = ticks[0]!.at;
+      // A week counts if it hit at any moment: judged by the rules and the ticks logged up to that
+      // moment (their stamps order them), so raising the target or adding a set day afterwards
+      // never un-hits it. Only a tick or a new rule can change the answer, so those are the moments,
+      // and none before the week's first tick can.
+      const moments = new Set<string>(ticks.map((t) => t.at));
+      for (const v of rel) if (v.created_hlc >= firstTick) moments.add(v.created_hlc);
+      for (const at of [...moments].sort()) {
+        const events: CheckinEvent[] = ticks
+          .filter((t) => t.at <= at)
+          .map((t) => ({
+            id: t.date,
+            habit_id: habit,
+            local_date: t.date,
+            action: 'add',
+            created_hlc: '',
+            deleted_at: null,
+          }));
+        const known = inWeek.filter((v) => v.created_hlc <= at);
+        const earlier = before.find((v) => v.created_hlc <= at);
+        const versions = earlier ? [...known, earlier] : known;
+        if (weeklyProgress(versions, events, habit, week, rule, input.today).hit) {
+          hits.add(`${habit}|${week}`);
+          break;
+        }
       }
     }
-    if (hit) weeks += 1;
-  }
+  };
+  judge(input.weekStart, null);
+  // Only the weeks before a dropped change's first day can differ from the rule in force.
+  for (const dropped of input.weekStartsDropped ?? [])
+    if (dropped.length) judge(dropped, dropped[dropped.length - 1]![0]);
+  const weeks = hits.size;
   const moodDays = new Set(input.moodDates);
   const reviewWeeks = new Set(input.reviews ?? []);
   const taskDone = taskXpEntries(input.taskEvents ?? []);

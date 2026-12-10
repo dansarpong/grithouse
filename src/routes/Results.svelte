@@ -253,7 +253,8 @@
         <p class="body">
           Each week, this shows how every habit did against its weekly target, {startName(
             habits.weekStart,
-          )} to {endName(habits.weekStart)}. Your first check-in starts it.
+            habits.today,
+          )} to {endName(habits.weekStart, habits.today)}. Your first check-in starts it.
         </p>
       </div>
       <div class="skeleton-box">

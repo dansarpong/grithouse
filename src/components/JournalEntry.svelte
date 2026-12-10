@@ -3,6 +3,7 @@
   import { MAX_ENTRY_CHARS, MAX_TAG_CHARS, MAX_TITLE, addTag } from '../core/journal';
   import { PURGE_AFTER_DAYS, daysLeft } from '../core';
   import { isErased } from '../db/journal';
+  import HelpButton from './HelpButton.svelte';
   import { habits } from '../lib/habits.svelte';
   import { failureOf, journal } from '../lib/journal.svelte';
   import { SHOW_COUNT_FROM, entryDate, suggestTags, tagCounts } from '../lib/journal-text';
@@ -356,15 +357,18 @@
       >
         <span>{entryDate(day)}</span><Icon name="chevron-down" size={14} />
       </button>
-      <span class="jstatus" role="status">
-        {#if saveState === 'saving'}Saving…{:else if saveState === 'saved'}<Icon
-            name="lock"
-            size={12}
-          />Saved, encrypted{:else if saveState === 'storage'}<Icon name="alert" size={12} />Not
-          saved: this device is out of storage. It tries again at your next pause.{:else if saveState === 'other'}<Icon
-            name="alert"
-            size={12}
-          />Not saved. It tries again at your next pause.{/if}
+      <span class="jmeta-right">
+        <span class="jstatus" role="status">
+          {#if saveState === 'saving'}Saving…{:else if saveState === 'saved'}<Icon
+              name="lock"
+              size={12}
+            />Saved, encrypted{:else if saveState === 'storage'}<Icon name="alert" size={12} />Not
+            saved: this device is out of storage. It tries again at your next pause.{:else if saveState === 'other'}<Icon
+              name="alert"
+              size={12}
+            />Not saved. It tries again at your next pause.{/if}
+        </span>
+        <span class="laptop-only"><HelpButton /></span>
       </span>
     </div>
     {#if dateOpen}

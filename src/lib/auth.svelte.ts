@@ -51,17 +51,32 @@ function afterPaint(): Promise<void> {
   });
 }
 
-/** A session the auth client stored in this browser (its key: `sb-<project>-auth-token`). */
+/** The keys of a session the auth client stored in this browser (`sb-<project>-auth-token`). */
+function sessionKeys(): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith('sb-') && k.endsWith('-auth-token')) keys.push(k);
+  }
+  return keys;
+}
+
 function hasStoredSession(): boolean {
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k?.startsWith('sb-') && k.endsWith('-auth-token')) return true;
-    }
+    return sessionKeys().length > 0;
   } catch {
     return true;
   }
-  return false;
+}
+
+/** Removes the stored session without the auth client (its file may not load); true once none is left. */
+function removeStoredSession(): boolean {
+  try {
+    for (const k of sessionKeys()) localStorage.removeItem(k);
+    return sessionKeys().length === 0;
+  } catch {
+    return true;
+  }
 }
 
 type Status = 'loading' | 'signed-out' | 'signed-in';
@@ -255,6 +270,17 @@ class Auth {
     await loadClient()
       .then((supabase) => supabase.auth.signOut({ scope: 'local' }))
       .catch(() => undefined);
+    // The next load signs the user back in from a session left in storage, so it goes whatever the
+    // client did, and signed-out is only reported once it has.
+    if (!removeStoredSession()) {
+      this.signingOut = false;
+      try {
+        localStorage.removeItem(SIGN_OUT_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      return;
+    }
     this.signingOut = false;
     clearIdentity();
     this.identity = null;

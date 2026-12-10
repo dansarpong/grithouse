@@ -1,10 +1,12 @@
 import {
+  MAX_BACKFILL_DAYS,
   addDays,
   dayState,
   localDateOf,
   isDue,
   prevWeek,
   weekDates,
+  weekEnd as ruleWeekEnd,
   weekLength,
   weeksFrom,
   type WeekRule,
@@ -398,16 +400,24 @@ export function closestQuest<T extends Pick<Quest, 'parts' | 'ended'> & { done: 
 }
 
 /**
- * Which weeks' quests can still be finished at `today`: this week's, and last week's until the
- * 7-day window for logging its last day closes (a tick can be made up to 6 days late).
+ * Which weeks' quests can still be finished at `today`: this week's, and each earlier week until
+ * the 7-day window for logging its last day closes (a tick can be made up to 6 days late). Oldest
+ * first. Normally that is last week; a one-day week made by a change of week start leaves two.
  */
 export function openQuestWeeks(
   today: LocalDate,
   currentWeek: LocalDate,
   weekStart: WeekRule = 1,
 ): LocalDate[] {
-  const previous = prevWeek(currentWeek, weekStart);
-  return today <= addDays(currentWeek, 5) ? [previous, currentWeek] : [currentWeek];
+  const out = [currentWeek];
+  const earliest = addDays(today, -MAX_BACKFILL_DAYS);
+  for (
+    let w = prevWeek(currentWeek, weekStart);
+    ruleWeekEnd(w, weekStart) >= earliest;
+    w = prevWeek(w, weekStart)
+  )
+    out.unshift(w);
+  return out;
 }
 
 /** Tasks open when `week` began: made before it, not done before it, not deleted before it. */

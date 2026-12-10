@@ -70,7 +70,7 @@ export function questPage(i: QuestPageInput): QuestPage {
   const last =
     weeks.length > 1
       ? i
-          .quests(weeks[0]!)
+          .quests(weeks[weeks.length - 2]!)
           .filter((q) => !q.ended)
           .map((q) => viewOf(q, i.finished))
       : [];

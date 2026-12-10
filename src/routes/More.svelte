@@ -31,6 +31,8 @@
     void habits.xpData;
     void habits.checkins;
     void habits.today;
+    void habits.prefs.tasks;
+    void habits.prefs.journal;
     if (!habits.ready || !habits.settings.game) return;
     let live = true;
     void habits
@@ -52,8 +54,8 @@
           unlocked: data.unlocked,
           habits: data.habits,
           goalName: () => null,
-          tasksOn: true,
-          journalOn: data.journalOn,
+          tasksOn: habits.prefs.tasks,
+          journalOn: data.journalOn && habits.prefs.journal,
           today,
           fresh: new Set(),
         });

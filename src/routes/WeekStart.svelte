@@ -1,6 +1,7 @@
 <script lang="ts">
   import AppShell from '../components/AppShell.svelte';
   import { addDays } from '../core/habits';
+  import { MAX_DROPPED_STARTS } from '../core/prefs';
   import { changeWeekStart, currentStartDay } from '../core/week-change';
   import type { IsoWeekday } from '../core/types';
   import { fromLocalDate, weekdayName } from '../lib/dates';
@@ -47,13 +48,29 @@
     return `${lead}${head} to ${dayDate(last)} is a short week on its own. Past weeks don’t change.`;
   }
 
+  /** The pending list is remembered when it is cancelled or replaced: the short week it made still pays its XP. */
+  const withDropped = () =>
+    pending === null
+      ? {}
+      : {
+          week_starts_dropped: [...habits.prefs.weekStartsDropped, list]
+            .filter(
+              (l, i, all) => all.findIndex((o) => JSON.stringify(o) === JSON.stringify(l)) === i,
+            )
+            .slice(-MAX_DROPPED_STARTS)
+            .map((l) => l.map((e) => [...e])),
+        };
+
   let saving = false;
   async function save() {
     if (saving) return;
     if (cancelling) {
       saving = true;
       const kept = list.filter(([from]) => from <= habits.today);
-      const r = await savePrefs({ week_starts: kept.map((e) => [...e]) }, { week_start: inForce });
+      const r = await savePrefs(
+        { week_starts: kept.map((e) => [...e]), ...withDropped() },
+        { week_start: inForce },
+      );
       saving = false;
       if (r.ok) ui.showToast(`Weeks still start on ${DAY_NAMES[inForce - 1]}`, '');
       else
@@ -68,7 +85,10 @@
     if (!change || same) return;
     saving = true;
     const day = chosen;
-    const r = await savePrefs({ week_starts: change.list.map((e) => [...e]) }, { week_start: day });
+    const r = await savePrefs(
+      { week_starts: change.list.map((e) => [...e]), ...withDropped() },
+      { week_start: day },
+    );
     saving = false;
     if (r.ok) {
       ui.showToast(`Weeks now start on ${DAY_NAMES[day - 1]}`, '');
@@ -126,12 +146,11 @@
         {/if}
       </div>
     {/if}
-    {#if !showingPending}
+    {#if !showingPending && (cancelling || !same)}
       <button
         type="button"
         class="btn btn-primary week-start-btn"
         style="justify-content: center;"
-        aria-disabled={same}
         onclick={save}
       >
         {cancelling ? 'Keep weeks starting on' : 'Start weeks on'}

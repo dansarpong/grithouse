@@ -40,7 +40,6 @@
   import { status } from '../lib/status.svelte';
   import { update } from '../lib/update.svelte';
   import { reversedText } from '../lib/freeze-text';
-  import { endDayOf } from '../lib/week-text';
   import { TOAST_HOLD_MS, ui } from '../lib/ui.svelte';
 
   const active = $derived(habits.habits.filter((h) => !h.archived));
@@ -396,7 +395,7 @@
   <div class="banner signal">
     <Icon name="results" size={18} />
     <span>
-      {endDayOf(habits.weekStart) === 7 ? 'It’s Sunday. ' : ''}Your week is ready to review.
+      {weekdayName(habits.today) === 'Sunday' ? 'It’s Sunday. ' : ''}Your week is ready to review.
     </span>
     <a class="banner-action" href="/results" onclick={(e) => router.click(e, '/results')}>
       Review
@@ -460,9 +459,9 @@
   </div>
 {/snippet}
 
-{#snippet section(id: SectionId, aside: boolean)}
+{#snippet section(id: SectionId)}
   {#if id === 'areas'}
-    {#if showAreas}<AreaRings wide={aside} />{/if}
+    {#if showAreas}<AreaRings />{/if}
   {:else if id === 'mood'}
     {#if showMoodRow}<MoodScale />{/if}
   {:else if id === 'tasks'}
@@ -548,7 +547,7 @@
       {/if}
     {/if}
     {#if ui.laptop}
-      {#each cols.aside as id (id)}{@render section(id, true)}{/each}
+      {#each cols.aside as id (id)}{@render section(id)}{/each}
     {/if}
     {#if feeding.length}{@render goalsThisWeek()}{/if}
     {#if ui.laptop && habits.ready && !empty && !past}{@render editLink()}{/if}
@@ -668,7 +667,7 @@
       {#if ui.laptop}
         {@render habitsBlock()}
       {:else}
-        {#each order as id (id)}{@render section(id, false)}{/each}
+        {#each order as id (id)}{@render section(id)}{/each}
       {/if}
       <span class="tip foot">
         {#if past}

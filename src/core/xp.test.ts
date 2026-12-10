@@ -307,6 +307,60 @@ describe('computeXp', () => {
   });
 });
 
+describe('a cancelled week start', () => {
+  // Wednesday 9 December: Sunday chosen, so the Monday week ends Saturday 12 December (6 days).
+  const pending: [string, 1 | 2 | 3 | 4 | 5 | 6 | 7][] = [
+    ['2000-01-01', 1],
+    ['2026-12-13', 7],
+  ];
+  const sixDays = [0, 1, 2, 3, 4, 5].map((n) => tick('h', n));
+  const base = (over: Partial<XpInput>) =>
+    input({
+      ticks: sixDays,
+      schedulesOf: () => [sched('daily')],
+      today: day(5),
+      ...over,
+    });
+
+  it('pays the short week while the change is pending', () => {
+    expect(computeXp(base({ weekStart: pending })).weeks).toBe(1);
+  });
+
+  it('keeps that week paid after the change is cancelled, once, and without a second bonus', () => {
+    const before = computeXp(base({ weekStart: pending }));
+    const after = computeXp(base({ weekStart: [['2000-01-01', 1]], weekStartsDropped: [pending] }));
+    expect(after.weeks).toBe(1);
+    expect(after.total).toBe(before.total);
+    // With the full week later hit too, the Monday week is still one bonus.
+    const full = computeXp(
+      base({
+        ticks: [...sixDays, tick('h', 6)],
+        weekStart: [['2000-01-01', 1]],
+        weekStartsDropped: [pending],
+        today: day(6),
+      }),
+    );
+    expect(full.weeks).toBe(1);
+  });
+
+  it('lowers it without the record of the cancelled change', () => {
+    expect(computeXp(base({ weekStart: [['2000-01-01', 1]] })).weeks).toBe(0);
+  });
+
+  it('only changes weeks that start before the dropped change', () => {
+    const next = [0, 1, 2, 3, 4, 5, 6].map((n) => tick('h', n + 7));
+    const out = computeXp(
+      base({
+        ticks: next,
+        weekStart: [['2000-01-01', 1]],
+        weekStartsDropped: [pending],
+        today: day(13),
+      }),
+    );
+    expect(out.weeks).toBe(1);
+  });
+});
+
 describe('computeXp across devices and at scale', () => {
   const st = (n: number) => `${n.toString(16).padStart(12, '0')}-0000-x`;
   const stamped = (n: number, stamp: number): TickDay => ({

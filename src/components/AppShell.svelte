@@ -160,7 +160,7 @@
             {#if editor}
               <h1 class="label" tabindex="-1">{shown}</h1>
             {:else}
-              <span class="label" dir={back ? undefined : 'auto'}>
+              <span class="label" class:back-label={!!back} dir={back ? undefined : 'auto'}>
                 {back ? back.label : (habits.hubName ?? DEFAULT_HUB_NAME)}
               </span>
             {/if}

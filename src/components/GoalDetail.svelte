@@ -23,6 +23,7 @@
     ruleText,
     runCells,
     runLabel,
+    shortWeeks,
     typedFacts,
     weekCells,
     weeksLabel,
@@ -587,7 +588,11 @@
           <span class="label">Last 8 weeks</span>
           <span class="label muted">a square a day</span>
         </div>
-        <div class="run-grid" role="img" aria-label={runLabel(cellsRun)}>
+        <div
+          class="run-grid"
+          role="img"
+          aria-label={runLabel(cellsRun, shortWeeks(today, habits.weekStart))}
+        >
           {#each cellsRun as c, i (i)}
             <span class={c}>
               {#if c === 'covered'}<Icon name="snow" size={12} stroke={2} />{/if}
@@ -598,7 +603,7 @@
           <span><i class="run-kept"></i>kept the run</span>
           <span><i class="run-missed"></i>due, not done</span>
           <span><i class="run-none"></i>nothing due</span>
-          <span><i class="run-covered"></i>covered</span>
+          <span><i class="run-covered"><Icon name="snow" size={10} stroke={2} /></i>covered</span>
         </div>
       </div>
     {:else if goal.type === 'consistency' && !startAhead}

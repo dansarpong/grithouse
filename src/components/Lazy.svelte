@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Component } from 'svelte';
   import { focusIfPending } from '../lib/focus';
-  import { chunkLoaded, reloadOnce } from '../lib/reload';
+  import { chunkLoaded, failedUrlOf, importAgain, reloadOnce } from '../lib/reload';
   import { ui } from '../lib/ui.svelte';
   import Sheet from './Sheet.svelte';
   import SheetFailed from './SheetFailed.svelte';
@@ -14,6 +14,7 @@
   let { load, sheet, ...props }: { load: () => Loaded; sheet?: SheetInfo; [k: string]: unknown } =
     $props();
   let offline = $state(false);
+  let failedError: unknown;
   let failedUrl: string | undefined;
   let recovered = $state.raw<Awaited<Loaded> | null>(null);
   const loaded = $derived(
@@ -24,7 +25,8 @@
       },
       (e) => {
         offline = !navigator.onLine;
-        failedUrl = /https?:\/\/[^\s"')]+\.js/.exec(String(e?.message))?.[0];
+        failedError = e;
+        failedUrl = failedUrlOf(e);
         if (!sheet && !reloadOnce(String(load))) ui.loadFailed = { offline, key: String(load) };
         throw e;
       },
@@ -38,8 +40,7 @@
       m = await load();
     } catch (e) {
       if (!failedUrl) throw e;
-      // Bypassing Vite's preload wrapper skips CSS preloads: fine while lazy chunks have no CSS of their own.
-      m = await import(/* @vite-ignore */ `${failedUrl}?retry=${Date.now()}`);
+      m = await importAgain(load, failedError);
     }
     if (m?.default === undefined) throw new Error('no component');
     recovered = m;

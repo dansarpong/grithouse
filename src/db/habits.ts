@@ -17,6 +17,7 @@ import {
   type ScheduleInput,
 } from '../core';
 import { weekRuleOf } from '../core/prefs';
+import type { IsoWeekday } from '../core/types';
 import type { GritDb } from './schema';
 import { appendRecord, writeRecord } from './write';
 
@@ -42,6 +43,8 @@ export interface HabitData {
   schedules: HabitSchedule[];
   checkins: Checkin[];
   weekStart: WeekRule;
+  /** The settings row's `week_start` column: the base the dated list in prefs overrides. */
+  weekColumn: IsoWeekday;
 }
 
 /** Check-ins older than this are not read for Today: the strip and its weeks fit well inside. */
@@ -74,6 +77,7 @@ export async function loadHabitData(
     checkins: checkins.filter((c) => live.has(c.habit_id)),
     weekStart:
       settings && !settings.deleted_at ? weekRuleOf(settings.week_start, settings.prefs) : 1,
+    weekColumn: settings && !settings.deleted_at ? settings.week_start : 1,
   };
 }
 

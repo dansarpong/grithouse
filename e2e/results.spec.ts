@@ -611,6 +611,6 @@ test.describe('Export', () => {
 
   test('Settings names the version and the phase', async ({ page }) => {
     await page.goto('/settings');
-    await expect(page.getByText('GritHouse 0.6 · Phase 1')).toBeVisible();
+    await expect(page.getByText('GritHouse 0.6')).toBeVisible();
   });
 });

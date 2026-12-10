@@ -21,10 +21,12 @@ export async function savePrefs(
 ): Promise<SaveResult> {
   const before = habits.rawPrefs;
   const hubBefore = habits.hubName;
+  const weekBefore = habits.weekColumn;
   const next = { ...before, ...patch };
   habits.rawPrefs = next;
   habits.prefs = parsePrefs(next);
   if ('hub_name' in columns) habits.hubName = columns.hub_name ?? null;
+  if (columns.week_start) habits.weekColumn = columns.week_start;
   writeCache(next, habits.hubName);
   let failed: 'full' | 'other' | null = null;
   let ran = false;
@@ -40,6 +42,8 @@ export async function savePrefs(
     habits.prefs = parsePrefs(back);
     if ('hub_name' in columns && habits.hubName === (columns.hub_name ?? null))
       habits.hubName = hubBefore;
+    if (columns.week_start && habits.weekColumn === columns.week_start)
+      habits.weekColumn = weekBefore;
     writeCache(back, habits.hubName);
   };
   await habits.enqueue(async (db, ctx) => {

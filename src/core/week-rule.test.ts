@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { habitWeekFigure, areaScore } from './areas';
-import { weekToJudge } from './freezes';
+import { weekToJudge, weeksToJudge } from './freezes';
+import { openQuestWeeks } from './quests';
 import { weeklyProgress, type CheckinEvent, type ScheduleVersion } from './habits';
 import { WEEK_STARTS_EPOCH, type WeekStarts } from './prefs';
 import { openWeekOf, reviewable, weeksAgo } from './results';
@@ -113,5 +114,35 @@ describe('reminders on the week rule', () => {
     expect(at('2026-12-12T19:01:00Z').map((r) => r.kind)).toEqual(['sunday']);
     expect(at('2026-12-13T19:01:00Z')).toEqual([]);
     expect(at('2026-12-19T19:01:00Z').map((r) => r.kind)).toEqual(['sunday']);
+  });
+});
+
+describe('a one-day week between two rules', () => {
+  // Wed 9 Dec, Tuesday chosen: Monday 14 Dec is a one-day week, then weeks run Tuesday to Monday.
+  const gap: WeekStarts = [
+    [WEEK_STARTS_EPOCH, 1],
+    ['2026-12-15', 2],
+  ];
+  it('keeps the week before the one-day week open for quests while its last day can be logged', () => {
+    // 7-13 Dec ended Sunday 13 Dec: loggable until Saturday 19 Dec.
+    expect(openQuestWeeks('2026-12-15', '2026-12-15', gap)).toEqual([
+      '2026-12-07',
+      '2026-12-14',
+      '2026-12-15',
+    ]);
+    expect(openQuestWeeks('2026-12-19', '2026-12-15', gap)).toEqual([
+      '2026-12-07',
+      '2026-12-14',
+      '2026-12-15',
+    ]);
+    expect(openQuestWeeks('2026-12-20', '2026-12-15', gap)).toEqual(['2026-12-14', '2026-12-15']);
+    // Without a gap it is the old pair.
+    expect(openQuestWeeks('2026-12-07', '2026-12-07', 1)).toEqual(['2026-11-30', '2026-12-07']);
+  });
+  it('judges both closed weeks for a freeze, oldest first', () => {
+    expect(weeksToJudge('2026-12-15', gap)).toEqual(['2026-12-07', '2026-12-14']);
+    expect(weeksToJudge('2026-12-14', gap)).toEqual(['2026-12-07']);
+    expect(weeksToJudge('2026-12-09')).toEqual(['2026-11-30']);
+    expect(weeksToJudge('2026-12-13')).toEqual(['2026-11-30']);
   });
 });

@@ -5,7 +5,7 @@
   import { auth } from './lib/auth.svelte';
   import { focusNewScreen } from './lib/focus';
   import { preloadNow, preloadScreens } from './lib/preload';
-  import { chunkLoaded, reloadOnce } from './lib/reload';
+  import { chunkLoaded, importAgain, reloadOnce } from './lib/reload';
   import CaptureSheet from './components/CaptureSheet.svelte';
   import Lazy from './components/Lazy.svelte';
   import { router } from './lib/router.svelte';
@@ -110,7 +110,11 @@
       if (ui.nameOverride) return ui.nameOverride;
       const goal = router.goalId && !router.goalEditing ? habits.goal(router.goalId) : undefined;
       const area = router.areaId && !router.areaEditing ? habits.area(router.areaId) : undefined;
-      return goal ? goal.name : area ? area.name : routeName(router.route);
+      const project =
+        router.projectId && !router.route.endsWith('/edit')
+          ? habits.project(router.projectId)
+          : undefined;
+      return goal ? goal.name : area ? area.name : project ? project.name : routeName(router.route);
     }
     return checkEmailFor
       ? 'Check your email'
@@ -432,6 +436,26 @@
     return untrack(() => openAccount(id));
   });
 
+  // A sync file that fails to load is tried again under a fresh URL, then the page reloads once;
+  // never swallowed with the database errors, because nothing would ever sync.
+  async function loadBoot() {
+    const load = () => import('./sync/boot');
+    try {
+      const m = await load();
+      chunkLoaded('sync-engine');
+      return m;
+    } catch (e) {
+      try {
+        const m = await importAgain(load, e);
+        chunkLoaded('sync-engine');
+        return m;
+      } catch (again) {
+        reloadOnce('sync-engine');
+        throw again;
+      }
+    }
+  }
+
   function openAccount(id: string): () => void {
     dataError = false;
     const db: GritDb = createDb(dbNameFor(id));
@@ -444,8 +468,9 @@
     void loadRecordContext(db, id)
       .then(async (ctx) => {
         if (closed) return;
-        const made = await import('./sync/boot').then((m) => m.createEngine(db, ctx));
+        const boot = await loadBoot();
         if (closed) return;
+        const made = await boot.createEngine(db, ctx);
         engine = made;
         stopStatus();
         stopStatus = status.start(db, engine);

@@ -104,12 +104,11 @@ export async function afterLog(tap: LogTap): Promise<void> {
     const { goal, before, after } = first;
     const count = `${fmt(after)}/${fmt(goal.target)}`;
     if (goal.type === 'amount') title = `+${fmt(taps)} → ${goal.name} · ${count}`;
-    else if (goal.type === 'streak')
-      title =
-        after > before
-          ? `Day ${fmt(after)} in a row → ${goal.name} · ${fmt(after)}/${fmt(goal.target)}`
-          : `${goal.name} · ${fmt(after)}/${fmt(goal.target)}`;
-    else if (goal.type === 'mixed')
+    // Run: the toast names the goal once the day is decided; before that it is the habit's plain one.
+    else if (goal.type === 'streak') {
+      if (after > before)
+        title = `Day ${fmt(after)} in a row → ${goal.name} · ${fmt(after)}/${fmt(goal.target)}`;
+    } else if (goal.type === 'mixed')
       title =
         after > before
           ? `+${after - before}% → ${goal.name} · ${after}%`
@@ -121,7 +120,9 @@ export async function afterLog(tap: LogTap): Promise<void> {
         changes,
         tap.date === habits.today ? undefined : weekdayName(tap.date),
       ).line;
-    line = standing(habit.name, total, target, unit, tap.date);
+    if (title !== line && !(goal.type === 'streak' && after <= before))
+      if (!(goal.type === 'streak' && after <= before))
+        line = standing(habit.name, total, target, unit, tap.date);
   }
   tap.setHot(hot);
   const undo = () => {

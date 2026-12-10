@@ -22,3 +22,12 @@ describe('weekLabel', () => {
     );
   });
 });
+
+describe('msUntilMidnight', () => {
+  it('counts to the next local midnight, a little past it', async () => {
+    const { msUntilMidnight } = await import('./dates');
+    expect(msUntilMidnight(new Date(2026, 11, 9, 23, 59, 30).getTime())).toBe(30_050);
+    expect(msUntilMidnight(new Date(2026, 11, 9, 0, 0, 0).getTime())).toBe(86_400_050);
+    expect(msUntilMidnight(new Date(2026, 11, 9, 23, 59, 59, 999).getTime())).toBe(1000);
+  });
+});

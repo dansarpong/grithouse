@@ -39,3 +39,14 @@ export function retry(key?: string): void {
   }
   location.reload();
 }
+
+/** The file a failed dynamic import named, when the browser's message has it (Safari's doesn't). */
+export const failedUrlOf = (e: unknown): string | undefined =>
+  /https?:\/\/[^\s"')]+\.js/.exec(String((e as Error | undefined)?.message))?.[0];
+
+/** Import again after a failure: under a fresh URL, because a browser can remember a failed import; the plain import when the message has no URL. */
+export function importAgain<T>(load: () => Promise<T>, e: unknown): Promise<T> {
+  const url = failedUrlOf(e);
+  // Bypassing Vite's preload wrapper skips CSS preloads: fine while lazy chunks have no CSS of their own.
+  return url ? import(/* @vite-ignore */ `${url}?retry=${Date.now()}`) : load();
+}

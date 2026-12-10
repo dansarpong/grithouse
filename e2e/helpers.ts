@@ -50,14 +50,36 @@ export async function seedSession(page: Page, { withSession = true } = {}) {
   );
 }
 
+/**
+ * Waits until no toast is animating and none has come or gone for 30 frames, after the page has
+ * been up long enough for the first settle pass (600 ms) to have run: an achievement or quest toast
+ * can arrive that late after a load, and one mid-fade reads as low contrast.
+ */
+export async function toastsSettled(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let quiet = 0;
+        let seen = -1;
+        const step = () => {
+          const toasts = [...document.querySelectorAll('.toast')];
+          const busy = toasts.some((t) => t.getAnimations().length > 0);
+          if (!busy && toasts.length === seen && performance.now() > 1500) quiet += 1;
+          else quiet = 0;
+          seen = toasts.length;
+          if (quiet >= 30) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+}
+
 export async function expectNoAxeViolations(page: Page) {
   // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
   // where its padding keeps the last row clear, as a person who scrolled down sees it.
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  // A toast mid-fade reads as low contrast: wait for its entry animation to end, so it is scanned at its resting state.
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll('.toast')].every((t) => t.getAnimations().length === 0),
-  );
+  await toastsSettled(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();

@@ -148,14 +148,11 @@
 
 {#snippet head()}
   <div class="jhead-actions">
-    <button type="button" class="add-btn" aria-label="Lock journal" onclick={lock}>
-      <Icon name="lock" size={20} stroke={2.5} />
+    <button type="button" class="jicon-btn" aria-label="Lock journal" onclick={lock}>
+      <Icon name="lock" size={20} stroke={2} />
     </button>
-    <a class="add-btn phone-only" href="/journal/new" aria-label="New entry" onclick={newEntry}>
-      <Icon name="pen" size={20} stroke={2.5} />
-    </a>
-    <a class="btn btn-primary btn-inline laptop-only" href="/journal/new" onclick={newEntry}>
-      <span>New entry</span><Icon name="pen" stroke={2.5} />
+    <a class="jicon-btn" href="/journal/new" aria-label="New entry" onclick={newEntry}>
+      <Icon name="pen" size={20} stroke={2} />
     </a>
   </div>
 {/snippet}

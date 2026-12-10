@@ -75,8 +75,9 @@
       </a>
     {:else}
       <p class="body">
-        Each area scores its habits every week, {startName(habits.weekStart)} to {endName(
+        Each area scores its habits every week, {startName(habits.weekStart, habits.today)} to {endName(
           habits.weekStart,
+          habits.today,
         )}. Its ring on Today shows how this week is going.
       </p>
       <div class="area-list">

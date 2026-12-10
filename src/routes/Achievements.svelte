@@ -58,8 +58,8 @@
           unlocked: data.unlocked,
           habits: data.habits,
           goalName: (id) => habits.goal(id)?.name ?? null,
-          tasksOn: true,
-          journalOn: data.journalOn,
+          tasksOn: habits.prefs.tasks,
+          journalOn: data.journalOn && habits.prefs.journal,
           today: habits.today,
           fresh: fresh ?? new Set(),
         })

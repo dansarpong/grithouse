@@ -68,7 +68,8 @@
     rows.forEach((s, i) => {
       const r = rowEls[s.id]?.getBoundingClientRect();
       if (!r) return;
-      const d = Math.abs(y - (r.top + r.height / 2));
+      const lift = drag?.id === s.id ? drag.dy : 0;
+      const d = Math.abs(y - (r.top - lift + r.height / 2));
       if (d < dist) {
         dist = d;
         best = i;
@@ -272,7 +273,7 @@
     opacity: 0.35;
   }
   .sec-always {
-    width: 52px;
+    min-width: 52px;
     font-size: 0.75rem;
     color: var(--gh-muted);
     text-align: right;

@@ -249,6 +249,7 @@ test.describe('at 320px with 200% text', () => {
     await page.goto('/goals');
     await expect(page.getByRole('heading', { level: 1, name: 'Ambitionsmaster!' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'goals with sixteen-character tab names');
+    await expect(page.locator('.bottom-nav[data-stack]')).toBeVisible();
     for (const link of await page
       .getByRole('navigation', { name: 'Main' })
       .filter({ visible: true })

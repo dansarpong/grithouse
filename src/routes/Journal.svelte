@@ -151,9 +151,14 @@
     <button type="button" class="jicon-btn" aria-label="Lock journal" onclick={lock}>
       <Icon name="lock" size={20} stroke={2} />
     </button>
-    <a class="jicon-btn" href="/journal/new" aria-label="New entry" onclick={newEntry}>
+    <a class="jicon-btn phone-only" href="/journal/new" aria-label="New entry" onclick={newEntry}>
       <Icon name="pen" size={20} stroke={2} />
     </a>
+    {#if all.length > 0}
+      <a class="btn btn-primary btn-inline laptop-only" href="/journal/new" onclick={newEntry}>
+        <span>New entry</span><Icon name="pen" stroke={2.5} />
+      </a>
+    {/if}
   </div>
 {/snippet}
 

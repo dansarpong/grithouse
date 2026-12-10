@@ -1,5 +1,6 @@
 import type { AuthChangeEvent, Session } from '@supabase/auth-js';
 import { createDb, dbNameFor, pendingCount } from '../db';
+import { ui } from './ui.svelte';
 import { clearIdentity, readIdentity, writeIdentity, type Identity } from './identity';
 import { HINT_KEY } from './reminder-hint';
 import { authErrorCode, hasLinkCode, OTHER_BROWSER } from './magic-link';
@@ -148,7 +149,9 @@ class Auth {
     if (session) {
       this.setUser(session);
     } else if (event === 'SIGNED_OUT') {
-      if (this.identity && !this.signingOut) void this.noteSessionEnded(this.identity);
+      // Our own sign-out reports signed-out itself, once the stored session is really gone.
+      if (this.signingOut) return;
+      if (this.identity) void this.noteSessionEnded(this.identity);
       clearIdentity();
       this.identity = null;
       this.status = 'signed-out';
@@ -250,6 +253,7 @@ class Auth {
   }
 
   async signOut(): Promise<void> {
+    if (ui.toast?.key === 'sign-out') ui.dismissToast();
     this.signingOut = true;
     this.clearEnded();
     try {
@@ -279,6 +283,12 @@ class Auth {
       } catch {
         /* storage unavailable */
       }
+      ui.showError(
+        'Couldn’t sign you out',
+        'This browser kept your sign-in. Try Sign out again.',
+        undefined,
+        'sign-out',
+      );
       return;
     }
     this.signingOut = false;

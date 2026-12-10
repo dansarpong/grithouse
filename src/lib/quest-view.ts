@@ -44,8 +44,8 @@ export interface QuestPage {
   week: LocalDate;
   /** This week's cards: ended ones go once the week is over. */
   cards: QuestView[];
-  /** Last week's, while its window is open. */
-  last: QuestView[];
+  /** Earlier weeks' quests while their windows are open, newest first; empty weeks are left out. */
+  earlier: { week: LocalDate; cards: QuestView[] }[];
   /** Done of this week's, for the More row and the Today card. */
   doneCount: number;
   total: number;
@@ -67,13 +67,17 @@ export interface QuestPageInput {
 export function questPage(i: QuestPageInput): QuestPage {
   const weeks = openQuestWeeks(i.today, i.week, i.weekStart);
   const cards = i.quests(i.week).map((q) => viewOf(q, i.finished));
-  const last =
-    weeks.length > 1
-      ? i
-          .quests(weeks[weeks.length - 2]!)
-          .filter((q) => !q.ended)
-          .map((q) => viewOf(q, i.finished))
-      : [];
+  const earlier = weeks
+    .slice(0, -1)
+    .reverse()
+    .map((w) => ({
+      week: w,
+      cards: i
+        .quests(w)
+        .filter((q) => !q.ended)
+        .map((q) => viewOf(q, i.finished)),
+    }))
+    .filter((w) => w.cards.length > 0);
   const empty =
     cards.length > 0
       ? null
@@ -83,7 +87,7 @@ export function questPage(i: QuestPageInput): QuestPage {
   return {
     week: i.week,
     cards,
-    last,
+    earlier,
     doneCount: cards.filter((c) => c.done).length,
     total: cards.length,
     empty,

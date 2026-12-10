@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@example.test');
@@ -46,6 +46,13 @@ select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '5555555
 select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000001', 'habit', 'h1', '2026-12-10'), true, 'the next day is a new claim');
 select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000002', 'habit', 'h1', '2026-12-09'), true, 'another device has its own claim');
 select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000001', 'sunday', 'sunday', '2026-12-09'), true, 'the Sunday nudge is its own claim');
+
+-- A fresh subscription on the same device (the old one was dropped and registered again) counts as already reminded that day.
+insert into public.push_subscription (id, user_id, created_hlc, updated_hlc, device_id, endpoint, p256dh, auth, timezone)
+select '55555555-0000-4000-8000-000000000003', user_id, created_hlc, updated_hlc, device_id, 'https://push.example.test/re', 'k', 'a', timezone
+from public.push_subscription where id = '55555555-0000-4000-8000-000000000001';
+select is(public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', '55555555-0000-4000-8000-000000000003', 'habit', 'h1', '2026-12-09'), false, 'a re-registered subscription on the same device is already reminded that day');
+delete from public.push_subscription where id = '55555555-0000-4000-8000-000000000003';
 select throws_ok(
   $$select public.claim_reminder('aaaaaaaa-0000-4000-8000-000000000001', gen_random_uuid(), 'other', 'x', '2026-12-09')$$,
   '23514', null, 'an unknown kind is refused');

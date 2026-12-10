@@ -419,6 +419,14 @@
   </div>
 {/snippet}
 
+{#snippet syncBanner()}
+  <div class="banner">
+    <Icon name="sync" size={18} />
+    <span>Changes aren’t syncing. They’re saved on this device.</span>
+    <button type="button" onclick={() => void status.retryEngine?.()}>Try again</button>
+  </div>
+{/snippet}
+
 {#snippet tasksDue()}
   <div class="task-list">
     <div class="section-head">
@@ -575,6 +583,7 @@
   >
     {#if gettingHabits}
       <div class="page-body" style="display: flex; flex-direction: column; gap: 16px;">
+        {#if status.engineFailed}{@render syncBanner()}{/if}
         <div class="empty">
           {#if status.online}
             <h2 class="title2">Getting your habits from your account…</h2>
@@ -652,6 +661,7 @@
           <span>{weekdayName(day)} is covered by a freeze.</span>
         </div>
       {/if}
+      {#if status.engineFailed}{@render syncBanner()}{/if}
       {#if update.banner && ui.laptop}{@render updateBanner()}{/if}
       {#if showMood && !ui.laptop}
         {#if habits.settings.game}{#if habits.settings.full}<LevelCard />{:else}<LevelLine

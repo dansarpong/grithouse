@@ -50,11 +50,7 @@ export async function seedSession(page: Page, { withSession = true } = {}) {
   );
 }
 
-/**
- * Waits until no toast is animating and none has come or gone for 30 frames, after the page has
- * been up long enough for the first settle pass (600 ms) to have run: an achievement or quest toast
- * can arrive that late after a load, and one mid-fade reads as low contrast.
- */
+/** Waits until no toast is animating and none has come or gone for 5 frames, so a fading one doesn't hide the nav from axe. */
 export async function toastsSettled(page: Page) {
   await page.evaluate(
     () =>
@@ -66,10 +62,10 @@ export async function toastsSettled(page: Page) {
           const busy = toasts.some(
             (t) => t.getAnimations().length > 0 || getComputedStyle(t).opacity !== '1',
           );
-          if (!busy && toasts.length === seen && performance.now() > 1500) quiet += 1;
+          if (!busy && toasts.length === seen) quiet += 1;
           else quiet = 0;
           seen = toasts.length;
-          if (quiet >= 30) resolve();
+          if (quiet >= 5) resolve();
           else requestAnimationFrame(step);
         };
         requestAnimationFrame(step);

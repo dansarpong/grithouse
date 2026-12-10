@@ -159,7 +159,7 @@ export function readBackTyped(i: TypedGuide, items: readonly GuideItem[]): ReadB
 
   let lead: string;
   if (i.type === 'amount') {
-    lead = `Every ${i.unit} logged by ${habitList(names, 'or')} counts${range}.`;
+    lead = `Adds up the ${i.unit} logged by ${habitList(names, 'or')}${range}.`;
   } else if (i.type === 'streak') {
     lead =
       names.length === 1

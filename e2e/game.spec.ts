@@ -355,6 +355,35 @@ test.describe('XP and the level line', () => {
     await expect(level(page).locator('.level-xp')).toHaveText('60 / 100 XP');
   });
 
+  test('cancelling a pending week-start change keeps the XP its short week paid', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-12-09T10:00:00Z'));
+    await page.goto('/');
+    await addHabit(page, 'Stretch', 'Daily');
+    const id = await habitId(page, 'Stretch');
+    await patchRows(page, 'habit_schedule', { effective_from: '2026-12-07' });
+    await injectTicks(page, id, ['2026-12-07', '2026-12-08', '2026-12-09']);
+    const xp = level(page).locator('.level-xp');
+    await expect(xp).toHaveText('30 / 100 XP');
+    await page.goto('/appearance/week-start');
+    await page.getByRole('radio', { name: 'Thursday' }).check();
+    await page.getByRole('button', { name: 'Start weeks on Thursday' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Weeks now start on Thursday' }),
+    ).toBeVisible();
+    await page.goto('/');
+    await expect(xp).toHaveText('80 / 100 XP');
+    await page.goto('/appearance/week-start');
+    await page.getByRole('radio', { name: 'Monday' }).check();
+    await page.getByRole('button', { name: 'Keep weeks starting on Monday' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Weeks still start on Monday' }),
+    ).toBeVisible();
+    await page.goto('/');
+    await expect(xp).toHaveText('80 / 100 XP');
+  });
+
   test('hitting the weekly target adds 50 once, and undoing it keeps them', async ({ page }) => {
     await page.goto('/');
     await addHabit(page, 'Stretch');

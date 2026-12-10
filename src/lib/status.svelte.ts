@@ -14,6 +14,9 @@ class Status {
   quarantined = $state(0);
   failure = $state<SyncSnapshot['failure']>(null);
   retryAt = $state<number | null>(null);
+  /** The sync engine's file couldn't be loaded, after a retry and a reload (#226). */
+  engineFailed = $state(false);
+  retryEngine: (() => Promise<void>) | null = null;
 
   /** The pill, the sheet and the Settings row all read this one view. */
   view(email: string, now = Date.now()): SyncView {
@@ -25,6 +28,7 @@ class Status {
       quarantined: this.quarantined,
       failure: this.failure,
       retryAt: this.retryAt,
+      engineFailed: this.engineFailed,
       phone: isPhone(),
       email,
       now,

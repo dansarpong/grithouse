@@ -438,6 +438,7 @@
 
   // A sync file that fails to load is tried again under a fresh URL, then the page reloads once;
   // never swallowed with the database errors, because nothing would ever sync.
+  let bootError: unknown = null;
   async function loadBoot() {
     const load = () => import('./sync/boot');
     try {
@@ -450,6 +451,7 @@
         chunkLoaded('sync-engine');
         return m;
       } catch (again) {
+        bootError = again;
         reloadOnce('sync-engine');
         throw again;
       }
@@ -463,18 +465,42 @@
     let engine: SyncEngine | null = null;
     let stopHabits = () => {};
     let closed = false;
+    async function begin(
+      boot: typeof import('./sync/boot'),
+      ctx: Awaited<ReturnType<typeof loadRecordContext>>,
+    ) {
+      const made = await boot.createEngine(db, ctx);
+      engine = made;
+      stopStatus();
+      stopStatus = status.start(db, engine);
+      status.engineFailed = false;
+      status.retryEngine = null;
+      engine.start();
+    }
     // Sync starts as soon as the account's data is open, whether or not the network is up: it
     // waits for a connection by itself.
     void loadRecordContext(db, id)
       .then(async (ctx) => {
         if (closed) return;
-        const boot = await loadBoot();
+        let boot: typeof import('./sync/boot');
+        try {
+          boot = await loadBoot();
+        } catch {
+          if (closed) return;
+          status.engineFailed = true;
+          status.retryEngine = async () => {
+            try {
+              const m = await importAgain(() => import('./sync/boot'), bootError);
+              chunkLoaded('sync-engine');
+              if (!closed) await begin(m, ctx);
+            } catch (again) {
+              bootError = again;
+            }
+          };
+          return;
+        }
         if (closed) return;
-        const made = await boot.createEngine(db, ctx);
-        engine = made;
-        stopStatus();
-        stopStatus = status.start(db, engine);
-        engine.start();
+        await begin(boot, ctx);
       })
       .catch(() => {
         /* the local database can't open: the data error state covers it */
@@ -496,6 +522,8 @@
       // state of this account is dropped.
       void engine?.stop();
       stopStatus();
+      status.engineFailed = false;
+      status.retryEngine = null;
       db.close();
     };
   }

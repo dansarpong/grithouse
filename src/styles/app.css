@@ -184,15 +184,11 @@ b,
   flex-wrap: wrap;
   column-gap: 12px;
 }
-/* The date drops below the title when there is no room; the title never breaks inside a word, unless one is 12 or more characters (a long tab name at 200% text). */
+/* The date drops below the title when there is no room; a title wraps at a space and breaks a word only when it is wider than the screen (#239). */
 .title-row .display {
-  overflow-wrap: normal;
-}
-.title-row .display.long-word {
+  align-self: flex-start;
+  max-width: calc(100vw - 32px);
   overflow-wrap: break-word;
-}
-.title-row .head-left {
-  max-width: 100%;
 }
 .display {
   font-size: min(var(--gh-text-display), 17vw);
@@ -444,6 +440,22 @@ b,
   .bottom-nav[data-tabs='4'] a:nth-child(n + 3) {
     border-top: var(--gh-rule-list);
   }
+}
+
+/* A label whose longest word can't fit its cell even in two rows: one tab per row (#239). */
+.bottom-nav[data-stack] {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.bottom-nav[data-stack] a {
+  grid-column: auto !important;
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 0 16px;
+  gap: 12px;
+  text-align: left;
+}
+.bottom-nav[data-stack] a:nth-child(n + 2) {
+  border-top: var(--gh-rule-list);
 }
 
 /* Sidebar */
@@ -1761,6 +1773,7 @@ button.pill {
   }
 }
 @media (min-width: 1024px) {
+  .jicon-btn.phone-only,
   .add-btn.phone-only {
     display: none;
   }
@@ -3085,9 +3098,7 @@ a.toast-undo {
   font-weight: 600;
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .level-xp {
   color: var(--gh-muted);
@@ -5517,29 +5528,22 @@ a.toast-undo {
 
 .topbar-left {
   min-width: 0;
-  flex: 1 1 0;
+  max-width: 100%;
+  flex: 1 1 auto;
 }
+/* Names wrap at a space and are never cut (#239); a word breaks only when wider than the screen. */
 .topbar-left .label {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* A back label wraps at its spaces and never ends in an ellipsis (components.md, Reflow). */
-.topbar-left .label.back-label {
-  overflow: visible;
-  text-overflow: clip;
   white-space: normal;
-  min-width: min-content;
+  overflow-wrap: break-word;
 }
 .sidebar-brand {
   min-width: 0;
 }
 .brand-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .lu-name {
   overflow-wrap: break-word;
@@ -5621,9 +5625,7 @@ a.toast-undo {
   font-size: 0.9375rem;
   font-weight: 700;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .level-card-next,
 .level-card-xp {

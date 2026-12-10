@@ -7,6 +7,7 @@
   import { ui } from '../lib/ui.svelte';
   import HelpButton from './HelpButton.svelte';
   import Icon from './Icon.svelte';
+  import { navStack } from '../lib/nav-stack';
   import Nav from './Nav.svelte';
   import SyncPill from './SyncPill.svelte';
   import Toast from './Toast.svelte';
@@ -120,14 +121,7 @@
       {#if label}<span class="label muted">{label}</span>{/if}
       {#if dateLabel && !label}<span class="label muted laptop-only">{dateLabel}</span>{/if}
       {#if lead}{@render lead()}{/if}
-      <h1
-        class="display"
-        class:compact
-        class:sub
-        class:huge
-        class:long-word={/[^\s-]{12,}/.test(shown)}
-        tabindex="-1"
-      >
+      <h1 class="display" class:compact class:sub class:huge tabindex="-1">
         {shown}
       </h1>
     </div>
@@ -204,7 +198,7 @@
       <Toast />
       {#if !editor && !nonav}
         <div class="nav-box">
-          <nav class="bottom-nav" data-tabs={tabCount} aria-label="Main">
+          <nav class="bottom-nav" data-tabs={tabCount} aria-label="Main" use:navStack>
             <Nav variant="bottom" />
           </nav>
         </div>

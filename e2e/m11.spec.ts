@@ -203,7 +203,12 @@ test.describe('Goal types (M11)', () => {
     await expect(page.locator('.gd-big .of')).toHaveText('/ 30 days in a row');
     await expect(page.getByText('Longest', { exact: true })).toBeVisible();
     await expect(page.getByText('Going now')).toBeVisible();
-    await expect(page.locator('.run-grid span')).toHaveCount(56);
+    await expect(
+      page.getByText(
+        'Each day shows here once it’s over. A day counts when every linked habit due that day is done.',
+      ),
+    ).toBeVisible();
+    await expect(page.locator('.run-grid')).toHaveCount(0);
 
     await page.goto('/');
     await page.getByRole('button', { name: /^Meditate,/ }).click();
@@ -256,8 +261,10 @@ test.describe('Goal types (M11)', () => {
     await page.getByRole('button', { name: 'Create goal' }).click();
     await page.waitForURL(/\/goals\/[0-9a-f-]{36}$/);
     await expect(page.getByText('of the way')).toBeVisible();
-    await expect(page.getByText('Project · 0 of 0 tasks · weight 50')).toBeVisible();
-    await expect(page.getByText(/Habit · 0 of \d+ due days · weight 50/)).toBeVisible();
+    await expect(page.getByText('Project · no tasks yet · weight 50')).toBeVisible();
+    await expect(
+      page.getByText(/Habit · (0 of \d+ due days|no due day yet) · weight 50/),
+    ).toBeVisible();
     await axeAtBottom(page);
 
     // The project's own Goal is set on Save.

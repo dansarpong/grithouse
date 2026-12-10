@@ -86,7 +86,12 @@
     { name: 'Tab names', to: '/appearance/tab-names', value: tabsValue, show: true },
     { name: 'Level names', to: '/appearance/level-names', value: levelValue, show: true },
     { name: 'Mood words', to: '/appearance/mood-words', value: moodValue, show: true },
-    { name: 'Journal tags', to: '/appearance/journal-tags', value: tagsValue, show: p.journal },
+    {
+      name: 'Journal tags',
+      to: '/appearance/journal-tags',
+      value: tagsValue,
+      show: p.journal && (journal.phase === 'locked' || journal.phase === 'unlocked'),
+    },
   ]);
   const shown = $derived(rows.filter((r) => r.show));
 

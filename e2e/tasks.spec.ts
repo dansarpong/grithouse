@@ -238,6 +238,12 @@ test('the Tasks tabs: Inbox, Today, Upcoming, Projects and their empty lines', a
   await expect(circle(page, 'Due tomorrow')).toBeVisible();
 });
 
+test('a project page names its tab after the project', async ({ page }) => {
+  await addHabit(page);
+  await addProject(page, 'Sync engine');
+  await expect(page).toHaveTitle('Sync engine · GritHouse');
+});
+
 test('the editor: fields, Save, the Inbox rule, done circle, delete with Undo', async ({
   page,
 }) => {

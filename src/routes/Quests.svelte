@@ -2,11 +2,11 @@
   import AppShell from '../components/AppShell.svelte';
   import DataError from '../components/DataError.svelte';
   import QuestCard from '../components/QuestCard.svelte';
-  import { weekLength, weekStartOf } from '../core';
+  import { prevWeek, weekLength, weekStartOf } from '../core';
   import { loadProgress, type ProgressData } from '../db/progress';
   import { habits } from '../lib/habits.svelte';
   import { questsFor } from '../lib/progress';
-  import { questKicker } from '../lib/progress-text';
+  import { questKicker, questWeekLabel } from '../lib/progress-text';
   import { questPage } from '../lib/quest-view';
   import { router } from '../lib/router.svelte';
   import { status } from '../lib/status.svelte';
@@ -106,10 +106,16 @@
             {#each page.cards as view (view.quest.ref)}<QuestCard {view} />{/each}
           </div>
         {/if}
-        {#if page.last.length}
+        {#each page.earlier as e, n (e.week)}
           <div class="row-box">
-            <div class="section-head"><span class="label">Last week</span></div>
-            {#each page.last as v (v.quest.ref)}
+            <div class="section-head">
+              <span class="label">
+                {n === 0 && e.week === prevWeek(week, habits.weekStart)
+                  ? 'Last week'
+                  : questWeekLabel(e.week, weekLength(e.week, habits.weekStart))}
+              </span>
+            </div>
+            {#each e.cards as v (v.quest.ref)}
               {@const right = v.done
                 ? `Done · +${v.xp} XP`
                 : `${v.quest.parts.filter((p) => p.done >= p.of).length} of ${v.quest.parts.length} parts`}
@@ -122,7 +128,7 @@
               </div>
             {/each}
           </div>
-        {/if}
+        {/each}
       {/if}
     </div>
   </AppShell>

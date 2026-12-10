@@ -40,6 +40,16 @@ describe('quest words', () => {
     expect(questTitle({ ...q, key: 'tasks' })).toBe('Finish 5 tasks');
   });
 
+  it('counts are singular at 1 (#225)', () => {
+    const one = { ...q, habitDays: 1, journalDays: 1, parts: [{ of: 1 } as never] };
+    expect(questTitle({ ...one, key: 'pair' })).toBe('Workout 1 day and journal 1 day');
+    expect(questTitle({ ...one, key: 'habit' })).toBe('Workout on 1 day');
+    expect(questTitle({ ...one, key: 'mood' })).toBe('Log mood on 1 day');
+    expect(questTitle({ ...one, key: 'tasks' })).toBe('Finish 1 task');
+    const p = { name: 'Workout', habitId: 'h', done: 1, of: 1, cant: false };
+    expect(partText({ ...p, kind: 'days' }).right).toBe('1 of 1 day');
+  });
+
   it('part rows keep the unit plural and say what cannot be reached', () => {
     const p = { name: 'Workout', habitId: 'h', done: 1, of: 3, cant: false };
     expect(partText({ ...p, kind: 'days' })).toEqual({ name: 'Workout', right: '1 of 3 days' });

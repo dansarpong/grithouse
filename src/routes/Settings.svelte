@@ -131,7 +131,7 @@
           style="border-bottom: 0;"
           onclick={(e) => router.click(e, '/appearance')}
         >
-          <Icon name="sun" size={20} />
+          <Icon name="palette" size={20} />
           <span class="row-main"><span class="row-title">Appearance and names</span></span>
           <Icon name="chevron-right" size={18} />
         </a>

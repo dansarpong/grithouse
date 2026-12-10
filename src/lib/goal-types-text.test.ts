@@ -58,11 +58,11 @@ describe('typed goal text', () => {
 
   it('reads back an Amount goal with its pace, or without an end date', () => {
     const [line] = readBackTyped(base, [{ name: 'Meditate', kind: 'habit' }]).lines;
-    expect(line).toMatch(/^Every min logged by Meditate counts, from today to 31 December 2027\./);
+    expect(line).toMatch(/^Adds up the min logged by Meditate, from today to 31 December 2027\./);
     expect(line).toMatch(/Aim: 1,000 min, about \d+(\.\d)? min a week\.$/);
     const open = readBackTyped({ ...base, ends: null }, [{ name: 'Meditate', kind: 'habit' }]);
     expect(open.lines[0]).toBe(
-      'Every min logged by Meditate counts, from today, with no end date. Aim: 1,000 min.',
+      'Adds up the min logged by Meditate, from today, with no end date. Aim: 1,000 min.',
     );
     expect(readBackTyped(base, []).lines[0]).toMatch(/^Nothing feeds this goal yet/);
   });

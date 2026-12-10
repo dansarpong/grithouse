@@ -249,13 +249,14 @@ P2-AreaStates 09–10: restoring an area at 8 areas (not-saved toast) or onto a 
   - Theme colour per theme. Game is no longer on this page.
 - **P2-SettingsGame / P2-GameIntensity**: Off / Subtle / Full in Settings › Game, and a surface-by-surface table.
 - **P2-ModulesM14**: five, four or three tabs. Off pages show "Tasks are off." and similar. The journal's destructive action becomes "Erase journal".
+- **P2-GapsM14** (#225–#239): singular quest counts; every open earlier week on Quests; the sync engine's failed-load banner; sign-out refused; one add per laptop screen; Achievements count with modules off; an empty Run goal; the goal line wraps; the Amount read-back; Mixed not started; Appearance's palette icon; reminders once per device a day; long names wrap, never cut.
 - **P2-M14Answers**:
   - The leave guard on the names pages; counter "N / max"; the page stays after Save.
   - Tab names "Custom"; the Journal-off toast.
   - While Tasks or Journal is off: the Mixed editor and quests leave those parts out.
   - Settings keeps a "Journal" section (On/Off; stays while the module is hidden).
   - Full's "+N today" and the row XP note; the Game not-saved toast.
-  - #224: Today's level line "Level 6 · Steady" (name ellipsis, XP stays right; under the name below 15.5em).
+  - #224: Today's level line "Level 6 · Steady" (the name wraps at a space, XP stays right; under the name below 15.5em).
 - **P2-NamesHub / P2-NamesTabs / P2-NamesLevels / P2-NamesStates**:
   - Limits: hub 30, tabs 16, levels 20.
   - Where each name shows.

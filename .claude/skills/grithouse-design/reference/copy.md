@@ -353,3 +353,12 @@ Rules: nav destinations use their nav name (Results, not "Last week"); other scr
   - Sent: "Thanks. We read every message." → "Back to More".
   - Support: "Opens Buy Me a Coffee in a new tab." · "You’re offline: it opens when you’re back online." · "Copy" → "Copied".
 
+## Gaps met building (#225–#239)
+
+- Quests: counts are singular at 1 ("Log mood on 1 day", "Finish 1 task", "1 of 1 day"). Earlier open weeks: heads "Last week", then "23–29 Nov".
+- Sync engine not loaded: banner "Changes aren’t syncing. They’re saved on this device." → "Try again"; pill "Saved on this phone" / "Saved on this device".
+- Sign out refused: "Couldn’t sign you out" / "This browser kept your sign-in. Try Sign out again."
+- Achievements heading counts shown tiles: "5 of 14".
+- Run goal with no day over yet: "Each day shows here once it’s over. A day counts when every linked habit due that day is done."
+- Amount read-back: "Adds up the <unit> logged by <habits>, from today to 31 December 2027." (unit as typed).
+- Mixed not started: "Not started", "0%", item lines "0 of 8 tasks", "no due day yet", "no tasks yet".

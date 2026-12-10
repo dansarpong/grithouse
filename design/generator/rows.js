@@ -48,6 +48,7 @@ module.exports = {
     23: 'M14 · modules, names, week start, answers (#184–#186, #212–#218)',
     24: 'M14 · mood words, journal tags, Trends (#187–#189)',
     25: 'M14 · Trends states, More and Settings (#189, #190)',
+    26: 'Gaps met building (#225–#239)',
   },
   phase3: {
     0: 'Sign-up and onboarding (under 2 minutes)',

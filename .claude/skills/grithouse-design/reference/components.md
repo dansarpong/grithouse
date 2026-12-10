@@ -64,7 +64,7 @@ Flex row, 14px gap, 12px vertical padding, 1px rule below (none on the last row)
 - + adds one unit; long-press + opens a number field. Removing is − (or Undo on the toast).
 
 ## Goal line
-- A link to the goal: arrow-right 12px + goal name (12, ink2, truncates) + count right-aligned (12/600 ink, "19/48", "5/12 wks").
+- A link to the goal: arrow-right 12px + goal name (12, ink2, wraps at a space; the count sits right on the first line from 17em, under the name below it) + count right-aligned (12/600 ink, "19/48", "5/12 wks").
 - A habit row shows one goal line: the active goal it was linked to first. Its other goals are on the habit's editor and each goal's page. Achieved, dropped and deleted goals never show; with no active goal left the row shows the unlinked chip.
 - 3px bar under it: track + fill. Fill is ink, or **signal on the row that was just ticked** until the toast closes.
 

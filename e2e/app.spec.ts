@@ -586,7 +586,7 @@ test.describe('signed in', () => {
     const help = page.getByRole('dialog', { name: 'Help · Settings' });
     await expect(help.locator('dt')).toHaveText([
       'What do you store about me?',
-      'What does Game change?',
+      'What do Off, Subtle and Full do?',
       'What’s Recently deleted?',
       'What does Export give me?',
       'Is my data safe offline?',

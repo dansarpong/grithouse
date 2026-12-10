@@ -1636,6 +1636,12 @@ button.pill {
   flex-wrap: wrap;
   gap: 0 16px;
 }
+.section-edit {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
 .empty-day {
   padding: 14px 0;
   display: flex;

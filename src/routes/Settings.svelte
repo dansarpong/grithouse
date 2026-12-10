@@ -71,13 +71,18 @@
   async function pick(key: GameIntensity) {
     if (key === level) return;
     const r = await setIntensity(key);
-    if (!r.ok)
-      ui.showError(
-        'Couldn’t save.',
-        r.kind === 'full'
-          ? 'This device is out of storage. Free up some space, then try again.'
-          : 'Try again.',
-      );
+    if (r.ok) {
+      if (ui.toast?.error && ui.toast.key === 'switch') ui.dismissToast();
+      return;
+    }
+    ui.showError(
+      'Couldn’t save.',
+      r.kind === 'full'
+        ? 'This device is out of storage. Free up some space, then try again.'
+        : 'Try again.',
+      undefined,
+      'switch',
+    );
   }
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
 </script>

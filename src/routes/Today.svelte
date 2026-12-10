@@ -445,7 +445,7 @@
 {/snippet}
 
 {#snippet editLink()}
-  <div class="habit-actions">
+  <div class="section-edit">
     <a class="btn-text" href="/today/sections" onclick={(e) => router.click(e, '/today/sections')}>
       Edit Today’s sections
     </a>

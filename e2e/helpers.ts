@@ -73,6 +73,30 @@ export async function toastsSettled(page: Page) {
   );
 }
 
+/** Scrolls to the foot of the page and waits until the page stops growing (late rows, notes), so the nav never covers the last row. */
+export async function scrollToEnd(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let stable = 0;
+        let height = -1;
+        let tries = 0;
+        const step = () => {
+          const el = document.documentElement;
+          scrollTo(0, el.scrollHeight);
+          const atEnd = scrollY + innerHeight >= el.scrollHeight - 1;
+          if (atEnd && el.scrollHeight === height) stable += 1;
+          else stable = 0;
+          height = el.scrollHeight;
+          tries += 1;
+          if (stable >= 8 || tries > 300) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+}
+
 /** Scans the toasts on screen once they have settled. */
 export async function expectToastAccessible(page: Page) {
   await toastsSettled(page);
@@ -86,9 +110,9 @@ export async function expectToastAccessible(page: Page) {
 export async function expectNoAxeViolations(page: Page) {
   // The bottom nav covers whatever sits at the foot of the window: scan from the end of the page,
   // where its padding keeps the last row clear, as a person who scrolled down sees it.
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await scrollToEnd(page);
   await toastsSettled(page);
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await scrollToEnd(page);
   // A toast fading out on its own clock gives axe mid-fade colours: only one that is animating is left out.
   await page.evaluate(() => {
     for (const t of document.querySelectorAll('.toast'))

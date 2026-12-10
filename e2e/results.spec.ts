@@ -607,6 +607,13 @@ test.describe('Export', () => {
     expect(csv.y).toBeGreaterThan(json.y + json.height - 1);
     expect(Math.abs(csv.x - json.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(csv.width - json.width)).toBeLessThanOrEqual(1);
+    for (const box of [json, csv]) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
+    // The targets keep clear of each other once the layout has settled.
+    expect(csv.y - (json.y + json.height)).toBeGreaterThanOrEqual(0);
+    await expectNoAxeViolations(page);
   });
 
   test('Settings names the version and the phase', async ({ page }) => {

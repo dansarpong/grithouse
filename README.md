@@ -77,7 +77,7 @@ A push to `main` (same path filter) runs `.github/workflows/deploy.yml`, in orde
 
 `public/_headers` sets the CSP, HSTS and Referrer-Policy; its `__SUPABASE_ORIGIN__` placeholder is replaced by the origin of `VITE_SUPABASE_URL` when the build writes `dist/_headers` (and by `vite preview`).
 
-Repo secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`. Repo variables: `APP_DOMAIN`, `SUPABASE_URL`, `VAPID_PUBLIC_KEY`. The full setup, Supabase Auth settings and VAPID keys are in [docs/self-hosting.md](docs/self-hosting.md).
+Secrets in the `production` environment (limited to `main`; the `database` and `deploy` jobs use it): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`. Repo secrets (the build job): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Repo variables: `APP_DOMAIN`, `SUPABASE_URL`, `VAPID_PUBLIC_KEY`. The full setup, Supabase Auth settings and VAPID keys are in [docs/self-hosting.md](docs/self-hosting.md).
 
 ## Sync model
 

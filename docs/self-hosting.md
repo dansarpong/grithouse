@@ -59,21 +59,26 @@ The deploy workflow serves the app on your domain as a Worker custom domain (the
 
 ## 4. GitHub repository settings
 
-Settings > Secrets and variables > Actions.
+Create an environment named `production` (Settings > Environments), limited to the `main` branch (Deployment branches: Selected branches, `main`). The `database` and `deploy` jobs run in it, so its secrets reach no other workflow or branch.
 
-Secrets:
+Environment secrets (`production`):
+
+| Name                    | Value                                                            |
+| ----------------------- | ---------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | the Workers token from step 3                                    |
+| `CLOUDFLARE_ACCOUNT_ID` | your Cloudflare account ID                                       |
+| `SUPABASE_ACCESS_TOKEN` | a Supabase access token (Account > Access Tokens), for `db push` |
+| `SUPABASE_DB_PASSWORD`  | the database password from step 1                                |
+| `SUPABASE_PROJECT_REF`  | the project ref                                                  |
+
+Repository secrets (Settings > Secrets and variables > Actions; the build job reads them, and both end up in the public app):
 
 | Name                     | Value                                                                   |
 | ------------------------ | ----------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`   | the Workers token from step 3                                           |
-| `CLOUDFLARE_ACCOUNT_ID`  | your Cloudflare account ID                                              |
 | `VITE_SUPABASE_URL`      | the project's API URL                                                   |
 | `VITE_SUPABASE_ANON_KEY` | the `anon` key (public by design; row-level security protects the data) |
-| `SUPABASE_ACCESS_TOKEN`  | a Supabase access token (Account > Access Tokens), for `db push`        |
-| `SUPABASE_DB_PASSWORD`   | the database password from step 1                                       |
-| `SUPABASE_PROJECT_REF`   | the project ref                                                         |
 
-Variables:
+Repository variables:
 
 | Name               | Value                                                               |
 | ------------------ | ------------------------------------------------------------------- |

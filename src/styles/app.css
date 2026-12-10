@@ -184,7 +184,10 @@ b,
   flex-wrap: wrap;
   column-gap: 12px;
 }
-/* The date drops below the title when there is no room; the title breaks only a word too wide for the screen (a 16-character tab name at 200% text). */
+/* The date drops below the title when there is no room; the title never breaks inside a word, unless one is 12 or more characters (a long tab name at 200% text). */
+.title-row .display {
+  overflow-wrap: normal;
+}
 .title-row .display.long-word {
   overflow-wrap: break-word;
 }

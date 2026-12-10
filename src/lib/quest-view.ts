@@ -1,4 +1,4 @@
-import { addDays, type LocalDate } from '../core';
+import { nextWeek, type LocalDate, type WeekRule } from '../core';
 import { closestQuest, openQuestWeeks, questShare, type Quest } from '../core/quests';
 import { weekdayName } from './dates';
 import { partText, questTitle } from './progress-text';
@@ -61,10 +61,11 @@ export interface QuestPageInput {
   finished: ReadonlySet<string>;
   /** The earliest day any habit began, or null with no habit. */
   firstHabitDay: LocalDate | null;
+  weekStart?: WeekRule;
 }
 
 export function questPage(i: QuestPageInput): QuestPage {
-  const weeks = openQuestWeeks(i.today, i.week);
+  const weeks = openQuestWeeks(i.today, i.week, i.weekStart);
   const cards = i.quests(i.week).map((q) => viewOf(q, i.finished));
   const last =
     weeks.length > 1
@@ -86,7 +87,7 @@ export function questPage(i: QuestPageInput): QuestPage {
     doneCount: cards.filter((c) => c.done).length,
     total: cards.length,
     empty,
-    firstDay: weekdayName(addDays(i.week, 7)),
+    firstDay: weekdayName(nextWeek(i.week, i.weekStart)),
   };
 }
 

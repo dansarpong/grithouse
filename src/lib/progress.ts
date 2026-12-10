@@ -78,7 +78,7 @@ export async function checkProgress(): Promise<Moment> {
       .map((p) => ({ key: p.key, on: p.on! }));
     const current = weekStartOf(today, data.weekStart);
     const done: Quest[] = [];
-    for (const week of openQuestWeeks(today, current))
+    for (const week of openQuestWeeks(today, current, data.weekStart))
       for (const q of questsFor(data, week, today))
         if (q.met && !q.ended && !data.finished.has(q.ref)) done.push(q);
     if (unlocks.length === 0 && done.length === 0) return EMPTY;

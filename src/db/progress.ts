@@ -7,13 +7,14 @@ import {
   tickEvents,
   type ActivityEvent,
   type Checkin,
-  type IsoWeekday,
+  type WeekRule,
   type LocalDate,
   type RecordContext,
   type Task,
 } from '../core';
 import type { AchievementHabit } from '../core/achievements';
 import { freezeState } from '../core/freezes';
+import { weekRuleOf } from '../core/prefs';
 import type { QuestHabit } from '../core/quests';
 import { archivedOn } from '../lib/archived';
 import type { GritDb } from './schema';
@@ -24,7 +25,7 @@ const SEEN_KEY = 'achievements_seen';
 /** Everything achievements and quests are derived from: read in one transaction. */
 export interface ProgressData {
   userId: string;
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   journalOn: boolean;
   habits: (QuestHabit & AchievementHabit)[];
   areas: { id: string; name: string }[];
@@ -85,7 +86,7 @@ export async function loadProgress(db: GritDb, userId: string): Promise<Progress
       const live = row && !row.deleted_at ? row : null;
       return {
         userId,
-        weekStart: live?.week_start ?? 1,
+        weekStart: weekRuleOf(live?.week_start, live?.prefs),
         journalOn: !!live?.journal_key,
         habits: habits.map((h) => {
           const deletedOn = h.deleted_at ? localDateOf(new Date(h.deleted_at)) : null;

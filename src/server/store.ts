@@ -1,3 +1,5 @@
+import type { WeekRule } from '../core/habits';
+import { weekRuleOf } from '../core/prefs';
 import type { IsoWeekday } from '../core/types';
 import type { SweepStore } from './sweep';
 
@@ -53,17 +55,18 @@ export function postgrestStore(
             sunday_nudge: boolean;
             sunday_nudge_time: string;
             week_start: IsoWeekday;
+            prefs: Record<string, unknown> | null;
           }>(
             userIds,
             (ids) =>
-              `user_settings?id=${ids}&deleted_at=is.null&select=id,sunday_nudge,sunday_nudge_time,week_start&order=id`,
+              `user_settings?id=${ids}&deleted_at=is.null&select=id,sunday_nudge,sunday_nudge_time,week_start,prefs&order=id`,
           )
         ).map((r) => [
           r.id,
           {
             sunday_nudge: r.sunday_nudge,
             sunday_nudge_time: r.sunday_nudge_time,
-            week_start: r.week_start,
+            week_start: weekRuleOf(r.week_start, r.prefs) as WeekRule,
           },
         ]),
       ),

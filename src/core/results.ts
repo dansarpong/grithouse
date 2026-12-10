@@ -1,11 +1,14 @@
 import {
   addDays,
+  prevWeek,
   weekDates,
+  weekEnd,
   weekdayOf,
   weekStartOf,
   weeklyProgress,
   type CheckinEvent,
   type ScheduleVersion,
+  type WeekRule,
 } from './habits';
 import { goalWindow, linkCovers, type GoalLike, type GoalMove, type LinkLike } from './goals';
 import type { IsoWeekday, LocalDate, MoodCheckin } from './types';
@@ -16,30 +19,32 @@ export function weekEndDay(weekStart: IsoWeekday = 1): IsoWeekday {
 }
 
 /** The week that ended before this one began. */
-export function lastWeekOf(today: LocalDate, weekStart: IsoWeekday = 1): LocalDate {
-  return addDays(weekStartOf(today, weekStart), -7);
+export function lastWeekOf(today: LocalDate, weekStart: WeekRule = 1): LocalDate {
+  return prevWeek(today, weekStart);
 }
 
 /**
- * The week Results opens on: the one ending today on the last day of a week (Sunday), otherwise
- * the one that ended most recently. Today's part-week is never shown.
+ * The week Results opens on: the one ending today on the last day of a week, otherwise the one
+ * that ended most recently. Today's part-week is never shown.
  */
-export function openWeekOf(today: LocalDate, weekStart: IsoWeekday = 1): LocalDate {
-  return weekdayOf(today) === weekEndDay(weekStart)
+export function openWeekOf(today: LocalDate, weekStart: WeekRule = 1): LocalDate {
+  return weekEnd(today, weekStart) === today
     ? weekStartOf(today, weekStart)
     : lastWeekOf(today, weekStart);
 }
 
 /** How many weeks before the one containing `today` this week began: 0 "This week", 1 "Last week". */
-export function weeksAgo(week: LocalDate, today: LocalDate, weekStart: IsoWeekday = 1): number {
-  const a = Date.parse(`${weekStartOf(today, weekStart)}T00:00:00Z`);
-  const b = Date.parse(`${week}T00:00:00Z`);
-  return Math.round((a - b) / (7 * 86_400_000));
+export function weeksAgo(week: LocalDate, today: LocalDate, weekStart: WeekRule = 1): number {
+  const target = weekStartOf(week, weekStart);
+  let n = 0;
+  for (let w = weekStartOf(today, weekStart); w > target && n < 100_000; w = prevWeek(w, weekStart))
+    n++;
+  return n;
 }
 
 /** A week can be reviewed from its last day through the 6 days after it. */
-export function reviewable(week: LocalDate, today: LocalDate): boolean {
-  const end = addDays(week, 6);
+export function reviewable(week: LocalDate, today: LocalDate, weekStart: WeekRule = 1): boolean {
+  const end = weekEnd(week, weekStart);
   return today >= end && today <= addDays(end, 6);
 }
 
@@ -50,7 +55,7 @@ export function reviewable(week: LocalDate, today: LocalDate): boolean {
 export function resultsRange(
   firstHabit: LocalDate | null,
   today: LocalDate,
-  weekStart: IsoWeekday = 1,
+  weekStart: WeekRule = 1,
 ): { first: LocalDate; last: LocalDate } | null {
   if (firstHabit === null) return null;
   const first = weekStartOf(firstHabit, weekStart);
@@ -74,7 +79,7 @@ export interface ResultsGoalInput extends GoalLike {
 export interface ResultsInput {
   /** First day of the week. */
   week: LocalDate;
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   today: LocalDate;
   /** Live habits, in the order they are listed. */
   habits: readonly ResultsHabitInput[];
@@ -154,7 +159,7 @@ const LETTERS = 'MTWTFSS';
  */
 export function weekResults(input: ResultsInput): WeekResults {
   const days = weekDates(input.week, input.weekStart);
-  const last = days[6]!;
+  const last = days[days.length - 1]!;
   const goalName = new Map(input.goals.map((g) => [g.id, g]));
   const rows: ResultsRow[] = [];
   for (const h of input.habits) {

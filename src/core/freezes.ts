@@ -3,11 +3,12 @@ import {
   addDays,
   dayState,
   isDue,
-  weekStartOf,
+  prevWeek,
   type CheckinEvent,
   type ScheduleVersion,
+  type WeekRule,
 } from './habits';
-import type { FreezeEvent, IsoWeekday, LocalDate } from './types';
+import type { FreezeEvent, LocalDate } from './types';
 
 /** Most freezes held at once (owner, 9 Dec 2026). */
 export const MAX_FREEZES = 3;
@@ -124,8 +125,8 @@ export function coverableDays(
 }
 
 /** The week to judge for a freeze at `today`: the one that just closed. */
-export function weekToJudge(today: LocalDate, weekStart: IsoWeekday = 1): LocalDate {
-  return addDays(weekStartOf(today, weekStart), -7);
+export function weekToJudge(today: LocalDate, weekStart: WeekRule = 1): LocalDate {
+  return prevWeek(today, weekStart);
 }
 
 export interface WeekFigure {

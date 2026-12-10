@@ -34,6 +34,7 @@
         quests: (w) => questsFor(d, w, today),
         finished: d.finished,
         firstHabitDay: habits.firstHabitDay,
+        weekStart: habits.weekStart,
       }),
     );
   });

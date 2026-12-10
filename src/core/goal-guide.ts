@@ -1,6 +1,6 @@
 import { paceNeeded, weeksLeft } from './goals';
-import { daysBetween, weekDates, weekStartOf } from './habits';
-import type { GoalType, IsoWeekday, LocalDate } from './types';
+import { nextWeek, weekEnd, weekStartOf, type WeekRule } from './habits';
+import type { GoalType, LocalDate } from './types';
 
 export interface GuideInput {
   type: Extract<GoalType, 'total' | 'consistency'>;
@@ -10,7 +10,7 @@ export interface GuideInput {
   starts: LocalDate | null;
   ends: LocalDate | null;
   today: LocalDate;
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   /** Editing a goal that may already have counted. */
   editing: boolean;
   /** What the goal has counted so far (editing). */
@@ -41,9 +41,12 @@ export interface GuideFacts {
 }
 
 /** The weeks, Monday to Sunday by default, that `from` to `to` touch, both ends included. */
-export function weeksTouched(from: LocalDate, to: LocalDate, weekStart: IsoWeekday = 1): number {
+export function weeksTouched(from: LocalDate, to: LocalDate, weekStart: WeekRule = 1): number {
   if (to < from) return 0;
-  return Math.floor(daysBetween(weekStartOf(from, weekStart), weekStartOf(to, weekStart)) / 7) + 1;
+  let n = 0;
+  for (let w = weekStartOf(from, weekStart); w <= to && n < 100_000; w = nextWeek(w, weekStart))
+    n++;
+  return n;
 }
 
 /**
@@ -55,7 +58,7 @@ export function guideFacts(i: GuideInput): GuideFacts {
   const ordered = i.starts && i.ends ? i.starts <= i.ends : true;
   const weeks = i.starts && i.ends && ordered ? weeksTouched(i.starts, i.ends, i.weekStart) : null;
   const firstCut = i.starts && weekStartOf(i.starts, i.weekStart) !== i.starts ? i.starts : null;
-  const lastCut = i.ends && weekDates(i.ends, i.weekStart)[6] !== i.ends ? i.ends : null;
+  const lastCut = i.ends && weekEnd(i.ends, i.weekStart) !== i.ends ? i.ends : null;
   const pace =
     i.type === 'total' && i.target !== null && i.ends && ordered
       ? paceNeeded(

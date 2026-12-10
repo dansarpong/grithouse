@@ -191,6 +191,15 @@ export function parsePrefs(raw: Record<string, unknown> | null | undefined): Pre
   };
 }
 
+/** The week rule in force: the dated list when there is one, else the `week_start` column's day. */
+export function weekRuleOf(
+  column: IsoWeekday | null | undefined,
+  prefs: Record<string, unknown> | null | undefined,
+): IsoWeekday | WeekStarts {
+  const list = parsePrefs(prefs).weekStarts;
+  return list.length ? list : (column ?? 1);
+}
+
 /** The name of a tab: the user's, or the default. */
 export const tabName = (prefs: Pick<Prefs, 'tabNames'>, id: TabId): string =>
   prefs.tabNames[id] ?? DEFAULT_TAB_NAMES[id];

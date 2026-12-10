@@ -3,14 +3,18 @@ import {
   dayState,
   localDateOf,
   isDue,
+  prevWeek,
   weekDates,
+  weekLength,
+  weeksFrom,
+  type WeekRule,
   weeklyProgress,
   type CheckinEvent,
   type ScheduleVersion,
 } from './habits';
 import { createdDay } from './tasks';
 import { QUEST_XP } from './xp';
-import type { IsoWeekday, LocalDate, Task } from './types';
+import type { LocalDate, Task } from './types';
 
 /** The most quests a week offers. */
 export const MAX_QUESTS = 3;
@@ -44,7 +48,7 @@ export interface QuestInput {
   userId: string;
   /** The week's first day. */
   week: LocalDate;
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   today: LocalDate;
   /** Days in this week: under 7 right after a change of week start. */
   weekLength?: number;
@@ -161,7 +165,7 @@ function ticksByHabit(
 }
 
 /** A habit's target for the week (its weekly target, or its due days), as the week began. */
-function targetOf(h: QuestHabit, week: LocalDate, weekStart: IsoWeekday): number {
+function targetOf(h: QuestHabit, week: LocalDate, weekStart: WeekRule): number {
   return weeklyProgress(frozen(h, week), [], h.id, week, weekStart).target;
 }
 
@@ -169,13 +173,13 @@ function targetOf(h: QuestHabit, week: LocalDate, weekStart: IsoWeekday): number
 function shareOf(
   h: QuestHabit,
   week: LocalDate,
-  weekStart: IsoWeekday,
+  weekStart: WeekRule,
   ticks: ReadonlyMap<string, CheckinEvent[]>,
 ): number {
   let done = 0;
   let asked = 0;
   for (let n = 1; n <= LOOKBACK_WEEKS; n++) {
-    const day = addDays(week, -7 * n);
+    const day = weeksFrom(week, -n, weekStart);
     const p = weeklyProgress(h.schedules, ticks.get(h.id) ?? [], h.id, day, weekStart, week);
     if (p.target > 0) {
       asked += p.target;
@@ -195,12 +199,12 @@ function shareOf(
  */
 export function weekQuests(input: QuestInput): Quest[] {
   const { week, weekStart, today } = input;
-  const length = input.weekLength ?? 7;
+  const length = input.weekLength ?? weekLength(week, weekStart);
   const end = weekEnd(week, length);
   const seed = `${input.userId}|${week}`;
   const alive = input.habits.filter((h) => aliveAt(h, week));
   if (alive.length === 0) return [];
-  const history = ticksByHabit(input.ticks, addDays(week, -7 * (LOOKBACK_WEEKS + 1)), end);
+  const history = ticksByHabit(input.ticks, weeksFrom(week, -(LOOKBACK_WEEKS + 1), weekStart), end);
   const here = ticksByHabit(input.ticks, week, end);
   const targets = new Map(alive.map((h) => [h.id, targetOf(h, week, weekStart)]));
   const journalAsked = length < 7 ? JOURNAL_DAYS_SHORT : JOURNAL_DAYS;
@@ -397,8 +401,12 @@ export function closestQuest<T extends Pick<Quest, 'parts' | 'ended'> & { done: 
  * Which weeks' quests can still be finished at `today`: this week's, and last week's until the
  * 7-day window for logging its last day closes (a tick can be made up to 6 days late).
  */
-export function openQuestWeeks(today: LocalDate, currentWeek: LocalDate): LocalDate[] {
-  const previous = addDays(currentWeek, -7);
+export function openQuestWeeks(
+  today: LocalDate,
+  currentWeek: LocalDate,
+  weekStart: WeekRule = 1,
+): LocalDate[] {
+  const previous = prevWeek(currentWeek, weekStart);
   return today <= addDays(currentWeek, 5) ? [previous, currentWeek] : [currentWeek];
 }
 

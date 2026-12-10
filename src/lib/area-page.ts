@@ -1,6 +1,14 @@
-import { localDateOf, parseHlc, weekDates, type Area, type Habit, type LocalDate } from '../core';
+import {
+  localDateOf,
+  parseHlc,
+  weekDates,
+  weekEnd,
+  type Area,
+  type Habit,
+  type LocalDate,
+} from '../core';
 import { areaScore, habitWeekFigure, weekBack, type HabitWeekFigure } from '../core/areas';
-import type { CheckinEvent, IsoWeekday, ScheduleVersion } from '../core';
+import type { CheckinEvent, ScheduleVersion, WeekRule } from '../core';
 import { archivedOn } from './archived';
 
 export interface AreaSources {
@@ -8,7 +16,7 @@ export interface AreaSources {
   schedulesOf: (habitId: string) => ScheduleVersion[];
   checkins: readonly CheckinEvent[];
   covered: ReadonlySet<LocalDate>;
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   today: LocalDate;
 }
 
@@ -63,7 +71,7 @@ export function lastSixWeeks(area: Area, src: AreaSources): WeekSquare[] {
   const out: WeekSquare[] = [];
   for (let back = 5; back >= 0; back--) {
     const start = weekBack(src.today, back, src.weekStart);
-    const end = weekDates(start, src.weekStart)[6]!;
+    const end = weekEnd(start, src.weekStart);
     if (made !== null && end < made) {
       out.push({ start, score: null });
       continue;

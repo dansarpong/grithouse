@@ -2,13 +2,15 @@ import type { LinkLike } from './goals';
 import {
   addDays,
   daysBetween,
+  weekEnd,
   weekStartOf,
+  type WeekRule,
   weeklyProgress,
   type CheckinEvent,
   type ScheduleVersion,
 } from './habits';
 import { taskXpEntries, XP_TASK, XP_TASK_HIGH } from './tasks';
-import type { IsoWeekday, LocalDate } from './types';
+import type { LocalDate } from './types';
 
 export const XP_TICK = 10;
 export const XP_TICK_LINKED = 15;
@@ -63,7 +65,7 @@ export interface XpInput {
   journalEvents?: readonly { ref_id: string; local_date: LocalDate }[];
   /** Every `quest_completed` event (`ref_id` is `<week's first day>:<template>`): paid once, never taken back. */
   questEvents?: readonly { ref_id: string; local_date: LocalDate }[];
-  weekStart: IsoWeekday;
+  weekStart: WeekRule;
   today: LocalDate;
 }
 
@@ -105,8 +107,8 @@ export interface XpTotals {
  * one exception: two devices' offline edits merging out of stamp order (an earlier-stamped target
  * raise or unlink from the other device, pulled after this one's tick) re-judge a week or a link
  * and can lower the total. That is accepted, not stored away.
- * Weeks are bucketed by `weekStart`; the week start is fixed at Monday until a rule exists for weeks
- * already paid (a different start would re-bucket them).
+ * Weeks are bucketed by the week rule in force on each tick's day, so a change of start never
+ * re-buckets weeks already paid.
  */
 export function computeXp(input: XpInput): XpTotals {
   // One entry per (habit, day), stamped with its earliest add.
@@ -163,7 +165,7 @@ export function computeXp(input: XpInput): XpTotals {
     return list;
   };
   for (const { habit, week, ticks } of byWeek.values()) {
-    const last = addDays(week, 6);
+    const last = weekEnd(week, input.weekStart);
     const rules = rulesOf(habit);
     // A rule that takes effect after the week ends can't change its answer.
     const from = rules.findIndex((v) => v.effective_from <= last);
@@ -288,7 +290,7 @@ export function xpAtLevel(
     ...[...new Set(input.moodDates)].map((day): Replayed => ({ kind: 1, day })),
     ...[...new Set(input.reviews ?? [])].map((week): Replayed => ({
       kind: 2,
-      day: addDays(week, 6),
+      day: weekEnd(week, input.weekStart),
       week,
     })),
     ...(input.taskEvents ?? []).map((e): Replayed => ({

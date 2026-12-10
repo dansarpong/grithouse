@@ -2,7 +2,7 @@
   import AppShell from '../components/AppShell.svelte';
   import DataError from '../components/DataError.svelte';
   import QuestCard from '../components/QuestCard.svelte';
-  import { weekStartOf } from '../core';
+  import { weekLength, weekStartOf } from '../core';
   import { loadProgress, type ProgressData } from '../db/progress';
   import { habits } from '../lib/habits.svelte';
   import { questsFor } from '../lib/progress';
@@ -46,10 +46,11 @@
           quests: (w) => questsFor(data!, w, habits.today),
           finished: data.finished,
           firstHabitDay: habits.firstHabitDay,
+          weekStart: habits.weekStart,
         })
       : null,
   );
-  const kicker = $derived(habits.ready ? questKicker(week) : '');
+  const kicker = $derived(habits.ready ? questKicker(week, weekLength(week, habits.weekStart)) : '');
 </script>
 
 {#if failed}

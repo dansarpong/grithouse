@@ -2,6 +2,10 @@
 
 What each milestone added, newest first. The spec is `docs/plan.pdf`; the current version is 0.6.0.
 
+## Open source
+
+- AGPL-3.0-or-later license, a source code link and the version on Settings and Sign in, a Help answer, a self-hosting guide, and deployment settings from repository variables.
+
 ## Phase 2 review fixes
 
 - The reminders sweep reads amount habits and sends only to known push services (at most 10 devices per account).

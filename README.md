@@ -92,4 +92,4 @@ Every screen comes from the design canvas (see `.claude/skills/grithouse-design/
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - [SECURITY.md](SECURITY.md) for reporting a vulnerability
 - [CHANGELOG.md](CHANGELOG.md)
-- [LICENSE](LICENSE): GNU AGPL-3.0-or-later. If you run a modified copy as a network service, you must offer its users the source.
+- [LICENSE](LICENSE): GNU AGPL-3.0-or-later. If you run a modified copy as a network service, you must offer its users the source: the app links to this repository from Settings and Sign in.

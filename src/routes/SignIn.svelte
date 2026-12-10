@@ -4,6 +4,7 @@
   import FieldError from '../components/FieldError.svelte';
   import HelpButton from '../components/HelpButton.svelte';
   import Icon from '../components/Icon.svelte';
+  import SourceBlock from '../components/SourceBlock.svelte';
   import { auth } from '../lib/auth.svelte';
   import { EMAIL_CODE } from '../lib/flags';
   import { LinkSender } from '../lib/link-sender.svelte';
@@ -164,9 +165,12 @@
   </div>
   <div class="privacy">
     <Icon name="shield" />
-    <span>
-      No ads, no trackers. Your data is never sold. Everything you log is saved on this device first
-      and works offline.
-    </span>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <span>
+        No ads, no trackers. Your data is never sold. Everything you log is saved on this device
+        first and works offline.
+      </span>
+      <SourceBlock />
+    </div>
   </div>
 </main>

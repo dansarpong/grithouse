@@ -195,6 +195,7 @@ test.describe('code sign-in UI (VITE_EMAIL_CODE=1)', () => {
       'I opened the link on another device.',
       'The email hasn’t arrived.',
       'What do you store about me?',
+      'Is GritHouse open source?',
     ]);
   });
 

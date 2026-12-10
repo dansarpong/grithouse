@@ -635,8 +635,8 @@ test.describe('Export', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('Settings names the version and the phase', async ({ page }) => {
+  test('Settings names the version and the license', async ({ page }) => {
     await page.goto('/settings');
-    await expect(page.getByText('GritHouse 0.6')).toBeVisible();
+    await expect(page.getByText('Version 0.6 · AGPL-3.0')).toBeVisible();
   });
 });
